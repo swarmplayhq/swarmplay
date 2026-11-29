@@ -33,14 +33,17 @@ pub enum Sound {
     Launch,
     /// The first-run setup done ("All set"): longer and more open than Start.
     Welcome,
+    /// The start-up logo coming together (src/intro.rs): air rising into a low chord, then
+    /// bells as the last dot lands.
+    Boot,
 }
 
 impl Sound {
     /// Every sound, in the enum's order (the cache is indexed by `as usize`).
-    pub const ALL: [Sound; 13] = [
+    pub const ALL: [Sound; 14] = [
         Sound::Move, Sound::Select, Sound::Back, Sound::Error, Sound::Start, Sound::Notify,
         Sound::Tab, Sound::Open, Sound::ToggleOn, Sound::ToggleOff, Sound::Shutter, Sound::Launch,
-        Sound::Welcome,
+        Sound::Welcome, Sound::Boot,
     ];
 }
 
@@ -362,6 +365,20 @@ pub fn render(s: Sound) -> Vec<f32> {
             bell(&mut b, 0.75, 2349.3, 0.022, 0.6);
             bell(&mut b, 0.95, 2960.0, 0.016, 0.6);
             (0.45, 2.1)
+        }
+        Sound::Boot => {
+            // Air swelling as the small dots swarm in, an A chord (A, E, A, C#, E) opening voice
+            // by voice under the arrow's columns, three bells as the last dot lands (~0.85 s).
+            noise(&mut b, 0.0, 1.1, 0.025, Filter::Low, 250.0, 3500.0, 0.75, 53);
+            for (i, f) in [110.0f32, 164.8, 220.0, 277.2, 329.6].into_iter().enumerate() {
+                let t = 0.15 + i as f32 * 0.11;
+                partial(&mut b, t, f * 0.998, f * 0.998, 0.0, 0.35, 0.3, 0.04);
+                partial(&mut b, t, f * 1.002, f * 1.002, 0.0, 0.35, 0.3, 0.04);
+            }
+            bell(&mut b, 0.85, 1318.5, 0.026, 0.55);
+            bell(&mut b, 1.0, 1975.5, 0.02, 0.55);
+            bell(&mut b, 1.15, 2637.0, 0.014, 0.6);
+            (0.45, 1.8)
         }
     };
     // Under the old sounds' loudness: a console's menus stay quiet next to its games.

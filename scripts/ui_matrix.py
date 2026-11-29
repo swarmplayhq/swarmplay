@@ -30,7 +30,8 @@ SIZES = ["1280x720", "1366x768", "1920x1080", "1920x1200", "2560x1440", "3440x14
 
 # (screen name, keys to press before the shot)
 STEPS = [
-    ("00-boot", []),                                       # the start screen (held: SWARMPLAY_BOOT_HOLD_MS)
+    ("00a-intro", []),                                     # the start-up animation: the dot logo
+    ("00-boot", ["sleep:3.5"]),                            # the start screen (held: SWARMPLAY_BOOT_HOLD_MS)
     ("01-home", ["Return", "sleep:4"]),                   # who's playing: the one highlighted, then Home
     ("01b-welcome", ["Left", "Down", "sleep:0.8"]),         # the Welcome tile's widgets
     # The run pretends to be an old version: the update island comes first in the top bar, open
@@ -88,7 +89,7 @@ STEPS = [
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to the start screen.
 # "Next" (Page Down) goes on from anywhere on a page, as R2 does.
 ONBOARD_STEPS = [
-    ("o00-press", ["sleep:2.5"]),
+    ("o00-press", ["sleep:5"]),                            # after the start-up animation
     ("o01-language", ["Return", "sleep:1.2"]),
     ("o02-controller", ["Return", "sleep:1.2"]),           # the language in use, chosen again: on
     ("o03-internet", ["Next", "sleep:1.2"]),

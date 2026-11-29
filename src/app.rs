@@ -570,6 +570,7 @@ pub struct App {
     pub pc: Option<crate::pc::Reading>,
     pub pc_checking: bool,
     pub boot: crate::boot::Boot,
+    pub intro: crate::intro::Intro,
     pub kyty: crate::kyty_ui::KytyUi,
     pub shad: crate::shad_ui::ShadUi,
     pub warming: bool,
@@ -932,6 +933,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         pc: None,
         pc_checking: false,
         boot: Default::default(),
+        intro: Default::default(),
         kyty: Default::default(),
         shad: Default::default(),
         warming: false,
@@ -972,6 +974,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     app.repack_scan();
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(move |app| {
+        app.intro_begin();
         // From the AzrakOS USB stick: first the choice to try AzrakOS or install it. The launcher
         // sets itself up (catalog, artwork, emulators) only when it's tried.
         if crate::os::system::on_usb() {
@@ -1195,6 +1198,7 @@ fn wire_callbacks(ui: &AppWindow) {
     ui.on_settings_back(|| with_app(|app| if app.overlay == Overlay::Settings {
         if app.edit_index >= 0 { app.finish_edit(None); } else { app.act(Act::Back) }
     }));
+    ui.on_intro_skip(|| with_app(|app| app.intro_skip()));
     ui.on_hub_release(|delta| with_app(move |app| app.cycle_hub_release(delta)));
     ui.on_genres_scroll(|delta| with_app(move |app| app.scroll_genres(delta)));
 }
@@ -2436,6 +2440,9 @@ impl App {
     }
 
     pub fn on_click(&mut self, zone: i32, mut idx: i32) {
+        if self.intro.covering() {
+            return self.intro_skip();
+        }
         if self.boot.active && !self.in_setup() {
             if !self.boot.first {
                 return if zone == Z_PROFILES { self.click_boot_profile(idx) } else {};
@@ -2602,6 +2609,10 @@ impl App {
     }
 
     pub fn act(&mut self, a: Act) {
+        // The start-up logo: any button skips it, and lands on nothing underneath.
+        if self.intro.covering() {
+            return self.intro_skip();
+        }
         // The Hub is going (a quarter second), or a page fading out: nothing lands on it meanwhile.
         if (self.overlay == Overlay::Hub && self.ui().get_hub_leaving()) || self.ui().get_closing() != 0 {
             return;
