@@ -95,6 +95,8 @@ pub enum SId {
     SwitchUser,
     RemoveUser,
     Sounds,
+    HomeMusic,
+    SoundTest,
     Share,
     // Advanced
     Emulator,
@@ -178,7 +180,7 @@ impl App {
         rows.extend(self.overlay_rows(&cfg));
 
         header(&mut rows, "SOUND");
-        rows.extend(self.sound_rows(cfg.sounds));
+        rows.extend(self.sound_rows());
 
         header(&mut rows, "NOTIFICATIONS");
         rows.extend(self.notify_rows(&cfg));
@@ -946,15 +948,16 @@ impl App {
                 ui.set_edit_index(i as i32);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
-                | SId::OverlayPause | SId::WineSdlPads => {
+                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
             SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut => self.settings_change(i, 1),
             // A press turns it up a step (◂ ▸ go both ways).
             SId::SoundVolume => self.settings_change(i, 1),
-            // A press goes round Off, Low, Medium, High.
+            // A press turns it up, and round to off after 10.
             SId::Sounds => self.settings_change(i, 2),
+            SId::SoundTest => self.sound_test(),
             SId::KytyUpdate => {
                 audio::play(Sound::Select);
                 if self.kyty.busy || self.kyty.checking {

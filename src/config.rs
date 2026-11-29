@@ -22,9 +22,14 @@ pub struct Config {
     pub present_mode: String,
     pub amd_cpu: bool,
     pub extra_args: String,
+    /// Before the volume bar: sounds on or off, and 1 Low, 2 Medium, 3 High. Read only when
+    /// `sounds_volume` isn't set (`ui_volume`).
     pub sounds: bool,
-    /// Interface sounds' volume: 1 Low, 2 Medium, 3 High (audio::LEVELS).
     pub sounds_level: u8,
+    /// Settings → Sound → System sounds: 0 (off) to 10.
+    pub sounds_volume: Option<u8>,
+    /// Calm music on Home and in the setup (src/music.rs).
+    pub home_music: bool,
     pub return_on_exit: bool,
     /// Output name (e.g. "DP-2"); empty = primary display.
     pub monitor: String,
@@ -138,6 +143,8 @@ impl Default for Config {
             extra_args: String::new(),
             sounds: true,
             sounds_level: 2,
+            sounds_volume: None,
+            home_music: true,
             return_on_exit: true,
             monitor: String::new(),
             kyty_auto_update: true,
@@ -202,6 +209,19 @@ fn from_before_setup(json: &[u8]) -> bool {
 }
 
 impl Config {
+    /// The system sounds' volume, 0–10: as set, or as the old Off/Low/Medium/High said.
+    pub fn ui_volume(&self) -> u8 {
+        self.sounds_volume.map(|v| v.min(crate::audio::MAX_VOLUME)).unwrap_or(if !self.sounds { 0 } else {
+            match self.sounds_level { 1 => 4, 3 => 10, _ => 7 }
+        })
+    }
+
+    pub fn set_ui_volume(&mut self, v: u8) {
+        let v = v.min(crate::audio::MAX_VOLUME);
+        self.sounds_volume = Some(v);
+        self.sounds = v > 0;
+    }
+
     pub fn path() -> PathBuf {
         config_dir().join("config.json")
     }
@@ -419,6 +439,22 @@ mod tests {
         let mut fresh = Config::default();
         fresh.one_update_switch();
         assert!(fresh.app_auto_update && fresh.kyty_auto_update && fresh.shad_auto_update);
+    }
+
+    #[test]
+    fn the_old_sound_levels_become_the_volume_bar() {
+        let vol = |json: &str| serde_json::from_str::<Config>(json).unwrap().ui_volume();
+        assert_eq!(vol(r#"{"sounds":false,"sounds_level":3}"#), 0);
+        assert_eq!(vol(r#"{"sounds_level":1}"#), 4);
+        assert_eq!(vol(r#"{}"#), 7);
+        assert_eq!(vol(r#"{"sounds_level":3}"#), 10);
+        assert_eq!(vol(r#"{"sounds":false,"sounds_volume":5}"#), 5);
+        let mut c = Config::default();
+        c.set_ui_volume(0);
+        assert!(!c.sounds && c.ui_volume() == 0);
+        c.set_ui_volume(99);
+        assert_eq!(c.ui_volume(), 10);
+        assert!(Config::default().home_music);
     }
 
     #[test]

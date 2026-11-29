@@ -215,6 +215,7 @@ fn run(emit: impl Fn(Pad)) {
     // The PS button: when it went down, and whether holding it already meant Home.
     let mut ps_down: Option<Instant> = None;
     let mut ps_held = false;
+    let mut scanned = false;
     loop {
         // The overlay opened or closed: grab or let go of every controller.
         let grab = GRAB.load(std::sync::atomic::Ordering::Relaxed);
@@ -223,7 +224,11 @@ fn run(emit: impl Fn(Pad)) {
             d.grabbed = grab;
         }
         if last_scan.elapsed() > Duration::from_secs(3) {
+            // The ones there at start are found quietly; one turned on later is heard.
+            let first = !scanned;
+            scanned = true;
             last_scan = Instant::now();
+            let had = devices.len();
             for p in gamepad_paths() {
                 if !devices.iter().any(|d| d.path == p) {
                     if let Some(d) = open_device(&p) {
@@ -231,6 +236,7 @@ fn run(emit: impl Fn(Pad)) {
                     }
                 }
             }
+            if !first && devices.len() > had { crate::audio::play(crate::audio::Sound::PadOn); }
         }
         if devices.is_empty() {
             std::thread::sleep(Duration::from_secs(3));
@@ -294,6 +300,7 @@ fn run(emit: impl Fn(Pad)) {
             ps_held = true;
             emit(Pad::PsHold);
         }
+        if !gone.is_empty() { crate::audio::play(crate::audio::Sound::PadOff); }
         for i in gone.into_iter().rev() {
             crate::log!("controller disconnected: {}", devices[i].path);
             unsafe { libc::close(devices[i].fd) };

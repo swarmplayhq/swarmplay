@@ -62,7 +62,8 @@ impl App {
         if !matches!(what, Power::Delete | Power::Repack) && !self.live.is_empty() {
             return self.note_setting(power_row(what), &tr!("A game is running: close it first, so its progress is saved"), 2);
         }
-        audio::play(Sound::Select);
+        // A card asking first: Repack's is a choice, the others a question.
+        audio::play(if what == Power::Repack { Sound::Open } else { Sound::Warning });
         let next = if what == Power::App { self.upd.installed.clone() } else { self.sys.update.as_ref().and_then(|u| u.staged.clone()) }.unwrap_or_default();
         self.power = PowerAsk { what: Some(what), next, sel: 0, busy: false };
         self.power.sel = if what == Power::Repack { 0 } else { cancel_at(self) };
@@ -112,7 +113,7 @@ impl App {
             self.back();
             return self.delete_games();
         }
-        audio::play(Sound::Select);
+        audio::play(if what == Power::App { Sound::Select } else { Sound::PowerOff });
         self.power.busy = true;
         self.power_push();
         if what == Power::App {

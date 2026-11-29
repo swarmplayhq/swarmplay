@@ -1,6 +1,6 @@
 //! Sound, in Settings → Sound: the system's volume, mute and where sound goes (PipeWire or
-//! PulseAudio, through pactl), with the launcher's own interface sounds. Read in the background
-//! while Settings is open (it can change from elsewhere); changed at once.
+//! PulseAudio, through pactl), then the system sounds and the home screen music (src/audio.rs).
+//! Read in the background while Settings is open (it can change from elsewhere); changed at once.
 
 use crate::app::*;
 use crate::os::system::{self, Output};
@@ -63,9 +63,10 @@ impl App {
         });
     }
 
-    pub fn sound_rows(&self, sounds_on: bool) -> Vec<(SId, SettingData)> {
+    pub fn sound_rows(&self) -> Vec<(SId, SettingData)> {
         let row = |kind: i32, label: &str| SettingData { kind, label: label.into(), ..Default::default() };
         let s = &self.sound;
+        let (ui_volume, music) = { let c = self.cfg.lock().unwrap(); (c.ui_volume(), c.home_music) };
         let mut rows = Vec::new();
         if let Some(v) = s.volume {
             let mut r = row(3, &tr!("Volume"));
@@ -83,62 +84,101 @@ impl App {
             r.value = s.output.and_then(|i| s.outputs.get(i)).map(|o| o.label.clone()).unwrap_or_else(|| tr!("Choose")).into();
             rows.push((SId::SoundOut, r));
         }
-        let level = self.cfg.lock().unwrap().sounds_level.clamp(1, 3);
-        let mut r = row(3, &tr!("Interface sounds"));
-        r.value = crate::audio::level_label(if sounds_on { level as usize } else { 0 }).into();
-        r.hint = tr!("The launcher's clicks and chimes · a little quieter over a game").into();
+        let mut r = row(3, &tr!("System sounds"));
+        r.value = if ui_volume == 0 { tr!("Off").into() } else { ui_volume.to_string().into() };
+        r.has_bar = true;
+        r.bar = ui_volume as f32 / crate::audio::MAX_VOLUME as f32;
+        r.hint = tr!("Moving, selecting, opening and notifications · a little quieter over a game · ◂ ▸ change it").into();
         rows.push((SId::Sounds, r));
+        let mut r = row(2, &tr!("Home screen music"));
+        r.on = music;
+        r.hint = tr!("Calm music on Home and in the setup · it stops when a game starts").into();
+        rows.push((SId::HomeMusic, r));
+        let mut r = row(4, &tr!("Hear the system sounds"));
+        r.hint = tr!("A few of them in turn, at the volume set").into();
+        rows.push((SId::SoundTest, r));
         rows
+    }
+
+    /// The music for what's on screen: the setup's while it's open, Home's everywhere else in
+    /// SwarmPlay; none while a game runs (even paused behind Home, as a console's), over a trailer
+    /// or a game starting, while the window is in the background, or with the music or the
+    /// system sounds off.
+    pub fn music_update(&mut self) {
+        let on = { let c = self.cfg.lock().unwrap(); c.home_music && c.ui_volume() > 0 };
+        let quiet = !on || !self.live.is_empty() || self.intro.covering()
+            || matches!(self.overlay, Overlay::Launch | Overlay::Trailer)
+            || !crate::display::window_has_focus(&self.ui());
+        crate::audio::set_music(match () {
+            _ if quiet => None,
+            _ if self.in_setup() => Some(crate::audio::Theme::Setup),
+            _ => Some(crate::audio::Theme::Home),
+        });
+    }
+
+    /// A few of the system sounds in turn (Hear the system sounds).
+    pub fn sound_test(&mut self) {
+        use crate::audio::Sound::*;
+        let tour = [(Move, -0.5), (Move, 0.0), (Tile, 0.5), (Select, 0.0), (Open, 0.0), (Notify, 0.0), (Close, 0.0), (Complete, 0.0)];
+        for (i, (s, pan)) in tour.into_iter().enumerate() {
+            let wait = [0u64, 180, 360, 700, 1150, 1700, 2500, 3100][i];
+            slint::Timer::single_shot(std::time::Duration::from_millis(wait), move || crate::audio::play_at(s, pan));
+        }
     }
 
     /// Left/right (or a press) on a Sound row. False: not one.
     pub fn sound_change(&mut self, id: SId, dir: i32) -> bool {
+        use crate::audio::{self, Sound};
         let result = match id {
             SId::SoundVolume => {
                 let Some(v) = self.sound.volume else { return true };
                 let next = (v as i32 + dir.signum() * 5).clamp(0, 100) as u8;
                 // Turning it up brings the sound back.
                 if self.sound.muted && dir > 0 { let _ = set_mute(false); self.sound.muted = false; }
-                set_volume(next).map(|_| self.sound.volume = Some(next))
+                let r = set_volume(next).map(|_| self.sound.volume = Some(next));
+                // Heard at the new volume, its pitch with it.
+                audio::play_step(Sound::Slider, next as usize / 10);
+                r
             }
             SId::SoundMute => {
                 let on = dir > 0;
+                audio::play(if on { Sound::ToggleOn } else { Sound::ToggleOff });
                 set_mute(on).map(|_| self.sound.muted = on)
             }
             SId::Sounds => {
-                // Off, Low, Medium, High: heard at the new level.
-                let (on, level) = { let c = self.cfg.lock().unwrap(); (c.sounds, c.sounds_level.clamp(1, 3)) };
-                let now = if on { level as i32 } else { 0 };
-                // ◂ ▸ stop at the ends; a press (2) goes round.
-                let next = if dir == 2 { (now + 1) % 4 } else { (now + dir.signum()).clamp(0, 3) } as u8;
-                {
-                    let mut c = self.cfg.lock().unwrap();
-                    c.sounds = next > 0;
-                    if next > 0 { c.sounds_level = next; }
-                    c.save();
-                }
-                crate::audio::set_enabled(next > 0);
-                if next > 0 { crate::audio::set_level(next); }
-                crate::audio::play(crate::audio::Sound::Select);
+                // 0 (off) to 10: ◂ ▸ stop at the ends; a press goes up, and round from 10 to off.
+                let now = self.cfg.lock().unwrap().ui_volume() as i32;
+                let max = audio::MAX_VOLUME as i32;
+                let next = if dir == 2 { (now + 1) % (max + 1) } else { (now + dir.signum()).clamp(0, max) } as u8;
+                self.save_cfg(|c| c.set_ui_volume(next));
+                audio::set_volume(next);
+                // Heard at the new level (nothing, once off).
+                audio::play_step(Sound::Slider, next as usize);
+                self.music_update();
+                self.refresh_settings();
+                return true;
+            }
+            SId::HomeMusic => {
+                let on = dir > 0;
+                self.save_cfg(|c| c.home_music = on);
+                audio::play(if on { Sound::ToggleOn } else { Sound::ToggleOff });
+                self.music_update();
                 self.refresh_settings();
                 return true;
             }
             SId::SoundOut if !self.sound.outputs.is_empty() => {
                 let n = self.sound.outputs.len() as i32;
                 let next = self.sound.output.map_or(0, |i| i as i32 + dir).rem_euclid(n) as usize;
-                system::set_output(&self.sound.outputs[next].name).map(|_| self.sound.output = Some(next))
+                let r = system::set_output(&self.sound.outputs[next].name).map(|_| self.sound.output = Some(next));
+                audio::play(Sound::Move);
+                r
             }
             _ => return false,
         };
         if let Err(e) = result {
+            audio::play(Sound::Error);
             self.note_setting(id, &tr!("Didn't change: {error}", error = e), 2);
         }
-        // Heard at the new volume (Mute: a switch's click).
-        crate::audio::play(match id {
-            SId::SoundMute if dir > 0 => crate::audio::Sound::ToggleOn,
-            SId::SoundMute => crate::audio::Sound::ToggleOff,
-            _ => crate::audio::Sound::Move,
-        });
         self.refresh_settings();
         true
     }

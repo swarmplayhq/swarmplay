@@ -17,6 +17,16 @@ pub const DONE: i32 = 1;
 pub const WARN: i32 = 2;
 pub const FAILED: i32 = 3;
 
+/// What a notification sounds like: something done rings up, something failed is a low knock,
+/// anything else the usual chime.
+pub fn note_sound(kind: i32) -> Sound {
+    match kind {
+        DONE => Sound::Complete,
+        FAILED => Sound::Error,
+        _ => Sound::Notify,
+    }
+}
+
 const KEEP_SECS: f64 = 7.0 * 86400.0;
 const KEEP_MAX: usize = 100;
 const STACK: usize = 3;
@@ -241,13 +251,13 @@ impl App {
                 self.popups.retain(|(i, _)| *i != id);
                 self.popups.insert(0, (id, now));
                 self.popups.truncate(STACK);
-                if sound { audio::play(Sound::Notify); }
+                if sound { audio::play(note_sound(kind)); }
             }
             Show::Overlay => {
                 let data = ToastData { title: title.into(), sub: body.into(), icon: icon.into(), kind, id: id as i32, time: tr!("now").into() };
                 let seq = self.toast_seq;
                 self.ov_toast(&data, seq);
-                if sound { audio::play(Sound::Notify); }
+                if sound { audio::play(note_sound(kind)); }
             }
             Show::Desktop => self.desktop_notice(id),
             Show::ListOnly => {}
@@ -309,7 +319,7 @@ impl App {
             Act::Trailer if i < n => {
                 self.notes.notes.remove(i);
                 self.notes.save();
-                audio::play(Sound::Back);
+                audio::play(Sound::Erase);
                 let to = i.min(self.notes.notes.len()) as i32;
                 self.set_focus(Z_NOTES, to);
                 self.push_notes();

@@ -736,8 +736,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     // Before anything is written for the window: every text from here on is in this language.
     crate::i18n::set_lang(crate::i18n::Lang::from_config(&cfg.lock().unwrap().language));
     audio::init();
-    audio::set_enabled(cfg.lock().unwrap().sounds);
-    audio::set_level(cfg.lock().unwrap().sounds_level);
+    audio::set_volume(cfg.lock().unwrap().ui_volume());
 
     let library = Arc::new(Mutex::new(library::scan(&cfg.lock().unwrap().game_dir_paths())));
     let art = psn::Store::load();
@@ -1106,6 +1105,16 @@ impl App {
     /// The setup is open, or under what it opened (the folder picker, a Wi-Fi password…).
     pub fn in_setup(&self) -> bool {
         self.overlay == Overlay::Onboard || self.stack.iter().any(|s| s.0 == Overlay::Onboard)
+    }
+}
+
+/// What closing it sounds like: a panel over the screen (a menu, the Control Center) slides
+/// away; a page goes back.
+pub fn closing_sound(ov: Overlay) -> Sound {
+    match ov {
+        Overlay::Menu | Overlay::ControlCenter | Overlay::Notifications | Overlay::Filters | Overlay::Sort
+            | Overlay::ProfileCard | Overlay::Avatar | Overlay::Power | Overlay::SearchKeys => Sound::Close,
+        _ => Sound::Back,
     }
 }
 
@@ -1950,7 +1959,7 @@ impl App {
         let name = self.locals[l].name.clone();
         self.menu_target = Some(Target { game: self.locals[l].cat, local: Some(l) });
         self.menu_actions = items;
-        audio::play(Sound::Select);
+        audio::play(Sound::Open);
         self.push_overlay(Overlay::Menu, Z_MENU, 0);
         self.push_menu(&tr!("How far did {name} get?", name));
     }
@@ -2203,6 +2212,7 @@ impl App {
             self.clock = clock;
         }
         self.battery_tick();
+        self.music_update();
         self.welcome_tick();
         self.notes_tick();
         self.notify_watch();
@@ -2589,7 +2599,9 @@ impl App {
 
     pub fn move_focus(&mut self, zone: i32, idx: i32) {
         self.set_focus(zone, idx);
-        audio::play(Sound::Move);
+        // A card in Browse's grid is heard from its column.
+        let pan = if zone == Z_GRID && idx >= 0 { audio::pan_of(idx as usize % self.cols.max(1), self.cols) } else { 0.0 };
+        audio::play_at(Sound::Move, pan);
     }
 
     /// The top bar's buttons: 0–1 a running game's Resume and Stop, 3 Settings, 4 Downloads, 7 a new
@@ -2617,6 +2629,21 @@ impl App {
         if (self.overlay == Overlay::Hub && self.ui().get_hub_leaving()) || self.ui().get_closing() != 0 {
             return;
         }
+        let before = (audio::asked(), self.overlay, self.zone, self.idx);
+        self.act_route(a);
+        // A move that went nowhere and said nothing: the end of the list, heard as a soft bump
+        // (as a console's menus do). Not on the start screen's "press a button", nor over a game
+        // starting or a trailer.
+        let edge = matches!(a, Act::Up | Act::Down | Act::Left | Act::Right)
+            && before == (audio::asked(), self.overlay, self.zone, self.idx)
+            && !(self.boot.active && self.boot.first && !self.in_setup())
+            && !matches!(self.overlay, Overlay::Launch | Overlay::Trailer);
+        if edge {
+            audio::play(Sound::Boundary);
+        }
+    }
+
+    fn act_route(&mut self, a: Act) {
         if self.boot.active && !self.in_setup() {
             // Every start after the first asks who's playing (src/profiles.rs).
             if !self.boot.first {
@@ -2919,6 +2946,7 @@ impl App {
 
     pub fn open_sort_picker(&mut self) {
         if self.overlay != Overlay::None || self.view != 1 { return; }
+        audio::play(Sound::Open);
         self.push_overlay(Overlay::Sort, Z_SORT_PICKER, self.sort as i32);
     }
 
@@ -3141,7 +3169,7 @@ impl App {
             return self.back();
         }
         if self.ui().get_closing() != 0 { return; }
-        audio::play(Sound::Back);
+        audio::play(closing_sound(ov));
         self.ui().set_closing(ov as i32);
         slint::Timer::single_shot(Duration::from_millis(180), move || with_app(move |app| {
             if app.overlay == ov && app.ui().get_closing() == ov as i32 { app.back(); }
@@ -3180,7 +3208,7 @@ impl App {
                 self.setup_closed();
             }
             // (A soft close played it when Back was pressed.)
-            if self.ui().get_closing() == 0 { audio::play(Sound::Back); }
+            if self.ui().get_closing() == 0 { audio::play(closing_sound(self.overlay)); }
             if self.overlay == Overlay::Settings && self.edit_index >= 0 {
                 self.finish_edit(None);
             }
@@ -3216,6 +3244,7 @@ impl App {
                 // Back from what it opened (the folder picker, a Wi-Fi password, the name's keyboard).
                 self.onboard_push();
             }
+            self.music_update();
             return;
         }
         if self.view == 1 {
@@ -3245,6 +3274,7 @@ impl App {
         ui.set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
         ui.set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
         self.set_focus(zone, idx);
+        self.music_update();
     }
 
     pub fn switch_view(&mut self, v: i32, focus: bool) {
@@ -3294,7 +3324,7 @@ impl App {
             return;
         }
         self.sel = i;
-        audio::play(Sound::Move);
+        audio::play(Sound::Tile);
         self.ui().set_sel(i as i32);
         self.row_flip = true;
         self.push_row_text();
@@ -3562,6 +3592,7 @@ impl App {
             Ok(()) => {
                 audio::play(Sound::Launch);
                 self.live = self.sessions.live();
+                self.music_update();
                 self.show_launch_splash(l);
                 self.build_row();
                 self.push_row();

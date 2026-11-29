@@ -192,7 +192,7 @@ impl App {
         audio::set_over_game(false);
         crate::gamepad::GRAB.store(false, Ordering::Relaxed);
         if let Some(pid) = self.ov_paused.take() { unsafe { libc::killpg(pid as i32, libc::SIGCONT) }; }
-        audio::play(Sound::Back);
+        audio::play(Sound::Close);
         if let Some(w) = &self.ov { w.set_open(false); }
         let game = self.ov_game;
         slint::Timer::single_shot(Duration::from_millis(380), move || with_app(move |app| {

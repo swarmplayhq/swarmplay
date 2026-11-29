@@ -266,23 +266,34 @@ impl App {
     fn sk_press(&mut self) {
         self.sk.typed = false;
         let (row, col) = (self.sk.row, self.sk.col);
-        match row {
+        let heard = match row {
             SUGGESTIONS => return self.sk_pick(col),
             ACTION_ROW => match ACTIONS[col].0 {
-                Action::Space => self.sk_type(' '),
-                Action::Accents => self.sk.accents = !self.sk.accents,
-                Action::Delete => self.sk_delete(),
-                Action::Clear => self.sk_set_query(String::new()),
+                Action::Space => { self.sk_type(' '); Sound::Key }
+                Action::Accents => { self.sk.accents = !self.sk.accents; Sound::Tab }
+                Action::Delete => { self.sk_delete(); Sound::Erase }
+                Action::Clear => { self.sk_set_query(String::new()); Sound::Erase }
                 Action::Done => return self.sk_done(),
             },
             r => {
                 if let Some(c) = rows(self.sk.accents)[r - 1].chars().nth(col) {
                     self.sk_type(c);
                 }
+                Sound::Key
             }
-        }
-        audio::play(Sound::Move);
+        };
+        audio::play_at(heard, self.sk_pan());
         self.sk_push();
+    }
+
+    /// Where the highlighted key is across the keyboard, for its sound.
+    fn sk_pan(&self) -> f32 {
+        let width = match self.sk.row {
+            SUGGESTIONS => self.sk.shown.len(),
+            ACTION_ROW => ACTIONS.len(),
+            r => rows(self.sk.accents)[r - 1].chars().count(),
+        };
+        audio::pan_of(self.sk.col, width)
     }
 
     pub fn act_search_keys(&mut self, a: Act) {
@@ -295,12 +306,12 @@ impl App {
             }
             Act::Confirm => return self.sk_press(),
             Act::Back => return self.back(),
-            Act::Trailer => self.sk_delete(),
-            Act::Search => self.sk_type(' '),
+            Act::Trailer => { self.sk_delete(); audio::play(Sound::Erase); return self.sk_push(); }
+            Act::Search => { self.sk_type(' '); audio::play(Sound::Key); return self.sk_push(); }
             Act::PageDown | Act::Options => return self.sk_done(),
             _ => return,
         }
-        audio::play(Sound::Move);
+        audio::play_at(Sound::Move, self.sk_pan());
         self.sk_push();
     }
 
