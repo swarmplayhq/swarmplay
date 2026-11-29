@@ -3,7 +3,7 @@
 //! one after another (ui/intro.slint, the boot screen in ui/app.slint). It plays once per start of
 //! the launcher, over whatever comes first (the start screen, the setup, AzrakOS's welcome), and
 //! the catalog and pictures load behind it meanwhile. Any button skips the logo.
-//! `SWARMPLAY_NO_INTRO=1` leaves it out.
+//! `SWARMPLAY_NO_INTRO=1` leaves it out. The Home's own entrance after the start screen is here too.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -64,6 +64,14 @@ impl App {
             self.intro.at = Instant::now().checked_sub(LEAVING);
             self.ui().invoke_skip_intro();
         }
+    }
+
+    /// Home coming in after the start screen, as a console's: the game's art lights up, the
+    /// games slide in from the right, the logo, the buttons and the Hub's cards rise (ui: `hin`).
+    pub fn home_in_begin(&mut self) {
+        self.ui().invoke_start_home_in();
+        // Everything has come in by 1.8 s: the clock stops ticking.
+        slint::Timer::single_shot(Duration::from_millis(2000), || with_app(|app| app.ui().set_home_in_on(false)));
     }
 
     /// Off once everything has come in: the UI's clock stops ticking then.

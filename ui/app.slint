@@ -16,12 +16,18 @@ component HeroView inherits Rectangle {
     in property <int> focus-idx: -1;
     in property <length> base-y;
     callback action(int);
+    // Home coming in after the start screen (0 → 1): the logo rises, the buttons fade in after.
+    in property <float> rise: 1;
+    in property <float> rise-btn: 1;
     // Incoming details rise into place; outgoing ones fade quickly and drift down.
     y: base-y + (front ? 0 : (18px * S.k));
     opacity: front ? 1 : 0;
     visible: self.opacity > 0.01;
     animate y { duration: front ? 380ms : 160ms; easing: ease-out-expo; }
     animate opacity { duration: front ? 300ms : 140ms; easing: ease-out-quad; }
+    Rectangle {
+    y: (1 - root.rise) * (30px * S.k);
+    opacity: root.rise;
     VerticalLayout {
         alignment: end;
         spacing: 0;
@@ -50,6 +56,7 @@ component HeroView inherits Rectangle {
             spacing: (16px * S.k);
             alignment: start;
             for a[i] in data.actions: Btn {
+                opacity: Motion.ramp(root.rise-btn * 1.2 - i * 0.2, 0, 1);
                 data: a;
                 focused: root.front && root.focus-idx == i;
                 dim: root.front && root.focus-idx >= 0 && root.focus-idx != i;
@@ -66,6 +73,7 @@ component HeroView inherits Rectangle {
             // Two lines at most (an error's text can be long).
             Text { text: data.note; font-size: (19px * S.k); color: data.note-warn ? Theme.warn : Theme.text2; wrap: word-wrap; max-width: (780px * S.k); max-height: (52px * S.k); overflow: elide; }
         }
+    }
     }
 }
 
@@ -507,6 +515,13 @@ export component AppWindow inherits Window {
     in-out property <duration> intro-t0;
     out property <float> intro-t: !root.intro-on ? 100 : !root.intro-running ? 0 : (animation-tick() - root.intro-t0) / 1s;
     callback intro-skip();
+    // Home coming in after the start screen (src/intro.rs): ms since it began, long done when off.
+    in-out property <bool> home-in-on;
+    in-out property <duration> home-in-t0;
+    out property <float> home-in: !root.home-in-on ? 100000 : (animation-tick() - root.home-in-t0) / 1ms;
+    public function start-home-in() { root.home-in-t0 = animation-tick(); root.home-in-on = true; }
+    // How far a part has come in: starts at `at` ms, settles over `dur` ms.
+    pure function hin(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(root.home-in, at, at + dur)); }
     public function start-intro() { root.intro-t0 = animation-tick(); root.intro-running = true; }
     // Straight to the swarm leaving (2.3 s in).
     public function skip-intro() { if root.intro-t < 2.3 { root.intro-t0 = animation-tick() - 2300ms; root.intro-running = true; } }
@@ -566,6 +581,8 @@ export component AppWindow inherits Window {
             opacity: root.bg-dim ? 0.84 : 0;
             animate opacity { duration: 300ms; }
         }
+        // Home coming in: the game's art lights up from black.
+        if root.home-in < 1600: Rectangle { background: #000000; opacity: 1 - root.hin(100, 1400); }
 
         // ------------------------------------------------------------ HOME
         home := Rectangle {
@@ -612,6 +629,16 @@ export component AppWindow inherits Window {
                     // The one chosen grows with a little spring.
                     animate width { duration: 320ms; easing: ease-out-back; }
                     animate opacity { duration: 220ms; easing: ease-out-quad; }
+                    // Home coming in: the chosen game slides in from the right, the rest after it
+                    // one by one, further.
+                    property <float> come: i == root.sel ? root.hin(360, 620) : root.hin(420 + max(0, i - root.sel - 1) * 55, 650);
+                    Rectangle {
+                    x: (1 - self.come) * (i == root.sel ? (90px * S.k) : (160px * S.k));
+                    property <float> come: parent.come;
+                    width: parent.width;
+                    height: parent.height;
+                    opacity: self.come;
+                    transform-scale: i == root.sel ? 0.9 + 0.1 * self.come : 1;
                     FocusRing { w: parent.width; h: parent.height; on: i == root.sel && root.zone == Zone.row && root.overlay == 0; radius: (22px * S.k); }
                     // A repack on a drive: its disc peeks out from behind the cover, further when
                     // chosen, and spins while it installs.
@@ -725,6 +752,7 @@ export component AppWindow inherits Window {
                         mouse-cursor: pointer;
                         clicked => { root.click(Zone.row, i); }
                     }
+                    }
                 }
                 // Name beside the selected tile: sized by the front slot; the two slots crossfade.
                 row-name-t := Text { visible: false; text: root.row-front-b ? root.row-name-b : root.row-name; font-size: (30px * S.k); font-weight: 500; }
@@ -738,11 +766,15 @@ export component AppWindow inherits Window {
                     opacity: front ? 1 : 0;
                     animate opacity { duration: front ? 280ms : 120ms; easing: ease-out-quad; }
                     animate x { duration: front ? 360ms : 120ms; easing: ease-out-expo; }
+                    Rectangle {
+                    x: -(1 - root.hin(520, 520)) * (24px * S.k);
+                    opacity: root.hin(520, 520);
                     VerticalLayout {
                         alignment: center;
                         spacing: (6px * S.k);
                         Text { text: slot == 0 ? root.row-name : root.row-name-b; font-size: (30px * S.k); font-weight: 500; color: Theme.text; overflow: elide; }
                         Text { text: slot == 0 ? root.row-sub : root.row-sub-b; font-size: (18px * S.k); color: Theme.text2; overflow: elide; }
+                    }
                     }
                 }
                 TouchArea {
@@ -810,6 +842,8 @@ export component AppWindow inherits Window {
                 data: slot == 0 ? root.hero : root.hero-b;
                 front: (slot == 1) == root.hero-front-b;
                 focus-idx: root.zone == Zone.actions && root.overlay == 0 ? root.idx : -1;
+                rise: root.hin(660, 620);
+                rise-btn: root.hin(800, 580);
                 action(i) => { root.click(Zone.actions, i); }
             }
             }
@@ -901,6 +935,10 @@ export component AppWindow inherits Window {
                     transform-scale: ta-peek.pressed ? 0.97 : root.hub-open && root.hub-scrolled && f ? 1.03 : 1;
                     animate y { duration: 260ms; easing: ease-out-expo; }
                     animate transform-scale { duration: 220ms; easing: ease-out-quad; }
+                    // Home coming in: the cards rise one after another.
+                    Rectangle {
+                    y: (1 - root.hin(920 + i * 70, 640)) * (70px * S.k);
+                    opacity: root.hin(920 + i * 70, 640);
                     // Glass over the game's art: lighter when chosen, with the ring (no halo, which
                     // would fill the card) around it.
                     Rectangle {
@@ -935,6 +973,7 @@ export component AppWindow inherits Window {
                         Text { text: p.value; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
                     }
                     ta-peek := TouchArea { mouse-cursor: pointer; clicked => { root.click(Zone.home-peek, i); } }
+                    }
                 }
             }
         }
@@ -1400,7 +1439,8 @@ export component AppWindow inherits Window {
 
         // ------------------------------------------------------------ TOP BAR
         Rectangle {
-            y: 0;
+            y: -(1 - root.hin(320, 500)) * (14px * S.k);
+            opacity: root.hin(320, 500);
             height: (104px * S.k);
             HorizontalLayout {
                 x: (96px * S.k);
@@ -1797,6 +1837,7 @@ export component AppWindow inherits Window {
             background: #070a14e6;
             border-width: 1px;
             border-color: Theme.line;
+            opacity: root.hin(1300, 500);
             // Hidden over the library grid so it never covers game titles, and under Settings and
             // the cards that ask something (Join Wi-Fi, Restart now?): they show their own keys.
             visible: root.overlay != 4 && root.overlay != 3 && root.overlay != 6 && root.overlay != 7 && root.overlay != 12 && root.overlay != 13 && root.overlay != 17
