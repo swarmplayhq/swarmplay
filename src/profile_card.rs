@@ -1,6 +1,6 @@
 //! The profile card, as a console's: pressing your avatar at the top opens who's playing (the
 //! picture, the name, a game running or not, games and hours played) and where to go from there:
-//! your profile, switching user, the Media gallery, Power. The Control Center stays on Guide (F1).
+//! your profile page (src/profile_page.rs), switching user, the Media gallery, Power. The Control Center stays on Guide (F1).
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -13,12 +13,14 @@ impl App {
     pub fn open_profile_card(&mut self) {
         audio::play(Sound::Open);
         let playing = self.live.first().map(|s| s.name.clone());
-        let hours: f64 = self.locals.iter().map(|l| self.playtime(&l.l).total).sum::<f64>() / 3600.0;
-        let games = self.locals.len();
+        // Theirs: the games they've played and their hours (someone new starts at none).
+        let mine: Vec<_> = self.locals.iter().map(|l| self.playtime(&l.l)).filter(|pt| pt.count > 0 || pt.total > 0.0).collect();
+        let hours: f64 = mine.iter().map(|pt| pt.total).sum::<f64>() / 3600.0;
+        let games = mine.len();
         let status = match playing { Some(name) => tr!("Playing {}", name), None => tr!("Online") };
         let played = if hours >= 1.0 { tr!("{} h played", hours.floor() as u64) } else { tr!("Under an hour played") };
-        let stats = format!("{} · {}", tr!("{n} game" | "{n} games" % games), played);
-        let labels = [tr!("Profile · name, picture and colour"), tr!("Switch user"), tr!("Media gallery"), tr!("Power")];
+        let stats = format!("{} · {}", tr!("{n} game played" | "{n} games played" % games), played);
+        let labels = [tr!("Profile"), tr!("Switch user"), tr!("Media gallery"), tr!("Power")];
         let ui = self.ui();
         ui.set_profile_status(status.into());
         ui.set_profile_playing(!self.live.is_empty());
@@ -47,7 +49,7 @@ impl App {
         let Some(item) = ITEMS.get(i).copied() else { return };
         self.back();
         match item {
-            "profile" => self.open_setting(crate::settings::SId::Name),
+            "profile" => self.open_profile_page(),
             "switch" => { audio::play(Sound::Select); self.switch_user(); }
             "gallery" => if !self.open_gallery() {
                 self.toast(&tr!("No screenshots yet"), &tr!("Share takes one in a game"), "info", crate::toast::INFO);

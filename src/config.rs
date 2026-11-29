@@ -104,11 +104,14 @@ pub struct Config {
     pub profile: usize,
 }
 
-/// Someone who plays here: their name, avatar, theme and language. Games, downloads and the rest
-/// of the settings are everyone's.
+/// Someone who plays here: their name, avatar, theme and language, and (by `id`) their own play
+/// history (src/sessions.rs), as a console's. The games installed, downloads and the rest of the
+/// settings are everyone's.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Profile {
+    /// Never changes, whoever comes or goes: their play time is kept under it.
+    pub id: String,
     pub user_name: String,
     pub avatar_color: String,
     pub avatar_image: String,
@@ -275,6 +278,7 @@ impl Config {
     /// The one playing, as the fields hold them now.
     pub fn profile_now(&self) -> Profile {
         Profile {
+            id: self.profiles.get(self.profile).map(|p| p.id.clone()).unwrap_or_default(),
             user_name: self.user_name.clone(),
             avatar_color: self.avatar_color.clone(),
             avatar_image: self.avatar_image.clone(),
@@ -295,6 +299,18 @@ impl Config {
         self.profile = self.profile.min(self.profiles.len() - 1);
         let now = self.profile_now();
         self.profiles[self.profile] = now;
+        // Profiles from before ids: "p0", "p1"… by their place, the same on every start until saved.
+        for i in 0..self.profiles.len() {
+            if self.profiles[i].id.is_empty() {
+                let id = (i..).map(|n| format!("p{n}")).find(|id| !self.profiles.iter().any(|p| p.id == *id)).unwrap_or_default();
+                self.profiles[i].id = id;
+            }
+        }
+    }
+
+    /// The one playing's id (their play history's key).
+    pub fn profile_id(&self) -> String {
+        self.profiles.get(self.profile).map(|p| p.id.clone()).unwrap_or_default()
     }
 
     /// Someone else plays now: their name, avatar, theme and language in the fields.
@@ -314,7 +330,8 @@ impl Config {
     /// A new profile, with the one playing's theme and language to start from; it plays now.
     pub fn add_profile(&mut self, name: &str) -> usize {
         self.keep_profile();
-        let p = Profile { user_name: name.to_string(), avatar_color: String::new(), avatar_image: String::new(), ..self.profile_now() };
+        let id = (self.profiles.len()..).map(|n| format!("p{n}")).find(|id| !self.profiles.iter().any(|p| p.id == *id)).unwrap_or_default();
+        let p = Profile { id, user_name: name.to_string(), avatar_color: String::new(), avatar_image: String::new(), ..self.profile_now() };
         self.profiles.push(p);
         let i = self.profiles.len() - 1;
         self.use_profile(i);
@@ -388,6 +405,23 @@ mod tests {
         assert_eq!((c.profiles.len(), c.profile, c.user_name.as_str()), (1, 0, "Ana"));
         c.remove_profile(0);
         assert_eq!(c.profiles.len(), 1, "never the last one");
+    }
+
+    #[test]
+    fn every_profile_keeps_one_id_whoever_comes_or_goes() {
+        let mut c: Config = serde_json::from_slice(br#"{"profiles": [{"user_name": "Ana"}, {"user_name": "Bia"}], "profile": 1}"#).unwrap();
+        c.keep_profile();
+        assert_eq!(c.profiles.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["p0", "p1"], "older files: by their place");
+        assert_eq!(c.profile_id(), "p1");
+        c.add_profile("Caio");
+        assert_eq!(c.profile_id(), "p2");
+        c.use_profile(0);
+        c.remove_profile(0);
+        assert_eq!(c.profiles.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["p1", "p2"]);
+        c.add_profile("Duda");
+        assert_eq!(c.profile_id(), "p3", "never one that was someone else's still here");
+        c.use_profile(0);
+        assert_eq!((c.profile_id().as_str(), c.user_name.as_str()), ("p1", "Bia"));
     }
 
     #[test]

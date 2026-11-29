@@ -256,12 +256,37 @@ pub struct PlayStats {
     pub last: f64,
 }
 
-fn playtime_path() -> PathBuf {
+/// Everyone's play time, each profile's under its id (config::Profile).
+type AllPlaytime = HashMap<String, HashMap<String, PlayStats>>;
+
+/// Before profiles had their own (1.40 and older) everything was in playtime.json, left as it was
+/// (an older SwarmPlay still reads it): that history is the first profile's.
+fn legacy_playtime_path() -> PathBuf {
     config_dir().join("playtime.json")
 }
 
-pub fn load_playtime() -> HashMap<String, PlayStats> {
-    std::fs::read(playtime_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+fn playtime_path() -> PathBuf {
+    config_dir().join("playtime-profiles.json")
+}
+
+fn load_playtime(first_profile: &str) -> AllPlaytime {
+    if let Some(all) = std::fs::read(playtime_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+        return all;
+    }
+    let old: HashMap<String, PlayStats> = std::fs::read(legacy_playtime_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    if old.is_empty() { AllPlaytime::new() } else { AllPlaytime::from([(first_profile.to_string(), old)]) }
+}
+
+fn save_playtime(all: &AllPlaytime) {
+    if let Ok(json) = serde_json::to_vec_pretty(all) { let _ = atomic_write(&playtime_path(), &json); }
+}
+
+/// A game ended after `played` seconds: on the profile that started it.
+fn add_play(all: &mut AllPlaytime, profile: &str, key: String, played: f64, now: f64) {
+    let e = all.entry(profile.to_string()).or_default().entry(key).or_default();
+    e.total = (e.total + played).floor();
+    e.count += 1;
+    e.last = now.floor();
 }
 
 // ------------------------------------------------------------------ sessions
@@ -279,6 +304,8 @@ pub struct Session {
     pub stopping: bool,
     /// Runs until its whole process group has ended (PC games: the start script may exit first).
     pub group: bool,
+    /// Who was playing when it started: the time goes to them, whoever plays after.
+    pub profile: String,
 }
 
 #[derive(Clone, Debug)]
@@ -295,7 +322,9 @@ struct Inner {
     live: Vec<Session>,
     children: HashMap<u32, Child>,
     ended: Vec<Ended>,
-    playtime: HashMap<String, PlayStats>,
+    playtime: AllPlaytime,
+    /// The one playing now (config::Profile::id): whose play time the screens show.
+    profile: String,
 }
 
 #[derive(Clone)]
@@ -309,7 +338,10 @@ impl Sessions {
     /// `notify` is called (from a background thread) whenever sessions start or end.
     pub fn start(library: Arc<Mutex<Vec<LocalGame>>>, config: Arc<Mutex<Config>>, notify: impl Fn() + Send + 'static) -> Sessions {
         let s = Sessions {
-            inner: Arc::new(Mutex::new(Inner { live: Vec::new(), children: HashMap::new(), ended: Vec::new(), playtime: load_playtime() })),
+            inner: {
+                let (first, now) = { let c = config.lock().unwrap(); (c.profiles.first().map(|p| p.id.clone()).unwrap_or_default(), c.profile_id()) };
+                Arc::new(Mutex::new(Inner { live: Vec::new(), children: HashMap::new(), ended: Vec::new(), playtime: load_playtime(&first), profile: now }))
+            },
             library,
             config,
         };
@@ -330,17 +362,32 @@ impl Sessions {
         self.inner.lock().unwrap().live.clone()
     }
 
+    /// The one playing now's play time of a game.
     pub fn playtime(&self, key: &str) -> PlayStats {
-        self.inner.lock().unwrap().playtime.get(key).copied().unwrap_or_default()
+        let inner = self.inner.lock().unwrap();
+        inner.playtime.get(&inner.profile).and_then(|m| m.get(key)).copied().unwrap_or_default()
     }
 
-    /// A game moved to another folder (src/games.rs): its play time goes along (kept by its
-    /// folder when it has no title ID).
+    /// Someone else plays now (src/profiles.rs): the screens show their play time.
+    pub fn set_profile(&self, id: &str) {
+        self.inner.lock().unwrap().profile = id.to_string();
+    }
+
+    /// Someone was removed: their play history goes with them.
+    pub fn forget_profile(&self, id: &str) {
+        let mut inner = self.inner.lock().unwrap();
+        if inner.playtime.remove(id).is_some() { save_playtime(&inner.playtime); }
+    }
+
+    /// A game moved to another folder (src/games.rs): its play time goes along, everyone's (kept
+    /// by its folder when it has no title ID).
     pub fn moved(&self, from: &str, to: &str) {
         let mut inner = self.inner.lock().unwrap();
-        let Some(stats) = inner.playtime.remove(from) else { return };
-        inner.playtime.insert(to.to_string(), stats);
-        if let Ok(json) = serde_json::to_vec_pretty(&inner.playtime) { let _ = atomic_write(&playtime_path(), &json); }
+        let mut any = false;
+        for m in inner.playtime.values_mut() {
+            if let Some(stats) = m.remove(from) { m.insert(to.to_string(), stats); any = true; }
+        }
+        if any { save_playtime(&inner.playtime); }
     }
 
     pub fn take_ended(&self) -> Vec<Ended> {
@@ -425,6 +472,7 @@ impl Sessions {
             .map_err(|e| e.to_string())?;
         let pid = child.id();
         inner.children.insert(pid, child);
+        let profile = inner.profile.clone();
         inner.live.push(Session {
             pid,
             game_id: game.id.clone(),
@@ -436,6 +484,7 @@ impl Sessions {
             log,
             stopping: false,
             group,
+            profile,
         });
         Ok(())
     }
@@ -509,7 +558,8 @@ impl Sessions {
                     None => (String::new(), String::new(), Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| tr!("Unknown game"))),
                 };
                 crate::log!("detected running game: {name} (pid {pid})");
-                inner.live.push(Session { pid: *pid, game_id, title_id, name, path: path.clone(), since: *started, own: false, log: PathBuf::new(), stopping: false, group: false });
+                let profile = inner.profile.clone();
+                inner.live.push(Session { pid: *pid, game_id, title_id, name, path: path.clone(), since: *started, own: false, log: PathBuf::new(), stopping: false, group: false, profile });
                 changed = true;
             }
             // Finished sessions.
@@ -545,18 +595,13 @@ impl Sessions {
                 let played = now - s.since;
                 let key = if s.title_id.is_empty() { s.path.clone() } else { s.title_id.clone() };
                 if played >= 3.0 && !key.is_empty() {
-                    let e = inner.playtime.entry(key).or_default();
-                    e.total = (e.total + played).floor();
-                    e.count += 1;
-                    e.last = now.floor();
+                    add_play(&mut inner.playtime, &s.profile, key, played, now);
                 }
                 crate::log!("game ended: {} exit {:?}", s.name, code);
                 inner.ended.push(Ended { game_id: s.game_id.clone(), name: s.name.clone(), exit_code: *code, stopped: s.stopping, played, log: s.log.clone() });
             }
             if !finished.is_empty() {
-                if let Ok(json) = serde_json::to_vec_pretty(&inner.playtime) {
-                    let _ = atomic_write(&playtime_path(), &json);
-                }
+                save_playtime(&inner.playtime);
             }
         }
         if !finished.is_empty() && self.config.lock().unwrap().return_on_exit {
@@ -637,6 +682,18 @@ pub fn shell_split(s: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn each_profile_has_its_own_play_time() {
+        let mut all = super::AllPlaytime::new();
+        super::add_play(&mut all, "p0", "CUSA1".into(), 600.0, 1000.0);
+        super::add_play(&mut all, "p0", "CUSA1".into(), 60.5, 2000.0);
+        super::add_play(&mut all, "p1", "CUSA2".into(), 30.0, 3000.0);
+        let a = all["p0"]["CUSA1"];
+        assert_eq!((a.total, a.count, a.last), (660.0, 2, 2000.0));
+        assert!(!all["p1"].contains_key("CUSA1"), "someone new starts with nothing played");
+        assert!(!all["p0"].contains_key("CUSA2"));
+    }
+
     #[test]
     fn stop_kills_what_a_start_script_left_behind() {
         use std::os::unix::process::CommandExt;

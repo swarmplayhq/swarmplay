@@ -34,6 +34,7 @@ mod games;
 mod game_library;
 mod store;
 mod profile_card;
+mod profile_page;
 mod onboard;
 mod avatar;
 mod music;
