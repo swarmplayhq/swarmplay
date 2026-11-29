@@ -6280,3 +6280,149 @@ msgstr ""
 #: ui/widgets.slint:269
 msgid "● PLAYING"
 msgstr ""
+
+#: src/app.rs src/media.rs
+msgid "Can't play the recording"
+msgstr ""
+
+#: src/media.rs
+msgid "All · {}"
+msgstr ""
+
+#: src/media.rs
+msgid "Can't record"
+msgstr ""
+
+#: src/media.rs
+msgid "Create → Stop recording ends it"
+msgstr ""
+
+#: src/media.rs
+msgid "Recording"
+msgstr ""
+
+#: src/media.rs
+msgid "Recording saved"
+msgstr ""
+
+#: src/media.rs
+msgid "Screenshots · {}"
+msgstr ""
+
+#: src/media.rs
+msgid "The recording stopped badly"
+msgstr ""
+
+#: src/media.rs
+msgid "Video clips · {}"
+msgstr ""
+
+#: src/media.rs
+msgid "Videos → SwarmPlay → {}"
+msgstr ""
+
+#: src/overlay.rs
+msgid "GNOME's screen recorder didn't answer"
+msgstr ""
+
+#: src/overlay.rs
+msgid "GNOME's screen recorder didn't start"
+msgstr ""
+
+#: src/overlay.rs
+msgid "log out and in once to finish updating the GNOME helper"
+msgstr ""
+
+#: src/overlay.rs
+msgid "recording isn't available on {}"
+msgstr ""
+
+#: src/overlay.rs
+msgid "recording needs ffmpeg"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
+"screenshot) · keyboard: bind swarmplay --overlay to a key"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Screenshots and recordings"
+msgstr ""
+
+#: ui/app.slint:2839
+msgid "Media Gallery"
+msgstr ""
+
+#: ui/app.slint:2874
+msgid "No captures yet"
+msgstr ""
+
+#: ui/app.slint:2874
+msgid "No video clips yet"
+msgstr ""
+
+#: ui/app.slint:2878
+msgid ""
+"In a game, press Create for screenshots and recordings · hold it for a "
+"screenshot at once"
+msgstr ""
+
+#: ui/app.slint:2879
+msgid ""
+"In a game: swarmplay --screenshot and swarmplay --record, bound to keys in "
+"your desktop's settings"
+msgstr ""
+
+#: ui/app.slint:2928
+msgid "Delete?"
+msgstr ""
+
+#: ui/app.slint:2947 ui/app.slint:2948
+msgid "Filter"
+msgstr ""
+
+#: ui/app.slint:2947 ui/app.slint:2948 ui/app.slint:3009 ui/app.slint:3010
+msgid "Press again to delete"
+msgstr ""
+
+#: ui/app.slint:2947 ui/app.slint:2948
+msgid "View"
+msgstr ""
+
+#: ui/app.slint:3622
+msgid "Media"
+msgstr ""
+
+#: ui/overlay.slint:122
+msgid "CREATE"
+msgstr ""
+
+#: ui/overlay.slint:122
+msgid "Capture and record"
+msgstr ""
+
+#: ui/overlay.slint:261
+msgid "Create"
+msgstr ""
+
+#: ui/overlay.slint:267
+msgid "Recording · {}"
+msgstr ""
+
+#: ui/overlay.slint:276
+msgid "Take screenshot"
+msgstr ""
+
+#: ui/overlay.slint:277
+msgid "Start new recording"
+msgstr ""
+
+#: ui/overlay.slint:277
+msgid "Stop recording"
+msgstr ""
+
+#: ui/overlay.slint:306
+msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
+msgstr ""

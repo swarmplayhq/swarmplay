@@ -1,6 +1,7 @@
 //! The in-game overlay, as on a console: with a game in front, the PS button brings a panel up
 //! over it (ui/overlay.slint, a second window), and a tap or ○ gives the game back. Holding PS
-//! goes to SwarmPlay's Home; Share takes a screenshot. Notifications show over the game too,
+//! goes to SwarmPlay's Home. Share opens the Create menu (a screenshot, a recording, the Media
+//! gallery), as a console's; held, it takes a screenshot at once. Notifications show over the game too,
 //! without taking its input. How the window gets above the game depends on the desktop
 //! (src/overlay.rs); where it can't, PS brings the launcher up instead.
 //!
@@ -23,6 +24,8 @@ use tr::tr;
 /// Items of the panel: the top row, then the bottom row (ui/overlay.slint's order).
 const TOP: usize = 4;
 const ITEMS: usize = 9;
+/// The Create menu's items: Screenshot, Record, Media gallery.
+const CREATE: i32 = 3;
 
 /// A notification's card at scale 1 (ui/overlay.slint's toast card): while the panel is down the
 /// window is that size, in the corner of the screen, so nothing of it covers the game.
@@ -132,10 +135,32 @@ impl App {
     }
 
     fn ov_show(&mut self) {
+        self.ov_show_as(false);
+    }
+
+    /// Share (or the panel's Create card): the Create menu over the game, as a console's. Where the
+    /// overlay can't show, Share takes a screenshot as before.
+    pub fn ov_create(&mut self) {
+        if self.ov_open {
+            if self.ov_create_menu { return self.ov_close(true); }
+            self.ov_create_menu = true;
+            self.ov_idx = 0;
+            audio::play(Sound::Select);
+            return self.ov_push();
+        }
+        match (overlay::desktop(), self.ov_helper) {
+            (Desktop::SteamGameMode, _) => {}
+            (_, Helper::Ready) => self.ov_show_as(true),
+            _ => self.ov_capture(),
+        }
+    }
+
+    fn ov_show_as(&mut self, create: bool) {
         if self.ov_open { return; }
         self.ov_window();
         self.ov_style();
         self.ov_open = true;
+        self.ov_create_menu = create;
         self.ov_idx = 0;
         self.ov_confirm = false;
         self.ov_vol_edit = false;
@@ -275,9 +300,14 @@ impl App {
         w.set_dl_title(title.into());
         w.set_dl_sub(sub.into());
         w.set_dl_progress(progress);
+        w.set_create(self.ov_create_menu);
+        w.set_recording(self.recording.is_some());
+        let rec_time = self.recording.as_ref().map(|r| { let s = (crate::util::now_secs() - r.since).max(0.0) as u64; format!("{:02}:{:02}", s / 60, s % 60) }).unwrap_or_default();
+        w.set_rec_time(rec_time.clone().into());
         w.set_capture_sub(match &self.last_capture {
+            _ if self.recording.is_some() => tr!("Recording · {}", rec_time).into(),
             Some(name) => tr!("Last: {name}", name).into(),
-            None => tr!("Saved in Pictures → SwarmPlay").into(),
+            None => tr!("Screenshots and recordings").into(),
         });
         let v = self.sound.volume;
         w.set_volume(match v { Some(_) if self.sound.muted => tr!("Muted").into(), Some(v) => format!("{v}%").into(), None => tr!("Sound").into() });
@@ -290,6 +320,7 @@ impl App {
 
     /// The controller (or the keyboard) while the panel is up.
     pub fn ov_act(&mut self, a: Act) {
+        if self.ov_create_menu { return self.ov_create_act(a); }
         let i = self.ov_idx.clamp(0, ITEMS as i32 - 1) as usize;
         // Sound, after ✕: ◂ ▸ turn the volume down and up; ✕, ○ (or moving up) are done with it.
         if self.ov_vol_edit {
@@ -313,8 +344,32 @@ impl App {
         }
     }
 
+    /// The Create menu: ◂ ▸ between its three, ✕ picks, ○ back to the game.
+    fn ov_create_act(&mut self, a: Act) {
+        match a {
+            Act::Left if self.ov_idx > 0 => { self.ov_idx -= 1; audio::play(Sound::Move); self.ov_push(); }
+            Act::Right if self.ov_idx + 1 < CREATE => { self.ov_idx += 1; audio::play(Sound::Move); self.ov_push(); }
+            Act::Confirm => self.ov_create_choose(self.ov_idx),
+            Act::Back => self.ov_close(true),
+            _ => {}
+        }
+    }
+
+    fn ov_create_choose(&mut self, i: i32) {
+        match i {
+            0 => self.ov_capture(),
+            1 => self.ov_record(),
+            _ => {
+                // To SwarmPlay, the game going on behind it, the gallery open.
+                self.ov_home();
+                self.open_media();
+            }
+        }
+    }
+
     fn ov_click(&mut self, i: i32) {
         if i < 0 { return self.ov_close(true); }
+        if i >= 100 { self.ov_idx = i - 100; return self.ov_create_choose(i - 100); }
         self.ov_idx = i;
         self.ov_choose(i as usize);
     }
@@ -335,7 +390,7 @@ impl App {
             1 if !self.ov_confirm => { self.ov_confirm = true; audio::play(Sound::Move); self.ov_push(); }
             1 => { self.ov_close(false); self.stop_game(None); std::thread::spawn(|| { overlay::focus_main(); }); }
             2 => { self.ov_home(); let key = self.ring_key.clone(); self.open_downloads(key.as_deref()); }
-            3 => self.ov_capture(),
+            3 => self.ov_create(),
             4 => self.ov_home(),
             5 => { self.ov_vol_edit = true; audio::play(Sound::Select); self.ov_push(); }
             // FPS: each press shows more, then none again; the game shows it at once.
@@ -351,18 +406,15 @@ impl App {
         }
     }
 
-    /// Share (or the Capture card, or `swarmplay --screenshot`): the game's picture, saved under
+    /// Share held (or the Create menu, or `swarmplay --screenshot`): the game's picture, saved under
     /// Pictures/SwarmPlay/<game>/, the panel out of the way first.
     pub fn ov_capture(&mut self) {
         let game = self.live.first().map(|s| s.name.clone()).unwrap_or_else(|| "SwarmPlay".into());
         let was_open = self.ov_open;
         if was_open { self.ov_close(true); }
-        let folder: String = game.chars().map(|c| if c.is_alphanumeric() || " -_.".contains(c) { c } else { '_' }).collect();
-        let tm = crate::util::local_time();
-        let name = format!("{:04}-{:02}-{:02} {:02}.{:02}.{:02}.png", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-        let pictures = std::env::var_os("XDG_PICTURES_DIR").map(std::path::PathBuf::from)
-            .unwrap_or_else(|| crate::util::expand_home("~/Pictures"));
-        let path = pictures.join("SwarmPlay").join(folder.trim()).join(&name);
+        let folder = crate::media::folder_for(&game);
+        let name = format!("{}.png", crate::media::stamp_now());
+        let path = crate::media::pictures_dir().join(&folder).join(&name);
         std::thread::spawn(move || {
             // The panel's slide away, before the picture.
             std::thread::sleep(Duration::from_millis(if was_open { 450 } else { 50 }));
@@ -373,8 +425,8 @@ impl App {
                     app.last_capture = Some(name.trim_end_matches(".png").to_string());
                     audio::play(Sound::Shutter);
                     // The answer to the player's own press: shown even in a game, as on a console.
-                    app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Screenshot saved"), &tr!("Pictures → SwarmPlay → {}", folder.trim()),
-                        crate::toast::Action::File(path_s.clone()), "", true);
+                    app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Screenshot saved"), &tr!("Pictures → SwarmPlay → {}", folder),
+                        crate::toast::Action::Media(path_s.clone()), "", true);
                 }
                 Err(e) => app.toast(&tr!("No screenshot"), &e, "alert", crate::toast::FAILED),
             }));
@@ -435,7 +487,7 @@ impl App {
             Helper::Steam => (tr!("Steam's overlay is used").into(), 0),
             Helper::Unsupported => (tr!("Not on {}", desk.label()).into(), 0),
         };
-        r.hint = tr!("PS in a game: the panel over it · hold PS: Home · Share: a screenshot · keyboard: bind swarmplay --overlay to a key").into();
+        r.hint = tr!("PS in a game: the panel over it · hold PS: Home · Share: Create (held: a screenshot) · keyboard: bind swarmplay --overlay to a key").into();
         let mut rows = vec![(SId::OverlayHelper, r)];
         let mut r = row(2, &tr!("Pause the game while the overlay is open"));
         r.on = cfg.overlay_pause;

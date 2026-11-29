@@ -88,6 +88,14 @@ STEPS = [
     # FPS, pressed twice: Detailed (keys to the panel's own window, then to the launcher's again).
     ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
     ("13c-screenshot-notice", ["run:{bin} --screenshot", "sleep:1.6"]),
+    # Create (the panel's Create card, as Share opens it): screenshot, recording, Media gallery.
+    ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Right", "Right", "Right", "Return", "sleep:0.9"]),
+    # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
+    ("13e-media-gallery", ["Right", "Right", "Return", "sleep:1.6", "win:"]),
+    ("13f-media-clip", ["Right", "sleep:0.6"]),                           # a recording: its length
+    ("13g-media-viewer", ["Return", "sleep:1.2"]),                         # full screen, ▶ to play
+    ("13h-media-delete", ["t", "sleep:0.5"]),                              # □ once: asked first
+    ("13i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),  # R1 R1: Video clips only
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to the start screen.
@@ -121,6 +129,30 @@ def run(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+def seed_media(work: Path, home: Path):
+    """Captures for the Media gallery: three screenshots of two games, and a recording (a stand-in
+    file, its still and length made beforehand as SwarmPlay would: the box has no ffmpeg)."""
+    import hashlib
+    pics, vids = work / "pictures/SwarmPlay", work / "videos/SwarmPlay"
+    shots = [("Astro Bot", "#1d3b8f-#05070f"), ("Astro Bot", "#7a2f6b-#0b0610"), ("Gran Turismo 7", "#2f6b3a-#060b07")]
+    for i, (game, grad) in enumerate(shots):
+        (pics / game).mkdir(parents=True, exist_ok=True)
+        f = pics / game / f"2026-11-2{i} 21.0{i}.00.png"
+        run(["convert", "-size", "1280x720", f"gradient:{grad}", "-gravity", "center", "-pointsize", "80",
+             "-fill", "#ffffff40", "-annotate", "0", game.upper(), str(f)])
+        os.utime(f, (time.time() - 3600 * (i + 2),) * 2)
+    (vids / "Astro Bot").mkdir(parents=True)
+    clip = vids / "Astro Bot" / "2026-11-28 20.15.00.webm"
+    clip.write_bytes(b"\x1aE\xdf\xa3")
+    os.utime(clip, (time.time() - 3600,) * 2)
+    stamp = int(clip.stat().st_mtime)
+    still = home / ".cache/azrak/media-stills" / (hashlib.sha1(f"{clip}#{stamp}".encode()).hexdigest() + ".png")
+    still.parent.mkdir(parents=True, exist_ok=True)
+    run(["convert", "-size", "1280x720", "gradient:#b4521d-#100804", "-gravity", "center", "-pointsize", "80",
+         "-fill", "#ffffff40", "-annotate", "0", "RECORDING", str(still)])
+    still.with_suffix(".txt").write_text("83.4")
+
+
 def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: str = "", onboard: bool = False):
     w, h = size.split("x")
     disp = f":{90 + n}"
@@ -146,6 +178,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
         {"game_dirs": ["~/Games"], "sounds": False, **NO_UPDATES, "emulator": str(fake), "seed_after_download": False,
          "language": lang or "en"}))
     seed_downloads(home)
+    seed_media(work, home)
     # No browsers or players may pop up; pretend to be an old version so the update notification shows.
     stubs = work / "stubs"
     stubs.mkdir()
@@ -168,7 +201,7 @@ exit 0
     (work / "run").mkdir(mode=0o700)
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}",
            "AZRAK_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
-           "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_CURRENT_DESKTOP": "XFCE",
+           "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
            "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"

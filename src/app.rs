@@ -74,6 +74,7 @@ pub const Z_FILTERS: i32 = 38;
 pub const Z_PROFILE_CARD: i32 = 39;
 /// Remote play's card (src/remote_ui.rs).
 pub const Z_REMOTE: i32 = 40;
+pub const Z_MEDIA: i32 = 41;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -117,6 +118,8 @@ pub enum Overlay {
     ProfileCard = 24,
     /// Remote play's card: a device's PIN, or Tailscale's sign-in (src/remote_ui.rs).
     Remote = 25,
+    /// Screenshots and recordings (src/media.rs).
+    Media = 26,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -565,6 +568,12 @@ pub struct App {
     pub ov_open: bool,
     pub ov_idx: i32,
     pub ov_confirm: bool,
+    /// The panel shows the Create menu (Share), not the whole panel (PS).
+    pub ov_create_menu: bool,
+    /// A recording going on (src/media.rs).
+    pub recording: Option<crate::media::Recording>,
+    /// The Media gallery page (src/media.rs).
+    pub media_view: crate::media::MediaView,
     /// The overlay's Sound button was pressed: ◂ ▸ change the volume until ✕ or ○.
     pub ov_vol_edit: bool,
     pub ov_game: Option<u32>,
@@ -930,6 +939,9 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         ov_open: false,
         ov_idx: 0,
         ov_confirm: false,
+        ov_create_menu: false,
+        recording: None,
+        media_view: Default::default(),
         ov_vol_edit: false,
         ov_game: None,
         ov_paused: None,
@@ -996,6 +1008,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     crate::ipc::listen(|command| post(move |app| match { crate::log!("command: {command}"); command.as_str() } {
         "overlay" => app.ov_ps(true),
         "home" => app.ov_home(),
+        "record" => app.ov_record(),
         _ => app.ov_capture(),
     }));
     crate::gamepad::spawn(|p| post(move |app| app.on_pad(p)));
@@ -2197,6 +2210,8 @@ impl App {
         self.storage_watch();
         self.games_tick();
         self.lib_tick();
+        self.record_check();
+        if self.recording.is_some() && self.ov_open { self.ov_push(); }
         self.push_installs();
         self.auto_install();
         self.push_downloads();
@@ -2242,11 +2257,13 @@ impl App {
 
     pub fn on_pad(&mut self, p: Pad) {
         // PS: in a game, the overlay over it (src/overlay_ui.rs); else the Control Center. Held:
-        // Home. Share: a screenshot of the game.
+        // Home. Share: in a game the Create menu, held a screenshot; else the Media gallery.
         match p {
             Pad::Ps => return self.ov_ps(false),
             Pad::PsHold => return self.ov_home(),
-            Pad::Share if self.ov_open || self.in_game() => return self.ov_capture(),
+            Pad::Share if self.ov_open || self.in_game() => return self.ov_create(),
+            Pad::ShareHold if self.ov_open || self.in_game() => return self.ov_capture(),
+            Pad::Share if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
             _ => {}
         }
         // The panel over the game has the controller.
@@ -2280,7 +2297,7 @@ impl App {
             Pad::R1 => Act::TabNext,
             Pad::L2 => Act::PageUp,
             Pad::R2 => Act::PageDown,
-            Pad::Ps | Pad::PsHold | Pad::Share => return,
+            Pad::Ps | Pad::PsHold | Pad::Share | Pad::ShareHold => return,
         };
         if self.search_editing || self.edit_index >= 0 {
             // Controller input ends text editing.
@@ -2420,9 +2437,9 @@ impl App {
             Act::Trailer
         } else if text == "/" {
             Act::Search
-        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary) && (text == "q" || text == "Q") {
+        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media) && (text == "q" || text == "Q") {
             Act::TabPrev
-        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary) && (text == "e" || text == "E") {
+        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media) && (text == "e" || text == "E") {
             Act::TabNext
         } else if (text == "s" || text == "S") && self.overlay == Overlay::None && self.view == 0 {
             Act::Settings
@@ -2520,6 +2537,13 @@ impl App {
         }
         if zone == Z_LIBRARY && self.overlay == Overlay::GameLibrary {
             return self.click_game_library(idx);
+        }
+        if zone == Z_MEDIA && self.overlay == Overlay::Media {
+            return self.click_media(idx);
+        }
+        // The viewer's ▶ on a recording of the gallery.
+        if zone == Z_SHOTS && idx == -2 && self.overlay == Overlay::Viewer {
+            return self.play_capture();
         }
         // The Store's tabs (-2 Discover, -3 Browse), and Discover's covers.
         if zone == Z_DISCOVER && self.overlay == Overlay::None {
@@ -2696,6 +2720,7 @@ impl App {
             Overlay::Folders => self.act_folder_pick(a),
             Overlay::Games => self.act_games(a),
             Overlay::GameLibrary => self.act_game_library(a),
+            Overlay::Media => self.act_media(a),
             Overlay::Filters => self.act_filters(a),
             Overlay::ProfileCard => self.act_profile_card(a),
             Overlay::Onboard => self.act_onboard(a),
@@ -3144,6 +3169,9 @@ impl App {
                 self.push_viewer();
                 audio::play(Sound::Move);
             }
+            // The gallery's: ✕ plays a recording, □ deletes (asked first).
+            Act::Confirm if self.media_view.viewing && self.viewer_shots.get(self.viewer_i).is_some_and(|p| crate::media::is_video(p)) => self.play_capture(),
+            Act::Trailer if self.media_view.viewing => self.viewer_delete(),
             Act::Back | Act::Confirm => self.back_soft(),
             _ => {}
         }
@@ -3178,7 +3206,7 @@ impl App {
     /// a moment, then closes. Everything else closes at once. (Code that needs the page gone right
     /// away calls `back`.)
     pub fn back_soft(&mut self) {
-        const SOFT: [Overlay; 13] = [Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard];
+        const SOFT: [Overlay; 14] = [Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard];
         let ov = self.overlay;
         if !SOFT.contains(&ov) || (ov == Overlay::Downloads && self.ui().get_download_consent()) {
             return self.back();
@@ -3244,6 +3272,7 @@ impl App {
             self.ui().set_overlay(ov as i32);
             self.ui().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
             self.ui().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
+            self.ui().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
             self.ui().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
             self.set_focus(zone, idx);
             if ov == Overlay::None {
@@ -3290,6 +3319,7 @@ impl App {
         ui.set_hub_open(self.hub.is_some() && (ov == Overlay::Hub || self.stack.iter().any(|s| s.0 == Overlay::Hub)));
         ui.set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
         ui.set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
+        ui.set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
         ui.set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
         self.set_focus(zone, idx);
         self.music_update();
@@ -3671,8 +3701,17 @@ impl App {
         if !crate::trailer::available() {
             return;
         }
+        let key = self.game_key(t);
+        if let Err(e) = self.play_video(&url, &target_name(self, t), &key) {
+            self.note_game_brief(&key, &tr!("Can't play the trailer: {e}", e), true);
+        }
+    }
+
+    /// A video (a trailer's address, a recording's file) in the trailer player; `key`: the game
+    /// it's about, for a note if it fails partway.
+    pub fn play_video(&mut self, url: &str, title: &str, key: &str) -> Result<(), String> {
         let weak = self.ui().as_weak();
-        let opened = crate::trailer::open(&url, move |frame| {
+        crate::trailer::open(url, move |frame| {
             let weak = weak.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 // A frame can arrive just after the player closed: ignore it then.
@@ -3680,15 +3719,11 @@ impl App {
                     ui.set_trailer_frame(slint::Image::from_rgba8(frame));
                 }
             });
-        });
-        if let Err(e) = opened {
-            let key = self.game_key(t);
-            return self.note_game_brief(&key, &tr!("Can't play the trailer: {e}", e), true);
-        }
+        })?;
         audio::play(Sound::Select);
-        self.trailer_key = self.game_key(t);
+        self.trailer_key = key.to_string();
         let ui = self.ui();
-        ui.set_trailer_title(target_name(self, t).into());
+        ui.set_trailer_title(title.into());
         ui.set_trailer_progress(0.0);
         ui.set_trailer_time("".into());
         ui.set_trailer_paused(false);
@@ -3699,6 +3734,7 @@ impl App {
         let timer = slint::Timer::default();
         timer.start(slint::TimerMode::Repeated, Duration::from_millis(250), || with_app(|app| app.trailer_tick()));
         self.trailer_timer = Some(timer);
+        Ok(())
     }
 
     fn show_trailer_controls(&mut self) {
@@ -3720,6 +3756,7 @@ impl App {
         if let Some(ended) = status.ended {
             if self.overlay == Overlay::Trailer { self.back(); }
             match ended {
+                Err(e) if self.trailer_key.is_empty() => self.toast(&tr!("Can't play the recording"), &e, "alert", crate::toast::FAILED),
                 Err(e) => {
                     let key = self.trailer_key.clone();
                     self.note_game_brief(&key, &tr!("Can't play the trailer: {e}", e), true);
@@ -3863,6 +3900,7 @@ impl App {
             return;
         }
         self.viewer_shots = self.hub_shots.clone();
+        self.media_view.viewing = false;
         self.viewer_i = i;
         audio::play(Sound::Select);
         self.push_overlay(Overlay::Viewer, Z_SHOTS, i as i32);
@@ -3978,6 +4016,7 @@ impl App {
             self.ui().set_overlay(ov as i32);
             self.ui().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
             self.ui().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
+            self.ui().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
             self.ui().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
             self.set_focus(z, i);
         }

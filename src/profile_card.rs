@@ -49,9 +49,7 @@ impl App {
         match item {
             "profile" => self.open_setting(crate::settings::SId::Name),
             "switch" => { audio::play(Sound::Select); self.switch_user(); }
-            "gallery" => if !self.open_gallery() {
-                self.toast(&tr!("No screenshots yet"), &tr!("Share takes one in a game"), "info", crate::toast::INFO);
-            },
+            "gallery" => self.open_media(),
             _ => self.open_power_menu(),
         }
     }

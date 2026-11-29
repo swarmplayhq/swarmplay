@@ -99,11 +99,6 @@ fn outermost(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths
 }
 
-/// Where screenshots go (src/overlay_ui.rs).
-pub fn media_dir() -> PathBuf {
-    std::env::var_os("XDG_PICTURES_DIR").map(PathBuf::from).unwrap_or_else(|| util::expand_home("~/Pictures")).join("SwarmPlay")
-}
-
 fn dev_of(path: &Path) -> u64 {
     existing(path).and_then(|p| std::fs::metadata(p).ok()).map(|m| m.dev()).unwrap_or(0)
 }
@@ -318,8 +313,7 @@ impl App {
             let mut by: HashMap<u64, Usage> = HashMap::new();
             for g in outermost(games) { let d = dev_of(&g); by.entry(d).or_default().games += du(&g); }
             for d in outermost(downloads) { let dev = dev_of(&d); by.entry(dev).or_default().downloads += du(&d); }
-            let m = media_dir();
-            by.entry(dev_of(&m)).or_default().media += du(&m);
+            for m in [crate::media::pictures_dir(), crate::media::videos_dir()] { by.entry(dev_of(&m)).or_default().media += du(&m); }
             *USAGE.lock().unwrap() = Some((util::now_secs(), by));
             COUNTING.store(false, Ordering::SeqCst);
             let _ = slint::invoke_from_event_loop(|| crate::app::with_app(|app| {
@@ -497,30 +491,10 @@ impl App {
                 self.open_games(dev, None);
             }
             1 => self.open_downloads(None),
-            // Your screenshots, in SwarmPlay's own viewer (no file manager).
-            2 => if !self.open_gallery() {
-                self.note_setting(id, &tr!("No screenshots yet · Share takes one in a game"), 0);
-            },
+            // Your screenshots and recordings, in SwarmPlay's own Media gallery (no file manager).
+            2 => self.open_media(),
             _ => self.note_setting(id, &tr!("Everything else on this drive: the system, apps, your own files"), 0),
         }
-    }
-
-    /// The Media gallery: every screenshot taken in a game (src/overlay_ui.rs), newest first, in
-    /// the screenshot viewer. False when there's none yet.
-    pub fn open_gallery(&mut self) -> bool {
-        let pictures = ["png", "jpg", "jpeg", "webp"];
-        let mut shots: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(media_dir()).into_iter().flatten().flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| pictures.contains(&x.to_ascii_lowercase().as_str())))
-            .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p))).collect();
-        if shots.is_empty() { return false; }
-        shots.sort_by(|a, b| b.0.cmp(&a.0));
-        self.viewer_shots = shots.into_iter().take(300).map(|(_, p)| p.to_string_lossy().into_owned()).collect();
-        self.viewer_i = 0;
-        crate::audio::play(crate::audio::Sound::Select);
-        self.push_overlay(Overlay::Viewer, Z_SHOTS, 0);
-        self.push_viewer();
-        true
     }
 
     /// □ on a place that was added: off the list (nothing on it is deleted).

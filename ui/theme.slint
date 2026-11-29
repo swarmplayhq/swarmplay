@@ -47,6 +47,9 @@ export global Icons {
     out property <image> gear: @image-url("../assets/icons/gear.svg");
     out property <image> play: @image-url("../assets/icons/play.svg");
     out property <image> film: @image-url("../assets/icons/film.svg");
+    out property <image> camera: @image-url("../assets/icons/camera.svg");
+    out property <image> record: @image-url("../assets/icons/record.svg");
+    out property <image> gallery: @image-url("../assets/icons/gallery.svg");
     out property <image> info: @image-url("../assets/icons/info.svg");
     out property <image> grid: @image-url("../assets/icons/grid.svg");
     out property <image> web: @image-url("../assets/icons/web.svg");
@@ -93,7 +96,7 @@ export global Icons {
     out property <image> none;
 
     public pure function get(name: string) -> image {
-        return name == "play" ? play : name == "stop" ? stop : name == "film" ? film : name == "info" ? info
+        return name == "play" ? play : name == "stop" ? stop : name == "film" ? film : name == "camera" ? camera : name == "record" ? record : name == "gallery" ? gallery : name == "info" ? info
             : name == "grid" ? grid : name == "web" ? web : name == "disk" ? disk : name == "cal" ? cal
             : name == "user" ? user : name == "tag" ? tag : name == "star" ? star : name == "bag" ? bag
             : name == "power" ? power : name == "search" ? search : name == "gear" ? gear
@@ -148,6 +151,7 @@ export global Zone {
     out property <int> filters: 38;
     out property <int> profile-card: 39;
     out property <int> remote: 40;
+    out property <int> media: 41;
 }
 
 // dot: KytyPS5 compatibility level (0 none, 1 in-game, 2 menus, 3 boots, 4 doesn't boot, 5 untested)
@@ -255,7 +259,10 @@ export struct CardRow { index: int, cards: [CardData] }
 export struct GenreChip { index: int, label: string, count: string, on: bool, x: length, w: length }
 export struct Fact { key: string, value: string, /* 1 good, 2 warning, 3 bad, 4 none (grey) */ kind: int }
 export struct FactRow { items: [Fact] }
-export struct Shot { image: image, loaded: bool }
+export struct Shot { image: image, loaded: bool, video: bool }
+
+// One capture on the Media gallery page: a screenshot, or a recording's still and its length.
+export struct MediaTile { image: image, loaded: bool, video: bool, length: string }
 
 // One platform of a game in the Game Hub: how it should play here (kind: the Fact colours), how
 // easy it is to get, whether it's the best pick for this PC and whether it's the one shown.
