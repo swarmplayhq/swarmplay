@@ -89,6 +89,7 @@ export global Icons {
     out property <image> retry: @image-url("../assets/icons/retry.svg");
     out property <image> unshare: @image-url("../assets/icons/unshare.svg");
     out property <image> share: @image-url("../assets/icons/share.svg");
+    out property <image> cast: @image-url("../assets/icons/cast.svg");
     out property <image> none;
 
     public pure function get(name: string) -> image {
@@ -100,7 +101,7 @@ export global Icons {
             : name == "lock" ? lock : name == "shift" ? shift : name == "eye" ? eye : name == "eye-off" ? eye-off
             : name == "pause" ? pause : name == "close" ? close : name == "trash" ? trash : name == "retry" ? retry
             : name == "unshare" ? unshare : name == "share" ? share : name == "more" ? more
-            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : none;
+            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : none;
     }
 }
 
@@ -146,6 +147,7 @@ export global Zone {
     out property <int> discover: 37;
     out property <int> filters: 38;
     out property <int> profile-card: 39;
+    out property <int> remote: 40;
 }
 
 // dot: KytyPS5 compatibility level (0 none, 1 in-game, 2 menus, 3 boots, 4 doesn't boot, 5 untested)

@@ -11,7 +11,7 @@ use crate::app::*;
 use crate::audio::{self, Sound};
 
 /// Overlays the Control Center doesn't open over: something is starting, or a question is waiting.
-const BUSY: [Overlay; 6] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys];
+const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys, Overlay::Remote];
 
 impl App {
     /// What the panel holds, in focus order; the first `top` are the top row.

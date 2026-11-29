@@ -72,6 +72,8 @@ pub const Z_DISCOVER: i32 = 37;
 pub const Z_FILTERS: i32 = 38;
 /// The profile card's lines (src/profile_card.rs).
 pub const Z_PROFILE_CARD: i32 = 39;
+/// Remote play's card (src/remote_ui.rs).
+pub const Z_REMOTE: i32 = 40;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -113,6 +115,8 @@ pub enum Overlay {
     Filters = 23,
     /// Who's playing, from the avatar at the top (src/profile_card.rs).
     ProfileCard = 24,
+    /// Remote play's card: a device's PIN, or Tailscale's sign-in (src/remote_ui.rs).
+    Remote = 25,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -493,6 +497,8 @@ pub struct App {
     pub vpn_busy: String,
     /// The VPNs last shown in Settings, to refresh it when one connects or drops.
     pub vpn_seen: String,
+    /// Settings → Remote play and its card (src/remote_ui.rs).
+    pub remote: crate::remote_ui::Remote,
     pub catalog_timer: slint::Timer,
     /// A download failed for lack of network; retried once it's back (see net_watch_start).
     pub net_down: bool,
@@ -881,6 +887,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         ring_open_seq: 0,
         vpn_busy: String::new(),
         vpn_seen: String::new(),
+        remote: Default::default(),
         catalog_timer: slint::Timer::default(),
         net_down: false,
         net_checking: false,
@@ -2185,6 +2192,7 @@ impl App {
 
     pub fn tick(&mut self) {
         self.settle_chosen_dirs();
+        self.remote_tick();
         self.settle_pending_uninstall();
         self.storage_watch();
         self.games_tick();
@@ -2320,6 +2328,9 @@ impl App {
         }
         if self.overlay == Overlay::SearchKeys {
             return self.search_keys_key(text, ctrl, alt);
+        }
+        if self.overlay == Overlay::Remote && !ctrl && !alt && self.remote_key(text) {
+            return true;
         }
         // Text editing: the TextInput handles typing; we get what it doesn't use.
         if self.overlay == Overlay::Downloads && self.ui().get_download_consent()
@@ -2491,6 +2502,9 @@ impl App {
         }
         if zone == Z_POWER && self.overlay == Overlay::Power {
             return self.click_power(idx);
+        }
+        if zone == Z_REMOTE && self.overlay == Overlay::Remote {
+            return self.click_remote(idx);
         }
         if zone == Z_PICK && self.overlay == Overlay::Folders {
             return self.click_folder_pick(idx);
@@ -2676,6 +2690,7 @@ impl App {
             Overlay::WifiJoin => self.act_wifi_join(a),
             Overlay::SearchKeys => self.act_search_keys(a),
             Overlay::Power => self.act_power(a),
+            Overlay::Remote => self.act_remote(a),
             Overlay::ControlCenter => self.act_control_center(a),
             Overlay::Notifications => self.act_notifications(a),
             Overlay::Folders => self.act_folder_pick(a),
@@ -3206,6 +3221,9 @@ impl App {
             }
             if self.overlay == Overlay::Setup {
                 self.setup_closed();
+            }
+            if self.overlay == Overlay::Remote {
+                self.remote_card_closed();
             }
             // (A soft close played it when Back was pressed.)
             if self.ui().get_closing() == 0 { audio::play(closing_sound(self.overlay)); }

@@ -32,7 +32,7 @@ pub fn tz_offset_hours() -> u64 {
     *OFF
 }
 
-fn home() -> PathBuf {
+pub fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 

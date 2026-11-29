@@ -16,6 +16,9 @@ mod sandbox;
 mod search;
 mod search_keys;
 mod vpn;
+mod remote;
+mod remote_ui;
+mod tailnet;
 mod pc;
 mod pc_ui;
 mod pcgame;
@@ -90,6 +93,8 @@ OPTIONS:
                         (bind it to a key in your desktop's keyboard settings)
     --home              Bring the running SwarmPlay's Home to the front
     --screenshot        Take a screenshot of the game, as Share does
+    --remote            Bring the running SwarmPlay to the front, or start it
+                        (what remote play's Sunshine runs)
     --sounds            Play every system sound and the music in turn, to hear them
     --version           Print the version
     -h, --help          Show this help
@@ -141,6 +146,9 @@ fn main() {
                 std::env::set_var("AZRAK_CATALOG_PATH", path);
             }
             "--sync" => force_sync = true,
+            // From Sunshine, when a device chooses SwarmPlay: the one running comes up (a second
+            // window would fight it for the screen), else this one starts.
+            "--remote" => if crate::ipc::send("home") { return; },
             "--overlay" | "--home" | "--screenshot" => {
                 if crate::ipc::send(&a[2..]) { return; }
                 eprintln!("SwarmPlay isn't running");
