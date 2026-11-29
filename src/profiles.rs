@@ -71,7 +71,7 @@ impl App {
         if changed {
             self.profile_applied();
         }
-        audio::play(Sound::Start);
+        audio::play(Sound::Profile);
         self.boot.chosen = true;
         self.ui().set_boot_chosen(true);
         // Ready (it usually is by the time someone chooses): straight in; else as soon as it is.

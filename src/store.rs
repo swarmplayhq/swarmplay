@@ -188,7 +188,7 @@ impl App {
     }
 
     pub fn open_filters(&mut self) {
-        audio::play(Sound::Select);
+        audio::play(Sound::Open);
         self.push_overlay(Overlay::Filters, Z_FILTERS, 0);
         self.push_filters();
     }

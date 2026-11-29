@@ -70,7 +70,7 @@ fn wants(step: Step, id: SId) -> bool {
         Step::Internet => matches!(id, Internet | WifiNet(_) | WifiMore),
         Step::Profile => matches!(id, Name | Avatar | AvatarColor),
         Step::Look => matches!(id, ThemeWallpaper | ThemeAccent),
-        Step::Sound => matches!(id, SoundVolume | SoundOut | SoundOutput | Sounds),
+        Step::Sound => matches!(id, SoundVolume | SoundOut | SoundOutput | Sounds | HomeMusic),
         Step::Storage => matches!(id, InstallDir | DownloadDir),
         Step::Playing => matches!(id, Fullscreen | WineSdlPads | OverlayHelper),
         Step::Notify => matches!(id, NotifPopups | NotifGames | AutoUpdate),
@@ -218,7 +218,7 @@ impl App {
         let more = pads.len() > ob.pads.len();
         ob.pads = pads;
         if more && self.overlay == Overlay::Onboard {
-            audio::play(Sound::Notify);
+            audio::play(Sound::PadOn);
         }
         self.onboard_restep();
     }
@@ -303,7 +303,7 @@ impl App {
                 tr!("Games, their pictures and updates come from the internet · connect in your system's settings, SwarmPlay notices")),
             Step::Profile => (tr!("Who's playing?"), tr!("Your name and colour, on your avatar and the start screen")),
             Step::Look => (tr!("Choose your look"), tr!("A wallpaper and an accent colour · they show right away")),
-            Step::Sound => (tr!("Sound"), tr!("How loud, where it plays, and the interface's own sounds")),
+            Step::Sound => (tr!("Sound"), tr!("How loud, where it plays, and the system's own sounds and music")),
             Step::Storage => (tr!("Where games go"), tr!("New games and downloads go here · more places can be added in Settings → Storage")),
             Step::Playing => (tr!("Playing"), tr!("How games open, and controllers in Windows games")),
             Step::Notify => (tr!("Notifications and updates"), tr!("What tells you something, and keeping everything up to date")),
@@ -552,6 +552,7 @@ impl App {
         self.overlay = ov;
         self.ui().set_overlay(ov as i32);
         self.set_focus(zone, idx);
+        self.music_update();
     }
 }
 

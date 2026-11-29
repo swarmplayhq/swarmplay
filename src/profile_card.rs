@@ -11,7 +11,7 @@ const ITEMS: [&str; 4] = ["profile", "switch", "gallery", "power"];
 
 impl App {
     pub fn open_profile_card(&mut self) {
-        audio::play(Sound::Select);
+        audio::play(Sound::Open);
         let playing = self.live.first().map(|s| s.name.clone());
         let hours: f64 = self.locals.iter().map(|l| self.playtime(&l.l).total).sum::<f64>() / 3600.0;
         let games = self.locals.len();

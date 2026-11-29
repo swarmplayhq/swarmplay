@@ -80,7 +80,8 @@ jeito. Tom: curto, direto, tratando por "você" (implícito: "Instale", não "In
 | catalog | catálogo |
 | wallpaper | papel de parede |
 | accent colour | cor de destaque |
-| interface sounds | sons da interface |
+| system sounds | sons do sistema |
+| Home screen music | Música da tela inicial |
 | Do not disturb | Não perturbe |
 | pop-up | pop-up |
 | screenshot | captura de tela |
