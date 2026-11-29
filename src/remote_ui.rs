@@ -106,7 +106,13 @@ fn look(login: Option<(String, String)>, on: bool) -> Seen {
         seen.cant_capture = h.cant_capture();
         if let (Some((u, p)), true) = (&login, on) {
             let l = (u.as_str(), p.as_str());
-            if let Ok(c) = h.clients(l) {
+            if let Ok(mut c) = h.clients(l) {
+                // A device saved twice can't connect at all: its older copies go.
+                let extra = h.duplicates();
+                if !extra.is_empty() {
+                    for uuid in &extra { let _ = h.unpair(l, uuid); }
+                    c = h.clients(l).unwrap_or_default();
+                }
                 seen.login_ok = true;
                 seen.clients = c;
                 seen.pending = h.pending(l).unwrap_or_default();

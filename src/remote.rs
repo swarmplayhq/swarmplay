@@ -142,6 +142,13 @@ impl Sunshine {
 
     pub fn log_file(&self) -> PathBuf { self.file("log_path", "sunshine.log") }
 
+    pub fn state_file(&self) -> PathBuf { self.file("file_state", "sunshine_state.json") }
+
+    /// Older copies of a device saved again with the same certificate (see `duplicates`).
+    pub fn duplicates(&self) -> Vec<String> {
+        std::fs::read_to_string(self.state_file()).map(|t| duplicates(&t)).unwrap_or_default()
+    }
+
     /// The web page's port: one after the base port (47989 unless changed).
     pub fn web_port(&self) -> u16 {
         let conf = std::fs::read_to_string(self.config_dir.join("sunshine.conf")).unwrap_or_default();
@@ -344,6 +351,19 @@ fn with_app(text: &str, cmd: &str) -> Result<String, String> {
     serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
 }
 
+/// Devices whose certificate is saved again after them: Moonlight keeps one certificate per
+/// install, so pairing an already paired device (or trying again after a failed pairing) saves a
+/// second copy, and Sunshine then refuses that certificate for good ("Client certificate identity
+/// is not enabled"). All but the newest copy (the last) go.
+fn duplicates(state: &str) -> Vec<String> {
+    let v: Value = serde_json::from_str(state).unwrap_or(Value::Null);
+    let devices = v["root"]["named_devices"].as_array().cloned().unwrap_or_default();
+    devices.iter().enumerate().filter(|(i, d)| {
+        let cert = d["cert"].as_str().unwrap_or_default();
+        !cert.is_empty() && devices[i + 1..].iter().any(|later| later["cert"].as_str() == Some(cert))
+    }).filter_map(|(_, d)| d["uuid"].as_str().map(String::from)).collect()
+}
+
 /// Since the last start in the log: no display or encoder found (what a refused screen-sharing
 /// permission ends in).
 fn capture_failed(log: &str) -> bool {
@@ -458,6 +478,18 @@ mod tests {
     fn a_flatpak_runs_swarmplay_outside_its_box() {
         assert_eq!(app_command(&Kind::Flatpak, Path::new("/home/a/.local/bin/swarmplay")), "flatpak-spawn --host /home/a/.local/bin/swarmplay --remote");
         assert_eq!(app_command(&Kind::Own, Path::new("/opt/my apps/swarmplay")), "\"/opt/my apps/swarmplay\" --remote");
+    }
+
+    #[test]
+    fn a_device_saved_twice_keeps_only_its_newest_copy() {
+        let state = r#"{"root":{"named_devices":[
+            {"name":"iphone","cert":"A","uuid":"old"},
+            {"name":"tv","cert":"B","uuid":"tv"},
+            {"name":"roth","cert":"A","uuid":"mid"},
+            {"name":"roth","cert":"A","uuid":"new"}]}}"#;
+        assert_eq!(duplicates(state), vec!["old".to_string(), "mid".to_string()]);
+        assert!(duplicates(r#"{"root":{"named_devices":[{"cert":"A","uuid":"a"},{"cert":"B","uuid":"b"}]}}"#).is_empty());
+        assert!(duplicates("").is_empty());
     }
 
     #[test]
