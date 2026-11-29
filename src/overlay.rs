@@ -395,7 +395,7 @@ mod tests {
     #[test]
     fn needs_the_helper_this_binary_ships() {
         let version = GNOME_METADATA.split("\"version\"").nth(1).and_then(|v| v.split(':').nth(1)).map(|v| extension_version(v)).unwrap_or(0);
-        assert_eq!(version, GNOME_HELPER_VERSION, "extras/gnome-shell/swarmplay@m1theusr/metadata.json");
+        assert_eq!(version, GNOME_RECORD_VERSION, "extras/gnome-shell/swarmplay@m1theusr/metadata.json");
     }
 
     #[test]
