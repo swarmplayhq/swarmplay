@@ -1,8 +1,8 @@
 name: CI
 
+# Runs on pull requests only: main only takes merged PRs that already passed here,
+# and release.yml tests and builds again for every published release.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 jobs:
