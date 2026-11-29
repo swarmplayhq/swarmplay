@@ -1,0 +1,78 @@
+// The start-up animation, as a console's power-on (src/intro.rs): black, the dot logo coming
+// together (the small dots swarm in from the left, then the big ones column by column, a pulse
+// running through them), then the swarm dissolving to the right and the black lifting off the
+// start screen. Everything is a function of `t` (seconds since it began), so a skip is a jump.
+
+import { S } from "theme.slint";
+
+export global Motion {
+    // 0 before `a`, 1 after `b`, a straight line between.
+    pure public function ramp(t: float, a: float, b: float) -> float { return clamp((t - a) / (b - a), 0, 1); }
+    // Fast, then settling (an ease-out cubic).
+    pure public function settle(x: float) -> float { return 1 - (1 - x) * (1 - x) * (1 - x); }
+    // Slow, then faster (an ease-in).
+    pure public function speed(x: float) -> float { return x * x; }
+}
+
+export component DotLogo inherits Rectangle {
+    in property <float> t;
+    in property <length> size: 300px;
+    width: size;
+    height: size * 538 / 803;
+    // The logo's dots, measured from the artwork (803 × 538 units): centre, diameter, when it comes in.
+    for dot in [
+        // The trail: small dots arriving first, top to bottom.
+        { x: 134, y: 132, d: 63, at: 0.30, small: true },
+        { x: 18, y: 233, d: 38, at: 0.40, small: true },
+        { x: 99, y: 379, d: 50, at: 0.50, small: true },
+        { x: 167, y: 520, d: 42, at: 0.60, small: true },
+        // The arrow, column by column.
+        { x: 306, y: 52, d: 105, at: 0.62, small: false },
+        { x: 306, y: 195, d: 105, at: 0.67, small: false },
+        { x: 306, y: 340, d: 106, at: 0.72, small: false },
+        { x: 306, y: 485, d: 105, at: 0.77, small: false },
+        { x: 451, y: 125, d: 106, at: 0.84, small: false },
+        { x: 451, y: 269, d: 109, at: 0.89, small: false },
+        { x: 451, y: 415, d: 109, at: 0.94, small: false },
+        { x: 596, y: 195, d: 105, at: 1.02, small: false },
+        { x: 596, y: 340, d: 106, at: 1.07, small: false },
+        { x: 745, y: 273, d: 115, at: 1.16, small: false },
+    ]: Rectangle {
+        property <float> come: Motion.settle(Motion.ramp(root.t, dot.at, dot.at + (dot.small ? 0.7 : 0.5)));
+        // Leaving left to right, a little after one another.
+        property <float> go: Motion.speed(Motion.ramp(root.t, 2.35 + dot.x / 803 * 0.3, 2.95 + dot.x / 803 * 0.3));
+        // A pulse running across the logo once it's whole, as a signal through neurons.
+        property <float> pulse: max(0, 1 - abs((root.t - 1.55) * 2.6 - dot.x / 803 * 2.2));
+        property <float> scale: (0.35 + 0.65 * come) * (1 + 0.08 * pulse) * (1 - 0.35 * go);
+        property <length> d: root.width * dot.d / 803 * scale;
+        property <length> cx: root.width * dot.x / 803
+            - (1 - come) * root.width * (dot.small ? 0.3 : 0.05)
+            + go * root.width * (0.08 + 0.1 * dot.x / 803);
+        property <length> cy: root.height * dot.y / 538
+            + (1 - come) * root.height * (dot.small ? (dot.y - 269) / 538 * 0.4 : 0)
+            + go * root.height * (dot.y - 269) / 538 * 0.25;
+        x: cx - d / 2;
+        y: cy - d / 2;
+        width: d;
+        height: d;
+        border-radius: d / 2;
+        background: #f4f6fa;
+        opacity: come * (1 - go);
+        drop-shadow-blur: d * (0.15 + 0.35 * pulse);
+        drop-shadow-color: #ffffff.with-alpha(0.25 + 0.45 * pulse);
+    }
+}
+
+export component Intro inherits Rectangle {
+    in property <float> t;
+    callback skip();
+    background: #000000;
+    // The black lifts once the swarm has gone.
+    opacity: 1 - Motion.ramp(t, 2.95, 3.65);
+    visible: self.opacity > 0.002;
+    TouchArea { clicked => { root.skip(); } }
+    DotLogo {
+        t: root.t;
+        size: (330px * S.k);
+    }
+}

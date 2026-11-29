@@ -1,4 +1,5 @@
 import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { Intro, Motion } from "intro.slint";
 import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "widgets.slint";
 import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "downloads.slint";
 import { LibraryFilter, LibrarySortPicker } from "library.slint";
@@ -499,6 +500,16 @@ export component AppWindow inherits Window {
     callback genres-scroll(int);
     in-out property <bool> hub-details-open;
 
+    // The start-up animation (src/intro.rs, ui/intro.slint): on from the first frame (black), its
+    // clock started once the window is up; `intro-t` is 100 (long done) whenever it's off.
+    in property <bool> intro-on;
+    in-out property <bool> intro-running;
+    in-out property <duration> intro-t0;
+    out property <float> intro-t: !root.intro-on ? 100 : !root.intro-running ? 0 : (animation-tick() - root.intro-t0) / 1s;
+    callback intro-skip();
+    public function start-intro() { root.intro-t0 = animation-tick(); root.intro-running = true; }
+    // Straight to the swarm leaving (2.3 s in).
+    public function skip-intro() { if root.intro-t < 2.3 { root.intro-t0 = animation-tick() - 2300ms; root.intro-running = true; } }
     public function focus-root() { scope.focus(); }
     public function focus-search() { search-input.focus(); search-input.select-all(); }
     // After type-to-search put the first letter in: keep typing after it, not over it. Offsets
@@ -3487,9 +3498,11 @@ export component AppWindow inherits Window {
             background: #05070f;
             TouchArea { clicked => { root.click(Zone.row, -2); } }
 
-            // Light floating up through a beam from the top left, as on a console's welcome.
-            Rectangle { background: @linear-gradient(160deg, #46444a 0%, #23232a 45%, #0b0b0f 100%); }
-            Particles { running: boot.shown; }
+            // Light floating up through a beam from the top left, as on a console's welcome. After
+            // the start-up animation the light comes up first, then the words, then everyone.
+            property <float> it: root.intro-t;
+            Rectangle { background: @linear-gradient(160deg, #46444a 0%, #23232a 45%, #0b0b0f 100%); opacity: Motion.ramp(boot.it, 2.8, 3.9); }
+            Particles { running: boot.shown; opacity: Motion.ramp(boot.it, 3.0, 4.2); }
             Rectangle { background: @radial-gradient(circle, #00000000 40%, #00000073 100%); }
 
             // Every start after the first, as a console's: "Welcome back", who's using this
@@ -3497,14 +3510,16 @@ export component AppWindow inherits Window {
             // ringed, with the controller over it.
             if !root.boot-first: Rectangle {
                 Text {
-                    y: parent.height * 0.15;
+                    y: parent.height * 0.15 + (1 - Motion.settle(Motion.ramp(boot.it, 3.2, 3.9))) * (28px * S.k);
+                    opacity: Motion.ramp(boot.it, 3.2, 3.85);
                     width: parent.width;
                     text: @tr("Welcome back to SwarmPlay");
                     font-size: (54px * S.t); font-weight: 300; color: Theme.text;
                     horizontal-alignment: center;
                 }
                 Text {
-                    y: parent.height * 0.15 + (80px * S.k);
+                    y: parent.height * 0.15 + (80px * S.k) + (1 - Motion.settle(Motion.ramp(boot.it, 3.35, 4.05))) * (24px * S.k);
+                    opacity: Motion.ramp(boot.it, 3.35, 4.0);
                     width: parent.width;
                     text: @tr("Who's using this controller?");
                     font-size: (26px * S.t); color: Theme.text2;
@@ -3519,6 +3534,9 @@ export component AppWindow inherits Window {
                     // Add user.
                     VerticalLayout {
                         property <bool> f: root.boot-pick == 0;
+                        property <float> come: Motion.ramp(boot.it, 3.5, 4.0);
+                        opacity: self.come;
+                        padding-top: (1 - Motion.settle(self.come)) * (60px * S.k);
                         width: (230px * S.k);
                         spacing: (18px * S.k);
                         alignment: center;
@@ -3541,6 +3559,9 @@ export component AppWindow inherits Window {
                     }
                     for pr[i] in root.boot-profiles: VerticalLayout {
                         property <bool> f: root.boot-pick == i + 1;
+                        property <float> come: Motion.ramp(boot.it, 3.5 + (i + 1) * 0.09, 4.0 + (i + 1) * 0.09);
+                        opacity: self.come;
+                        padding-top: (1 - Motion.settle(self.come)) * (60px * S.k);
                         width: (260px * S.k);
                         spacing: (14px * S.k);
                         alignment: center;
@@ -3593,6 +3614,7 @@ export component AppWindow inherits Window {
                     Text { text: root.boot-progress < 1 ? @tr("Getting ready…") : ""; font-size: (18px * S.t); color: Theme.text2; horizontal-alignment: center; }
                 }
                 if !root.boot-chosen: HorizontalLayout {
+                    opacity: Motion.ramp(boot.it, 4.1, 4.7);
                     x: parent.width - self.width - (96px * S.k); y: parent.height - (64px * S.k);
                     width: self.preferred-width; height: self.preferred-height;
                     spacing: (10px * S.k);
@@ -3601,6 +3623,7 @@ export component AppWindow inherits Window {
                 }
             }
             if root.boot-first: VerticalLayout {
+                opacity: Motion.ramp(boot.it, 3.2, 4.0);
                 alignment: center;
                 spacing: 0;
                 // Custom chassis emblem, presented calmly rather than as a pulsing play button.
@@ -5059,5 +5082,12 @@ export component AppWindow inherits Window {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------ START-UP ANIMATION
+    // Over everything (the setup and the start screen are underneath, coming in as it lifts).
+    if root.intro-t < 4: Intro {
+        t: root.intro-t;
+        skip => { root.intro-skip(); }
     }
 }

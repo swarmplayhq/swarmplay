@@ -5,6 +5,7 @@ mod audio;
 mod battery;
 mod boot;
 mod catalog;
+mod intro;
 mod compat;
 mod platform;
 mod sfo;
