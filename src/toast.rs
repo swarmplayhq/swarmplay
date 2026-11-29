@@ -58,6 +58,8 @@ pub enum Action {
     Settings(String),
     /// The Library, newest first.
     Library,
+    /// A screenshot or recording, in the Media gallery.
+    Media(String),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -369,6 +371,7 @@ impl App {
                 }
             }
             Action::File(path) => { let _ = std::process::Command::new("xdg-open").arg(path).spawn(); }
+            Action::Media(path) => { self.open_gallery_at(Some(path)); }
             Action::Restart => self.power_ask(crate::os::power::Power::App),
             Action::Settings(header) => {
                 self.open_settings();

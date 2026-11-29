@@ -32,11 +32,37 @@ const IFACE = `<node>
       <arg type="s" name="path" direction="in"/>
       <arg type="b" direction="out"/>
     </method>
+    <method name="StartRecording">
+      <arg type="s" name="path" direction="in"/>
+      <arg type="b" direction="out"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="StopRecording">
+      <arg type="b" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
+// GNOME's own screen recorder (the one behind Ctrl+Alt+Shift+R). It only answers the Shell, so
+// SwarmPlay asks through this helper, which runs inside it.
+const ScreencastProxy = Gio.DBusProxy.makeProxyWrapper(`<node>
+  <interface name="org.gnome.Shell.Screencast">
+    <method name="Screencast">
+      <arg type="s" name="file_template" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="b" name="success" direction="out"/>
+      <arg type="s" name="filename_used" direction="out"/>
+    </method>
+    <method name="StopScreencast">
+      <arg type="b" name="success" direction="out"/>
+    </method>
+  </interface>
+</node>`);
+
 export default class SwarmPlayHelper extends Extension {
     enable() {
+        this._recording = false;
+        this._screencast = null;
         // The last window in front that isn't the overlay: the game, when one runs.
         this._last = null;
         this._focusId = global.display.connect('notify::focus-window', () => {
@@ -56,6 +82,10 @@ export default class SwarmPlayHelper extends Extension {
         this._dbus?.unexport();
         if (this._name)
             Gio.bus_unown_name(this._name);
+        if (this._recording)
+            this._screencast?.StopScreencastAsync().catch(() => {});
+        this._recording = false;
+        this._screencast = null;
         this._focusId = 0;
         this._dbus = null;
         this._name = 0;
@@ -74,7 +104,7 @@ export default class SwarmPlayHelper extends Extension {
     // extension's metadata from when the session started, and SwarmPlay compares this to say
     // whether the running helper does what it needs (src/overlay.rs).
     Version() {
-        return '4';
+        return '5';
     }
 
     // The overlay above everything, on the game's screen; with `focus` it also takes the keyboard
@@ -139,6 +169,39 @@ export default class SwarmPlayHelper extends Extension {
             return false;
         Main.activateWindow(w, global.get_current_time());
         return true;
+    }
+
+    _recorder() {
+        this._screencast ??= new ScreencastProxy(Gio.DBus.session, 'org.gnome.Shell.Screencast', '/org/gnome/Shell/Screencast');
+        return this._screencast;
+    }
+
+    // The whole screen, recorded into `path` (GNOME adds the extension of the format it picks);
+    // answers the file it writes.
+    async StartRecordingAsync([path], invocation) {
+        try {
+            const options = {
+                'draw-cursor': new GLib.Variant('b', false),
+                'framerate': new GLib.Variant('i', 60),
+            };
+            const [ok, file] = await this._recorder().ScreencastAsync(path, options);
+            this._recording = ok;
+            invocation.return_value(new GLib.Variant('(bs)', [ok, file]));
+        } catch (e) {
+            logError(e, 'SwarmPlay recording');
+            invocation.return_value(new GLib.Variant('(bs)', [false, '']));
+        }
+    }
+
+    async StopRecordingAsync(params, invocation) {
+        try {
+            const [ok] = await this._recorder().StopScreencastAsync();
+            this._recording = false;
+            invocation.return_value(new GLib.Variant('(b)', [ok]));
+        } catch (e) {
+            logError(e, 'SwarmPlay recording');
+            invocation.return_value(new GLib.Variant('(b)', [false]));
+        }
     }
 
     async ScreenshotAsync([path], invocation) {
