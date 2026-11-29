@@ -227,6 +227,7 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
     let mut copied: Vec<PathBuf> = Vec::new();
     let mut last_move = Instant::now();
     let mut last_done = 0u64;
+    let mut last_cpu = 0u64;
     let mut ticks = 0u32;
     let (mut saw_setup, mut setup_gone) = (false, None::<Instant>);
     let status = loop {
@@ -252,9 +253,15 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
             *seen = (*seen).max(pos);
         }
         let done = read.values().sum::<u64>().min(total);
-        if done != last_done { last_done = done; last_move = Instant::now(); }
+        // An unpacker rebuilding a big file (xtool) works for minutes on what it read without
+        // reading more: busy, not stuck. A message box waiting for a click uses no CPU.
+        let cpu = pids.iter().filter_map(|p| cpu_ticks(*p)).sum::<u64>();
+        let busy = cpu >= last_cpu + BUSY_TICKS;
+        last_cpu = cpu;
+        if done != last_done || busy { last_done = done; last_move = Instant::now(); }
         progress(done, total);
-        // Reading stopped partway for minutes: the unpacker failed and its message box waits.
+        // Reading stopped partway and nothing working for minutes: the unpacker failed and its
+        // message box waits.
         if done > 0 && done < total * 97 / 100 && last_move.elapsed() > Duration::from_secs(240) {
             stop(&runner, label, prefix, &mut child);
             cleanup(&copied);
@@ -300,6 +307,22 @@ fn runtimes(runner: &Path, label: &str, prefix: &Path, dest: &Path) {
         let _ = child.wait();
         crate::log!("repack: {} installed", exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
     }
+}
+
+/// CPU time (in clock ticks, 100 a second) the installer's processes use in one half-second turn
+/// to count as working: a fifth of a core.
+const BUSY_TICKS: u64 = 10;
+
+/// The CPU time a process has used, in clock ticks (user + system).
+fn cpu_ticks(pid: u32) -> Option<u64> {
+    stat_cpu(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+}
+
+/// utime + stime from a /proc/<pid>/stat line. The name in brackets can hold spaces and
+/// brackets, so the fields are counted after its last ")".
+fn stat_cpu(stat: &str) -> Option<u64> {
+    let mut fields = stat.get(stat.rfind(')')? + 1..)?.split_whitespace().skip(11);
+    Some(fields.next()?.parse::<u64>().ok()? + fields.next()?.parse::<u64>().ok()?)
 }
 
 /// A process's name (as /proc has it, at most 15 characters), lower-case.
@@ -518,6 +541,19 @@ mod tests {
         split.update(&long[..37]); split.update(&long[37..500]); split.update(&long[500..]);
         assert_eq!(split.hex(), md5(&long), "fed in pieces, the same");
         assert_eq!(md5(b"The quick brown fox jumps over the lazy dog"), "9e107d9d372bb6826bd81d3542a419d6");
+    }
+
+    #[test]
+    fn cpu_time_is_read_past_a_name_with_spaces_and_brackets() {
+        let stat = "4242 (xtool (x64) .exe) R 1 4242 4242 0 -1 4194304 900 0 0 0 1234 56 0 0 20 0 9 0 777 1000 50";
+        assert_eq!(stat_cpu(stat), Some(1290));
+        assert_eq!(stat_cpu("garbage"), None);
+        let own = cpu_ticks(std::process::id()).expect("this test's own process");
+        let start = Instant::now();
+        let mut x = 0u64;
+        while start.elapsed() < Duration::from_millis(300) { x = x.wrapping_mul(31).wrapping_add(7); }
+        std::hint::black_box(x);
+        assert!(cpu_ticks(std::process::id()).unwrap() > own, "working shows as CPU time");
     }
 
     /// On a repack installing now: `REPACK` its folder, `PREFIX` the prefix SwarmPlay gave it.
