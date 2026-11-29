@@ -4702,9 +4702,8 @@ export component AppWindow inherits Window {
                                     height: self.width;
                                     border-radius: (18px * S.k);
                                     background: Theme.accent.with-alpha(0.16);
-                                    property <bool> spin: root.remote-busy || root.remote-mode == 0;
-                                    if parent.spin: Image { source: Icons.spinner; width: (32px * S.k); height: self.width; transform-rotation: rc.t * 400deg; }
-                                    if !parent.spin: Image { source: root.remote-mode == 2 ? Icons.lock : Icons.cast; colorize: #8fb6ff; width: (32px * S.k); height: self.width; }
+                                    if root.remote-busy || root.remote-mode == 0: Image { source: Icons.spinner; width: (32px * S.k); height: self.width; transform-rotation: rc.t * 400deg; }
+                                    if !root.remote-busy && root.remote-mode != 0: Image { source: root.remote-mode == 2 ? Icons.lock : Icons.cast; colorize: #8fb6ff; width: (32px * S.k); height: self.width; }
                                 }
                             }
                             Rectangle { height: (22px * S.k); }

@@ -82,8 +82,24 @@ fn login_of(cfg: &crate::config::Config) -> Option<(String, String)> {
     (!cfg.remote_user.is_empty() && !cfg.remote_pass.is_empty()).then(|| (cfg.remote_user.clone(), cfg.remote_pass.clone()))
 }
 
+/// A stand-in for screenshots (scripts/ui_matrix.py): remote play on, one device paired and
+/// another waiting with its PIN, Tailscale connected.
+fn demo() -> bool { std::env::var_os("SWARMPLAY_REMOTE_DEMO").is_some() }
+
+fn demo_seen() -> Seen {
+    Seen {
+        running: true,
+        login_ok: true,
+        clients: vec![Client { name: "iPhone".into(), uuid: "demo-1".into() }],
+        pending: vec![Pending { id: "0123456789abcdef0123456789abcdef".into(), name: "Pixel 8".into() }],
+        ts_status: tailnet::Status { state: "Running".into(), name: "living-room.tail1234.ts.net".into(), ip: "100.78.148.55".into(), online: 2, ..Default::default() },
+        ..Default::default()
+    }
+}
+
 /// Look at Sunshine and Tailscale (slow: programs and a web request; off the UI thread).
 fn look(login: Option<(String, String)>, on: bool) -> Seen {
+    if demo() { return demo_seen(); }
     let host = remote::find();
     let mut seen = Seen { running: host.as_ref().is_some_and(|h| h.active()), ..Default::default() };
     if let (Some(h), true) = (&host, seen.running) {
@@ -111,7 +127,7 @@ fn percent(what: &str, done: u64, total: u64) -> String {
 
 /// Run `job` off the UI thread, then `done` with its result on it. `job` gets a way to say
 /// how it's going (shown on the row as `busy` or `ts_busy`).
-fn task<T: Send + 'static>(ts: bool, job: impl FnOnce(&dyn Fn(String)) -> T + Send + 'static, done: impl FnOnce(&mut App, T) + 'static) {
+fn task<T: Send + 'static>(ts: bool, job: impl FnOnce(&dyn Fn(String)) -> T + Send + 'static, done: impl FnOnce(&mut App, T) + Send + 'static) {
     std::thread::spawn(move || {
         let say = move |text: String| {
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
@@ -206,7 +222,7 @@ pub fn qr_image(text: &str) -> slint::Image {
 impl App {
     fn remote_login(&self) -> Option<(String, String)> { login_of(&self.cfg.lock().unwrap()) }
 
-    fn remote_on(&self) -> bool { self.cfg.lock().unwrap().remote_play }
+    fn remote_on(&self) -> bool { self.cfg.lock().unwrap().remote_play || demo() }
 
     fn remote_host_name(&self) -> String {
         let h = remote::host_name();
@@ -218,16 +234,17 @@ impl App {
         let r = &self.remote;
         let s = &r.seen;
         let host = self.remote_host_name();
+        let (on, away) = (cfg.remote_play || demo(), cfg.remote_away || demo());
         let mut rows = Vec::new();
         let row = |kind: i32, label: &str| SettingData { kind, label: label.into(), ..Default::default() };
 
         let mut t = row(2, &tr!("Remote play"));
-        t.on = cfg.remote_play;
+        t.on = on;
         (t.hint, t.hint_kind) = if !r.busy.is_empty() {
             (r.busy.clone().into(), 0)
         } else if !r.error.is_empty() {
             (r.error.clone().into(), 2)
-        } else if !cfg.remote_play {
+        } else if !on {
             (tr!("Play on your phone, tablet, TV or another PC with the free Moonlight app · SwarmPlay sets up Sunshine, the streaming part, for you").into(), 0)
         } else if !r.looked {
             ("".into(), 0)
@@ -240,7 +257,7 @@ impl App {
         };
         rows.push((SId::RemotePlay, t));
 
-        let ready = cfg.remote_play && r.looked && s.running && s.login_ok;
+        let ready = on && r.looked && s.running && s.login_ok;
         if ready && s.cant_capture {
             let mut t = row(4, &tr!("Sunshine can't see the screen"));
             (t.value, t.value_kind) = (tr!("Fix").into(), 3);
@@ -267,12 +284,12 @@ impl App {
 
         let ts = &s.ts_status;
         let mut t = row(2, &tr!("Play away from home"));
-        t.on = cfg.remote_away;
+        t.on = away;
         (t.hint, t.hint_kind) = if !r.ts_busy.is_empty() {
             (r.ts_busy.clone().into(), 0)
         } else if !r.ts_error.is_empty() {
             (r.ts_error.clone().into(), 2)
-        } else if !cfg.remote_away {
+        } else if !away {
             (tr!("Through Tailscale, a free private network between your devices · works even when your internet provider blocks connections from outside · the device needs the Tailscale app too").into(), 0)
         } else if !r.looked {
             ("".into(), 0)
@@ -283,10 +300,10 @@ impl App {
         };
         rows.push((SId::RemoteAway, t));
 
-        if cfg.remote_play {
+        if on {
             let mut t = row(4, &tr!("Address for Moonlight"));
             let lan = remote::lan_address();
-            let away = (cfg.remote_away && ts.running() && !ts.ip.is_empty()).then(|| tr!("{ip} away from home", ip = ts.ip));
+            let away = (away && ts.running() && !ts.ip.is_empty()).then(|| tr!("{ip} away from home", ip = ts.ip));
             t.value = [lan, away].into_iter().flatten().collect::<Vec<_>>().join(" · ").into();
             t.hint = tr!("Only if the device doesn't find {host} by itself: add it in Moonlight with the + button", host).into();
             rows.push((SId::RemoteAddress, t));
@@ -617,14 +634,14 @@ impl App {
             c.error.clear();
             let last = c.pos == 3;
             c.pos = (c.pos + 1).min(3);
-            audio::play(Sound::Move);
+            audio::play(Sound::Key);
             if last && c.digits.iter().all(Option::is_some) { self.remote_pair(); } else { self.remote_card_push(); }
             return true;
         }
         if text == "\u{8}" {
             if c.digits[c.pos].is_none() && c.pos > 0 { c.pos -= 1; }
             c.digits[c.pos] = None;
-            audio::play(Sound::Move);
+            audio::play(Sound::Erase);
             self.remote_card_push();
             return true;
         }

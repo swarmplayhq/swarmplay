@@ -77,9 +77,6 @@ impl Tailscale {
         }
     }
 
-    pub fn label(&self) -> String {
-        match self.kind { Kind::System => tr!("Tailscale (this PC's)"), Kind::Own => tr!("Tailscale (SwarmPlay's copy)") }
-    }
 
     pub fn status(&self) -> Status {
         let Ok(out) = self.cli().args(["status", "--json"]).stderr(Stdio::null()).output() else { return Status { down: true, ..Default::default() } };

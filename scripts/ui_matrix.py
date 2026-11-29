@@ -56,18 +56,22 @@ STEPS = [
     ("09-settings", ["Escape", "Escape", "Escape", "sleep:0.5", "s", "sleep:0.8"]),   # the first page: sections
     ("09b-settings-games", ["Return", "sleep:0.6"]),                                 # a section's page
     ("09b2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]),  # Rescan twice: the second takes the first one's place
-    ("09c-settings-theme", ["Escape"] + ["Down"] * 7 + ["Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
+    ("09c-settings-theme", ["Escape"] + ["Down"] * 8 + ["Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
     ("09d-settings-themed", ["Escape", "sleep:0.6"]),                                # back on the first page, themed
     ("09e-settings-sound", ["Up", "Up", "Up", "Up", "Return", "sleep:0.8"]),               # Sound: volume, mute, output
-    ("09f-settings-storage", ["Escape", "sleep:0.5", "Up", "Up", "Return", "sleep:0.8"]),  # Storage: the places and their room
+    ("09f-settings-storage", ["Escape", "sleep:0.5", "Up", "Up", "Up", "Return", "sleep:0.8"]),  # Storage: the places and their room
     ("09f2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),                   # Add a place: the drives
     ("09f3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),            # Home folder: its folders
     ("09f4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"]),              # Up, closed: Storage again
-    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Down", "Down", "Return", "sleep:0.8"]),
-    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Up", "Return", "sleep:0.8"]),  # Playing: controllers in games
-    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 12 + ["sleep:0.8"]), # Quit, at the end
+    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Down", "Down", "Down", "Return", "sleep:0.8"]),
+    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Up", "Up", "Return", "sleep:0.8"]),  # Playing: controllers in games
+    # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
+    ("09i-settings-remote", ["Escape", "sleep:0.5", "Down", "Return", "sleep:0.4"]),
+    ("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
+    ("09k-settings-remote-after", ["Escape", "sleep:0.8"]),
+    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 13 + ["sleep:0.8"]), # Quit, at the end
     # The language switched live (Launcher → Language, its first row), then back.
-    ("10b-language-switched", ["Up"] * 12 + ["Down"] * 8 + ["Return", "sleep:0.6", "Right", "sleep:1"]),
+    ("10b-language-switched", ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Right", "sleep:1"]),
     ("10c-language-back", ["Left", "sleep:0.8", "Escape", "sleep:0.6"]),
     ("11-toasts", ["Escape", "sleep:0.5", "Home", "Down", "Right", "Right", "Right", "Return", "sleep:0.4",
                    "Up", "Right", "Right", "Down", "Return", "sleep:0.8"]),
@@ -165,7 +169,7 @@ exit 0
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}",
            "AZRAK_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_CURRENT_DESKTOP": "XFCE",
-           "SWARMPLAY_NO_PAD": "1"}
+           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"
     # Software rendering (no GPU on the virtual display) takes every core it's given: two

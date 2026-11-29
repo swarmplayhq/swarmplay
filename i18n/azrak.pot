@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-11-29 04:03+0000\n"
+"POT-Creation-Date: 2026-11-29 04:51+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -796,10 +796,6 @@ msgstr ""
 
 #: src/download_ui.rs
 msgid "Needs you"
-msgstr ""
-
-#: src/download_ui.rs
-msgid "Next"
 msgstr ""
 
 #: src/download_ui.rs src/overlay_ui.rs
@@ -2550,10 +2546,6 @@ msgid "Open · no password"
 msgstr ""
 
 #: src/os/system_ui.rs
-msgid "Pair"
-msgstr ""
-
-#: src/os/system_ui.rs
 msgid "Pair a controller or headset"
 msgstr ""
 
@@ -3552,6 +3544,293 @@ msgstr ""
 msgid "unknown error"
 msgstr ""
 
+#: src/remote.rs
+msgid "Device"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine answered {c}"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine couldn't save the login"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine didn't accept SwarmPlay's login"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine isn't running"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine took too long to save the login"
+msgstr ""
+
+#: src/remote.rs src/remote_ui.rs
+msgid "Sunshine's download couldn't be unpacked"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine's list of apps can't be read"
+msgstr ""
+
+#: src/remote.rs
+msgid "Sunshine's list of apps can't be read: {e}"
+msgstr ""
+
+#: src/remote.rs src/tailnet.rs
+msgid "The password wasn't given"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Address for Moonlight"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Asking again…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Asking for your password to start Tailscale…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Asking for your password, so the device's controller works…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Connected as {name} · {n} of your devices online"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Didn't remove it: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Didn't turn on: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Didn't work: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Downloading {what}… {pct}%"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Fix"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "In Moonlight: the + at the top, then this address"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Install Sunshine from your system's app store first"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Install Tailscale from your system's app store first"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Look at this PC's screen in a few seconds and allow sharing it"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Looking for Sunshine…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Looking for Tailscale…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "On"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"On your phone, tablet, TV or other PC, open Moonlight and choose {host}. Its "
+"PIN goes here."
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "On · in Moonlight, choose {host}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Only if the device doesn't find {host} by itself: add it in Moonlight with "
+"the + button"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Open Moonlight on the device and choose {host}: the PIN it shows goes here"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Opened in your browser · it warns about the certificate: Sunshine makes its "
+"own"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Opening Tailscale's sign-in…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Pair a device"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Pair {name}?"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Paired · it can play on this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Play away from home"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Play on your phone, tablet, TV or another PC with the free Moonlight app · "
+"SwarmPlay sets up Sunshine, the streaming part, for you"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Press again to remove"
+msgstr ""
+
+#: src/remote_ui.rs src/settings.rs
+msgid "Remote play"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Scan this with your phone, or open the address on any device, and sign in. "
+"It's free; use the same account on every device."
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sign in to Tailscale"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Signed in · now sign in on the device's Tailscale app with the same account"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Starting Sunshine…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Starting Tailscale…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Stopping Sunshine…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine can't see the screen"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine didn't stop: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Sunshine doesn't take SwarmPlay's login any more · turn this off and on to "
+"fix it"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine isn't running · turn this off and on to start it again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine's web page"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Tailscale didn't start"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Tailscale isn't connected · turn this off and on to sign in"
+msgstr ""
+
+#: src/remote_ui.rs src/tailnet.rs
+msgid "Tailscale's download couldn't be unpacked"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Tailscale's sign-in didn't open"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "That isn't the PIN {name} shows · try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "The device's controller won't work until you allow it: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"This PC hasn't let it share the screen · pressing asks again: say yes on "
+"this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Through Tailscale, a free private network between your devices · works even "
+"when your internet provider blocks connections from outside · the device "
+"needs the Tailscale app too"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Type the 4-digit PIN that {name} shows."
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "User {u} · password {p} · for options SwarmPlay doesn't show"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{ip} away from home"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{name} is paired · choose SwarmPlay on it to play"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{name} is waiting"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{name} stopped waiting · choose this PC on it again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{name} was removed · it has to pair again to play"
+msgstr ""
+
 #: src/repack.rs
 msgid "Couldn't start the installer: {e}"
 msgstr ""
@@ -3994,6 +4273,10 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Play games in fullscreen"
+msgstr ""
+
+#: src/settings.rs
+msgid "Play on your phone, TV or another PC, at home or away"
 msgstr ""
 
 #: src/settings.rs
@@ -5224,551 +5507,567 @@ msgstr[1] ""
 msgid "Starting with KytyPS5…"
 msgstr ""
 
-#: ui/app.slint:819
+#: ui/app.slint:830
 msgid "Already have games on this PC? Add the folder they're in."
 msgstr ""
 
-#: ui/app.slint:1142
+#: ui/app.slint:1153
 msgid "Availability"
 msgstr ""
 
-#: ui/app.slint:1207
+#: ui/app.slint:1218
 msgid "View in the Game Hub"
 msgstr ""
 
-#: ui/app.slint:1294
+#: ui/app.slint:1305
 msgid "Search games"
 msgstr ""
 
-#: ui/app.slint:1315 ui/app.slint:3126
+#: ui/app.slint:1326 ui/app.slint:3137
 msgid "Sort and filter"
 msgstr ""
 
-#: ui/app.slint:1327
+#: ui/app.slint:1338
 msgid "Comfortable"
 msgstr ""
 
-#: ui/app.slint:1327
+#: ui/app.slint:1338
 msgid "Compact"
 msgstr ""
 
-#: ui/app.slint:1327
+#: ui/app.slint:1338
 msgid "Roomy"
 msgstr ""
 
-#: ui/app.slint:1346 ui/app.slint:1858 ui/app.slint:1859
+#: ui/app.slint:1357 ui/app.slint:1869 ui/app.slint:1870
 msgid "Search"
 msgstr ""
 
-#: ui/app.slint:1349
+#: ui/app.slint:1360
 msgid "Top"
 msgstr ""
 
-#: ui/app.slint:1390
+#: ui/app.slint:1401
 msgid "Genre"
 msgstr ""
 
-#: ui/app.slint:1428
+#: ui/app.slint:1439
 msgid "Browse"
 msgstr ""
 
-#: ui/app.slint:1428
+#: ui/app.slint:1439
 msgid "Discover"
 msgstr ""
 
-#: ui/app.slint:1451
+#: ui/app.slint:1462
 msgid "Games"
 msgstr ""
 
-#: ui/app.slint:1451 ui/app.slint:3421
+#: ui/app.slint:1462 ui/app.slint:3432
 msgid "Store"
 msgstr ""
 
-#: ui/app.slint:1506
+#: ui/app.slint:1517
 msgid "Resume"
 msgstr ""
 
-#: ui/app.slint:1506
+#: ui/app.slint:1517
 msgid "Stop"
 msgstr ""
 
-#: ui/app.slint:1855 ui/app.slint:1858 ui/app.slint:1859 ui/app.slint:1862
-#: ui/app.slint:1865 ui/app.slint:1866 ui/app.slint:2697 ui/app.slint:2706
-#: ui/app.slint:3663 ui/app.slint:3960 ui/onboard.slint:258
+#: ui/app.slint:1866 ui/app.slint:1869 ui/app.slint:1870 ui/app.slint:1873
+#: ui/app.slint:1876 ui/app.slint:1877 ui/app.slint:2708 ui/app.slint:2717
+#: ui/app.slint:3674 ui/app.slint:3971 ui/onboard.slint:258
 #: ui/onboard.slint:259
 msgid "Select"
 msgstr ""
 
-#: ui/app.slint:1858 ui/app.slint:1859
+#: ui/app.slint:1869 ui/app.slint:1870
 msgid "Control Center"
 msgstr ""
 
-#: ui/app.slint:1858 ui/app.slint:1859 ui/app.slint:1862 ui/app.slint:1863
-#: ui/app.slint:2979 ui/app.slint:3097 ui/app.slint:3514 ui/app.slint:5079
-#: ui/app.slint:5096
+#: ui/app.slint:1869 ui/app.slint:1870 ui/app.slint:1873 ui/app.slint:1874
+#: ui/app.slint:2990 ui/app.slint:3108 ui/app.slint:3525 ui/app.slint:5230
+#: ui/app.slint:5247
 msgid "Options"
 msgstr ""
 
-#: ui/app.slint:1858 ui/app.slint:1859 ui/app.slint:1862 ui/app.slint:1863
+#: ui/app.slint:1869 ui/app.slint:1870 ui/app.slint:1873 ui/app.slint:1874
 msgid "Trailer"
 msgstr ""
 
-#: ui/app.slint:1862 ui/app.slint:1863 ui/app.slint:1865 ui/app.slint:1866
-#: ui/app.slint:2704 ui/app.slint:2707 ui/app.slint:2978 ui/app.slint:3097
-#: ui/app.slint:3960 ui/app.slint:4275 ui/app.slint:5023 ui/downloads.slint:405
+#: ui/app.slint:1873 ui/app.slint:1874 ui/app.slint:1876 ui/app.slint:1877
+#: ui/app.slint:2715 ui/app.slint:2718 ui/app.slint:2989 ui/app.slint:3108
+#: ui/app.slint:3971 ui/app.slint:4286 ui/app.slint:5174 ui/downloads.slint:405
 #: ui/onboard.slint:259 ui/widgets.slint:131
 msgid "Back"
 msgstr ""
 
 #. What Download gets, when the title (a store's name) doesn't say it all.
-#: ui/app.slint:1944
+#: ui/app.slint:1955
 msgid "Release: {}"
 msgstr ""
 
-#: ui/app.slint:1977
+#: ui/app.slint:1988
 msgid "Compatibility"
 msgstr ""
 
-#: ui/app.slint:2019
+#: ui/app.slint:2030
 msgid "Versions"
 msgstr ""
 
-#: ui/app.slint:2057
+#: ui/app.slint:2068
 msgid "Best for this PC"
 msgstr ""
 
-#: ui/app.slint:2060
+#: ui/app.slint:2071
 msgid "Showing"
 msgstr ""
 
-#: ui/app.slint:2074
+#: ui/app.slint:2085
 msgid "Each version has its own saves and updates."
 msgstr ""
 
-#: ui/app.slint:2097
+#: ui/app.slint:2108
 msgid "Choose another release"
 msgstr ""
 
-#: ui/app.slint:2116
+#: ui/app.slint:2127
 msgid "Trailers & screenshots"
 msgstr ""
 
-#: ui/app.slint:2164
+#: ui/app.slint:2175
 msgid "Details"
 msgstr ""
 
-#: ui/app.slint:2191
+#: ui/app.slint:2202
 msgid "+  Technical details & installed game"
 msgstr ""
 
-#: ui/app.slint:2191
+#: ui/app.slint:2202
 msgid "−  Hide technical details"
 msgstr ""
 
-#: ui/app.slint:2212
+#: ui/app.slint:2223
 msgid "About"
 msgstr ""
 
-#: ui/app.slint:2276 ui/app.slint:3421 ui/overlay.slint:165
+#: ui/app.slint:2287 ui/app.slint:3432 ui/overlay.slint:165
 msgid "Settings"
 msgstr ""
 
-#: ui/app.slint:2563
+#: ui/app.slint:2574
 msgid "Not set"
 msgstr ""
 
-#: ui/app.slint:2673
+#: ui/app.slint:2684
 msgid "Version {} · Linux"
 msgstr ""
 
-#: ui/app.slint:2674
+#: ui/app.slint:2685
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr ""
 
-#: ui/app.slint:2698 ui/app.slint:2707 ui/app.slint:4385 ui/app.slint:4386
+#: ui/app.slint:2709 ui/app.slint:2718 ui/app.slint:4396 ui/app.slint:4397
 msgid "Close"
 msgstr ""
 
-#: ui/app.slint:2703
+#: ui/app.slint:2714
 msgid "Remove"
 msgstr ""
 
-#: ui/app.slint:2706 ui/app.slint:3153 ui/app.slint:3154
+#: ui/app.slint:2717 ui/app.slint:3164 ui/app.slint:3165
 msgid "Change"
 msgstr ""
 
-#: ui/app.slint:2706 ui/app.slint:4903 ui/app.slint:5023 ui/app.slint:5024
+#: ui/app.slint:2717 ui/app.slint:5054 ui/app.slint:5174 ui/app.slint:5175
 msgid "Open"
 msgstr ""
 
-#: ui/app.slint:2889
+#: ui/app.slint:2900
 msgid "Game Library"
 msgstr ""
 
-#: ui/app.slint:2913
+#: ui/app.slint:2924
 msgid "No games installed yet · download one from the Store"
 msgstr ""
 
-#: ui/app.slint:2913
+#: ui/app.slint:2924
 msgid "Nothing here yet · download a game from the Store"
 msgstr ""
 
-#: ui/app.slint:2978 ui/app.slint:2979 ui/downloads.slint:230
+#: ui/app.slint:2989 ui/app.slint:2990 ui/downloads.slint:230
 msgid "Play"
 msgstr ""
 
-#: ui/app.slint:2978 ui/app.slint:2979
+#: ui/app.slint:2989 ui/app.slint:2990
 msgid "Tabs"
 msgstr ""
 
-#: ui/app.slint:3022
+#: ui/app.slint:3033
 msgid "No games installed here"
 msgstr ""
 
-#: ui/app.slint:3096 ui/app.slint:3097 ui/app.slint:4385 ui/app.slint:4527
+#: ui/app.slint:3107 ui/app.slint:3108 ui/app.slint:4396 ui/app.slint:4538
 msgid "Delete"
 msgstr ""
 
-#: ui/app.slint:3096
+#: ui/app.slint:3107
 msgid "Let go"
 msgstr ""
 
-#: ui/app.slint:3096 ui/app.slint:3097
+#: ui/app.slint:3107 ui/app.slint:3108
 msgid "Pick"
 msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/app.slint:3153 ui/app.slint:3154 ui/app.slint:4385 ui/app.slint:4386
+#: ui/app.slint:3164 ui/app.slint:3165 ui/app.slint:4396 ui/app.slint:4397
 msgid "Done"
 msgstr ""
 
-#: ui/app.slint:3340
+#: ui/app.slint:3351
 msgid "NOW PLAYING · {}"
 msgstr ""
 
-#: ui/app.slint:3346 ui/overlay.slint:100
+#: ui/app.slint:3357 ui/overlay.slint:100
 msgid "Back to game"
 msgstr ""
 
-#: ui/app.slint:3346 ui/overlay.slint:101
+#: ui/app.slint:3357 ui/overlay.slint:101
 msgid "Close game"
 msgstr ""
 
-#: ui/app.slint:3370 ui/overlay.slint:116
+#: ui/app.slint:3381 ui/overlay.slint:116
 msgid "DOWNLOADS"
 msgstr ""
 
-#: ui/app.slint:3399
+#: ui/app.slint:3410
 msgid "NOTIFICATIONS"
 msgstr ""
 
-#: ui/app.slint:3409
+#: ui/app.slint:3420
 msgid "Open notifications"
 msgstr ""
 
-#: ui/app.slint:3421
+#: ui/app.slint:3432
 msgid "Controls"
 msgstr ""
 
-#: ui/app.slint:3422 ui/overlay.slint:166
+#: ui/app.slint:3433 ui/overlay.slint:166
 msgid "Power"
 msgstr ""
 
-#: ui/app.slint:3422
+#: ui/app.slint:3433
 msgid "Quit"
 msgstr ""
 
-#: ui/app.slint:3506
+#: ui/app.slint:3517
 msgid "No controller connected: you'll play with the keyboard."
 msgstr ""
 
-#: ui/app.slint:3507
+#: ui/app.slint:3518
 msgid "Games play best with a controller. Connect one before starting a game."
 msgstr ""
 
-#: ui/app.slint:3514 ui/app.slint:3516
+#: ui/app.slint:3525 ui/app.slint:3527
 msgid "Arrows"
 msgstr ""
 
-#: ui/app.slint:3514 ui/app.slint:3516 ui/app.slint:5079 ui/app.slint:5096
+#: ui/app.slint:3525 ui/app.slint:3527 ui/app.slint:5230 ui/app.slint:5247
 msgid "D-pad"
 msgstr ""
 
-#: ui/app.slint:3514 ui/app.slint:3516
+#: ui/app.slint:3525 ui/app.slint:3527
 msgid "Move"
 msgstr ""
 
-#: ui/app.slint:3557
+#: ui/app.slint:3568
 msgid "Welcome back to SwarmPlay"
 msgstr ""
 
-#: ui/app.slint:3565
+#: ui/app.slint:3576
 msgid "Who's using this controller?"
 msgstr ""
 
-#: ui/app.slint:3599
+#: ui/app.slint:3610
 msgid "Add user"
 msgstr ""
 
-#: ui/app.slint:3655
+#: ui/app.slint:3666
 msgid "Getting ready…"
 msgstr ""
 
-#: ui/app.slint:3691
+#: ui/app.slint:3702
 msgid "Getting AzrakOS ready"
 msgstr ""
 
-#: ui/app.slint:3691
+#: ui/app.slint:3702
 msgid "Welcome"
 msgstr ""
 
-#: ui/app.slint:3698
+#: ui/app.slint:3709
 msgid "Setting up SwarmPlay"
 msgstr ""
 
-#: ui/app.slint:3705
+#: ui/app.slint:3716
 msgid "You can install it later from Settings."
 msgstr ""
 
-#: ui/app.slint:3832
+#: ui/app.slint:3843
 msgid "Skip and continue"
 msgstr ""
 
-#: ui/app.slint:3832
+#: ui/app.slint:3843
 msgid "Start"
 msgstr ""
 
-#: ui/app.slint:3905
+#: ui/app.slint:3916
 msgid "Choose an avatar"
 msgstr ""
 
-#: ui/app.slint:4179
+#: ui/app.slint:4190
 msgid "Before you restart"
 msgstr ""
 
-#: ui/app.slint:4182
+#: ui/app.slint:4193
 msgid ""
 "A blue screen comes up once after the restart. On it, use a keyboard's arrow "
 "keys and Enter:"
 msgstr ""
 
-#: ui/app.slint:4190
+#: ui/app.slint:4201
 msgid "Choose "
 msgstr ""
 
-#: ui/app.slint:4193
+#: ui/app.slint:4204
 msgid "Type the password "
 msgstr ""
 
-#: ui/app.slint:4212
+#: ui/app.slint:4223
 msgid ""
 "This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; "
 "the PC asks again later."
 msgstr ""
 
-#: ui/app.slint:4328
+#: ui/app.slint:4339
 msgid "A name, initials (tlou) or a genre"
 msgstr ""
 
-#: ui/app.slint:4328
+#: ui/app.slint:4339
 msgid "Your name"
 msgstr ""
 
-#: ui/app.slint:4385 ui/app.slint:4386
+#: ui/app.slint:4396 ui/app.slint:4397
 msgid "Show results"
 msgstr ""
 
-#: ui/app.slint:4385 ui/app.slint:4527 ui/app.slint:5081
+#: ui/app.slint:4396 ui/app.slint:4538 ui/app.slint:5232
 msgid "Space"
 msgstr ""
 
-#: ui/app.slint:4386 ui/app.slint:4528
+#: ui/app.slint:4397 ui/app.slint:4539
 msgid "Press the key"
 msgstr ""
 
-#: ui/app.slint:4430
+#: ui/app.slint:4441
 msgid "Join {}"
 msgstr ""
 
-#: ui/app.slint:4463
+#: ui/app.slint:4474
 msgid "Password"
 msgstr ""
 
-#: ui/app.slint:4493
+#: ui/app.slint:4504
 msgid "Connecting to {}…"
 msgstr ""
 
-#: ui/app.slint:4494
+#: ui/app.slint:4505
 msgid "Choose the letters below"
 msgstr ""
 
-#: ui/app.slint:4494
+#: ui/app.slint:4505
 msgid "Type with your keyboard, or choose the letters below"
 msgstr ""
 
-#: ui/app.slint:4527 ui/app.slint:4528 ui/app.slint:4638
+#: ui/app.slint:4538 ui/app.slint:4539 ui/app.slint:4649 ui/app.slint:4788
 msgid "Cancel"
 msgstr ""
 
-#: ui/app.slint:4527 ui/app.slint:4528
+#: ui/app.slint:4538 ui/app.slint:4539
 msgid "Join"
 msgstr ""
 
-#: ui/app.slint:4527
+#: ui/app.slint:4538
 msgid "Shift"
 msgstr ""
 
-#: ui/app.slint:4527
+#: ui/app.slint:4538
 msgid "Symbols"
 msgstr ""
 
-#: ui/app.slint:4528
+#: ui/app.slint:4539
 msgid "Hide password"
 msgstr ""
 
-#: ui/app.slint:4528
+#: ui/app.slint:4539
 msgid "Show password"
 msgstr ""
 
-#: ui/app.slint:4660
+#: ui/app.slint:4750
+msgid "Getting the sign-in page…"
+msgstr ""
+
+#: ui/app.slint:4769
+msgid "Waiting for you to sign in…"
+msgstr ""
+
+#: ui/app.slint:4782
+msgid "Next"
+msgstr ""
+
+#: ui/app.slint:4782
+msgid "Pair"
+msgstr ""
+
+#: ui/app.slint:4811
 msgid "Loading trailer…"
 msgstr ""
 
-#: ui/app.slint:4736
+#: ui/app.slint:4887
 msgctxt "Trailer"
 msgid "Pause"
 msgstr ""
 
-#: ui/app.slint:4736
+#: ui/app.slint:4887
 msgctxt "Trailer"
 msgid "Play"
 msgstr ""
 
-#: ui/app.slint:4800
+#: ui/app.slint:4951
 msgid "Click to open"
 msgstr ""
 
-#: ui/app.slint:4800
+#: ui/app.slint:4951
 msgid "PS  to see it"
 msgstr ""
 
-#: ui/app.slint:4821
+#: ui/app.slint:4972
 msgid "Notifications"
 msgstr ""
 
-#: ui/app.slint:4829
+#: ui/app.slint:4980
 msgid "No notifications"
 msgstr ""
 
-#: ui/app.slint:4830
+#: ui/app.slint:4981
 msgid "Downloads, games ready to play and updates show up here."
 msgstr ""
 
-#: ui/app.slint:4853
+#: ui/app.slint:5004
 msgid "Earlier"
 msgstr ""
 
-#: ui/app.slint:4853
+#: ui/app.slint:5004
 msgid "Today"
 msgstr ""
 
-#: ui/app.slint:4894
+#: ui/app.slint:5045
 msgid "Clear all"
 msgstr ""
 
-#: ui/app.slint:5013
+#: ui/app.slint:5164
 msgid "No folders in here"
 msgstr ""
 
-#: ui/app.slint:5024
+#: ui/app.slint:5175
 msgid "Up"
 msgstr ""
 
-#: ui/app.slint:5024
+#: ui/app.slint:5175
 msgid "Use this folder"
 msgstr ""
 
-#: ui/app.slint:5056
+#: ui/app.slint:5207
 msgid "Keyboard controls in games"
 msgstr ""
 
-#: ui/app.slint:5063
+#: ui/app.slint:5214
 msgid "PS4 games · shadPS4"
 msgstr ""
 
-#: ui/app.slint:5063
+#: ui/app.slint:5214
 msgid "PS5 games · KytyPS5"
 msgstr ""
 
-#: ui/app.slint:5072
+#: ui/app.slint:5223
 msgid "◂ ▸ to switch"
 msgstr ""
 
-#: ui/app.slint:5078
+#: ui/app.slint:5229
 msgid "B  (or keypad 6)"
 msgstr ""
 
-#: ui/app.slint:5078
+#: ui/app.slint:5229
 msgid "N  (or keypad 2)"
 msgstr ""
 
-#: ui/app.slint:5078
+#: ui/app.slint:5229
 msgid "V  (or keypad 4)"
 msgstr ""
 
-#: ui/app.slint:5078 ui/app.slint:5095
+#: ui/app.slint:5229 ui/app.slint:5246
 msgid "□  Square"
 msgstr ""
 
-#: ui/app.slint:5078 ui/app.slint:5095
+#: ui/app.slint:5229 ui/app.slint:5246
 msgid "○  Circle"
 msgstr ""
 
-#: ui/app.slint:5078 ui/app.slint:5095
+#: ui/app.slint:5229 ui/app.slint:5246
 msgid "✕  Cross"
 msgstr ""
 
-#: ui/app.slint:5079 ui/app.slint:5096
+#: ui/app.slint:5230 ui/app.slint:5247
 msgid "Arrow keys"
 msgstr ""
 
-#: ui/app.slint:5079
+#: ui/app.slint:5230
 msgid "C  (or keypad 8)"
 msgstr ""
 
-#: ui/app.slint:5079 ui/app.slint:5095
+#: ui/app.slint:5230 ui/app.slint:5246
 msgid "△  Triangle"
 msgstr ""
 
-#: ui/app.slint:5080 ui/app.slint:5097
+#: ui/app.slint:5231 ui/app.slint:5248
 msgid "Left stick"
 msgstr ""
 
-#: ui/app.slint:5080 ui/app.slint:5097
+#: ui/app.slint:5231 ui/app.slint:5248
 msgid "Right stick"
 msgstr ""
 
-#: ui/app.slint:5081 ui/app.slint:5098
+#: ui/app.slint:5232 ui/app.slint:5249
 msgid "Touchpad"
 msgstr ""
 
-#: ui/app.slint:5098
+#: ui/app.slint:5249
 msgid "Left Shift  /  Left Ctrl"
 msgstr ""
 
-#: ui/app.slint:5110
+#: ui/app.slint:5261
 msgid ""
 "F7 turns the mouse into the right stick (press it again to release the "
 "mouse)."
 msgstr ""
 
-#: ui/app.slint:5110
+#: ui/app.slint:5261
 msgid ""
 "shadPS4 keeps its key layout in its own settings file; these are its "
 "defaults."
 msgstr ""
 
-#: ui/app.slint:5112
+#: ui/app.slint:5263
 msgid ""
 "Games play best with a controller: DualSense, DualShock 4, Xbox and most "
 "others work\n"

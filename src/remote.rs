@@ -132,13 +132,6 @@ impl Sunshine {
         }
     }
 
-    pub fn label(&self) -> String {
-        match self.kind {
-            Kind::Flatpak => tr!("Sunshine (Flatpak)"),
-            Kind::Native(_) => tr!("Sunshine (installed)"),
-            Kind::Own => tr!("Sunshine (SwarmPlay's copy)"),
-        }
-    }
 
     fn file(&self, key: &str, default: &str) -> PathBuf {
         let conf = std::fs::read_to_string(self.config_dir.join("sunshine.conf")).unwrap_or_default();
