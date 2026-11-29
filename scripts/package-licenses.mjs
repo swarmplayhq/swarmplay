@@ -25,6 +25,8 @@ const MOVED_REPOS = new Map([['brendanzab/gl-rs', 'rust-windowing/gl-rs']]);
 // crate's authors.
 const STATEMENT_ONLY = new Map([
   ['tr@0.1.11', { license: 'MIT', readme: 'The `tr` crate is licensed under the [MIT](https://opensource.org/licenses/MIT) license.' }],
+  // Its MIT text is only in each source file's header ("Copyright (c) Project Nayuki"), its author.
+  ['qrcodegen@1.8.0', { license: 'MIT', file: 'Readme.markdown', readme: 'Open-source code under the permissive MIT License' }],
 ]);
 export const MIT_TEXT = holders => `MIT License
 
@@ -254,11 +256,12 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
       const own = documents.filter(d => !d.relative.startsWith('vendor/'));
       const statementOnly = STATEMENT_ONLY.get(key(pkg));
       if (statementOnly && !own.length) {
-        const readme = await fs.readFile(path.join(path.dirname(pkg.manifest_path), 'README.md'));
+        const readmeName = statementOnly.file ?? 'README.md';
+        const readme = await fs.readFile(path.join(path.dirname(pkg.manifest_path), readmeName));
         if (expression !== statementOnly.license || !readme.toString('utf8').includes(statementOnly.readme)) {
           throw new Error(`${key(pkg)} no longer states the reviewed license; review it again`);
         }
-        record.documents.push(await store(`crates/${key(pkg)}/README.md`, readme, `crate:${key(pkg)}/README.md`));
+        record.documents.push(await store(`crates/${key(pkg)}/${readmeName}`, readme, `crate:${key(pkg)}/${readmeName}`));
         record.documents.push(await store(`crates/${key(pkg)}/LICENSE-MIT.txt`,
           Buffer.from(MIT_TEXT((pkg.authors ?? []).join(', '))), 'standard MIT text, holders from the crate\'s authors'));
         record.statementOnly = 'No license text published; the README states the license (reviewed).';
