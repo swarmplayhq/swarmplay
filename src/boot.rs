@@ -394,6 +394,7 @@ impl App {
         self.push_notes();
         let ui = self.ui();
         ui.set_overlay(0);
+        self.home_in_begin();
         self.set_focus(self.home_zone(), 0);
         self.show_row_background(self.sel, true);
         self.prefetch_neighbors();
