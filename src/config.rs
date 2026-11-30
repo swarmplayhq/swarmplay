@@ -43,6 +43,13 @@ pub struct Config {
     pub vpn_only: bool,
     /// The VPN's network interface to use ("" = any connected VPN).
     pub vpn_interface: String,
+    /// Remote play (src/remote.rs): Sunshine runs, with SwarmPlay in its apps.
+    pub remote_play: bool,
+    /// The login SwarmPlay gave Sunshine's web page ("" until it set one).
+    pub remote_user: String,
+    pub remote_pass: String,
+    /// Remote play away from home, through Tailscale (src/tailnet.rs).
+    pub remote_away: bool,
     /// Library searches that found something, newest first (shown before typing on the
     /// on-screen keyboard).
     pub recent_searches: Vec<String>,
@@ -155,6 +162,10 @@ impl Default for Config {
             app_auto_update: true,
             vpn_only: false,
             vpn_interface: String::new(),
+            remote_play: false,
+            remote_user: String::new(),
+            remote_pass: String::new(),
+            remote_away: false,
             recent_searches: Vec::new(),
             library_sort: 0,
             library_status: "All".into(),

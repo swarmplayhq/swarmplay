@@ -22,8 +22,14 @@ pub fn req_url(url: &str, w: u32, crop: f32) -> Option<ImgReq> {
 }
 
 /// A screenshot the viewer shows: a file of the Media gallery (an absolute path), else a URL.
+/// A recording shows as its still, once made (src/media.rs).
 pub fn shot_req(u: &str, w: u32) -> Option<ImgReq> {
-    if u.starts_with('/') { Some(req_file(std::path::Path::new(u), w)) } else { req_url(u, w, 0.0) }
+    if !u.starts_with('/') { return req_url(u, w, 0.0); }
+    if crate::media::is_video(u) {
+        let still = crate::media::still_of(std::path::Path::new(u));
+        return still.is_file().then(|| req_file(&still, w));
+    }
+    Some(req_file(std::path::Path::new(u), w))
 }
 
 pub fn req_file(p: &std::path::Path, w: u32) -> ImgReq {
@@ -805,6 +811,7 @@ impl App {
         // A strip thumbnail of the viewer came in (only one that did: see discover_image).
         if self.overlay == Overlay::Viewer && self.images.get(key).is_some() && self.viewer_strip_keys.iter().any(|k| k == key) { self.push_viewer(); }
         self.lib_image(key);
+        self.media_image(key);
         self.profile_image(key);
         self.discover_image(key);
         if self.bg_standin.as_deref() == Some(key) && self.bg_pending.is_some() {
@@ -1499,7 +1506,7 @@ impl App {
                 keys.insert(r.key.clone());
             }
             let img = self.get_img(&r, prio::DETAIL - 1);
-            shots.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default() });
+            shots.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video: false });
         }
         h.shots = model(shots);
 
@@ -1629,7 +1636,7 @@ impl App {
             let r = shot_req(&s, 480);
             keys.push(r.as_ref().map(|r| r.key.clone()).unwrap_or_default());
             let img = self.get_img(&r, prio::DETAIL - 1);
-            strip.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default() });
+            strip.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video: crate::media::is_video(&s) });
         }
         self.viewer_strip_keys = keys;
         let ui = self.ui();
@@ -1640,6 +1647,12 @@ impl App {
             ui.set_viewer_image(img);
         }
         ui.set_viewer_count(tr!("{0} of {1}", self.viewer_i + 1, n).into());
+        // The gallery's: what it is and when, a recording's ▶, □ to delete.
+        let gallery = self.media_view.viewing && u.starts_with('/');
+        ui.set_viewer_media(gallery);
+        ui.set_viewer_caption(if gallery { crate::media::caption(std::path::Path::new(&u)) } else { String::new() }.into());
+        ui.set_viewer_video(gallery && crate::media::is_video(&u));
+        ui.set_viewer_confirm(gallery && self.media_view.confirm_delete.as_deref() == Some(u.as_str()));
         ui.set_viewer_index(self.viewer_i as i32);
     }
 

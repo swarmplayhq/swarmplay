@@ -14,7 +14,7 @@
 //!
 //! Every call runs a short command (gdbus, xdotool, xprop); callers keep them off the UI thread.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tr::tr;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -109,6 +109,9 @@ impl Shape {
 /// The helper's version this binary needs (extras/gnome-shell/swarmplay@m1theusr/metadata.json).
 /// 4: the panel is raised, not made full screen (the game shows through it), on the game's screen.
 const GNOME_HELPER_VERSION: u32 = 4;
+/// 5: it records the screen too (GNOME's own recorder). The overlay works with 4; recording asks
+/// for the next login once the newer helper is in place.
+const GNOME_RECORD_VERSION: u32 = 5;
 
 /// Where the helper stands on this desktop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,7 +136,11 @@ pub fn helper() -> Helper {
             // loaded (GNOME has no way to reload an extension on Wayland), so the next login loads
             // it. Switching it off and on again only makes it run the same old code.
             let version = gnome("Version", &[]).map_or(0, |v| extension_version(&v));
-            if version >= GNOME_HELPER_VERSION { return Helper::Ready; }
+            // Recording's newer helper goes in place for the next login; the overlay works now.
+            if version >= GNOME_HELPER_VERSION {
+                if version < GNOME_RECORD_VERSION { let _ = install_gnome_helper(); }
+                return Helper::Ready;
+            }
             if version > 0 {
                 let _ = install_gnome_helper();
                 return Helper::NeedsLogin;
@@ -284,6 +291,82 @@ pub fn screenshot(path: &Path) -> Result<(), String> {
     if ok && path.is_file() { Ok(()) } else { Err(tr!("screenshots aren't available on {}", desktop().label())) }
 }
 
+/// The recording going on: GNOME's own recorder (through the helper), or ffmpeg's.
+enum Rec {
+    Gnome(PathBuf),
+    Ffmpeg(std::process::Child, PathBuf),
+}
+
+static RECORDING: std::sync::Mutex<Option<Rec>> = std::sync::Mutex::new(None);
+
+/// Start recording the screen into `base` (a path without its extension: the recorder picks the
+/// format). On GNOME the helper (version 5) asks the Shell's own recorder; on X11 and Gamescope,
+/// ffmpeg. KDE has no way in yet.
+pub fn record_start(base: &Path) -> Result<(), String> {
+    let mut rec = RECORDING.lock().unwrap();
+    if rec.is_some() { return Ok(()); }
+    if let Some(dir) = base.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
+    let b = base.to_string_lossy().into_owned();
+    *rec = Some(match desktop() {
+        Desktop::Gnome => {
+            if gnome("Version", &[]).map_or(0, |v| extension_version(&v)) < GNOME_RECORD_VERSION {
+                let _ = install_gnome_helper();
+                return Err(tr!("log out and in once to finish updating the GNOME helper"));
+            }
+            let answer = gnome("StartRecording", &[&format!("'{}'", b.replace('\\', "\\\\").replace('\'', "\\'"))]).unwrap_or_default();
+            let path = recorded_path(&answer).ok_or_else(|| tr!("GNOME's screen recorder didn't start"))?;
+            Rec::Gnome(path)
+        }
+        Desktop::X11 | Desktop::Gamescope => {
+            let display = std::env::var("DISPLAY").unwrap_or_else(|_| ":0".into());
+            let out = PathBuf::from(format!("{b}.mp4"));
+            let child = Command::new("ffmpeg")
+                .args(["-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "60", "-i", &display,
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"])
+                .arg(&out).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+                .map_err(|_| tr!("recording needs ffmpeg"))?;
+            Rec::Ffmpeg(child, out)
+        }
+        _ => return Err(tr!("recording isn't available on {}", desktop().label())),
+    });
+    Ok(())
+}
+
+/// Stop the recording: the file it made, when there is one.
+pub fn record_stop() -> Result<Option<PathBuf>, String> {
+    let Some(rec) = RECORDING.lock().unwrap().take() else { return Ok(None) };
+    let path = match rec {
+        Rec::Gnome(path) => {
+            if !gnome("StopRecording", &[]).is_some_and(|r| r.contains("true")) { return Err(tr!("GNOME's screen recorder didn't answer")); }
+            path
+        }
+        Rec::Ffmpeg(mut child, path) => {
+            // "q" lets ffmpeg finish the file properly.
+            if let Some(mut stdin) = child.stdin.take() { use std::io::Write; let _ = stdin.write_all(b"q"); }
+            for _ in 0..50 {
+                if child.try_wait().ok().flatten().is_some() { break; }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            if child.try_wait().ok().flatten().is_none() { let _ = child.kill(); let _ = child.wait(); }
+            path
+        }
+    };
+    // GNOME writes the end of the file a moment after it answers.
+    for _ in 0..20 {
+        if path.is_file() { break; }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Ok(path.is_file().then_some(path))
+}
+
+/// `gdbus` answers `(true, '/home/me/Videos/SwarmPlay/x.webm')`: the file, when it started.
+fn recorded_path(answer: &str) -> Option<PathBuf> {
+    if !answer.contains("true") { return None; }
+    let start = answer.find('\'')? + 1;
+    let end = answer.rfind('\'')?;
+    (end > start).then(|| PathBuf::from(&answer[start..end]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,7 +395,14 @@ mod tests {
     #[test]
     fn needs_the_helper_this_binary_ships() {
         let version = GNOME_METADATA.split("\"version\"").nth(1).and_then(|v| v.split(':').nth(1)).map(|v| extension_version(v)).unwrap_or(0);
-        assert_eq!(version, GNOME_HELPER_VERSION, "extras/gnome-shell/swarmplay@m1theusr/metadata.json");
+        assert_eq!(version, GNOME_RECORD_VERSION, "extras/gnome-shell/swarmplay@m1theusr/metadata.json");
+    }
+
+    #[test]
+    fn the_recorders_answer_gives_the_file() {
+        assert_eq!(recorded_path("(true, '/home/me/Videos/SwarmPlay/God of War/x.webm')"), Some(PathBuf::from("/home/me/Videos/SwarmPlay/God of War/x.webm")));
+        assert_eq!(recorded_path("(false, '')"), None);
+        assert_eq!(recorded_path(""), None);
     }
 
     #[test]

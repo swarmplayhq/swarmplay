@@ -16,6 +16,9 @@ mod sandbox;
 mod search;
 mod search_keys;
 mod vpn;
+mod remote;
+mod remote_ui;
+mod tailnet;
 mod pc;
 mod pc_ui;
 mod pcgame;
@@ -49,6 +52,7 @@ mod pfs;
 mod rar;
 mod package;
 mod results;
+mod media;
 mod trailer;
 mod config;
 mod display;
@@ -90,7 +94,10 @@ OPTIONS:
     --overlay           Open the in-game overlay of the SwarmPlay that's running
                         (bind it to a key in your desktop's keyboard settings)
     --home              Bring the running SwarmPlay's Home to the front
-    --screenshot        Take a screenshot of the game, as Share does
+    --screenshot        Take a screenshot of the game, as holding Share does
+    --record            Start recording the game, or stop
+    --remote            Bring the running SwarmPlay to the front, or start it
+                        (what remote play's Sunshine runs)
     --sounds            Play every system sound and the music in turn, to hear them
     --version           Print the version
     -h, --help          Show this help
@@ -142,7 +149,10 @@ fn main() {
                 std::env::set_var("AZRAK_CATALOG_PATH", path);
             }
             "--sync" => force_sync = true,
-            "--overlay" | "--home" | "--screenshot" => {
+            // From Sunshine, when a device chooses SwarmPlay: the one running comes up (a second
+            // window would fight it for the screen), else this one starts.
+            "--remote" => if crate::ipc::send("home") { return; },
+            "--overlay" | "--home" | "--screenshot" | "--record" => {
                 if crate::ipc::send(&a[2..]) { return; }
                 eprintln!("SwarmPlay isn't running");
                 std::process::exit(1);

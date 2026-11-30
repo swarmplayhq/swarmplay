@@ -17,7 +17,7 @@ export component OverlayWindow inherits Window {
     in property <bool> open;
     // The window is only a notification's card, in the corner: no panel, no scrim.
     in property <bool> compact: false;
-    // Focus: 0 Back to game, 1 Close game, 2 Downloads, 3 Capture | 4 Home, 5 Sound, 6 FPS, 7 Settings, 8 Power.
+    // Focus: 0 Back to game, 1 Close game, 2 Downloads, 3 Create | 4 Home, 5 Sound, 6 FPS, 7 Settings, 8 Power.
     in property <int> idx;
     in property <bool> pad-hints: true;
     in property <string> game-name;
@@ -30,6 +30,11 @@ export component OverlayWindow inherits Window {
     in property <string> dl-sub;
     in property <float> dl-progress: -1;
     in property <string> capture-sub;
+    // Share: the Create menu instead of the whole panel (focus 0 Screenshot, 1 Record, 2 Media gallery).
+    in property <bool> create;
+    // A recording going on, and for how long.
+    in property <bool> recording;
+    in property <string> rec-time;
     in property <string> volume;
     in property <float> volume-level;
     // The performance overlay: its level (0 Off … 3 Full) and its name.
@@ -67,7 +72,7 @@ export component OverlayWindow inherits Window {
     // ---- The panel, from the bottom.
     panel := Rectangle {
         property <length> h: (430px * S.k);
-        y: root.open ? root.height - self.h : root.height + (20px * S.k);
+        y: root.open && !root.create ? root.height - self.h : root.height + (20px * S.k);
         height: self.h;
         animate y { duration: 360ms; easing: ease-out-expo; }
         background: #0f1424f5;
@@ -114,7 +119,7 @@ export component OverlayWindow inherits Window {
             }
             for c[k] in [
                 { kicker: @tr("DOWNLOADS"), title: root.dl-title, sub: root.dl-sub, icon: 0 },
-                { kicker: @tr("CAPTURE"), title: @tr("Take a screenshot"), sub: root.capture-sub, icon: 1 },
+                { kicker: @tr("CREATE"), title: root.recording ? "● " + root.rec-time : @tr("Capture and record"), sub: root.capture-sub, icon: 1 },
             ]: card := Rectangle {
                 property <bool> f: root.idx == k + 2;
                 width: (400px * S.k);
@@ -128,10 +133,10 @@ export component OverlayWindow inherits Window {
                     HorizontalLayout {
                         spacing: (10px * S.k);
                         alignment: start;
-                        Image { source: c.icon == 0 ? Icons.download : Icons.film; colorize: Theme.text2; width: (18px * S.k); height: self.width; y: (2px * S.k); }
+                        Image { source: c.icon == 0 ? Icons.download : root.recording ? Icons.record : Icons.camera; colorize: c.icon == 1 && root.recording ? #ff4d5e : Theme.text2; width: (18px * S.k); height: self.width; y: (2px * S.k); }
                         Text { text: c.kicker; font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
                     }
-                    Text { text: c.title; font-size: (22px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text { text: c.title; font-size: (22px * S.k); font-weight: 600; color: c.icon == 1 && root.recording ? #ff6b78 : Theme.text; overflow: elide; }
                     Text { text: c.sub; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
                     Rectangle { vertical-stretch: 1; }
                     if c.icon == 0 && root.dl-progress >= 0: Rectangle {
@@ -231,6 +236,74 @@ export component OverlayWindow inherits Window {
             text: root.vol-edit
                 ? (root.pad-hints ? @tr("◂ ▸ Volume   ✕ Done   ○ Done") : @tr("← → Volume   Enter Done   Esc Done"))
                 : (root.pad-hints ? @tr("✕ Select   ○ Back to game   PS Back to game") : @tr("Enter Select   Esc Back to game"));
+            font-size: (15px * S.k); color: Theme.hint;
+        }
+    }
+
+    // ---- The Create menu (Share), from the bottom, as a console's: a screenshot, a recording
+    // started or stopped, the Media gallery.
+    create-bar := Rectangle {
+        property <length> h: (300px * S.k);
+        y: root.open && root.create ? root.height - self.h : root.height + (20px * S.k);
+        height: self.h;
+        animate y { duration: 360ms; easing: ease-out-expo; }
+        background: #0f1424f5;
+        border-width: 1px;
+        border-color: #ffffff1c;
+        drop-shadow-blur: (40px * S.k);
+        drop-shadow-color: #00000099;
+        TouchArea {}
+        HorizontalLayout {
+            x: (96px * S.k); y: (30px * S.k);
+            height: (36px * S.k);
+            spacing: (16px * S.k);
+            alignment: start;
+            Text { text: @tr("Create"); font-size: (26px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+            if root.recording: Rectangle {
+                width: rec-l.preferred-width + (44px * S.k); height: (32px * S.k); y: (2px * S.k);
+                border-radius: self.height / 2;
+                background: #d62839;
+                Rectangle { x: (14px * S.k); width: (10px * S.k); height: self.width; border-radius: self.width / 2; background: #ffffff; }
+                rec-l := Text { x: (32px * S.k); text: @tr("Recording · {}", root.rec-time); font-size: (15px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; }
+            }
+        }
+        HorizontalLayout {
+            x: (96px * S.k); y: (88px * S.k);
+            height: (150px * S.k);
+            spacing: (20px * S.k);
+            alignment: start;
+            for c[k] in [
+                { title: @tr("Take screenshot"), icon: 0 },
+                { title: root.recording ? @tr("Stop recording") : @tr("Start new recording"), icon: 1 },
+                { title: @tr("Media gallery"), icon: 2 },
+            ]: ct := Rectangle {
+                property <bool> f: root.idx == k;
+                width: (300px * S.k);
+                border-radius: (20px * S.k);
+                background: f ? #f5f7fb : ta-ct.has-hover ? #ffffff2b : #1c2440;
+                animate background { duration: 140ms; }
+                transform-scale: f ? 1.04 : 1;
+                animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                VerticalLayout {
+                    padding: (24px * S.k);
+                    spacing: (14px * S.k);
+                    alignment: center;
+                    HorizontalLayout {
+                        alignment: center;
+                        Image {
+                            source: c.icon == 0 ? Icons.camera : c.icon == 1 ? (root.recording ? Icons.stop : Icons.record) : Icons.gallery;
+                            colorize: c.icon == 1 && root.recording ? #e0293c : ct.f ? #0a0d18 : Theme.text;
+                            width: (40px * S.k); height: self.width;
+                        }
+                    }
+                    Text { text: c.title; font-size: (19px * S.k); font-weight: 600; color: ct.f ? #0a0d18 : Theme.text; horizontal-alignment: center; overflow: elide; }
+                }
+                ta-ct := TouchArea { mouse-cursor: pointer; clicked => { root.click(100 + k); } }
+            }
+        }
+        Text {
+            x: parent.width - self.width - (96px * S.k); y: parent.height - (44px * S.k);
+            text: root.pad-hints ? @tr("✕ Select   ○ Back to game   Hold Create: screenshot") : @tr("Enter Select   Esc Back to game");
             font-size: (15px * S.k); color: Theme.hint;
         }
     }

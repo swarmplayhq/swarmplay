@@ -59,18 +59,22 @@ STEPS = [
     ("09-settings", ["Escape", "Escape", "Escape", "sleep:0.5", "s", "sleep:0.8"]),   # the first page: sections
     ("09b-settings-games", ["Return", "sleep:0.6"]),                                 # a section's page
     ("09b2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]),  # Rescan twice: the second takes the first one's place
-    ("09c-settings-theme", ["Escape"] + ["Down"] * 7 + ["Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
+    ("09c-settings-theme", ["Escape"] + ["Down"] * 8 + ["Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
     ("09d-settings-themed", ["Escape", "sleep:0.6"]),                                # back on the first page, themed
     ("09e-settings-sound", ["Up", "Up", "Up", "Up", "Return", "sleep:0.8"]),               # Sound: volume, mute, output
-    ("09f-settings-storage", ["Escape", "sleep:0.5", "Up", "Up", "Return", "sleep:0.8"]),  # Storage: the places and their room
+    ("09f-settings-storage", ["Escape", "sleep:0.5", "Up", "Up", "Up", "Return", "sleep:0.8"]),  # Storage: the places and their room
     ("09f2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),                   # Add a place: the drives
     ("09f3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),            # Home folder: its folders
     ("09f4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"]),              # Up, closed: Storage again
-    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Down", "Down", "Return", "sleep:0.8"]),
-    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Up", "Return", "sleep:0.8"]),  # Playing: controllers in games
-    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 12 + ["sleep:0.8"]), # Quit, at the end
+    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Down", "Down", "Down", "Return", "sleep:0.8"]),
+    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Up", "Up", "Return", "sleep:0.8"]),  # Playing: controllers in games
+    # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
+    ("09i-settings-remote", ["Escape", "sleep:0.5", "Down", "Return", "sleep:0.4"]),
+    ("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
+    ("09k-settings-remote-after", ["Escape", "sleep:0.8"]),
+    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 13 + ["sleep:0.8"]), # Quit, at the end
     # The language switched live (Launcher → Language, its first row), then back.
-    ("10b-language-switched", ["Up"] * 12 + ["Down"] * 8 + ["Return", "sleep:0.6", "Right", "sleep:1"]),
+    ("10b-language-switched", ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Right", "sleep:1"]),
     ("10c-language-back", ["Left", "sleep:0.8", "Escape", "sleep:0.6"]),
     ("11-toasts", ["Escape", "sleep:0.5", "Home", "Down", "Right", "Right", "Right", "Return", "sleep:0.4",
                    "Up", "Right", "Right", "Down", "Return", "sleep:0.8"]),
@@ -87,6 +91,14 @@ STEPS = [
     # FPS, pressed twice: Detailed (keys to the panel's own window, then to the launcher's again).
     ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
     ("13c-screenshot-notice", ["run:{bin} --screenshot", "sleep:1.6"]),
+    # Create (the panel's Create card, as Share opens it): screenshot, recording, Media gallery.
+    ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Right", "Right", "Right", "Return", "sleep:0.9"]),
+    # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
+    ("13e-media-gallery", ["Right", "Right", "Return", "sleep:1.6", "win:"]),
+    ("13f-media-clip", ["Right", "sleep:0.6"]),                           # a recording: its length
+    ("13g-media-viewer", ["Return", "sleep:1.2"]),                         # full screen, ▶ to play
+    ("13h-media-delete", ["t", "sleep:0.5"]),                              # □ once: asked first
+    ("13i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),  # R1 R1: Video clips only
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to the start screen.
@@ -120,6 +132,30 @@ def run(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+def seed_media(work: Path, home: Path):
+    """Captures for the Media gallery: three screenshots of two games, and a recording (a stand-in
+    file, its still and length made beforehand as SwarmPlay would: the box has no ffmpeg)."""
+    import hashlib
+    pics, vids = work / "pictures/SwarmPlay", work / "videos/SwarmPlay"
+    shots = [("Astro Bot", "#1d3b8f-#05070f"), ("Astro Bot", "#7a2f6b-#0b0610"), ("Gran Turismo 7", "#2f6b3a-#060b07")]
+    for i, (game, grad) in enumerate(shots):
+        (pics / game).mkdir(parents=True, exist_ok=True)
+        f = pics / game / f"2026-11-2{i} 21.0{i}.00.png"
+        run(["convert", "-size", "1280x720", f"gradient:{grad}", "-gravity", "center", "-pointsize", "80",
+             "-fill", "#ffffff40", "-annotate", "0", game.upper(), str(f)])
+        os.utime(f, (time.time() - 3600 * (i + 2),) * 2)
+    (vids / "Astro Bot").mkdir(parents=True)
+    clip = vids / "Astro Bot" / "2026-11-28 20.15.00.webm"
+    clip.write_bytes(b"\x1aE\xdf\xa3")
+    os.utime(clip, (time.time() - 3600,) * 2)
+    stamp = int(clip.stat().st_mtime)
+    still = home / ".cache/azrak/media-stills" / (hashlib.sha1(f"{clip}#{stamp}".encode()).hexdigest() + ".png")
+    still.parent.mkdir(parents=True, exist_ok=True)
+    run(["convert", "-size", "1280x720", "gradient:#b4521d-#100804", "-gravity", "center", "-pointsize", "80",
+         "-fill", "#ffffff40", "-annotate", "0", "RECORDING", str(still)])
+    still.with_suffix(".txt").write_text("83.4")
+
+
 def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: str = "", onboard: bool = False):
     w, h = size.split("x")
     disp = f":{90 + n}"
@@ -145,6 +181,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
         {"game_dirs": ["~/Games"], "sounds": False, **NO_UPDATES, "emulator": str(fake), "seed_after_download": False,
          "language": lang or "en"}))
     seed_downloads(home)
+    seed_media(work, home)
     # The stand-in game played a few times by the one playing (their page's games and hours).
     if not game:
         (home / ".config/azrak/playtime-profiles.json").write_text(json.dumps(
@@ -171,8 +208,8 @@ exit 0
     (work / "run").mkdir(mode=0o700)
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}",
            "AZRAK_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
-           "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_CURRENT_DESKTOP": "XFCE",
-           "SWARMPLAY_NO_PAD": "1"}
+           "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
+           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"
     # Software rendering (no GPU on the virtual display) takes every core it's given: two

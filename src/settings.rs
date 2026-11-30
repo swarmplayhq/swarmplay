@@ -37,6 +37,15 @@ pub enum SId {
     ReturnOnExit,
     Controls,
     ThisPc,
+    // Remote play (src/remote_ui.rs)
+    RemotePlay,
+    RemoteScreen,
+    RemotePair,
+    /// A paired device.
+    RemoteDevice(u16),
+    RemoteAway,
+    RemoteAddress,
+    RemoteWeb,
     // Downloads
     VpnOnly,
     Vpn,
@@ -178,6 +187,9 @@ impl App {
         rows.push((SId::PcPad, r));
         rows.push((SId::ThisPc, self.this_pc_row()));
         rows.extend(self.overlay_rows(&cfg));
+
+        header(&mut rows, crate::remote_ui::SECTION);
+        rows.extend(self.remote_rows(&cfg));
 
         header(&mut rows, "SOUND");
         rows.extend(self.sound_rows());
@@ -503,6 +515,7 @@ impl App {
                 else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { (String::new(), 0) }
             }),
             "THEME" => (tr!("Wallpaper and accent colour"), (String::new(), 0)),
+            "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
             "STORAGE" => (tr!("Where games download and install, and the room left"), match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
                 _ => (String::new(), 0),
@@ -516,7 +529,7 @@ impl App {
         let sub = if header == "ABOUT" { format!("SwarmPlay {}", crate::update::current_version()) } else { sub };
         // Its icon on the first page (ui/theme.slint Icons.get).
         let icon = match header {
-            "SYSTEM" => "wifi", "GAMES" => "grid", "PLAYING" => "gamepad", "STORAGE" => "disk", "SOUND" => "sound", "NOTIFICATIONS" => "bell", "DOWNLOADS" => "download",
+            "SYSTEM" => "wifi", "GAMES" => "grid", "PLAYING" => "gamepad", "STORAGE" => "disk", "SOUND" => "sound", "NOTIFICATIONS" => "bell", "DOWNLOADS" => "download", "REMOTE PLAY" => "cast",
             "UPDATES" => "retry", "THEME" => "palette", "LAUNCHER" => "gear", "ADVANCED" => "log", _ => "info",
         };
         SettingSection { label: label.into(), sub: sub.into(), note: note.into(), note_kind, icon: icon.into() }
@@ -791,6 +804,9 @@ impl App {
         if self.sound_change(id, dir) {
             return;
         }
+        if self.remote_change(id, dir) {
+            return;
+        }
         // A switch clicks on or off; a choice ticks.
         let kind = self.settings_rows.get(i).map_or(0, |r| r.kind);
         let heard = if kind == 2 { if dir > 0 { Sound::ToggleOn } else { Sound::ToggleOff } } else { Sound::Move };
@@ -911,6 +927,9 @@ impl App {
         // Pressed again: what it said last time goes.
         self.forget_setting_note(i);
         if self.system_activate(id, i) {
+            return;
+        }
+        if self.remote_activate(id, i) {
             return;
         }
         match id {
@@ -1201,7 +1220,7 @@ mod tests {
 
     #[test]
     fn every_section_has_a_title() {
-        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "LAUNCHER", "ADVANCED", "ABOUT"] {
+        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "LAUNCHER", "ADVANCED", "ABOUT"] {
             let t = section_title(key);
             assert!(!t.is_empty());
             // In English the title is the key, written as a title.
@@ -1228,6 +1247,7 @@ fn section_title(key: &str) -> String {
         "GAMES" => tr!("Games"),
         "STORAGE" => tr!("Storage"),
         "PLAYING" => tr!("Playing"),
+        "REMOTE PLAY" => tr!("Remote play"),
         "SOUND" => tr!("Sound"),
         "NOTIFICATIONS" => tr!("Notifications"),
         "DOWNLOADS" => tr!("Downloads"),

@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 
-pub const COMMANDS: [&str; 3] = ["overlay", "home", "screenshot"];
+pub const COMMANDS: [&str; 4] = ["overlay", "home", "screenshot", "record"];
 
 fn socket() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("swarmplay.sock")

@@ -25,8 +25,10 @@ pub enum Pad {
     Ps,
     /// The PS / Guide button held for `HOLD`: Home.
     PsHold,
-    /// Share / Create (Select on other pads): a screenshot.
+    /// Share / Create (Select on other pads), let go before `HOLD`: in a game, the Create menu.
     Share,
+    /// Share / Create held for `HOLD`: a screenshot at once, as a console's.
+    ShareHold,
 }
 
 /// How long the PS button is held to mean Home rather than the Control Center, as on a console.
@@ -215,6 +217,8 @@ fn run(emit: impl Fn(Pad)) {
     // The PS button: when it went down, and whether holding it already meant Home.
     let mut ps_down: Option<Instant> = None;
     let mut ps_held = false;
+    let mut share_down: Option<Instant> = None;
+    let mut share_held = false;
     let mut scanned = false;
     loop {
         // The overlay opened or closed: grab or let go of every controller.
@@ -245,7 +249,7 @@ fn run(emit: impl Fn(Pad)) {
         // Wait for input, or until the next key-repeat is due.
         let now = Instant::now();
         let timeout = held.values().map(|t| t.saturating_duration_since(now)).min().unwrap_or(Duration::from_millis(3000))
-            // Soon enough to notice a PS button held, and the overlay asking for the controller.
+            // Soon enough to notice a PS (or Share) button held, and the overlay asking for the controller.
             .min(Duration::from_millis(150));
         let mut fds: Vec<libc::pollfd> = devices.iter().map(|d| libc::pollfd { fd: d.fd, events: libc::POLLIN, revents: 0 }).collect();
         unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, timeout.as_millis().min(3000) as i32) };
@@ -281,6 +285,11 @@ fn run(emit: impl Fn(Pad)) {
                         Some(Pad::Ps) if value == 0 => {
                             if ps_down.take().is_some() && !ps_held { emit(Pad::Ps); }
                         }
+                        // Share too: a tap is the Create menu, a hold a screenshot.
+                        Some(Pad::Share) if value == 1 => { share_down = Some(Instant::now()); share_held = false; }
+                        Some(Pad::Share) if value == 0 => {
+                            if share_down.take().is_some() && !share_held { emit(Pad::Share); }
+                        }
                         Some(p) if value == 1 => emit(p),
                         _ => {}
                     },
@@ -299,6 +308,10 @@ fn run(emit: impl Fn(Pad)) {
         if ps_down.is_some_and(|t| t.elapsed() >= HOLD) && !ps_held {
             ps_held = true;
             emit(Pad::PsHold);
+        }
+        if share_down.is_some_and(|t| t.elapsed() >= HOLD) && !share_held {
+            share_held = true;
+            emit(Pad::ShareHold);
         }
         if !gone.is_empty() { crate::audio::play(crate::audio::Sound::PadOff); }
         for i in gone.into_iter().rev() {

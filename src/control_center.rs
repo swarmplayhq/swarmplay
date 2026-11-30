@@ -1,17 +1,17 @@
 //! Control Center: a panel that rises from the bottom over whatever is on screen, opened with the
 //! controller's Guide button (or F1). It gathers what used to need a trip to a corner: the game
 //! that's running (back to it, or close it), the downloads, and quick ways to the Library,
-//! Settings, the controls and the power button.
+//! the Media gallery, Settings, the controls and the power button.
 //!
 //! Two rows of items. The top row: the running game's two buttons (when one runs), then the
-//! downloads card. The bottom row: Library, Settings, Controls, Power. `items()` is their order,
+//! downloads card. The bottom row: Library, Media gallery, Settings, Controls, Power. `items()` is their order,
 //! which ui/app.slint mirrors from `running.active`.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
 
 /// Overlays the Control Center doesn't open over: something is starting, or a question is waiting.
-const BUSY: [Overlay; 6] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys];
+const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys, Overlay::Remote];
 
 impl App {
     /// What the panel holds, in focus order; the first `top` are the top row.
@@ -23,7 +23,7 @@ impl App {
         items.push("downloads");
         items.push("notifications");
         let top = items.len();
-        items.extend(["library", "settings", "controls", "power"]);
+        items.extend(["library", "media", "settings", "controls", "power"]);
         (items, top)
     }
 
@@ -67,6 +67,7 @@ impl App {
                         "downloads" => { let key = app.ring_key.clone(); app.open_downloads(key.as_deref()) }
                         "notifications" => app.open_notifications(None),
                         "library" => app.switch_view(1, true),
+                        "media" => app.open_media(),
                         "settings" => app.open_settings(),
                         "controls" => app.open_controls(),
                         _ => app.open_power_menu(),
