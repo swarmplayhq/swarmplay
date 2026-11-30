@@ -812,6 +812,7 @@ impl App {
         if self.overlay == Overlay::Viewer && self.images.get(key).is_some() && self.viewer_strip_keys.iter().any(|k| k == key) { self.push_viewer(); }
         self.lib_image(key);
         self.media_image(key);
+        self.profile_image(key);
         self.discover_image(key);
         if self.bg_standin.as_deref() == Some(key) && self.bg_pending.is_some() {
             if let Some(img) = self.images.get(key) {

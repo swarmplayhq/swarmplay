@@ -75,6 +75,8 @@ pub const Z_PROFILE_CARD: i32 = 39;
 /// Remote play's card (src/remote_ui.rs).
 pub const Z_REMOTE: i32 = 40;
 pub const Z_MEDIA: i32 = 41;
+/// Your profile page's buttons, games and edit rows (src/profile_page.rs).
+pub const Z_PROFILE_PAGE: i32 = 42;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -120,6 +122,8 @@ pub enum Overlay {
     Remote = 25,
     /// Screenshots and recordings (src/media.rs).
     Media = 26,
+    /// Your profile page (src/profile_page.rs).
+    Profile = 27,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -533,6 +537,8 @@ pub struct App {
     pub menu_download: Option<String>,
     /// The Game Library (src/game_library.rs): its tab and covers.
     pub lib_view: crate::game_library::LibView,
+    /// Your profile page (src/profile_page.rs): its games and edit rows.
+    pub profile_view: crate::profile_page::ProfileView,
     /// The Store (src/store.rs): 0 Discover, 1 Browse; Discover's rows, art keys, featured game.
     pub store_tab: i32,
     pub discover: Vec<(String, Vec<usize>)>,
@@ -915,6 +921,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         games_view: Default::default(),
         menu_download: None,
         lib_view: Default::default(),
+        profile_view: Default::default(),
         store_tab: 0,
         discover: Vec::new(),
         discover_keys: Vec::new(),
@@ -2195,6 +2202,8 @@ impl App {
             if self.overlay == Overlay::Hub {
                 self.push_hub();
             }
+            // A game ended: its hours on your page.
+            self.profile_page_push();
             self.tick();
             if self.live.is_empty() {
                 self.kyty_games_closed();
@@ -2532,6 +2541,9 @@ impl App {
         if zone == Z_PROFILE_CARD && self.overlay == Overlay::ProfileCard {
             return self.click_profile_card(idx);
         }
+        if zone == Z_PROFILE_PAGE && self.overlay == Overlay::Profile {
+            return self.click_profile_page(idx);
+        }
         if zone == Z_FILTERS && self.overlay == Overlay::Filters {
             return self.click_filters(idx);
         }
@@ -2723,6 +2735,7 @@ impl App {
             Overlay::Media => self.act_media(a),
             Overlay::Filters => self.act_filters(a),
             Overlay::ProfileCard => self.act_profile_card(a),
+            Overlay::Profile => self.act_profile_page(a),
             Overlay::Onboard => self.act_onboard(a),
             Overlay::Avatar => self.act_avatar_pick(a),
             Overlay::Settings if self.zone == Z_SETTINGS_NAV => self.act_settings_nav(a),
@@ -3206,7 +3219,7 @@ impl App {
     /// a moment, then closes. Everything else closes at once. (Code that needs the page gone right
     /// away calls `back`.)
     pub fn back_soft(&mut self) {
-        const SOFT: [Overlay; 14] = [Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard];
+        const SOFT: [Overlay; 15] = [Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard, Overlay::Profile];
         let ov = self.overlay;
         if !SOFT.contains(&ov) || (ov == Overlay::Downloads && self.ui().get_download_consent()) {
             return self.back();
@@ -3273,6 +3286,7 @@ impl App {
             self.ui().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
             self.ui().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
             self.ui().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
+            self.ui().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
             self.ui().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
             self.set_focus(zone, idx);
             if ov == Overlay::None {
@@ -3290,6 +3304,9 @@ impl App {
             } else if ov == Overlay::Onboard {
                 // Back from what it opened (the folder picker, a Wi-Fi password, the name's keyboard).
                 self.onboard_push();
+            } else if ov == Overlay::Profile {
+                // Back from the avatar's or the name's page, or a game's menu.
+                self.profile_page_push();
             }
             self.music_update();
             return;
@@ -3320,6 +3337,7 @@ impl App {
         ui.set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
         ui.set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
         ui.set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
+        ui.set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
         ui.set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
         self.set_focus(zone, idx);
         self.music_update();
@@ -4017,6 +4035,7 @@ impl App {
             self.ui().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
             self.ui().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
             self.ui().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
+            self.ui().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
             self.ui().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
             self.set_focus(z, i);
         }

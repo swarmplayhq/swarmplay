@@ -23,7 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from ui_fixture import NO_UPDATES, install_game, seed_cache, seed_downloads
+from ui_fixture import NO_UPDATES, STAND_IN_ID, install_game, seed_cache, seed_downloads
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = ["1280x720", "1366x768", "1920x1080", "1920x1200", "2560x1440", "3440x1440", "3840x2160", "1280x800"]
@@ -39,8 +39,11 @@ STEPS = [
     ("01c0-update-island", ["Up", "Up", "Right", "Right", "sleep:1"]),
     ("01c-top-buttons", ["Right", "sleep:0.8"]),
     ("01d-avatar", ["Right", "Right", "sleep:0.5"]),        # past Settings: you (the avatar)
+    ("01e-profile-card", ["Return", "sleep:0.6"]),
+    ("01f-profile-page", ["Return", "sleep:1.2"]),           # the card's Profile: your page, your games
+    ("01g-profile-edit", ["Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
     # The first game after the Welcome (the row ends with the Game Library tile, never pressed).
-    ("02-home-new-game", ["Down", "Home", "Right", "sleep:0.4"]),
+    ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Down", "Home", "Right", "sleep:0.4"]),
     ("02b-home-peek", ["Down", "Down", "sleep:0.8"]),  # Home scrolled to the Hub's cards
     ("03-hub", ["Return", "sleep:1.5"]),   # the Compatibility card opens the Hub (never Play)
     ("03b-hub-up-to-home", ["Up", "sleep:1"]),              # Up from the Hub's top: back to the cards
@@ -179,6 +182,10 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
+    # The stand-in game played a few times by the one playing (their page's games and hours).
+    if not game:
+        (home / ".config/azrak/playtime-profiles.json").write_text(json.dumps(
+            {"p0": {STAND_IN_ID: {"total": 5 * 3600 + 1200, "count": 7, "last": time.time() - 86400}}}))
     # No browsers or players may pop up; pretend to be an old version so the update notification shows.
     stubs = work / "stubs"
     stubs.mkdir()

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-11-29 04:51+0000\n"
+"POT-Creation-Date: 2026-11-30 00:30+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -30,6 +30,10 @@ msgstr ""
 
 #: src/app.rs src/store.rs
 msgid "All genres"
+msgstr ""
+
+#: src/app.rs src/media.rs
+msgid "Can't play the recording"
 msgstr ""
 
 #: src/app.rs
@@ -370,8 +374,7 @@ msgstr ""
 msgid "{name} is running: stop it first, or Resume it from Home"
 msgstr ""
 
-#: src/app.rs src/boot.rs src/present.rs src/profile_card.rs src/search_keys.rs
-#: src/storage.rs
+#: src/app.rs src/boot.rs src/present.rs src/search_keys.rs src/storage.rs
 msgid "{n} game"
 msgid_plural "{n} games"
 msgstr[0] ""
@@ -1362,7 +1365,7 @@ msgstr ""
 msgid "Not played yet"
 msgstr ""
 
-#: src/game_library.rs src/present.rs
+#: src/game_library.rs src/present.rs src/profile_page.rs
 msgid "Playing now"
 msgstr ""
 
@@ -1386,7 +1389,7 @@ msgstr ""
 msgid "Cancel moving to {}"
 msgstr ""
 
-#: src/games.rs
+#: src/games.rs src/media.rs
 msgid "Couldn't delete it"
 msgstr ""
 
@@ -2055,6 +2058,42 @@ msgstr ""
 msgid "Update failed: {e}"
 msgstr ""
 
+#: src/media.rs
+msgid "All · {}"
+msgstr ""
+
+#: src/media.rs
+msgid "Can't record"
+msgstr ""
+
+#: src/media.rs
+msgid "Create → Stop recording ends it"
+msgstr ""
+
+#: src/media.rs
+msgid "Recording"
+msgstr ""
+
+#: src/media.rs
+msgid "Recording saved"
+msgstr ""
+
+#: src/media.rs
+msgid "Screenshots · {}"
+msgstr ""
+
+#: src/media.rs
+msgid "The recording stopped badly"
+msgstr ""
+
+#: src/media.rs
+msgid "Video clips · {}"
+msgstr ""
+
+#: src/media.rs
+msgid "Videos → SwarmPlay → {}"
+msgstr ""
+
 #: src/onboard.rs
 msgid "A wallpaper and an accent colour · they show right away"
 msgstr ""
@@ -2659,6 +2698,14 @@ msgid "Wrong password. Check it and try again."
 msgstr ""
 
 #: src/overlay.rs
+msgid "GNOME's screen recorder didn't answer"
+msgstr ""
+
+#: src/overlay.rs
+msgid "GNOME's screen recorder didn't start"
+msgstr ""
+
+#: src/overlay.rs
 msgid "Steam Game Mode"
 msgstr ""
 
@@ -2667,7 +2714,19 @@ msgid "couldn't turn it on"
 msgstr ""
 
 #: src/overlay.rs
+msgid "log out and in once to finish updating the GNOME helper"
+msgstr ""
+
+#: src/overlay.rs
 msgid "no home folder"
+msgstr ""
+
+#: src/overlay.rs
+msgid "recording isn't available on {}"
+msgstr ""
+
+#: src/overlay.rs
+msgid "recording needs ffmpeg"
 msgstr ""
 
 #: src/overlay.rs
@@ -2738,8 +2797,8 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"PS in a game: the panel over it · hold PS: Home · Share: a screenshot · "
-"keyboard: bind swarmplay --overlay to a key"
+"PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
+"screenshot) · keyboard: bind swarmplay --overlay to a key"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -2759,13 +2818,13 @@ msgstr ""
 msgid "Ready: press PS while a game runs"
 msgstr ""
 
-#: src/overlay_ui.rs
-msgid "Saved in Pictures → SwarmPlay"
-msgstr ""
-
 #. The answer to the player's own press: shown even in a game, as on a console.
 #: src/overlay_ui.rs
 msgid "Screenshot saved"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Screenshots and recordings"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -3432,7 +3491,7 @@ msgstr[1] ""
 msgid "{observed} · not live"
 msgstr ""
 
-#: src/present.rs src/profile_card.rs
+#: src/present.rs src/profile_card.rs src/profile_page.rs
 msgid "{} h played"
 msgstr ""
 
@@ -3445,37 +3504,49 @@ msgstr ""
 msgid "{} · files and paths"
 msgstr ""
 
-#: src/profile_card.rs src/storage.rs
-msgid "Media gallery"
-msgstr ""
-
-#: src/profile_card.rs
-msgid "No screenshots yet"
-msgstr ""
-
-#: src/profile_card.rs
+#: src/profile_card.rs src/profile_page.rs
 msgid "Online"
 msgstr ""
 
-#: src/profile_card.rs
+#: src/profile_card.rs src/profile_page.rs
 msgid "Playing {}"
 msgstr ""
 
-#: src/profile_card.rs
-msgid "Profile · name, picture and colour"
-msgstr ""
-
-#: src/profile_card.rs
-msgid "Share takes one in a game"
-msgstr ""
-
-#: src/profile_card.rs src/settings.rs
+#: src/profile_card.rs src/profile_page.rs src/settings.rs
 msgid "Switch user"
 msgstr ""
 
-#: src/profile_card.rs
+#: src/profile_card.rs src/profile_page.rs
 msgid "Under an hour played"
 msgstr ""
+
+#: src/profile_card.rs
+msgid "{n} game played"
+msgid_plural "{n} games played"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Games played"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Hours played"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Installed here"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Times played"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "{n} player on this PC"
+msgid_plural "{n} players on this PC"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/profiles.rs
 msgid "Player {}"
@@ -4039,8 +4110,8 @@ msgstr ""
 
 #: src/settings.rs
 msgid ""
-"Back to who's playing · everyone has their own name, avatar, theme and "
-"language"
+"Back to who's playing · everyone has their own name, avatar, theme, language "
+"and play history"
 msgstr ""
 
 #: src/settings.rs
@@ -4550,7 +4621,9 @@ msgid "{} · the graphics check didn't finish"
 msgstr ""
 
 #: src/settings.rs
-msgid "{}'s name, avatar and theme go · games and downloads stay"
+msgid ""
+"{}'s name, avatar, theme and play history go · installed games and downloads "
+"stay"
 msgstr ""
 
 #: src/setup_ui.rs
@@ -4850,10 +4923,6 @@ msgstr ""
 
 #: src/storage.rs
 msgid "New games go here: put them on another drive in Storage first"
-msgstr ""
-
-#: src/storage.rs
-msgid "No screenshots yet · Share takes one in a game"
 msgstr ""
 
 #: src/storage.rs
@@ -5503,571 +5572,638 @@ msgid_plural "{n} sharing"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/app.slint:347
+#: ui/app.slint:349
 msgid "Starting with KytyPS5…"
 msgstr ""
 
-#: ui/app.slint:830
+#: ui/app.slint:861
 msgid "Already have games on this PC? Add the folder they're in."
 msgstr ""
 
-#: ui/app.slint:1153
+#: ui/app.slint:1187
 msgid "Availability"
 msgstr ""
 
-#: ui/app.slint:1218
+#: ui/app.slint:1252
 msgid "View in the Game Hub"
 msgstr ""
 
-#: ui/app.slint:1305
+#: ui/app.slint:1339
 msgid "Search games"
 msgstr ""
 
-#: ui/app.slint:1326 ui/app.slint:3137
+#: ui/app.slint:1360 ui/app.slint:3593
 msgid "Sort and filter"
 msgstr ""
 
-#: ui/app.slint:1338
+#: ui/app.slint:1372
 msgid "Comfortable"
 msgstr ""
 
-#: ui/app.slint:1338
+#: ui/app.slint:1372
 msgid "Compact"
 msgstr ""
 
-#: ui/app.slint:1338
+#: ui/app.slint:1372
 msgid "Roomy"
 msgstr ""
 
-#: ui/app.slint:1357 ui/app.slint:1869 ui/app.slint:1870
+#: ui/app.slint:1391 ui/app.slint:1903 ui/app.slint:1904
 msgid "Search"
 msgstr ""
 
-#: ui/app.slint:1360
+#: ui/app.slint:1394
 msgid "Top"
 msgstr ""
 
-#: ui/app.slint:1401
+#: ui/app.slint:1435
 msgid "Genre"
 msgstr ""
 
-#: ui/app.slint:1439
+#: ui/app.slint:1473
 msgid "Browse"
 msgstr ""
 
-#: ui/app.slint:1439
+#: ui/app.slint:1473
 msgid "Discover"
 msgstr ""
 
-#: ui/app.slint:1462
+#: ui/app.slint:1496
 msgid "Games"
 msgstr ""
 
-#: ui/app.slint:1462 ui/app.slint:3432
+#: ui/app.slint:1496 ui/app.slint:3888
 msgid "Store"
 msgstr ""
 
-#: ui/app.slint:1517
+#: ui/app.slint:1551
 msgid "Resume"
 msgstr ""
 
-#: ui/app.slint:1517
+#: ui/app.slint:1551
 msgid "Stop"
 msgstr ""
 
-#: ui/app.slint:1866 ui/app.slint:1869 ui/app.slint:1870 ui/app.slint:1873
-#: ui/app.slint:1876 ui/app.slint:1877 ui/app.slint:2708 ui/app.slint:2717
-#: ui/app.slint:3674 ui/app.slint:3971 ui/onboard.slint:258
-#: ui/onboard.slint:259
+#: ui/app.slint:1900 ui/app.slint:1903 ui/app.slint:1904 ui/app.slint:1907
+#: ui/app.slint:1910 ui/app.slint:1911 ui/app.slint:2742 ui/app.slint:2751
+#: ui/app.slint:3443 ui/app.slint:3444 ui/app.slint:3446 ui/app.slint:4130
+#: ui/app.slint:4427 ui/onboard.slint:258 ui/onboard.slint:259
 msgid "Select"
 msgstr ""
 
-#: ui/app.slint:1869 ui/app.slint:1870
+#: ui/app.slint:1903 ui/app.slint:1904
 msgid "Control Center"
 msgstr ""
 
-#: ui/app.slint:1869 ui/app.slint:1870 ui/app.slint:1873 ui/app.slint:1874
-#: ui/app.slint:2990 ui/app.slint:3108 ui/app.slint:3525 ui/app.slint:5230
-#: ui/app.slint:5247
+#: ui/app.slint:1903 ui/app.slint:1904 ui/app.slint:1907 ui/app.slint:1908
+#: ui/app.slint:3200 ui/app.slint:3445 ui/app.slint:3446 ui/app.slint:3981
+#: ui/app.slint:3983 ui/app.slint:5686
 msgid "Options"
 msgstr ""
 
-#: ui/app.slint:1869 ui/app.slint:1870 ui/app.slint:1873 ui/app.slint:1874
+#: ui/app.slint:1903 ui/app.slint:1904 ui/app.slint:1907 ui/app.slint:1908
 msgid "Trailer"
 msgstr ""
 
-#: ui/app.slint:1873 ui/app.slint:1874 ui/app.slint:1876 ui/app.slint:1877
-#: ui/app.slint:2715 ui/app.slint:2718 ui/app.slint:2989 ui/app.slint:3108
-#: ui/app.slint:3971 ui/app.slint:4286 ui/app.slint:5174 ui/downloads.slint:405
-#: ui/onboard.slint:259 ui/widgets.slint:131
+#: ui/app.slint:1907 ui/app.slint:1908 ui/app.slint:1910 ui/app.slint:1911
+#: ui/app.slint:2749 ui/app.slint:2752 ui/app.slint:2967 ui/app.slint:3029
+#: ui/app.slint:3030 ui/app.slint:3199 ui/app.slint:3443 ui/app.slint:3444
+#: ui/app.slint:3445 ui/app.slint:3564 ui/app.slint:4427 ui/app.slint:4742
+#: ui/app.slint:5630 ui/downloads.slint:405 ui/onboard.slint:259
+#: ui/widgets.slint:131
 msgid "Back"
 msgstr ""
 
 #. What Download gets, when the title (a store's name) doesn't say it all.
-#: ui/app.slint:1955
+#: ui/app.slint:1989
 msgid "Release: {}"
 msgstr ""
 
-#: ui/app.slint:1988
+#: ui/app.slint:2022
 msgid "Compatibility"
 msgstr ""
 
-#: ui/app.slint:2030
+#: ui/app.slint:2064
 msgid "Versions"
 msgstr ""
 
-#: ui/app.slint:2068
+#: ui/app.slint:2102
 msgid "Best for this PC"
 msgstr ""
 
-#: ui/app.slint:2071
+#: ui/app.slint:2105
 msgid "Showing"
 msgstr ""
 
-#: ui/app.slint:2085
+#: ui/app.slint:2119
 msgid "Each version has its own saves and updates."
 msgstr ""
 
-#: ui/app.slint:2108
+#: ui/app.slint:2142
 msgid "Choose another release"
 msgstr ""
 
-#: ui/app.slint:2127
+#: ui/app.slint:2161
 msgid "Trailers & screenshots"
 msgstr ""
 
-#: ui/app.slint:2175
+#: ui/app.slint:2209
 msgid "Details"
 msgstr ""
 
-#: ui/app.slint:2202
+#: ui/app.slint:2236
 msgid "+  Technical details & installed game"
 msgstr ""
 
-#: ui/app.slint:2202
+#: ui/app.slint:2236
 msgid "−  Hide technical details"
 msgstr ""
 
-#: ui/app.slint:2223
+#: ui/app.slint:2257
 msgid "About"
 msgstr ""
 
-#: ui/app.slint:2287 ui/app.slint:3432 ui/overlay.slint:165
+#: ui/app.slint:2321 ui/app.slint:3888 ui/overlay.slint:170
 msgid "Settings"
 msgstr ""
 
-#: ui/app.slint:2574
+#: ui/app.slint:2608
 msgid "Not set"
 msgstr ""
 
-#: ui/app.slint:2684
+#: ui/app.slint:2718
 msgid "Version {} · Linux"
 msgstr ""
 
-#: ui/app.slint:2685
+#: ui/app.slint:2719
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr ""
 
-#: ui/app.slint:2709 ui/app.slint:2718 ui/app.slint:4396 ui/app.slint:4397
+#: ui/app.slint:2743 ui/app.slint:2752 ui/app.slint:4852 ui/app.slint:4853
 msgid "Close"
 msgstr ""
 
-#: ui/app.slint:2714
+#: ui/app.slint:2748
 msgid "Remove"
 msgstr ""
 
-#: ui/app.slint:2717 ui/app.slint:3164 ui/app.slint:3165
+#: ui/app.slint:2751 ui/app.slint:3443 ui/app.slint:3444 ui/app.slint:3620
 msgid "Change"
 msgstr ""
 
-#: ui/app.slint:2717 ui/app.slint:5054 ui/app.slint:5174 ui/app.slint:5175
+#: ui/app.slint:2751 ui/app.slint:5510 ui/app.slint:5630 ui/app.slint:5631
 msgid "Open"
 msgstr ""
 
-#: ui/app.slint:2900
-msgid "Game Library"
+#: ui/app.slint:2859
+msgid "Media Gallery"
 msgstr ""
 
-#: ui/app.slint:2924
-msgid "No games installed yet · download one from the Store"
+#: ui/app.slint:2894
+msgid "No captures yet"
 msgstr ""
 
-#: ui/app.slint:2924
-msgid "Nothing here yet · download a game from the Store"
+#: ui/app.slint:2894
+msgid "No screenshots yet"
 msgstr ""
 
-#: ui/app.slint:2989 ui/app.slint:2990 ui/downloads.slint:230
-msgid "Play"
+#: ui/app.slint:2894
+msgid "No video clips yet"
 msgstr ""
 
-#: ui/app.slint:2989 ui/app.slint:2990
-msgid "Tabs"
+#: ui/app.slint:2898
+msgid ""
+"In a game, press Create for screenshots and recordings · hold it for a "
+"screenshot at once"
 msgstr ""
 
-#: ui/app.slint:3033
-msgid "No games installed here"
+#: ui/app.slint:2899
+msgid ""
+"In a game: swarmplay --screenshot and swarmplay --record, bound to keys in "
+"your desktop's settings"
 msgstr ""
 
-#: ui/app.slint:3107 ui/app.slint:3108 ui/app.slint:4396 ui/app.slint:4538
+#: ui/app.slint:2948
+msgid "Delete?"
+msgstr ""
+
+#: ui/app.slint:2967 ui/app.slint:2968 ui/app.slint:3029 ui/app.slint:3030
+#: ui/app.slint:3564 ui/app.slint:4852 ui/app.slint:4994
 msgid "Delete"
 msgstr ""
 
-#: ui/app.slint:3107
+#: ui/app.slint:2967 ui/app.slint:2968
+msgid "Filter"
+msgstr ""
+
+#: ui/app.slint:2967 ui/app.slint:2968 ui/app.slint:3029 ui/app.slint:3030
+msgid "Press again to delete"
+msgstr ""
+
+#: ui/app.slint:2967 ui/app.slint:2968
+msgid "View"
+msgstr ""
+
+#: ui/app.slint:3029 ui/app.slint:3030 ui/app.slint:3199 ui/app.slint:3200
+msgid "Play"
+msgstr ""
+
+#: ui/app.slint:3110
+msgid "Game Library"
+msgstr ""
+
+#: ui/app.slint:3134
+msgid "No games installed yet · download one from the Store"
+msgstr ""
+
+#: ui/app.slint:3134
+msgid "Nothing here yet · download a game from the Store"
+msgstr ""
+
+#: ui/app.slint:3199 ui/app.slint:3200
+msgid "Tabs"
+msgstr ""
+
+#: ui/app.slint:3243
+msgid "Edit profile"
+msgstr ""
+
+#: ui/app.slint:3243
+msgid "Profile"
+msgstr ""
+
+#: ui/app.slint:3328
+msgid "Games you've played"
+msgstr ""
+
+#: ui/app.slint:3333
+msgid "Nothing played yet · the games you play show here, with your hours"
+msgstr ""
+
+#: ui/app.slint:3489
+msgid "No games installed here"
+msgstr ""
+
+#: ui/app.slint:3563
 msgid "Let go"
 msgstr ""
 
-#: ui/app.slint:3107 ui/app.slint:3108
+#: ui/app.slint:3563 ui/app.slint:3564
 msgid "Pick"
 msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/app.slint:3164 ui/app.slint:3165 ui/app.slint:4396 ui/app.slint:4397
+#: ui/app.slint:3620 ui/app.slint:3621 ui/app.slint:4852 ui/app.slint:4853
 msgid "Done"
 msgstr ""
 
-#: ui/app.slint:3351
+#: ui/app.slint:3807
 msgid "NOW PLAYING · {}"
 msgstr ""
 
-#: ui/app.slint:3357 ui/overlay.slint:100
+#: ui/app.slint:3813 ui/overlay.slint:105
 msgid "Back to game"
 msgstr ""
 
-#: ui/app.slint:3357 ui/overlay.slint:101
+#: ui/app.slint:3813 ui/overlay.slint:106
 msgid "Close game"
 msgstr ""
 
-#: ui/app.slint:3381 ui/overlay.slint:116
+#: ui/app.slint:3837 ui/overlay.slint:121
 msgid "DOWNLOADS"
 msgstr ""
 
-#: ui/app.slint:3410
+#: ui/app.slint:3866
 msgid "NOTIFICATIONS"
 msgstr ""
 
-#: ui/app.slint:3420
+#: ui/app.slint:3876
 msgid "Open notifications"
 msgstr ""
 
-#: ui/app.slint:3432
+#: ui/app.slint:3888
 msgid "Controls"
 msgstr ""
 
-#: ui/app.slint:3433 ui/overlay.slint:166
+#: ui/app.slint:3888
+msgid "Media"
+msgstr ""
+
+#: ui/app.slint:3889 ui/overlay.slint:171
 msgid "Power"
 msgstr ""
 
-#: ui/app.slint:3433
+#: ui/app.slint:3889
 msgid "Quit"
 msgstr ""
 
-#: ui/app.slint:3517
+#: ui/app.slint:3973
 msgid "No controller connected: you'll play with the keyboard."
 msgstr ""
 
-#: ui/app.slint:3518
+#: ui/app.slint:3974
 msgid "Games play best with a controller. Connect one before starting a game."
 msgstr ""
 
-#: ui/app.slint:3525 ui/app.slint:3527
+#: ui/app.slint:3981 ui/app.slint:3983
 msgid "Arrows"
 msgstr ""
 
-#: ui/app.slint:3525 ui/app.slint:3527 ui/app.slint:5230 ui/app.slint:5247
+#: ui/app.slint:3981 ui/app.slint:3983 ui/app.slint:5686 ui/app.slint:5703
 msgid "D-pad"
 msgstr ""
 
-#: ui/app.slint:3525 ui/app.slint:3527
+#: ui/app.slint:3981 ui/app.slint:3983
 msgid "Move"
 msgstr ""
 
-#: ui/app.slint:3568
+#: ui/app.slint:4024
 msgid "Welcome back to SwarmPlay"
 msgstr ""
 
-#: ui/app.slint:3576
+#: ui/app.slint:4032
 msgid "Who's using this controller?"
 msgstr ""
 
-#: ui/app.slint:3610
+#: ui/app.slint:4066
 msgid "Add user"
 msgstr ""
 
-#: ui/app.slint:3666
+#: ui/app.slint:4122
 msgid "Getting ready…"
 msgstr ""
 
-#: ui/app.slint:3702
+#: ui/app.slint:4158
 msgid "Getting AzrakOS ready"
 msgstr ""
 
-#: ui/app.slint:3702
+#: ui/app.slint:4158
 msgid "Welcome"
 msgstr ""
 
-#: ui/app.slint:3709
+#: ui/app.slint:4165
 msgid "Setting up SwarmPlay"
 msgstr ""
 
-#: ui/app.slint:3716
+#: ui/app.slint:4172
 msgid "You can install it later from Settings."
 msgstr ""
 
-#: ui/app.slint:3843
+#: ui/app.slint:4299
 msgid "Skip and continue"
 msgstr ""
 
-#: ui/app.slint:3843
+#: ui/app.slint:4299
 msgid "Start"
 msgstr ""
 
-#: ui/app.slint:3916
+#: ui/app.slint:4372
 msgid "Choose an avatar"
 msgstr ""
 
-#: ui/app.slint:4190
+#: ui/app.slint:4646
 msgid "Before you restart"
 msgstr ""
 
-#: ui/app.slint:4193
+#: ui/app.slint:4649
 msgid ""
 "A blue screen comes up once after the restart. On it, use a keyboard's arrow "
 "keys and Enter:"
 msgstr ""
 
-#: ui/app.slint:4201
+#: ui/app.slint:4657
 msgid "Choose "
 msgstr ""
 
-#: ui/app.slint:4204
+#: ui/app.slint:4660
 msgid "Type the password "
 msgstr ""
 
-#: ui/app.slint:4223
+#: ui/app.slint:4679
 msgid ""
 "This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; "
 "the PC asks again later."
 msgstr ""
 
-#: ui/app.slint:4339
+#: ui/app.slint:4795
 msgid "A name, initials (tlou) or a genre"
 msgstr ""
 
-#: ui/app.slint:4339
+#: ui/app.slint:4795
 msgid "Your name"
 msgstr ""
 
-#: ui/app.slint:4396 ui/app.slint:4397
+#: ui/app.slint:4852 ui/app.slint:4853
 msgid "Show results"
 msgstr ""
 
-#: ui/app.slint:4396 ui/app.slint:4538 ui/app.slint:5232
+#: ui/app.slint:4852 ui/app.slint:4994 ui/app.slint:5688
 msgid "Space"
 msgstr ""
 
-#: ui/app.slint:4397 ui/app.slint:4539
+#: ui/app.slint:4853 ui/app.slint:4995
 msgid "Press the key"
 msgstr ""
 
-#: ui/app.slint:4441
+#: ui/app.slint:4897
 msgid "Join {}"
 msgstr ""
 
-#: ui/app.slint:4474
+#: ui/app.slint:4930
 msgid "Password"
 msgstr ""
 
-#: ui/app.slint:4504
+#: ui/app.slint:4960
 msgid "Connecting to {}…"
 msgstr ""
 
-#: ui/app.slint:4505
+#: ui/app.slint:4961
 msgid "Choose the letters below"
 msgstr ""
 
-#: ui/app.slint:4505
+#: ui/app.slint:4961
 msgid "Type with your keyboard, or choose the letters below"
 msgstr ""
 
-#: ui/app.slint:4538 ui/app.slint:4539 ui/app.slint:4649 ui/app.slint:4788
+#: ui/app.slint:4994 ui/app.slint:4995 ui/app.slint:5105 ui/app.slint:5244
 msgid "Cancel"
 msgstr ""
 
-#: ui/app.slint:4538 ui/app.slint:4539
+#: ui/app.slint:4994 ui/app.slint:4995
 msgid "Join"
 msgstr ""
 
-#: ui/app.slint:4538
+#: ui/app.slint:4994
 msgid "Shift"
 msgstr ""
 
-#: ui/app.slint:4538
+#: ui/app.slint:4994
 msgid "Symbols"
 msgstr ""
 
-#: ui/app.slint:4539
+#: ui/app.slint:4995
 msgid "Hide password"
 msgstr ""
 
-#: ui/app.slint:4539
+#: ui/app.slint:4995
 msgid "Show password"
 msgstr ""
 
-#: ui/app.slint:4750
+#: ui/app.slint:5206
 msgid "Getting the sign-in page…"
 msgstr ""
 
-#: ui/app.slint:4769
+#: ui/app.slint:5225
 msgid "Waiting for you to sign in…"
 msgstr ""
 
-#: ui/app.slint:4782
+#: ui/app.slint:5238
 msgid "Next"
 msgstr ""
 
-#: ui/app.slint:4782
+#: ui/app.slint:5238
 msgid "Pair"
 msgstr ""
 
-#: ui/app.slint:4811
+#: ui/app.slint:5267
 msgid "Loading trailer…"
 msgstr ""
 
-#: ui/app.slint:4887
+#: ui/app.slint:5343
 msgctxt "Trailer"
 msgid "Pause"
 msgstr ""
 
-#: ui/app.slint:4887
+#: ui/app.slint:5343
 msgctxt "Trailer"
 msgid "Play"
 msgstr ""
 
-#: ui/app.slint:4951
+#: ui/app.slint:5407
 msgid "Click to open"
 msgstr ""
 
-#: ui/app.slint:4951
+#: ui/app.slint:5407
 msgid "PS  to see it"
 msgstr ""
 
-#: ui/app.slint:4972
+#: ui/app.slint:5428
 msgid "Notifications"
 msgstr ""
 
-#: ui/app.slint:4980
+#: ui/app.slint:5436
 msgid "No notifications"
 msgstr ""
 
-#: ui/app.slint:4981
+#: ui/app.slint:5437
 msgid "Downloads, games ready to play and updates show up here."
 msgstr ""
 
-#: ui/app.slint:5004
+#: ui/app.slint:5460
 msgid "Earlier"
 msgstr ""
 
-#: ui/app.slint:5004
+#: ui/app.slint:5460
 msgid "Today"
 msgstr ""
 
-#: ui/app.slint:5045
+#: ui/app.slint:5501
 msgid "Clear all"
 msgstr ""
 
-#: ui/app.slint:5164
+#: ui/app.slint:5620
 msgid "No folders in here"
 msgstr ""
 
-#: ui/app.slint:5175
+#: ui/app.slint:5631
 msgid "Up"
 msgstr ""
 
-#: ui/app.slint:5175
+#: ui/app.slint:5631
 msgid "Use this folder"
 msgstr ""
 
-#: ui/app.slint:5207
+#: ui/app.slint:5663
 msgid "Keyboard controls in games"
 msgstr ""
 
-#: ui/app.slint:5214
+#: ui/app.slint:5670
 msgid "PS4 games · shadPS4"
 msgstr ""
 
-#: ui/app.slint:5214
+#: ui/app.slint:5670
 msgid "PS5 games · KytyPS5"
 msgstr ""
 
-#: ui/app.slint:5223
+#: ui/app.slint:5679
 msgid "◂ ▸ to switch"
 msgstr ""
 
-#: ui/app.slint:5229
+#: ui/app.slint:5685
 msgid "B  (or keypad 6)"
 msgstr ""
 
-#: ui/app.slint:5229
+#: ui/app.slint:5685
 msgid "N  (or keypad 2)"
 msgstr ""
 
-#: ui/app.slint:5229
+#: ui/app.slint:5685
 msgid "V  (or keypad 4)"
 msgstr ""
 
-#: ui/app.slint:5229 ui/app.slint:5246
+#: ui/app.slint:5685 ui/app.slint:5702
 msgid "□  Square"
 msgstr ""
 
-#: ui/app.slint:5229 ui/app.slint:5246
+#: ui/app.slint:5685 ui/app.slint:5702
 msgid "○  Circle"
 msgstr ""
 
-#: ui/app.slint:5229 ui/app.slint:5246
+#: ui/app.slint:5685 ui/app.slint:5702
 msgid "✕  Cross"
 msgstr ""
 
-#: ui/app.slint:5230 ui/app.slint:5247
+#: ui/app.slint:5686 ui/app.slint:5703
 msgid "Arrow keys"
 msgstr ""
 
-#: ui/app.slint:5230
+#: ui/app.slint:5686
 msgid "C  (or keypad 8)"
 msgstr ""
 
-#: ui/app.slint:5230 ui/app.slint:5246
+#: ui/app.slint:5686 ui/app.slint:5702
 msgid "△  Triangle"
 msgstr ""
 
-#: ui/app.slint:5231 ui/app.slint:5248
+#: ui/app.slint:5687 ui/app.slint:5704
 msgid "Left stick"
 msgstr ""
 
-#: ui/app.slint:5231 ui/app.slint:5248
+#: ui/app.slint:5687 ui/app.slint:5704
 msgid "Right stick"
 msgstr ""
 
-#: ui/app.slint:5232 ui/app.slint:5249
+#: ui/app.slint:5688 ui/app.slint:5705
 msgid "Touchpad"
 msgstr ""
 
-#: ui/app.slint:5249
+#: ui/app.slint:5705
 msgid "Left Shift  /  Left Ctrl"
 msgstr ""
 
-#: ui/app.slint:5261
+#: ui/app.slint:5717
 msgid ""
 "F7 turns the mouse into the right stick (press it again to release the "
 "mouse)."
 msgstr ""
 
-#: ui/app.slint:5261
+#: ui/app.slint:5717
 msgid ""
 "shadPS4 keeps its key layout in its own settings file; these are its "
 "defaults."
 msgstr ""
 
-#: ui/app.slint:5263
+#: ui/app.slint:5719
 msgid ""
 "Games play best with a controller: DualSense, DualShock 4, Xbox and most "
 "others work\n"
@@ -6233,166 +6369,12 @@ msgctxt "Setup"
 msgid "Next"
 msgstr ""
 
-#: ui/overlay.slint:93
+#: ui/overlay.slint:98
 msgid "PLAYING"
 msgstr ""
 
-#: ui/overlay.slint:101
+#: ui/overlay.slint:106
 msgid "Press again to close"
-msgstr ""
-
-#: ui/overlay.slint:117
-msgid "CAPTURE"
-msgstr ""
-
-#: ui/overlay.slint:117
-msgid "Take a screenshot"
-msgstr ""
-
-#: ui/overlay.slint:162
-msgid "Home"
-msgstr ""
-
-#: ui/overlay.slint:232
-msgid "← → Volume   Enter Done   Esc Done"
-msgstr ""
-
-#: ui/overlay.slint:232
-msgid "◂ ▸ Volume   ✕ Done   ○ Done"
-msgstr ""
-
-#: ui/overlay.slint:233
-msgid "Enter Select   Esc Back to game"
-msgstr ""
-
-#: ui/overlay.slint:233
-msgid "✕ Select   ○ Back to game   PS Back to game"
-msgstr ""
-
-#: ui/widgets.slint:269
-msgid "INSTALLED"
-msgstr ""
-
-#: ui/widgets.slint:269
-msgid "NEW"
-msgstr ""
-
-#: ui/widgets.slint:269
-msgid "● PLAYING"
-msgstr ""
-
-#: src/app.rs src/media.rs
-msgid "Can't play the recording"
-msgstr ""
-
-#: src/media.rs
-msgid "All · {}"
-msgstr ""
-
-#: src/media.rs
-msgid "Can't record"
-msgstr ""
-
-#: src/media.rs
-msgid "Create → Stop recording ends it"
-msgstr ""
-
-#: src/media.rs
-msgid "Recording"
-msgstr ""
-
-#: src/media.rs
-msgid "Recording saved"
-msgstr ""
-
-#: src/media.rs
-msgid "Screenshots · {}"
-msgstr ""
-
-#: src/media.rs
-msgid "The recording stopped badly"
-msgstr ""
-
-#: src/media.rs
-msgid "Video clips · {}"
-msgstr ""
-
-#: src/media.rs
-msgid "Videos → SwarmPlay → {}"
-msgstr ""
-
-#: src/overlay.rs
-msgid "GNOME's screen recorder didn't answer"
-msgstr ""
-
-#: src/overlay.rs
-msgid "GNOME's screen recorder didn't start"
-msgstr ""
-
-#: src/overlay.rs
-msgid "log out and in once to finish updating the GNOME helper"
-msgstr ""
-
-#: src/overlay.rs
-msgid "recording isn't available on {}"
-msgstr ""
-
-#: src/overlay.rs
-msgid "recording needs ffmpeg"
-msgstr ""
-
-#: src/overlay_ui.rs
-msgid ""
-"PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
-"screenshot) · keyboard: bind swarmplay --overlay to a key"
-msgstr ""
-
-#: src/overlay_ui.rs
-msgid "Screenshots and recordings"
-msgstr ""
-
-#: ui/app.slint:2839
-msgid "Media Gallery"
-msgstr ""
-
-#: ui/app.slint:2874
-msgid "No captures yet"
-msgstr ""
-
-#: ui/app.slint:2874
-msgid "No video clips yet"
-msgstr ""
-
-#: ui/app.slint:2878
-msgid ""
-"In a game, press Create for screenshots and recordings · hold it for a "
-"screenshot at once"
-msgstr ""
-
-#: ui/app.slint:2879
-msgid ""
-"In a game: swarmplay --screenshot and swarmplay --record, bound to keys in "
-"your desktop's settings"
-msgstr ""
-
-#: ui/app.slint:2928
-msgid "Delete?"
-msgstr ""
-
-#: ui/app.slint:2947 ui/app.slint:2948
-msgid "Filter"
-msgstr ""
-
-#: ui/app.slint:2947 ui/app.slint:2948 ui/app.slint:3009 ui/app.slint:3010
-msgid "Press again to delete"
-msgstr ""
-
-#: ui/app.slint:2947 ui/app.slint:2948
-msgid "View"
-msgstr ""
-
-#: ui/app.slint:3622
-msgid "Media"
 msgstr ""
 
 #: ui/overlay.slint:122
@@ -6401,6 +6383,26 @@ msgstr ""
 
 #: ui/overlay.slint:122
 msgid "Capture and record"
+msgstr ""
+
+#: ui/overlay.slint:167
+msgid "Home"
+msgstr ""
+
+#: ui/overlay.slint:237
+msgid "← → Volume   Enter Done   Esc Done"
+msgstr ""
+
+#: ui/overlay.slint:237
+msgid "◂ ▸ Volume   ✕ Done   ○ Done"
+msgstr ""
+
+#: ui/overlay.slint:238 ui/overlay.slint:306
+msgid "Enter Select   Esc Back to game"
+msgstr ""
+
+#: ui/overlay.slint:238
+msgid "✕ Select   ○ Back to game   PS Back to game"
 msgstr ""
 
 #: ui/overlay.slint:261
@@ -6423,6 +6425,22 @@ msgstr ""
 msgid "Stop recording"
 msgstr ""
 
+#: ui/overlay.slint:278
+msgid "Media gallery"
+msgstr ""
+
 #: ui/overlay.slint:306
 msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
+msgstr ""
+
+#: ui/widgets.slint:269
+msgid "INSTALLED"
+msgstr ""
+
+#: ui/widgets.slint:269
+msgid "NEW"
+msgstr ""
+
+#: ui/widgets.slint:269
+msgid "● PLAYING"
 msgstr ""

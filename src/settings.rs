@@ -385,12 +385,12 @@ impl App {
         };
         rows.push((SId::Share, r));
         let mut r = row(4, &tr!("Switch user"));
-        r.hint = tr!("Back to who's playing · everyone has their own name, avatar, theme and language").into();
+        r.hint = tr!("Back to who's playing · everyone has their own name, avatar, theme, language and play history").into();
         rows.push((SId::SwitchUser, r));
         if cfg.profiles.len() > 1 {
             let mut r = row(4, &tr!("Remove this user"));
             r.danger = true;
-            r.hint = tr!("{}'s name, avatar and theme go · games and downloads stay", self.player_name()).into();
+            r.hint = tr!("{}'s name, avatar, theme and play history go · installed games and downloads stay", self.player_name()).into();
             rows.push((SId::RemoveUser, r));
         }
         let mut r = row(4, &tr!("Set up again"));
@@ -740,6 +740,7 @@ impl App {
         // Home's row and hero, the Library (sort names, genres, the list's date), the Game Hub.
         self.push_all();
         self.push_welcome();
+        self.profile_page_push();
         self.push_downloads();
         self.push_ring();
         // The pop-ups, the Control Center's last notification, the list.

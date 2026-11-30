@@ -1,7 +1,9 @@
 //! Who's playing: the start screen asks, as a console's ("Who's using this controller?"), with
 //! everyone who plays here and "Add user". Each profile has its own name, avatar, theme and
-//! language (config::Profile); games, downloads and the other settings are everyone's.
-//! Settings → Launcher has Switch user (back to that screen) and Remove this user.
+//! language (config::Profile) and its own play history (src/sessions.rs): what they played last
+//! leads their Home, their hours are theirs. The games installed, downloads and the other settings
+//! are everyone's, as on a console. Their page is src/profile_page.rs; Settings → Launcher has
+//! Switch user (back to that screen) and Remove this user.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -82,9 +84,13 @@ impl App {
         }
     }
 
-    /// Their name, avatar, theme and language, everywhere.
+    /// Their name, avatar, theme, language and play history, everywhere.
     pub fn profile_applied(&mut self) {
-        let lang = self.cfg.lock().unwrap().language.clone();
+        let (lang, id) = { let c = self.cfg.lock().unwrap(); (c.language.clone(), c.profile_id()) };
+        // Their own games' order: Home opens on what they played last (relocalize pushes it).
+        self.sessions.set_profile(&id);
+        self.row.clear();
+        self.build_row();
         crate::i18n::set_lang(crate::i18n::Lang::from_config(&lang));
         self.apply_theme();
         self.relocalize();
@@ -115,6 +121,7 @@ impl App {
             let mut c = self.cfg.lock().unwrap();
             if !kept {
                 let i = c.profile;
+                self.sessions.forget_profile(&c.profile_id());
                 c.remove_profile(i);
                 let back = before.min(c.profiles.len() - 1);
                 c.use_profile(back);
@@ -148,6 +155,7 @@ impl App {
             {
                 let mut c = self.cfg.lock().unwrap();
                 let i = c.profile;
+                if c.profiles.len() > 1 { self.sessions.forget_profile(&c.profile_id()); }
                 c.remove_profile(i);
                 c.save();
             }
