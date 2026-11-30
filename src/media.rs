@@ -381,10 +381,16 @@ impl App {
         let base = videos_dir().join(&folder).join(stamp_now());
         let was_open = self.ov_open;
         if was_open { self.ov_close(true); }
+        // A game in its own Gamescope: its picture and sound, encoded on the graphics card
+        // (src/gamescope.rs); else the screen, by the desktop's recorder.
+        let gs = self.live.first().filter(|s| s.gamescope.is_some()).map(|s| s.pid);
         std::thread::spawn(move || {
             // The panel's slide away, before the first frame.
-            std::thread::sleep(Duration::from_millis(if was_open { 450 } else { 50 }));
-            let result = crate::overlay::record_start(&base);
+            std::thread::sleep(Duration::from_millis(if was_open { 480 } else { 50 }));
+            let result = match gs {
+                Some(pid) => crate::gamescope::record_start(pid, &base),
+                None => crate::overlay::record_start(&base),
+            };
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Ok(()) => {
                     app.recording = Some(Recording { since: util::now_secs(), game: folder.clone() });
@@ -401,7 +407,7 @@ impl App {
         let Some(rec) = self.recording.take() else { return };
         let game = rec.game.clone();
         std::thread::spawn(move || {
-            let result = crate::overlay::record_stop();
+            let result = if crate::gamescope::recording() { crate::gamescope::record_stop() } else { crate::overlay::record_stop() };
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
                 match result {
                     Ok(path) => {

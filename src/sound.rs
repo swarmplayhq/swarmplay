@@ -16,6 +16,8 @@ pub struct State {
     pub muted: bool,
     pub outputs: Vec<Output>,
     pub output: Option<usize>,
+    /// The default microphone muted (None: there's none, only a speaker's monitor).
+    pub mic_muted: Option<bool>,
 }
 
 fn pactl(args: &[&str]) -> Option<String> {
@@ -33,7 +35,20 @@ pub fn read() -> State {
     let volume = pactl(&["get-sink-volume", "@DEFAULT_SINK@"]).and_then(|t| parse_volume(&t));
     let muted = pactl(&["get-sink-mute", "@DEFAULT_SINK@"]).is_some_and(|t| t.contains("yes"));
     let (outputs, output) = system::outputs();
-    State { volume, muted, outputs, output }
+    State { volume, muted, outputs, output, mic_muted: mic_muted() }
+}
+
+/// The default input's mute, when it is a microphone (with none, PipeWire's default input is an
+/// output's monitor).
+fn mic_muted() -> Option<bool> {
+    let name = pactl(&["get-default-source"])?;
+    if name.trim().is_empty() || name.trim().ends_with(".monitor") { return None; }
+    pactl(&["get-source-mute", "@DEFAULT_SOURCE@"]).map(|t| t.contains("yes"))
+}
+
+/// Mute the microphone, or not.
+pub fn set_mic_muted(on: bool) -> Result<(), String> {
+    pactl(&["set-source-mute", "@DEFAULT_SOURCE@", if on { "1" } else { "0" }]).map(|_| ()).ok_or_else(|| "pactl failed".into())
 }
 
 fn set_volume(percent: u8) -> Result<(), String> {
@@ -58,6 +73,7 @@ impl App {
                 if app.sound != state {
                     app.sound = state;
                     if app.overlay == Overlay::Settings && app.edit_index < 0 { app.refresh_settings(); }
+                    if app.ov_open { app.ov_push(); }
                 }
             }));
         });

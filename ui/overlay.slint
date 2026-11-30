@@ -1,7 +1,12 @@
-// The in-game overlay (src/overlay_ui.rs): a second, see-through window the size of the screen over
-// a running game, with the game itself playing behind the panel (only a scrim between the two).
-// The PS button brings the panel up from the bottom, as on a console; notifications show in a little
-// window of their own in the top right corner, without taking the game's input. Laid out on the same
+// The in-game overlay (src/overlay_ui.rs): a see-through window the size of the screen over a running
+// game, with the game itself playing behind the panel. In a game's Gamescope it is a window of
+// Gamescope's own, drawn by `swarmplay --overlay-host` (src/overlay_host.rs), the game blurred behind
+// it; elsewhere a second window of SwarmPlay's, raised over the game by the desktop.
+//
+// The PS button brings the panel up from the bottom, as on a console: the game and its activity,
+// the downloads and Create in a row of cards, then a row of round buttons (Home, notifications,
+// sound, the microphone, the frame rate, Settings, power). Share brings up the Create menu alone.
+// Notifications show in the top right corner without taking the game's input. Laid out on the same
 // 1920×1080 canvas as the launcher (S.k), in the theme's colours.
 
 import { S, Theme, Icons, ToastData } from "theme.slint";
@@ -17,7 +22,8 @@ export component OverlayWindow inherits Window {
     in property <bool> open;
     // The window is only a notification's card, in the corner: no panel, no scrim.
     in property <bool> compact: false;
-    // Focus: 0 Back to game, 1 Close game, 2 Downloads, 3 Create | 4 Home, 5 Sound, 6 FPS, 7 Settings, 8 Power.
+    // Focus: 0 Back to game, 1 Close game, 2 Activity, 3 Downloads, 4 Create |
+    // 5 Home, 6 Notifications, 7 Sound, 8 Microphone, 9 FPS, 10 Settings, 11 Power.
     in property <int> idx;
     in property <bool> pad-hints: true;
     in property <string> game-name;
@@ -30,13 +36,25 @@ export component OverlayWindow inherits Window {
     in property <string> dl-sub;
     in property <float> dl-progress: -1;
     in property <string> capture-sub;
-    // Share: the Create menu instead of the whole panel (focus 0 Screenshot, 1 Record, 2 Media gallery).
+    // Share: the Create menu instead of the whole panel
+    // (focus 0 Screenshot, 1 Record, 2 Save recent gameplay, 3 Media gallery).
     in property <bool> create;
     // A recording going on, and for how long.
     in property <bool> recording;
     in property <string> rec-time;
+    // Save recent gameplay: how much is kept ("The last minute"), or why it isn't.
+    in property <string> replay-sub;
+    in property <bool> replay-ok;
+    // The game's activity: its play time, and how often it was played.
+    in property <string> activity-title;
+    in property <string> activity-sub;
+    // Unread notifications, and the newest one.
+    in property <int> notif-count;
+    in property <string> notif-sub;
     in property <string> volume;
     in property <float> volume-level;
+    // The microphone: -1 none, 0 on, 1 muted.
+    in property <int> mic: -1;
     // The performance overlay: its level (0 Off … 3 Full) and its name.
     in property <int> perf-level;
     in property <string> perf-label;
@@ -44,6 +62,8 @@ export component OverlayWindow inherits Window {
     in property <string> clock;
     in property <ToastData> toast;
     in property <bool> toast-shown;
+    // Gamescope blurs the game behind the panel: less scrim needed over it.
+    in property <bool> blurred;
     callback click(int);
     callback key(string);
 
@@ -52,11 +72,11 @@ export component OverlayWindow inherits Window {
         key-pressed(e) => { root.key(e.text); accept }
     }
 
-    // The game behind the panel, dimmed: the window is see-through, so this alone is what keeps the
-    // panel readable over whatever the game is showing.
+    // The game behind the panel, dimmed (and blurred by Gamescope): the window is see-through, so
+    // this is what keeps the panel readable over whatever the game is showing.
     Rectangle {
         background: #04060e;
-        opacity: root.open ? 0.5 : 0;
+        opacity: root.open ? (root.blurred ? 0.3 : 0.5) : 0;
         animate opacity { duration: 240ms; easing: ease-out-quad; }
         TouchArea { enabled: root.open; clicked => { root.click(-1); } }
     }
@@ -82,20 +102,20 @@ export component OverlayWindow inherits Window {
         drop-shadow-color: #00000099;
         TouchArea {}
 
-        // Top row: the game, the downloads, a screenshot.
+        // Top row: the game, its activity, the downloads, Create.
         HorizontalLayout {
             x: (96px * S.k); y: (36px * S.k);
             height: (190px * S.k);
             spacing: (20px * S.k);
             alignment: start;
             Rectangle {
-                width: (640px * S.k);
+                width: (560px * S.k);
                 border-radius: (20px * S.k);
                 background: #1c2440;
                 VerticalLayout {
                     padding: (22px * S.k);
                     spacing: (6px * S.k);
-                    Text { text: @tr("PLAYING") + (root.game-time != "" ? " · " + root.game-time : ""); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
+                    Text { text: @tr("PLAYING") + (root.game-time != "" ? " · " + root.game-time : ""); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; overflow: elide; }
                     Text { text: root.game-name; font-size: (28px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
                     Rectangle { vertical-stretch: 1; }
                     HorizontalLayout {
@@ -111,6 +131,8 @@ export component OverlayWindow inherits Window {
                             border-radius: self.height / 2;
                             background: f ? (b.danger ? Theme.danger : #f5f7fb) : ta-b.has-hover ? #ffffff2e : #ffffff1a;
                             animate background { duration: 140ms; }
+                            transform-scale: f ? 1.04 : 1;
+                            animate transform-scale { duration: 200ms; easing: ease-out-quad; }
                             btn-t := Text { text: b.label; font-size: (18px * S.k); font-weight: 600; color: f ? (b.danger ? #ffffff : #0a0d18) : Theme.text; }
                             ta-b := TouchArea { mouse-cursor: pointer; clicked => { root.click(i); } }
                         }
@@ -118,14 +140,18 @@ export component OverlayWindow inherits Window {
                 }
             }
             for c[k] in [
+                { kicker: @tr("ACTIVITY"), title: root.activity-title, sub: root.activity-sub, icon: 2 },
                 { kicker: @tr("DOWNLOADS"), title: root.dl-title, sub: root.dl-sub, icon: 0 },
                 { kicker: @tr("CREATE"), title: root.recording ? "● " + root.rec-time : @tr("Capture and record"), sub: root.capture-sub, icon: 1 },
             ]: card := Rectangle {
                 property <bool> f: root.idx == k + 2;
-                width: (400px * S.k);
+                property <bool> rec: c.icon == 1 && root.recording;
+                width: (330px * S.k);
                 border-radius: (20px * S.k);
                 background: f ? #ffffff2b : ta-c.has-hover ? #ffffff1f : #1c2440;
                 animate background { duration: 140ms; }
+                transform-scale: f ? 1.03 : 1;
+                animate transform-scale { duration: 220ms; easing: ease-out-quad; }
                 FocusRing { w: parent.width; h: parent.height; on: card.f; radius: (20px * S.k); glow: false; }
                 VerticalLayout {
                     padding: (22px * S.k);
@@ -133,10 +159,14 @@ export component OverlayWindow inherits Window {
                     HorizontalLayout {
                         spacing: (10px * S.k);
                         alignment: start;
-                        Image { source: c.icon == 0 ? Icons.download : root.recording ? Icons.record : Icons.camera; colorize: c.icon == 1 && root.recording ? #ff4d5e : Theme.text2; width: (18px * S.k); height: self.width; y: (2px * S.k); }
-                        Text { text: c.kicker; font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
+                        Image {
+                            source: c.icon == 0 ? Icons.download : c.icon == 2 ? Icons.sparkle : root.recording ? Icons.record : Icons.camera;
+                            colorize: card.rec ? #ff4d5e : Theme.text2;
+                            width: (18px * S.k); height: self.width; y: (2px * S.k);
+                        }
+                        Text { text: c.kicker; font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; overflow: elide; }
                     }
-                    Text { text: c.title; font-size: (22px * S.k); font-weight: 600; color: c.icon == 1 && root.recording ? #ff6b78 : Theme.text; overflow: elide; }
+                    Text { text: c.title; font-size: (22px * S.k); font-weight: 600; color: card.rec ? #ff6b78 : Theme.text; overflow: elide; }
                     Text { text: c.sub; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
                     Rectangle { vertical-stretch: 1; }
                     if c.icon == 0 && root.dl-progress >= 0: Rectangle {
@@ -158,19 +188,21 @@ export component OverlayWindow inherits Window {
         // Bottom row: round buttons, then the controller's battery and the clock.
         HorizontalLayout {
             x: (88px * S.k); y: (262px * S.k);
-            height: (110px * S.k);
+            height: (120px * S.k);
             // Columns wider than the circles (with less space between, the circles sit as far
             // apart as ever) so a longer name fits under one ("Configurações").
             spacing: (10px * S.k);
             alignment: start;
             for b[j] in [
                 { label: @tr("Home"), icon: 0 },
+                { label: @tr("Notifications"), icon: 5 },
                 { label: root.vol-edit ? "◂ " + root.volume + " ▸" : root.volume, icon: 1 },
+                { label: root.mic < 0 ? @tr("No mic") : root.mic == 1 ? @tr("Mic muted") : @tr("Mic on"), icon: 6 },
                 { label: "FPS", icon: 4 },
                 { label: @tr("Settings"), icon: 2 },
                 { label: @tr("Power"), icon: 3 },
             ]: VerticalLayout {
-                property <bool> f: root.idx == j + 4;
+                property <bool> f: root.idx == j + 5;
                 spacing: (10px * S.k);
                 width: (116px * S.k);
                 HorizontalLayout {
@@ -178,21 +210,31 @@ export component OverlayWindow inherits Window {
                     circle := Rectangle {
                         width: (72px * S.k); height: self.width;
                         border-radius: self.width / 2;
-                        background: f ? #f5f7fb : ta-i.has-hover ? #ffffff2e : #ffffff17;
+                        background: f ? #f5f7fb : ta-i.has-hover ? #ffffff2e : b.icon == 6 && root.mic == 1 ? #d6283933 : #ffffff17;
                         animate background { duration: 140ms; }
                         transform-scale: f ? 1.06 : 1;
                         animate transform-scale { duration: 200ms; easing: ease-out-quad; }
                         Image {
-                            source: b.icon == 0 ? Icons.grid : b.icon == 1 ? Icons.sound : b.icon == 2 ? Icons.gear : b.icon == 4 ? Icons.gauge : Icons.power;
-                            colorize: f ? #0a0d18 : Theme.text;
+                            source: b.icon == 0 ? Icons.grid : b.icon == 1 ? Icons.sound : b.icon == 2 ? Icons.gear : b.icon == 4 ? Icons.gauge
+                                : b.icon == 5 ? Icons.bell : b.icon == 6 ? (root.mic == 1 ? Icons.mic-off : Icons.mic) : Icons.power;
+                            colorize: f ? #0a0d18 : b.icon == 6 && root.mic == 1 ? #ff6b78 : b.icon == 6 && root.mic < 0 ? Theme.hint : Theme.text;
                             width: (30px * S.k); height: self.width;
                         }
-                        ta-i := TouchArea { mouse-cursor: pointer; clicked => { root.click(j + 4); } }
+                        // Unread notifications: their number on the bell.
+                        if b.icon == 5 && root.notif-count > 0: Rectangle {
+                            x: parent.width - self.width + (4px * S.k); y: (-4px * S.k);
+                            width: max((26px * S.k), badge-t.preferred-width + (14px * S.k)); height: (26px * S.k);
+                            border-radius: self.height / 2;
+                            background: Theme.accent;
+                            border-width: (2px * S.k);
+                            border-color: #0f1424;
+                            badge-t := Text { text: root.notif-count > 99 ? "99+" : root.notif-count; font-size: (13px * S.k); font-weight: 700; color: #ffffff; }
+                        }
+                        ta-i := TouchArea { mouse-cursor: pointer; clicked => { root.click(j + 5); } }
                     }
                 }
-                Text { text: b.label; font-size: (16px * S.k); color: f ? Theme.text : Theme.text2; horizontal-alignment: center; }
-                // Sound: its level under it.
-                // (Thicker while it's being changed.)
+                Text { text: b.label; font-size: (16px * S.k); color: f ? Theme.text : Theme.text2; horizontal-alignment: center; overflow: elide; }
+                // Sound: its level under it (thicker while it's being changed).
                 if b.icon == 1: Rectangle {
                     height: root.vol-edit ? (8px * S.k) : (4px * S.k);
                     border-radius: self.height / 2;
@@ -214,6 +256,14 @@ export component OverlayWindow inherits Window {
                     text: root.perf-label;
                     font-size: (14px * S.k);
                     color: root.perf-level > 0 ? Theme.text2 : Theme.hint;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                // Notifications: the newest, in a word or two.
+                if b.icon == 5 && root.notif-sub != "": Text {
+                    text: root.notif-sub;
+                    font-size: (14px * S.k);
+                    color: Theme.hint;
                     horizontal-alignment: center;
                     overflow: elide;
                 }
@@ -241,7 +291,7 @@ export component OverlayWindow inherits Window {
     }
 
     // ---- The Create menu (Share), from the bottom, as a console's: a screenshot, a recording
-    // started or stopped, the Media gallery.
+    // started or stopped, the last minutes saved, the Media gallery.
     create-bar := Rectangle {
         property <length> h: (300px * S.k);
         y: root.open && root.create ? root.height - self.h : root.height + (20px * S.k);
@@ -273,9 +323,10 @@ export component OverlayWindow inherits Window {
             spacing: (20px * S.k);
             alignment: start;
             for c[k] in [
-                { title: @tr("Take screenshot"), icon: 0 },
-                { title: root.recording ? @tr("Stop recording") : @tr("Start new recording"), icon: 1 },
-                { title: @tr("Media gallery"), icon: 2 },
+                { title: @tr("Take screenshot"), sub: "", icon: 0, ok: true },
+                { title: root.recording ? @tr("Stop recording") : @tr("Start new recording"), sub: "", icon: 1, ok: true },
+                { title: @tr("Save recent gameplay"), sub: root.replay-sub, icon: 3, ok: root.replay-ok },
+                { title: @tr("Media gallery"), sub: "", icon: 2, ok: true },
             ]: ct := Rectangle {
                 property <bool> f: root.idx == k;
                 width: (300px * S.k);
@@ -284,19 +335,21 @@ export component OverlayWindow inherits Window {
                 animate background { duration: 140ms; }
                 transform-scale: f ? 1.04 : 1;
                 animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                opacity: c.ok || ct.f ? 1 : 0.6;
                 VerticalLayout {
                     padding: (24px * S.k);
-                    spacing: (14px * S.k);
+                    spacing: (10px * S.k);
                     alignment: center;
                     HorizontalLayout {
                         alignment: center;
                         Image {
-                            source: c.icon == 0 ? Icons.camera : c.icon == 1 ? (root.recording ? Icons.stop : Icons.record) : Icons.gallery;
+                            source: c.icon == 0 ? Icons.camera : c.icon == 1 ? (root.recording ? Icons.stop : Icons.record) : c.icon == 3 ? Icons.retry : Icons.gallery;
                             colorize: c.icon == 1 && root.recording ? #e0293c : ct.f ? #0a0d18 : Theme.text;
                             width: (40px * S.k); height: self.width;
                         }
                     }
                     Text { text: c.title; font-size: (19px * S.k); font-weight: 600; color: ct.f ? #0a0d18 : Theme.text; horizontal-alignment: center; overflow: elide; }
+                    if c.sub != "": Text { text: c.sub; font-size: (15px * S.k); color: ct.f ? #3a4258 : Theme.text2; horizontal-alignment: center; overflow: elide; }
                 }
                 ta-ct := TouchArea { mouse-cursor: pointer; clicked => { root.click(100 + k); } }
             }
