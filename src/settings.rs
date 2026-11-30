@@ -75,6 +75,10 @@ pub enum SId {
     // In-game overlay (src/overlay_ui.rs)
     OverlayHelper,
     OverlayPause,
+    /// Games inside a Gamescope of their own (src/gamescope.rs).
+    GameGamescope,
+    /// How much "Save recent gameplay" keeps.
+    ReplayLength,
     /// The performance overlay's level (src/perf_hud.rs).
     PerfHud,
     // Storage (src/storage.rs)
@@ -839,6 +843,18 @@ impl App {
                 let next = crate::perf_hud::step(&self.cfg.lock().unwrap().perf_hud, dir);
                 self.set_perf_hud(next);
             }
+            SId::ReplayLength => {
+                let next = crate::overlay_ui::replay_step(self.cfg.lock().unwrap().replay_secs, dir);
+                self.save_cfg(|c| c.replay_secs = next);
+            }
+            SId::GameGamescope => {
+                if !crate::gamescope::installed() {
+                    audio::play(Sound::Error);
+                    return self.note_setting(SId::GameGamescope, &tr!("Gamescope isn't installed"), 2);
+                }
+                let on = dir > 0;
+                self.save_cfg(|c| c.game_gamescope = on);
+            }
             SId::Present => {
                 let cur = self.cfg.lock().unwrap().present_mode.clone();
                 let pos = PRESENT_MODES.iter().position(|(k, _)| *k == cur).unwrap_or(0) as i32;
@@ -968,11 +984,11 @@ impl App {
                 ui.set_edit_index(i as i32);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
-                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic => {
+                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
-            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut => self.settings_change(i, 1),
+            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut => self.settings_change(i, 1),
             // A press turns it up a step (◂ ▸ go both ways).
             SId::SoundVolume => self.settings_change(i, 1),
             // A press turns it up, and round to off after 10.

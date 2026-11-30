@@ -1,18 +1,23 @@
 //! The in-game overlay, as on a console: with a game in front, the PS button brings a panel up
-//! over it (ui/overlay.slint, a second window), and a tap or ○ gives the game back. Holding PS
-//! goes to SwarmPlay's Home. Share opens the Create menu (a screenshot, a recording, the Media
-//! gallery), as a console's; held, it takes a screenshot at once. Notifications show over the game too,
-//! without taking its input. How the window gets above the game depends on the desktop
-//! (src/overlay.rs); where it can't, PS brings the launcher up instead.
+//! over it (ui/overlay.slint), and a tap or ○ gives the game back. Holding PS goes to SwarmPlay's
+//! Home. Share opens the Create menu (a screenshot, a recording, the last minutes saved, the Media
+//! gallery), as a console's; held, it takes a screenshot at once. Notifications show over the game
+//! too, without taking its input.
 //!
-//! The panel's window is see-through and the size of the screen, but not in the full-screen state:
-//! Mutter (43 and later) paints an opaque black backdrop behind a full-screen Wayland window, which
-//! would hide the game, while a normal window raised over it shows it live, as it plays, behind the
-//! panel. Notifications show in a little window of their own, in the corner.
+//! Where the panel is drawn:
+//! - A game in its own Gamescope (src/gamescope.rs, the usual way on a desktop): by a helper on
+//!   Gamescope's display (src/overlay_host.rs), as Gamescope's own overlay, the game blurred behind
+//!   it. The desktop sees one window throughout: the focus never leaves the game.
+//! - Otherwise: a second window of SwarmPlay's, the size of the screen, raised over the game by the
+//!   desktop (src/overlay.rs). It isn't in the full-screen state: Mutter (43 and later) paints an
+//!   opaque black backdrop behind a full-screen Wayland window, which would hide the game.
+//!   Notifications show in a little window of their own, in the corner. Where neither works, PS
+//!   brings the launcher up instead.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::overlay::{self, Desktop, Helper};
+use crate::overlay_host::{self, Event, Host, OvState, Toast};
 use crate::settings::SId;
 use crate::{OverlayWindow, SettingData, ToastData};
 use slint::ComponentHandle;
@@ -22,10 +27,13 @@ use std::time::Duration;
 use tr::tr;
 
 /// Items of the panel: the top row, then the bottom row (ui/overlay.slint's order).
-const TOP: usize = 4;
-const ITEMS: usize = 9;
-/// The Create menu's items: Screenshot, Record, Media gallery.
-const CREATE: i32 = 3;
+const TOP: usize = 5;
+const ITEMS: usize = 12;
+/// The Create menu's items: Screenshot, Record, Save recent gameplay, Media gallery.
+const CREATE: i32 = 4;
+
+/// "Save recent gameplay"'s lengths, in seconds (0: off).
+pub const REPLAY_SECS: [u32; 5] = [0, 30, 60, 300, 900];
 
 /// A notification's card at scale 1 (ui/overlay.slint's toast card): while the panel is down the
 /// window is that size, in the corner of the screen, so nothing of it covers the game.
@@ -40,6 +48,16 @@ impl App {
         !self.live.is_empty() && (self.sessions.game_in_front() || !crate::display::window_has_focus(&self.ui()))
     }
 
+    /// The running game plays in a Gamescope of its own: its process.
+    fn gs_pid(&self) -> Option<u32> {
+        self.live.first().filter(|s| s.gamescope.is_some()).map(|s| s.pid)
+    }
+
+    /// The panel shows in the game's Gamescope: its helper is up and marked as the overlay.
+    fn ov_hosted(&self) -> bool {
+        self.ov_host.as_ref().is_some_and(|h| h.ready && Some(h.session) == self.gs_pid())
+    }
+
     /// Whether the overlay can show here, in the background (D-Bus at most); Settings follows.
     pub fn ov_check_helper(&mut self) {
         std::thread::spawn(|| {
@@ -51,6 +69,59 @@ impl App {
                 }
             }));
         });
+    }
+
+    /// Every second: the helper of the running game's Gamescope (started once Gamescope has given
+    /// the game its display; gone with the game), its recent play kept, and old capture pieces gone.
+    pub fn gs_tick(&mut self) {
+        let session = self.live.first().filter(|s| s.own).and_then(|s| s.gamescope.clone().map(|info| (s.pid, info)));
+        match session {
+            Some((pid, info)) => {
+                if self.ov_host.as_mut().is_some_and(|h| h.session == pid && h.alive()) { return self.gs_tidy(); }
+                if self.ov_host.as_ref().is_some_and(|h| h.session != pid) { self.gs_end(); }
+                // Once per session: a helper that died isn't started again and again.
+                if self.gs_started == Some(pid) { return self.gs_tidy(); }
+                let Some(display) = crate::gamescope::read_display(&info) else { return };
+                self.gs_started = Some(pid);
+                let started = Host::spawn(&display, pid, |e| {
+                    let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.ov_host_event(e)));
+                });
+                match started {
+                    Ok(h) => self.ov_host = Some(h),
+                    Err(e) => crate::log!("overlay: no helper in Gamescope: {e}"),
+                }
+                let keep = self.cfg.lock().unwrap().replay_secs as u64;
+                std::thread::spawn(move || crate::gamescope::session_started(pid, keep));
+            }
+            None if self.ov_host.is_some() || self.gs_started.is_some() => self.gs_end(),
+            None => {}
+        }
+    }
+
+    /// The game's Gamescope closed: its helper and its capture go.
+    fn gs_end(&mut self) {
+        if self.ov_open && self.ov_host.is_some() { self.ov_open = false; crate::gamepad::GRAB.store(false, Ordering::Relaxed); audio::set_over_game(false); }
+        self.ov_host = None;
+        self.gs_started = None;
+        std::thread::spawn(crate::gamescope::session_ended);
+    }
+
+    fn gs_tidy(&self) {
+        std::thread::spawn(crate::gamescope::tidy);
+    }
+
+    /// What the helper in Gamescope says.
+    fn ov_host_event(&mut self, e: Event) {
+        match e {
+            Event::Ready => {
+                if let Some(h) = self.ov_host.as_mut() { h.ready = true; }
+                crate::log!("overlay: helper ready in Gamescope");
+                self.ov_push();
+            }
+            Event::Click { i } if self.ov_open => self.ov_click(i),
+            Event::Key { text } if self.ov_open => self.ov_key(&text),
+            _ => {}
+        }
     }
 
     /// The overlay window, made the first time it's needed.
@@ -78,22 +149,23 @@ impl App {
 
     /// The overlay's own copy of the scale and the theme (each window has its own).
     pub fn ov_style(&self) {
-        let Some(w) = &self.ov else { return };
         let main = self.ui();
         let (s, t) = (main.global::<crate::S>(), main.global::<crate::Theme>());
-        w.global::<crate::S>().set_k(s.get_k());
-        w.global::<crate::S>().set_t(s.get_t());
-        w.global::<crate::Theme>().set_accent(t.get_accent());
-        w.global::<crate::Theme>().set_glow(t.get_glow());
+        for w in [&self.ov, &self.ov_note].into_iter().flatten() {
+            w.global::<crate::S>().set_k(s.get_k());
+            w.global::<crate::S>().set_t(s.get_t());
+            w.global::<crate::Theme>().set_accent(t.get_accent());
+            w.global::<crate::Theme>().set_glow(t.get_glow());
+        }
     }
 
-    /// PS tapped (or `swarmplay --overlay`): the panel over the game, or away again. The panel takes
-    /// the focus (the game behind it keeps running, and that is what lets the game show through it
-    /// on GNOME); the controller reaches SwarmPlay anyway.
+    /// PS tapped (or `swarmplay --overlay`): the panel over the game, or away again. The controller
+    /// reaches SwarmPlay anyway.
     pub fn ov_ps(&mut self, _keyboard: bool) {
-        crate::log!("overlay: PS · open {} · in game {} · {:?} · {:?}", self.ov_open, self.in_game(), overlay::desktop(), self.ov_helper);
+        crate::log!("overlay: PS · open {} · in game {} · in Gamescope {} · {:?} · {:?}", self.ov_open, self.in_game(), self.ov_hosted(), overlay::desktop(), self.ov_helper);
         if self.ov_open { return self.ov_close(true); }
         if !self.in_game() { return self.cc_from_pad(); }
+        if self.ov_hosted() { return self.ov_show(); }
         match (overlay::desktop(), self.ov_helper) {
             // Steam's Game Mode: the PS button is Steam's.
             (Desktop::SteamGameMode, _) => {}
@@ -148,6 +220,7 @@ impl App {
             audio::play(Sound::Select);
             return self.ov_push();
         }
+        if self.ov_hosted() && self.in_game() { return self.ov_show_as(true); }
         match (overlay::desktop(), self.ov_helper) {
             (Desktop::SteamGameMode, _) => {}
             (_, Helper::Ready) => self.ov_show_as(true),
@@ -157,20 +230,45 @@ impl App {
 
     fn ov_show_as(&mut self, create: bool) {
         if self.ov_open { return; }
-        self.ov_window();
-        self.ov_style();
         self.ov_open = true;
         self.ov_create_menu = create;
         self.ov_idx = 0;
         self.ov_confirm = false;
         self.ov_vol_edit = false;
         self.ov_game = self.live.first().map(|s| s.pid);
-        self.ov_push();
+        // The microphone and the volume as they are now (read in the background).
+        self.sound_polled = 0.0;
+        self.sound_poll();
         audio::play(Sound::Open);
-        self.ov_present(true);
+        if self.ov_hosted() {
+            self.ov_push();
+            // Gamescope's window to the front, should another be (the panel is in it).
+            if self.ov_helper == Helper::Ready {
+                if let Some(pid) = self.ov_game { std::thread::spawn(move || { overlay::focus_game(pid); }); }
+            }
+        } else {
+            self.ov_window();
+            self.ov_style();
+            self.ov_push();
+            self.ov_present(true);
+        }
+        crate::gamepad::GRAB.store(true, Ordering::Relaxed);
+        self.ov_pause();
+        // Over the game: the same sounds, a little quieter.
+        audio::set_over_game(true);
     }
 
-    /// The panel's window over the game: the screen's size, above it, the game paused if asked.
+    /// The game stopped under the panel, when asked (Settings → Playing). In Gamescope, the game
+    /// alone: Gamescope draws the panel.
+    fn ov_pause(&mut self) {
+        if !self.cfg.lock().unwrap().overlay_pause { return; }
+        let Some(pid) = self.ov_game else { return };
+        let procs = crate::sessions::game_processes(pid, self.gs_pid() == Some(pid));
+        for p in &procs { unsafe { libc::kill(*p as i32, libc::SIGSTOP) }; }
+        self.ov_paused = procs;
+    }
+
+    /// The panel's window over the game: the screen's size, above it.
     fn ov_present(&mut self, focus: bool) {
         let w = self.ov_window();
         self.ov_style();
@@ -202,12 +300,6 @@ impl App {
             let w2 = w.as_weak();
             slint::Timer::single_shot(Duration::from_millis(30), move || { if let Some(w) = w2.upgrade() { w.set_open(true); } });
         }
-        crate::gamepad::GRAB.store(true, Ordering::Relaxed);
-        if self.cfg.lock().unwrap().overlay_pause {
-            if let Some(pid) = self.ov_game { unsafe { libc::killpg(pid as i32, libc::SIGSTOP) }; self.ov_paused = Some(pid); }
-        }
-        // Over the game: the same sounds, a little quieter.
-        audio::set_over_game(true);
     }
 
     /// The panel down; `to_game` gives the game its focus back.
@@ -216,8 +308,12 @@ impl App {
         self.ov_open = false;
         audio::set_over_game(false);
         crate::gamepad::GRAB.store(false, Ordering::Relaxed);
-        if let Some(pid) = self.ov_paused.take() { unsafe { libc::killpg(pid as i32, libc::SIGCONT) }; }
+        for p in std::mem::take(&mut self.ov_paused) { unsafe { libc::kill(p as i32, libc::SIGCONT) }; }
         audio::play(Sound::Close);
+        if self.ov_hosted() {
+            // Gamescope gives the game the input back as the panel goes; the desktop's focus never left it.
+            return self.ov_push();
+        }
         if let Some(w) = &self.ov { w.set_open(false); }
         let game = self.ov_game;
         slint::Timer::single_shot(Duration::from_millis(380), move || with_app(move |app| {
@@ -277,45 +373,98 @@ impl App {
         }
     }
 
+    /// "Save recent gameplay" as the Create menu says it: possible, and what it keeps (or why not).
+    fn replay_words(&self) -> (bool, String) {
+        let secs = self.cfg.lock().unwrap().replay_secs;
+        if self.gs_pid().is_none() { return (false, tr!("Needs the game in Gamescope")); }
+        if secs == 0 { return (false, tr!("Off · Settings → Playing")); }
+        if !crate::gamescope::can_keep_recent() { return (false, tr!("Needs a graphics card encoder")); }
+        (true, tr!("The last {}", crate::util::fmt_duration_words(secs as f64)))
+    }
+
+    /// The running game's activity: how long it has been played, and how many times (this one too).
+    fn activity_words(&self) -> (String, String) {
+        let Some(s) = self.live.first() else { return (String::new(), String::new()) };
+        let now = crate::util::now_secs() - s.since;
+        let stats = self.locals.iter().find(|l| l.l.id == s.game_id).map(|l| self.playtime(&l.l)).unwrap_or_default();
+        let n = stats.count + 1;
+        (tr!("{} played", crate::util::fmt_duration_words(stats.total + now)),
+            format!("{} · {}", tr!("Played {n} time" | "Played {n} times" % n), tr!("Game Hub")))
+    }
+
     /// What the panel shows, as it is now.
-    pub fn ov_push(&mut self) {
-        let Some(w) = self.ov.as_ref().map(|w| w.clone_strong()) else { return };
+    fn ov_state(&self) -> OvState {
         let game = self.live.first();
-        w.set_game_name(game.map(|s| s.name.clone()).unwrap_or_default().into());
-        w.set_game_time(game.map(|s| crate::util::fmt_duration_words(crate::util::now_secs() - s.since)).unwrap_or_default().into());
-        w.set_idx(self.ov_idx);
-        w.set_confirm_close(self.ov_confirm);
-        w.set_vol_edit(self.ov_vol_edit);
-        w.set_pad_hints(self.pad_hints);
-        w.set_clock(self.clock.clone().into());
         let jobs = self.downloads.snapshot();
         let active: Vec<_> = jobs.iter().filter(|j| j.state.active()).collect();
-        let (title, sub, progress) = match active.first() {
+        let (dl_title, dl_sub, dl_progress) = match active.first() {
             Some(j) => {
                 let p = if j.total > 0 { j.done as f32 / j.total as f32 } else { 0.0 };
                 (j.name.clone(), format!("{:.0}%{}", p * 100.0, if active.len() > 1 { format!(" · {}", tr!("{} more", active.len() - 1)) } else { String::new() }), p)
             }
             None => (tr!("Nothing downloading"), tr!("Open Downloads"), -1.0),
         };
-        w.set_dl_title(title.into());
-        w.set_dl_sub(sub.into());
-        w.set_dl_progress(progress);
-        w.set_create(self.ov_create_menu);
-        w.set_recording(self.recording.is_some());
         let rec_time = self.recording.as_ref().map(|r| { let s = (crate::util::now_secs() - r.since).max(0.0) as u64; format!("{:02}:{:02}", s / 60, s % 60) }).unwrap_or_default();
-        w.set_rec_time(rec_time.clone().into());
-        w.set_capture_sub(match &self.last_capture {
-            _ if self.recording.is_some() => tr!("Recording · {}", rec_time).into(),
-            Some(name) => tr!("Last: {name}", name).into(),
-            None => tr!("Screenshots and recordings").into(),
-        });
+        let capture_sub = match &self.last_capture {
+            _ if self.recording.is_some() => tr!("Recording · {}", rec_time),
+            Some(name) => tr!("Last: {name}", name),
+            None => tr!("Screenshots and recordings"),
+        };
         let v = self.sound.volume;
-        w.set_volume(match v { Some(_) if self.sound.muted => tr!("Muted").into(), Some(v) => format!("{v}%").into(), None => tr!("Sound").into() });
-        w.set_volume_level(if self.sound.muted { 0.0 } else { v.map_or(0.0, |v| v as f32 / 100.0) });
         let hud = self.cfg.lock().unwrap().perf_hud.clone();
-        w.set_perf_level(crate::perf_hud::index(&hud) as i32);
-        w.set_perf_label(if crate::perf_hud::available() { crate::perf_hud::label(&hud) } else { tr!("Not installed") }.into());
-        w.set_pad_battery(crate::battery::controllers().first().map(|b| format!("{}%", b.percent)).unwrap_or_default().into());
+        let (replay_ok, replay_sub) = self.replay_words();
+        let (activity_title, activity_sub) = self.activity_words();
+        let unread = self.notes.unread();
+        let ui = self.ui();
+        let theme = ui.global::<crate::Theme>();
+        OvState {
+            open: self.ov_open,
+            create: self.ov_create_menu,
+            idx: self.ov_idx,
+            pad_hints: self.pad_hints,
+            game_name: game.map(|s| s.name.clone()).unwrap_or_default(),
+            game_time: game.map(|s| crate::util::fmt_duration_words(crate::util::now_secs() - s.since)).unwrap_or_default(),
+            confirm_close: self.ov_confirm,
+            vol_edit: self.ov_vol_edit,
+            dl_title, dl_sub, dl_progress,
+            capture_sub,
+            recording: self.recording.is_some(),
+            rec_time,
+            replay_sub, replay_ok,
+            activity_title, activity_sub,
+            notif_count: unread as i32,
+            notif_sub: self.notes.notes.iter().find(|n| !n.read).map(|n| n.title.clone()).unwrap_or_default(),
+            volume: match v { Some(_) if self.sound.muted => tr!("Muted"), Some(v) => format!("{v}%"), None => tr!("Sound") },
+            volume_level: if self.sound.muted { 0.0 } else { v.map_or(0.0, |v| v as f32 / 100.0) },
+            mic: match self.sound.mic_muted { None => -1, Some(false) => 0, Some(true) => 1 },
+            perf_level: crate::perf_hud::index(&hud) as i32,
+            perf_label: if crate::perf_hud::available() { crate::perf_hud::label(&hud) } else { tr!("Not installed") },
+            pad_battery: crate::battery::controllers().first().map(|b| format!("{}%", b.percent)).unwrap_or_default(),
+            clock: self.clock.clone(),
+            toast: self.ov_toast_now.clone(),
+            toast_shown: self.ov_toast_shown,
+            blurred: self.ov_hosted(),
+            accent: theme.get_accent().as_argb_encoded(),
+            glow: theme.get_glow().as_argb_encoded(),
+        }
+    }
+
+    /// The panel as it is now, on whichever window shows it.
+    pub fn ov_push(&mut self) {
+        let s = self.ov_state();
+        if self.ov_hosted() {
+            if let Some(h) = self.ov_host.as_mut() { h.send(&s); }
+            return;
+        }
+        let Some(w) = self.ov.as_ref().map(|w| w.clone_strong()) else { return };
+        // The panel's window carries its own notification (ov_toast), not the helper's.
+        // Opening and closing go through ov_present / ov_close (the slide follows the window).
+        let (toast, shown, open) = (w.get_toast(), w.get_toast_shown(), w.get_open());
+        overlay_host::apply(&w, &s);
+        w.set_blurred(false);
+        w.set_toast(toast);
+        w.set_toast_shown(shown);
+        w.set_open(self.ov_open && open);
     }
 
     /// The controller (or the keyboard) while the panel is up.
@@ -344,7 +493,7 @@ impl App {
         }
     }
 
-    /// The Create menu: ◂ ▸ between its three, ✕ picks, ○ back to the game.
+    /// The Create menu: ◂ ▸ between its four, ✕ picks, ○ back to the game.
     fn ov_create_act(&mut self, a: Act) {
         match a {
             Act::Left if self.ov_idx > 0 => { self.ov_idx -= 1; audio::play(Sound::Move); self.ov_push(); }
@@ -359,6 +508,7 @@ impl App {
         match i {
             0 => self.ov_capture(),
             1 => self.ov_record(),
+            2 => self.ov_save_recent(),
             _ => {
                 // To SwarmPlay, the game going on behind it, the gallery open.
                 self.ov_home();
@@ -368,6 +518,7 @@ impl App {
     }
 
     fn ov_click(&mut self, i: i32) {
+        if !self.ov_open { return; }
         if i < 0 { return self.ov_close(true); }
         if i >= 100 { self.ov_idx = i - 100; return self.ov_create_choose(i - 100); }
         self.ov_idx = i;
@@ -389,25 +540,42 @@ impl App {
             0 => self.ov_close(true),
             1 if !self.ov_confirm => { self.ov_confirm = true; audio::play(Sound::Move); self.ov_push(); }
             1 => { self.ov_close(false); self.stop_game(None); std::thread::spawn(|| { overlay::focus_main(); }); }
-            2 => { self.ov_home(); let key = self.ring_key.clone(); self.open_downloads(key.as_deref()); }
-            3 => self.ov_create(),
-            4 => self.ov_home(),
-            5 => { self.ov_vol_edit = true; audio::play(Sound::Select); self.ov_push(); }
+            // The game's activity: its page in SwarmPlay (Game Hub).
+            2 => {
+                let local = self.live.first().and_then(|s| self.locals.iter().position(|l| l.l.id == s.game_id));
+                self.ov_home();
+                if let Some(l) = local { self.open_hub(Target { game: self.locals[l].cat, local: Some(l) }); }
+            }
+            3 => { self.ov_home(); let key = self.ring_key.clone(); self.open_downloads(key.as_deref()); }
+            4 => self.ov_create(),
+            5 => self.ov_home(),
+            6 => { self.ov_home(); self.open_notifications(None); }
+            7 => { self.ov_vol_edit = true; audio::play(Sound::Select); self.ov_push(); }
+            // The microphone: muted, or not.
+            8 => match self.sound.mic_muted {
+                Some(m) => {
+                    audio::play(if m { Sound::ToggleOn } else { Sound::ToggleOff });
+                    if crate::sound::set_mic_muted(!m).is_ok() { self.sound.mic_muted = Some(!m); }
+                    self.ov_push();
+                }
+                None => audio::play(Sound::Error),
+            },
             // FPS: each press shows more, then none again; the game shows it at once.
-            6 if crate::perf_hud::available() => {
+            9 if crate::perf_hud::available() => {
                 let next = crate::perf_hud::step(&self.cfg.lock().unwrap().perf_hud, 1);
                 self.set_perf_hud(next);
                 audio::play(Sound::Select);
                 self.ov_push();
             }
-            6 => audio::play(Sound::Move),
-            7 => { self.ov_home(); self.open_settings(); }
+            9 => audio::play(Sound::Move),
+            10 => { self.ov_home(); self.open_settings(); }
             _ => { self.ov_home(); self.open_power_menu(); }
         }
     }
 
     /// Share held (or the Create menu, or `swarmplay --screenshot`): the game's picture, saved under
-    /// Pictures/SwarmPlay/<game>/, the panel out of the way first.
+    /// Pictures/SwarmPlay/<game>/, the panel out of the way first. In Gamescope, the game's own
+    /// picture (its PipeWire stream); else the screen, through the desktop.
     pub fn ov_capture(&mut self) {
         let game = self.live.first().map(|s| s.name.clone()).unwrap_or_else(|| "SwarmPlay".into());
         let was_open = self.ov_open;
@@ -415,10 +583,14 @@ impl App {
         let folder = crate::media::folder_for(&game);
         let name = format!("{}.png", crate::media::stamp_now());
         let path = crate::media::pictures_dir().join(&folder).join(&name);
+        let gs = self.gs_pid();
         std::thread::spawn(move || {
-            // The panel's slide away, before the picture.
-            std::thread::sleep(Duration::from_millis(if was_open { 450 } else { 50 }));
-            let result = overlay::screenshot(&path);
+            // The panel's slide away (and Gamescope hiding it), before the picture.
+            std::thread::sleep(Duration::from_millis(if was_open { 480 } else { 50 }));
+            let result = match gs {
+                Some(pid) => crate::gamescope::screenshot(pid, &path).or_else(|e| { crate::log!("screenshot: Gamescope: {e}"); overlay::screenshot(&path) }),
+                None => overlay::screenshot(&path),
+            };
             let path_s = path.to_string_lossy().into_owned();
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Ok(()) => {
@@ -433,13 +605,50 @@ impl App {
         });
     }
 
+    /// Create → Save recent gameplay: the last minutes Gamescope's capture kept, as a video in
+    /// Videos/SwarmPlay/<game>/.
+    fn ov_save_recent(&mut self) {
+        let (ok, why) = self.replay_words();
+        if !ok {
+            audio::play(Sound::Error);
+            return self.toast(&tr!("Can't save recent gameplay"), &why, "alert", crate::toast::FAILED);
+        }
+        let secs = self.cfg.lock().unwrap().replay_secs as u64;
+        let game = self.live.first().map(|s| s.name.clone()).unwrap_or_else(|| "SwarmPlay".into());
+        let folder = crate::media::folder_for(&game);
+        let base = crate::media::videos_dir().join(&folder).join(crate::media::stamp_now());
+        self.ov_close(true);
+        audio::play(Sound::Select);
+        std::thread::spawn(move || {
+            let result = crate::gamescope::save_recent(&base, secs);
+            let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
+                Ok(path) => {
+                    audio::play(Sound::Shutter);
+                    app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Recent gameplay saved"), &tr!("Videos → SwarmPlay → {}", folder),
+                        crate::toast::Action::Media(path.to_string_lossy().into_owned()), "", true);
+                }
+                Err(e) => app.toast(&tr!("Can't save recent gameplay"), &e, "alert", crate::toast::FAILED),
+            }));
+        });
+    }
+
     /// A notification while a game is in front: over the game, without taking its input.
     /// False when it can't show there (it shows in the launcher as always).
     pub fn ov_toast(&mut self, toast: &ToastData, seq: u64) -> bool {
-        if !self.in_game() || self.ov_helper != Helper::Ready
-            || overlay::desktop() == Desktop::SteamGameMode {
-            return false;
+        if !self.in_game() || overlay::desktop() == Desktop::SteamGameMode { return false; }
+        if self.ov_hosted() {
+            crate::log!("overlay: notification over the game, in Gamescope: {}", toast.title);
+            self.ov_toast_now = Toast::from(toast);
+            self.ov_toast_shown = true;
+            self.ov_push();
+            slint::Timer::single_shot(Duration::from_secs(5), move || with_app(move |app| {
+                if app.toast_seq != seq { return; }
+                app.ov_toast_shown = false;
+                app.ov_push();
+            }));
+            return true;
         }
+        if self.ov_helper != Helper::Ready { return false; }
         crate::log!("overlay: notification over the game: {}", toast.title);
         // Over the panel's window when the panel is up, else in a card of its own.
         let w = if self.ov_open { self.ov_window() } else { self.ov_note_window() };
@@ -475,12 +684,38 @@ impl App {
         true
     }
 
+    /// Start `game` (one of the library's): in a Gamescope of its own when that's on and works
+    /// here (and didn't fail for this game since SwarmPlay started).
+    pub fn game_screen(&self, game_id: &str) -> Option<crate::gamescope::Screen> {
+        if !self.cfg.lock().unwrap().game_gamescope || !crate::gamescope::usable() || self.gs_skip.contains(game_id) { return None; }
+        let ui = self.ui();
+        ui.window().with_winit_window(|win: &winit::window::Window| {
+            let mon = win.current_monitor().or_else(|| win.primary_monitor())?;
+            let s = mon.size();
+            let hz = mon.refresh_rate_millihertz().map_or(0, |m| (m + 500) / 1000);
+            (s.width >= 640 && s.height >= 360).then_some(crate::gamescope::Screen { w: s.width, h: s.height, hz })
+        }).flatten()
+    }
+
     /// Settings → Playing: the overlay's rows.
     pub fn overlay_rows(&self, cfg: &crate::config::Config) -> Vec<(SId, SettingData)> {
         let row = |kind: i32, label: &str| SettingData { kind, label: label.into(), ..Default::default() };
         let desk = overlay::desktop();
+        let mut rows = Vec::new();
+        // Games in Gamescope: where SwarmPlay isn't in Gamescope already.
+        if !matches!(desk, Desktop::Gamescope | Desktop::SteamGameMode) {
+            let mut r = row(2, &tr!("Play games in Gamescope"));
+            r.on = cfg.game_gamescope && crate::gamescope::installed();
+            r.hint = if crate::gamescope::installed() {
+                tr!("Full screen in Valve's game compositor: the overlay over the game, the game blurred behind it, and video capture · from the next game")
+            } else {
+                tr!("Install Gamescope from your system's software store for the best overlay and video capture")
+            }.into();
+            rows.push((SId::GameGamescope, r));
+        }
         let mut r = row(4, &tr!("In-game overlay"));
         (r.value, r.value_kind) = match self.ov_helper {
+            _ if cfg.game_gamescope && crate::gamescope::usable() => (tr!("Ready").into(), 1),
             Helper::Ready => (tr!("Ready").into(), 1),
             Helper::Missing => (tr!("Install the GNOME helper").into(), 3),
             Helper::NeedsLogin => (tr!("Log out and in to finish").into(), 3),
@@ -488,11 +723,19 @@ impl App {
             Helper::Unsupported => (tr!("Not on {}", desk.label()).into(), 0),
         };
         r.hint = tr!("PS in a game: the panel over it · hold PS: Home · Share: Create (held: a screenshot) · keyboard: bind swarmplay --overlay to a key").into();
-        let mut rows = vec![(SId::OverlayHelper, r)];
+        rows.push((SId::OverlayHelper, r));
         let mut r = row(2, &tr!("Pause the game while the overlay is open"));
         r.on = cfg.overlay_pause;
         r.hint = tr!("The game stops under the panel (a few games' sound may stutter)").into();
         rows.push((SId::OverlayPause, r));
+        let mut r = row(3, &tr!("Save recent gameplay"));
+        r.value = replay_label(cfg.replay_secs).into();
+        r.hint = if crate::gamescope::can_keep_recent() {
+            tr!("Games in Gamescope: the last minutes are kept, to save from Create · on the graphics card, from the next game")
+        } else {
+            tr!("Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)")
+        }.into();
+        rows.push((SId::ReplayLength, r));
         let mut r = row(3, &tr!("Performance overlay"));
         if crate::perf_hud::available() {
             r.value = crate::perf_hud::label(&cfg.perf_hud).into();
@@ -534,3 +777,35 @@ impl App {
     }
 }
 
+/// A length of "Save recent gameplay", as shown.
+pub fn replay_label(secs: u32) -> String {
+    if secs == 0 { tr!("Off") } else { tr!("The last {}", crate::util::fmt_duration_words(secs as f64)) }
+}
+
+/// The length `dir` steps from `secs`, going round.
+pub fn replay_step(secs: u32, dir: i32) -> u32 {
+    let at = REPLAY_SECS.iter().position(|s| *s == secs).unwrap_or(2) as i32;
+    REPLAY_SECS[(at + dir).rem_euclid(REPLAY_SECS.len() as i32) as usize]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recent_gameplay_lengths_go_round() {
+        assert_eq!(replay_step(60, 1), 300);
+        assert_eq!(replay_step(900, 1), 0, "past the longest, off");
+        assert_eq!(replay_step(0, -1), 900);
+        assert_eq!(replay_step(45, 1), 300, "an unknown one counts as a minute");
+    }
+
+    #[test]
+    fn the_panel_rows_match_the_window() {
+        // ui/overlay.slint: Back, Close, Activity, Downloads, Create | Home, Notifications, Sound, Mic, FPS, Settings, Power.
+        assert_eq!((TOP, ITEMS), (5, 12));
+        assert_eq!(crate::control_center::step(ITEMS, TOP, 4, Act::Right), None, "the top row ends at Create");
+        assert_eq!(crate::control_center::step(ITEMS, TOP, 3, Act::Down), Some(5), "down lands on Home");
+        assert_eq!(crate::control_center::step(ITEMS, TOP, 11, Act::Up), Some(0), "up lands on Back to game");
+    }
+}

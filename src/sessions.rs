@@ -39,6 +39,25 @@ pub fn windows_of_pid(pid: u32) -> Vec<String> {
     pids.iter().flat_map(|p| xdotool(&["search", "--onlyvisible", "--pid", &p.to_string()]).split_whitespace().map(String::from).collect::<Vec<_>>()).collect()
 }
 
+/// A process's process group.
+fn pgid_of(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    stat.rsplit_once(')')?.1.split_whitespace().nth(2)?.parse().ok()
+}
+
+/// What to stop (SIGSTOP) to pause the game of session `pid`: its whole group, except, when it
+/// plays in Gamescope, Gamescope and its X server, which draw the overlay over the paused game.
+pub fn game_processes(pid: u32, in_gamescope: bool) -> Vec<u32> {
+    let mut all = group_members(pid);
+    if !all.contains(&pid) { all.insert(0, pid); }
+    if !in_gamescope { return all; }
+    all.into_iter().filter(|p| {
+        let comm = std::fs::read_to_string(format!("/proc/{p}/comm")).unwrap_or_default();
+        let comm = comm.trim();
+        *p != pid && !comm.starts_with("gamescope") && comm != "Xwayland"
+    }).collect()
+}
+
 /// Running processes whose process group is `pgid` (not zombies).
 pub fn group_members(pgid: u32) -> Vec<u32> {
     let Ok(rd) = std::fs::read_dir("/proc") else { return vec![] };
@@ -306,6 +325,9 @@ pub struct Session {
     pub group: bool,
     /// Who was playing when it started: the time goes to them, whoever plays after.
     pub profile: String,
+    /// Plays in a Gamescope of its own (src/gamescope.rs), the session's process: where it writes
+    /// the X display it gave the game.
+    pub gamescope: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug)]
@@ -316,6 +338,9 @@ pub struct Ended {
     pub stopped: bool,
     pub played: f64,
     pub log: PathBuf,
+    /// Its Gamescope didn't start the game (it closed at once, never giving it a display): the
+    /// game can be tried again without Gamescope.
+    pub gamescope_failed: bool,
 }
 
 struct Inner {
@@ -394,7 +419,8 @@ impl Sessions {
         std::mem::take(&mut self.inner.lock().unwrap().ended)
     }
 
-    pub fn launch(&self, game: &LocalGame) -> Result<(), String> {
+    /// Start `game`; with `screen`, inside a Gamescope that size (src/gamescope.rs).
+    pub fn launch(&self, game: &LocalGame, screen: Option<crate::gamescope::Screen>) -> Result<(), String> {
         let cfg = self.config.lock().unwrap().clone();
         let mut inner = self.inner.lock().unwrap();
         if let Some(s) = inner.live.first() {
@@ -415,7 +441,7 @@ impl Sessions {
             }
             crate::pc_pads::prepare(&game.path, &cfg.pc_pad);
             crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
-            return self.spawn(&mut inner, game, command, true);
+            return self.spawn(&mut inner, game, command, true, screen);
         }
         let ps4 = game.platform == crate::platform::Platform::Ps4;
         if ps4 && !crate::shad::emulator().is_file() {
@@ -451,11 +477,18 @@ impl Sessions {
         let mut command = Command::new(&emu);
         command.args(&args).current_dir(emu.parent().unwrap_or(Path::new("/")));
         crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
-        self.spawn(&mut inner, game, command, false)
+        // In Gamescope the emulator is one of its group: the whole group is the session.
+        self.spawn(&mut inner, game, command, screen.is_some(), screen)
     }
 
     /// Start a game's process in its own process group, logging to the game's log file.
-    fn spawn(&self, inner: &mut Inner, game: &LocalGame, mut command: Command, group: bool) -> Result<(), String> {
+    fn spawn(&self, inner: &mut Inner, game: &LocalGame, command: Command, group: bool, screen: Option<crate::gamescope::Screen>) -> Result<(), String> {
+        // In Gamescope: Gamescope is the session's process, the game its child.
+        let info = screen.map(|_| crate::gamescope::info_path());
+        let mut command = match (screen, &info) {
+            (Some(s), Some(info)) => crate::gamescope::wrap(&command, s, info),
+            _ => command,
+        };
         let log_dir = cache_dir().join("logs");
         let _ = std::fs::create_dir_all(&log_dir);
         let log = log_dir.join(format!("{}.log", if game.title_id.is_empty() { &game.id } else { &game.title_id }));
@@ -485,18 +518,24 @@ impl Sessions {
             stopping: false,
             group,
             profile,
+            gamescope: info,
         });
         Ok(())
     }
 
     pub fn stop(&self, pid: u32) {
-        let (own, group) = {
+        let (own, group, own_gamescope) = {
             let mut inner = self.inner.lock().unwrap();
             let Some(s) = inner.live.iter_mut().find(|s| s.pid == pid) else { return };
             s.stopping = true;
-            (s.own, s.group)
+            (s.own, s.group, s.gamescope.clone())
         };
         std::thread::spawn(move || {
+            // In Gamescope: the game's window asked to close, as its close button does.
+            if let Some(display) = own_gamescope.as_deref().and_then(crate::gamescope::read_display) {
+                if crate::gamescope::close_game(&display) && wait_gone(pid, group, 6.0) { return; }
+                return terminate(pid, own, group);
+            }
             // 1) Close the window like Alt+F4 so the emulator shuts down cleanly (saves caches).
             // Gamescope has no window manager to act on Alt+F4.
             let wins = if gamescope() { vec![] } else { windows_of_pid(pid) };
@@ -542,7 +581,8 @@ impl Sessions {
             let mut inner = self.inner.lock().unwrap();
             // Newly detected external sessions.
             for (pid, (path, started)) in &procs {
-                if inner.live.iter().any(|s| s.pid == *pid) {
+                // One of a session's own (an emulator inside the session's Gamescope) isn't another.
+                if inner.live.iter().any(|s| s.pid == *pid || (s.own && pgid_of(*pid) == Some(s.pid))) {
                     continue;
                 }
                 let lib = self.library.lock().unwrap();
@@ -559,7 +599,7 @@ impl Sessions {
                 };
                 crate::log!("detected running game: {name} (pid {pid})");
                 let profile = inner.profile.clone();
-                inner.live.push(Session { pid: *pid, game_id, title_id, name, path: path.clone(), since: *started, own: false, log: PathBuf::new(), stopping: false, group: false, profile });
+                inner.live.push(Session { pid: *pid, game_id, title_id, name, path: path.clone(), since: *started, own: false, log: PathBuf::new(), stopping: false, group: false, profile, gamescope: None });
                 changed = true;
             }
             // Finished sessions.
@@ -598,7 +638,10 @@ impl Sessions {
                     add_play(&mut inner.playtime, &s.profile, key, played, now);
                 }
                 crate::log!("game ended: {} exit {:?}", s.name, code);
-                inner.ended.push(Ended { game_id: s.game_id.clone(), name: s.name.clone(), exit_code: *code, stopped: s.stopping, played, log: s.log.clone() });
+                // Gamescope never got as far as the game (it writes the display just before it).
+                let gamescope_failed = s.gamescope.as_ref().is_some_and(|info| !s.stopping && played < 10.0 && crate::gamescope::read_display(info).is_none());
+                if let Some(info) = &s.gamescope { let _ = std::fs::remove_file(info); }
+                inner.ended.push(Ended { game_id: s.game_id.clone(), name: s.name.clone(), exit_code: *code, stopped: s.stopping, played, log: s.log.clone(), gamescope_failed });
             }
             if !finished.is_empty() {
                 save_playtime(&inner.playtime);

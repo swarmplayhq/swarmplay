@@ -72,7 +72,7 @@ fn wants(step: Step, id: SId) -> bool {
         Step::Look => matches!(id, ThemeWallpaper | ThemeAccent),
         Step::Sound => matches!(id, SoundVolume | SoundOut | SoundOutput | Sounds | HomeMusic),
         Step::Storage => matches!(id, InstallDir | DownloadDir),
-        Step::Playing => matches!(id, Fullscreen | WineSdlPads | OverlayHelper),
+        Step::Playing => matches!(id, Fullscreen | WineSdlPads | GameGamescope | OverlayHelper),
         Step::Notify => matches!(id, NotifPopups | NotifGames | AutoUpdate),
         _ => false,
     }

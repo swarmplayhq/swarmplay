@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-11-30 00:30+0000\n"
+"POT-Creation-Date: 2026-11-30 01:40+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -106,9 +106,13 @@ msgstr "Família"
 msgid "Fighting"
 msgstr "Luta"
 
-#: src/app.rs
+#: src/app.rs src/overlay_ui.rs
 msgid "Game Hub"
 msgstr "Hub do jogo"
+
+#: src/app.rs
+msgid "Gamescope couldn't start {}"
+msgstr "O Gamescope não conseguiu iniciar {}"
 
 #: src/app.rs
 msgid "Horror"
@@ -216,6 +220,10 @@ msgstr "Página na PlayStation Store"
 #: src/app.rs src/compat.rs
 msgid "Playable"
 msgstr "Jogável"
+
+#: src/app.rs
+msgid "Playing without Gamescope"
+msgstr "Jogando sem o Gamescope"
 
 #: src/app.rs
 msgid "ProtonDB page"
@@ -1465,6 +1473,34 @@ msgstr "{} não está numa pasta de jogos"
 msgid "{} stays where it was"
 msgstr "{} continua onde estava"
 
+#: src/gamescope.rs
+msgid "Gamescope's picture didn't come"
+msgstr "A imagem do Gamescope não chegou"
+
+#: src/gamescope.rs
+msgid "ffmpeg couldn't join the video"
+msgstr "o ffmpeg não conseguiu juntar o vídeo"
+
+#: src/gamescope.rs
+msgid "nothing was captured"
+msgstr "nada foi capturado"
+
+#: src/gamescope.rs
+msgid "recording needs GStreamer and a video encoder (nvh264enc, vah264enc or x264enc)"
+msgstr "gravar precisa do GStreamer e de um codificador de vídeo (nvh264enc, vah264enc ou x264enc)"
+
+#: src/gamescope.rs
+msgid "saving a video needs ffmpeg"
+msgstr "salvar um vídeo precisa do ffmpeg"
+
+#: src/gamescope.rs
+msgid "screenshots of Gamescope need GStreamer"
+msgstr "capturas de tela do Gamescope precisam do GStreamer"
+
+#: src/gamescope.rs
+msgid "the recent play isn't being kept"
+msgstr "a jogabilidade recente não está sendo guardada"
+
 #: src/i18n.rs
 msgid "Apr"
 msgstr "abr."
@@ -2031,7 +2067,7 @@ msgstr "A gravação parou com erro"
 msgid "Video clips · {}"
 msgstr "Clipes de vídeo · {}"
 
-#: src/media.rs
+#: src/media.rs src/overlay_ui.rs
 msgid "Videos → SwarmPlay → {}"
 msgstr "Vídeos → SwarmPlay → {}"
 
@@ -2657,6 +2693,10 @@ msgid "this desktop"
 msgstr "este ambiente"
 
 #: src/overlay_ui.rs
+msgid "Can't save recent gameplay"
+msgstr "Não foi possível salvar a jogabilidade recente"
+
+#: src/overlay_ui.rs
 msgid "Couldn't install it: {e}"
 msgstr "Não foi possível instalar: {e}"
 
@@ -2665,8 +2705,16 @@ msgid "For the in-game overlay, install the GNOME helper: Settings → Playing �
 msgstr "Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → Jogando → Sobreposição no jogo"
 
 #: src/overlay_ui.rs
+msgid "Full screen in Valve's game compositor: the overlay over the game, the game blurred behind it, and video capture · from the next game"
+msgstr "Tela cheia no compositor de jogos da Valve: a sobreposição por cima do jogo, o jogo desfocado atrás dela e a captura de vídeo · a partir do próximo jogo"
+
+#: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
 msgstr "O GNOME carrega no próximo login: saia e entre na sessão uma vez"
+
+#: src/overlay_ui.rs
+msgid "Games in Gamescope: the last minutes are kept, to save from Create · on the graphics card, from the next game"
+msgstr "Jogos no Gamescope: os últimos minutos ficam guardados para salvar em Criar · na placa de vídeo, a partir do próximo jogo"
 
 #: src/overlay_ui.rs
 msgid "In Steam's Game Mode, the PS button opens Steam's overlay"
@@ -2675,6 +2723,10 @@ msgstr "No Modo Jogo do Steam, o botão PS abre a sobreposição do Steam"
 #: src/overlay_ui.rs
 msgid "In-game overlay"
 msgstr "Sobreposição no jogo"
+
+#: src/overlay_ui.rs
+msgid "Install Gamescope from your system's software store for the best overlay and video capture"
+msgstr "Instale o Gamescope pela loja de programas do sistema para a melhor sobreposição e captura de vídeo"
 
 #: src/overlay_ui.rs
 msgid "Install MangoHud"
@@ -2705,12 +2757,32 @@ msgid "Muted"
 msgstr "Sem som"
 
 #: src/overlay_ui.rs
+msgid "Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)"
+msgstr "Precisa do Gamescope, do GStreamer e de um codificador na placa de vídeo (NVENC, VA-API)"
+
+#: src/overlay_ui.rs
+msgid "Needs a graphics card encoder"
+msgstr "Precisa de um codificador na placa de vídeo"
+
+#: src/overlay_ui.rs
+msgid "Needs the game in Gamescope"
+msgstr "Precisa do jogo no Gamescope"
+
+#: src/overlay_ui.rs
 msgid "No screenshot"
 msgstr "Sem captura de tela"
 
 #: src/overlay_ui.rs
 msgid "Not on {}"
 msgstr "Não no {}"
+
+#: src/overlay_ui.rs src/perf_hud.rs src/sound.rs src/toast.rs
+msgid "Off"
+msgstr "Desativado"
+
+#: src/overlay_ui.rs
+msgid "Off · Settings → Playing"
+msgstr "Desativado · Configurações → Jogando"
 
 #: src/overlay_ui.rs
 msgid "PS in a game: the panel over it · hold PS: Home · Share: Create (held: a screenshot) · keyboard: bind swarmplay --overlay to a key"
@@ -2730,8 +2802,22 @@ msgid "Pictures → SwarmPlay → {}"
 msgstr "Imagens → SwarmPlay → {}"
 
 #: src/overlay_ui.rs
+msgid "Play games in Gamescope"
+msgstr "Jogar no Gamescope"
+
+#: src/overlay_ui.rs
+msgid "Played {n} time"
+msgid_plural "Played {n} times"
+msgstr[0] "Jogado {n} vez"
+msgstr[1] "Jogado {n} vezes"
+
+#: src/overlay_ui.rs
 msgid "Ready: press PS while a game runs"
 msgstr "Pronto: pressione PS com um jogo aberto"
+
+#: src/overlay_ui.rs
+msgid "Recent gameplay saved"
+msgstr "Jogabilidade recente salva"
 
 #. The answer to the player's own press: shown even in a game, as on a console.
 #: src/overlay_ui.rs
@@ -2759,8 +2845,16 @@ msgid "The game stops under the panel (a few games' sound may stutter)"
 msgstr "O jogo para sob o painel (o som de alguns jogos pode falhar)"
 
 #: src/overlay_ui.rs
+msgid "The last {}"
+msgstr "Últimos {}"
+
+#: src/overlay_ui.rs
 msgid "{} has no way to show it over games: PS brings SwarmPlay up instead"
 msgstr "O {} não consegue mostrá-la por cima dos jogos: o PS traz o SwarmPlay para a frente"
+
+#: src/overlay_ui.rs
+msgid "{} played"
+msgstr "{} jogados"
 
 #: src/package.rs
 msgid "a CrossOver bottle (.cxarchive)"
@@ -2938,10 +3032,6 @@ msgstr "Detalhada"
 #: src/perf_hud.rs
 msgid "Full"
 msgstr "Completa"
-
-#: src/perf_hud.rs src/sound.rs src/toast.rs
-msgid "Off"
-msgstr "Desativado"
 
 #: src/perf_hud.rs
 msgid "Simple"
@@ -4100,6 +4190,10 @@ msgstr "Pastas de jogos verificadas"
 #: src/settings.rs
 msgid "Games play best with a controller · open to see the keyboard keys"
 msgstr "Os jogos ficam melhores com um controle · abra para ver as teclas do teclado"
+
+#: src/settings.rs
+msgid "Gamescope isn't installed"
+msgstr "O Gamescope não está instalado"
 
 #: src/settings.rs
 msgid "Go back to the previous KytyPS5"
@@ -5555,7 +5649,7 @@ msgstr "−  Ocultar detalhes técnicos"
 msgid "About"
 msgstr "Sobre"
 
-#: ui/app.slint:2321 ui/app.slint:3888 ui/overlay.slint:170
+#: ui/app.slint:2321 ui/app.slint:3888 ui/overlay.slint:202
 msgid "Settings"
 msgstr "Configurações"
 
@@ -5689,15 +5783,15 @@ msgstr "OK"
 msgid "NOW PLAYING · {}"
 msgstr "JOGANDO AGORA · {}"
 
-#: ui/app.slint:3813 ui/overlay.slint:105
+#: ui/app.slint:3813 ui/overlay.slint:125
 msgid "Back to game"
 msgstr "Voltar ao jogo"
 
-#: ui/app.slint:3813 ui/overlay.slint:106
+#: ui/app.slint:3813 ui/overlay.slint:126
 msgid "Close game"
 msgstr "Fechar jogo"
 
-#: ui/app.slint:3837 ui/overlay.slint:121
+#: ui/app.slint:3837 ui/overlay.slint:144
 msgid "DOWNLOADS"
 msgstr "DOWNLOADS"
 
@@ -5717,7 +5811,7 @@ msgstr "Controles"
 msgid "Media"
 msgstr "Mídia"
 
-#: ui/app.slint:3889 ui/overlay.slint:171
+#: ui/app.slint:3889 ui/overlay.slint:203
 msgid "Power"
 msgstr "Energia"
 
@@ -5911,7 +6005,7 @@ msgstr "Clique para abrir"
 msgid "PS  to see it"
 msgstr "PS  para ver"
 
-#: ui/app.slint:5428
+#: ui/app.slint:5428 ui/overlay.slint:198
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -6173,67 +6267,87 @@ msgctxt "Setup"
 msgid "Next"
 msgstr "Avançar"
 
-#: ui/overlay.slint:98
+#: ui/overlay.slint:118
 msgid "PLAYING"
 msgstr "JOGANDO"
 
-#: ui/overlay.slint:106
+#: ui/overlay.slint:126
 msgid "Press again to close"
 msgstr "Pressione de novo para fechar"
 
-#: ui/overlay.slint:122
+#: ui/overlay.slint:143
+msgid "ACTIVITY"
+msgstr "ATIVIDADE"
+
+#: ui/overlay.slint:145
 msgid "CREATE"
 msgstr "CRIAR"
 
-#: ui/overlay.slint:122
+#: ui/overlay.slint:145
 msgid "Capture and record"
 msgstr "Capturar e gravar"
 
-#: ui/overlay.slint:167
+#: ui/overlay.slint:197
 msgid "Home"
 msgstr "Início"
 
-#: ui/overlay.slint:237
+#: ui/overlay.slint:200
+msgid "Mic muted"
+msgstr "Mic. mudo"
+
+#: ui/overlay.slint:200
+msgid "Mic on"
+msgstr "Mic. ligado"
+
+#: ui/overlay.slint:200
+msgid "No mic"
+msgstr "Sem mic."
+
+#: ui/overlay.slint:287
 msgid "← → Volume   Enter Done   Esc Done"
 msgstr "← → Volume   Enter OK   Esc OK"
 
-#: ui/overlay.slint:237
+#: ui/overlay.slint:287
 msgid "◂ ▸ Volume   ✕ Done   ○ Done"
 msgstr "◂ ▸ Volume   ✕ OK   ○ OK"
 
-#: ui/overlay.slint:238 ui/overlay.slint:306
+#: ui/overlay.slint:288 ui/overlay.slint:359
 msgid "Enter Select   Esc Back to game"
 msgstr "Enter Selecionar   Esc Voltar ao jogo"
 
-#: ui/overlay.slint:238
+#: ui/overlay.slint:288
 msgid "✕ Select   ○ Back to game   PS Back to game"
 msgstr "✕ Selecionar   ○ Voltar ao jogo   PS Voltar ao jogo"
 
-#: ui/overlay.slint:261
+#: ui/overlay.slint:311
 msgid "Create"
 msgstr "Criar"
 
-#: ui/overlay.slint:267
+#: ui/overlay.slint:317
 msgid "Recording · {}"
 msgstr "Gravando · {}"
 
-#: ui/overlay.slint:276
+#: ui/overlay.slint:326
 msgid "Take screenshot"
 msgstr "Capturar tela"
 
-#: ui/overlay.slint:277
+#: ui/overlay.slint:327
 msgid "Start new recording"
 msgstr "Iniciar nova gravação"
 
-#: ui/overlay.slint:277
+#: ui/overlay.slint:327
 msgid "Stop recording"
 msgstr "Parar gravação"
 
-#: ui/overlay.slint:278
+#: ui/overlay.slint:328
+msgid "Save recent gameplay"
+msgstr "Salvar jogabilidade recente"
+
+#: ui/overlay.slint:329
 msgid "Media gallery"
 msgstr "Galeria de mídia"
 
-#: ui/overlay.slint:306
+#: ui/overlay.slint:359
 msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
 msgstr "✕ Selecionar   ○ Voltar ao jogo   Segure Criar: captura de tela"
 

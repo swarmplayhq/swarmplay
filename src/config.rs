@@ -74,6 +74,11 @@ pub struct Config {
     pub overlay_pause: bool,
     /// The performance overlay over games (src/perf_hud.rs): "Off", "Simple", "Detailed", "Full".
     pub perf_hud: String,
+    /// Games play inside a Gamescope of their own (src/gamescope.rs), where the overlay is
+    /// Gamescope's and the game's picture can be captured; on by default where it's installed.
+    pub game_gamescope: bool,
+    /// How much of the game Gamescope's capture keeps for "Save recent gameplay", in seconds (0: none).
+    pub replay_secs: u32,
     /// Windows games get every controller through SDL, as XInput ones (src/wine_pads.rs); off,
     /// Sony controllers reach them natively. A new name: the old `wine_sdl_pads` was on by default
     /// and broke games made for PlayStation controllers, so it isn't carried over.
@@ -177,6 +182,8 @@ impl Default for Config {
             overlay_toasts: true,
             overlay_pause: false,
             perf_hud: "Off".into(),
+            game_gamescope: true,
+            replay_secs: 60,
             wine_xinput_pads: false,
             pc_pad: "Automatic".into(),
             notify_popups: true,

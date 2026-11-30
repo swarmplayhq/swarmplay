@@ -43,6 +43,8 @@ mod avatar;
 mod music;
 mod profiles;
 mod overlay;
+mod overlay_host;
+mod gamescope;
 mod overlay_ui;
 mod perf_hud;
 mod ipc;
@@ -128,6 +130,12 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--supports") {
         let known = ["gamescope", "system-settings", "os-install"];
         std::process::exit(if std::env::args().nth(2).is_some_and(|f| known.contains(&f.as_str())) { 0 } else { 1 });
+    }
+    // The in-game overlay inside a game's Gamescope (src/overlay_host.rs): started by SwarmPlay on
+    // Gamescope's display, it only draws the panel.
+    if std::env::args().nth(1).as_deref() == Some("--overlay-host") {
+        overlay_host::run();
+        return;
     }
     if std::env::args().nth(1).as_deref() == Some("--probe-gpu") {
         pc::print_gpus();

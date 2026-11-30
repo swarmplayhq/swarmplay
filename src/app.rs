@@ -583,8 +583,18 @@ pub struct App {
     /// The overlay's Sound button was pressed: ◂ ▸ change the volume until ✕ or ○.
     pub ov_vol_edit: bool,
     pub ov_game: Option<u32>,
-    pub ov_paused: Option<u32>,
+    /// The game's processes stopped under the panel (Settings → Playing → Pause).
+    pub ov_paused: Vec<u32>,
     pub ov_helper: crate::overlay::Helper,
+    /// The overlay's helper in the running game's Gamescope (src/overlay_host.rs).
+    pub ov_host: Option<crate::overlay_host::Host>,
+    /// The Gamescope session the helper was started for (once each).
+    pub gs_started: Option<u32>,
+    /// Games whose Gamescope didn't start them since SwarmPlay started: they play without it.
+    pub gs_skip: std::collections::HashSet<String>,
+    /// The notification over the game in Gamescope, and whether it shows.
+    pub ov_toast_now: crate::overlay_host::Toast,
+    pub ov_toast_shown: bool,
     pub last_capture: Option<String>,
     pub power: crate::os::power::PowerAsk,
     /// This PC's processor, memory and graphics (read in the background at start).
@@ -951,8 +961,13 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         media_view: Default::default(),
         ov_vol_edit: false,
         ov_game: None,
-        ov_paused: None,
+        ov_paused: Vec::new(),
         ov_helper: crate::overlay::Helper::Unsupported,
+        ov_host: None,
+        gs_started: None,
+        gs_skip: Default::default(),
+        ov_toast_now: Default::default(),
+        ov_toast_shown: false,
         last_capture: None,
         power: Default::default(),
         pc: None,
@@ -1012,6 +1027,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
 
     wire_callbacks(&ui);
     with_app(|app| { app.apply_theme(); app.ov_check_helper(); });
+    // What a capture left behind when SwarmPlay last closed during a game.
+    std::thread::spawn(crate::gamescope::sweep);
     crate::ipc::listen(|command| post(move |app| match { crate::log!("command: {command}"); command.as_str() } {
         "overlay" => app.ov_ps(true),
         "home" => app.ov_home(),
@@ -2148,6 +2165,17 @@ impl App {
         self.live = self.sessions.live();
         let after: Vec<u32> = self.live.iter().map(|s| s.pid).collect();
         for e in self.sessions.take_ended() {
+            // Its Gamescope couldn't start it: again, without Gamescope (it stays without for this
+            // game until SwarmPlay starts again).
+            if e.gamescope_failed {
+                crate::log!("gamescope didn't start {}: playing it without Gamescope (log: {})", e.name, e.log.display());
+                self.gs_skip.insert(e.game_id.clone());
+                if let Some(l) = self.locals.iter().position(|l| l.l.id == e.game_id) {
+                    self.toast(&tr!("Playing without Gamescope"), &tr!("Gamescope couldn't start {}", e.name), "alert", crate::toast::INFO);
+                    self.launch(l);
+                }
+                continue;
+            }
             let crashed = e.exit_code.filter(|c| *c != 0 && !e.stopped);
             // Exited cleanly but almost at once: most likely it couldn't start.
             let failed_to_start = crashed.is_none() && e.played < 5.0 && !e.stopped;
@@ -2220,6 +2248,7 @@ impl App {
         self.games_tick();
         self.lib_tick();
         self.record_check();
+        self.gs_tick();
         if self.recording.is_some() && self.ov_open { self.ov_push(); }
         self.push_installs();
         self.auto_install();
@@ -3654,7 +3683,8 @@ impl App {
             self.shad_install_then_launch(game.id.clone());
             return;
         }
-        match self.sessions.launch(&game) {
+        let screen = self.game_screen(&game.id);
+        match self.sessions.launch(&game, screen) {
             Ok(()) => {
                 audio::play(Sound::Launch);
                 self.live = self.sessions.live();
