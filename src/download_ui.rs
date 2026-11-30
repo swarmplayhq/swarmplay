@@ -57,7 +57,7 @@ fn icon_of(id: &str) -> &'static str {
     match id {
         "pause" => "pause", "resume" | "play_install" | "play" => "play", "cancel" | "discard" | "cancel_install" => "close",
         "remove" | "delete" => "trash", "retry" => "retry", "share" => "share", "stop_seed" => "unshare",
-        "install" => "disk", "locate" => "folder", "info" => "info", "vpn" => "gear", "better" => "search", _ => "check",
+        "install" | "install_other" => "disk", "locate" => "folder", "info" => "info", "vpn" => "gear", "better" => "search", _ => "check",
     }
 }
 
@@ -221,6 +221,8 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
             // Sharing goes on and off; Delete (which asks what to delete) sits beside it.
             let share = if sharing { ("stop_seed", tr!("Stop sharing"), "unshare") } else { ("share", tr!("Share again"), "share") };
             let remove = ("delete", tr!("Delete…"), "trash");
+            // The game installed somewhere else than the download (its drive may be too full).
+            let elsewhere = || ("install_other", tr!("Install on another drive"), "disk");
             // Why it isn't sharing (its files changed, say), or a delete that didn't happen; an
             // install problem says more below.
             d.note = crate::downloads::error_text(&job.error);
@@ -267,13 +269,13 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
                     d.note = failed.unwrap_or_default();
                     d.inst_label = tr!("Install failed");
                     d.line = tr!("Couldn't install");
-                    d.actions = vec![("install", tr!("Retry install"), "retry"), share, remove];
+                    d.actions = vec![("install", tr!("Retry install"), "retry"), elsewhere(), share, remove];
                 }
                 Some(_) => {
                     (d.group, d.kind) = (1, 1);
                     d.status = tr!("Install cancelled");
                     d.line = tr!("Install cancelled");
-                    d.actions = vec![("install", tr!("Install"), "disk"), share, remove];
+                    d.actions = vec![("install", tr!("Install"), "disk"), elsewhere(), share, remove];
                 }
                 None if job.install_to.is_some() => {
                     d.status = tr!("Waiting to install");
@@ -289,7 +291,7 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
                     d.stats = vec![(size, tr!("Downloaded"))];
                     d.line = tr!("Not installed");
                     d.tile = 1.0;
-                    d.actions = vec![("install", tr!("Install"), "disk"), share, remove];
+                    d.actions = vec![("install", tr!("Install"), "disk"), elsewhere(), share, remove];
                 }
             }
         }
@@ -380,8 +382,8 @@ impl App {
     fn download_more(&mut self, key: &str, sel: usize) {
         let Some(row) = self.download_model.row_data(sel) else { return };
         // Menu items keep a static id: the actions a download can have.
-        const IDS: [&str; 17] = ["pause", "resume", "cancel", "discard", "remove", "delete", "retry", "choose", "share", "stop_seed",
-            "play_install", "install", "cancel_install", "locate", "info", "vpn", "play"];
+        const IDS: [&str; 18] = ["pause", "resume", "cancel", "discard", "remove", "delete", "retry", "choose", "share", "stop_seed",
+            "play_install", "install", "install_other", "cancel_install", "locate", "info", "vpn", "play"];
         let items: Vec<ActionDef> = row.actions.iter().filter_map(|a| {
             let id = IDS.iter().copied().find(|i| *i == a.id.as_str())?;
             Some(ActionDef { id, label: a.label.to_string(), icon: icon_of(id), primary: false, danger: a.danger, round: false })
@@ -424,6 +426,7 @@ impl App {
                 }
             }
             "install" => self.install_download(key),
+            "install_other" => self.install_elsewhere(key),
             "locate" => self.open_folder_pick(crate::folder_pick::PickFor::Locate(key.to_string())),
             // A repack's install (src/repack_ui.rs) is cancelled there.
             "cancel_install" if self.repack_job.as_ref().is_some_and(|j| j.key.as_deref() == Some(key)) => self.repack_cancel(),

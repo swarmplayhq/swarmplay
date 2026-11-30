@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-11-30 01:40+0000\n"
+"POT-Creation-Date: 2026-11-30 18:23+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -747,6 +747,11 @@ msgstr ""
 
 #: src/download_ui.rs
 msgid "Install failed"
+msgstr ""
+
+#. The game installed somewhere else than the download (its drive may be too full).
+#: src/download_ui.rs
+msgid "Install on another drive"
 msgstr ""
 
 #: src/download_ui.rs
@@ -4013,6 +4018,12 @@ msgid "Installed, but no program to start was found in {}"
 msgstr ""
 
 #: src/repack.rs
+msgid ""
+"Not enough space on {}: the installed game needs about {}, and {} is free. "
+"Free up space, or install on another drive."
+msgstr ""
+
+#: src/repack.rs
 msgid "The repack couldn't be unpacked (see {})"
 msgstr ""
 
@@ -4035,7 +4046,7 @@ msgid ""
 msgstr ""
 
 #: src/repack_ui.rs
-msgid "Already installed"
+msgid "Already installed at {}"
 msgstr ""
 
 #: src/repack_ui.rs
@@ -4063,6 +4074,10 @@ msgid "Install on {} · {} free"
 msgstr ""
 
 #: src/repack_ui.rs
+msgid "Install {} on another drive?"
+msgstr ""
+
+#: src/repack_ui.rs
 msgid "Install {}?"
 msgstr ""
 
@@ -4077,11 +4092,15 @@ msgid ""
 msgstr ""
 
 #: src/repack_ui.rs
-msgid "It needs more than {} free"
+msgid "It needs about {} free"
 msgstr ""
 
 #: src/repack_ui.rs
 msgid "No drive has room for it"
+msgstr ""
+
+#: src/repack_ui.rs
+msgid "No other drive has room for it: it needs about {} free"
 msgstr ""
 
 #: src/repack_ui.rs
@@ -4103,7 +4122,17 @@ msgid ""
 msgstr ""
 
 #: src/repack_ui.rs
+msgid ""
+"The download stays where it is; the game is installed on the drive you "
+"choose."
+msgstr ""
+
+#: src/repack_ui.rs
 msgid "{} is installing"
+msgstr ""
+
+#: src/repack_ui.rs
+msgid "{} is installing: one install at a time"
 msgstr ""
 
 #: src/repack_ui.rs

@@ -161,6 +161,12 @@ pub fn has_brazilian(game: &Game) -> bool {
 impl Game {
     pub fn detail(&self, key: &str) -> String { text(&self.game_info, key) }
 
+    /// A repack's game once installed, in bytes: its page's "Original Size" (FitGirl's), when it
+    /// says. Its archives are far smaller (Resonance: 28 GB of archives, 64 GB installed).
+    pub fn installed_bytes(&self) -> Option<u64> {
+        parse_size_gb(&self.detail("original_size")).filter(|gb| *gb > 0.0).map(|gb| (gb * (1u64 << 30) as f64) as u64)
+    }
+
     /// Its valid title IDs, upper-case: the main one and any others it carries.
     pub fn valid_title_ids(&self) -> Vec<String> {
         std::iter::once(&self.title_id).chain(&self.title_ids).filter(|id| crate::psn::valid_title_id(id))
@@ -535,7 +541,7 @@ mod tests {
                 "url": "https://fitgirl-repacks.site/god-of-war/", "size": "26 GB", "seeders": 120, "leechers": 9,
                 "maker": "FitGirl", "magnet": "magnet:?xt=urn:btih:049a8fa63c3a6bf00c474857c02810a649003e02&dn=God",
                 "game_info": { "name": "God of War", "version": "v1.0.12 + Bonus OST", "genre": "Action",
-                    "selective_languages": ["brazilian", "english"], "image_urls": ["https://example.org/c.jpg"] } }] })).unwrap();
+                    "selective_languages": ["brazilian", "english"], "image_urls": ["https://example.org/c.jpg"], "original_size": "64.3 GB" } }] })).unwrap();
         let file = import_for(&SOURCES[4], &report).unwrap();
         let g = &file.games[0];
         assert_eq!((g.id, g.name.as_str(), g.platform, g.maker.as_str()), (9000024272, "God of War", Platform::Pc, "FitGirl"));
@@ -543,6 +549,7 @@ mod tests {
         assert!(!g.wine, "a Windows game run with Proton or Wine here, not packed with Wine");
         assert_eq!((g.seeders, g.size_gb), (Some(120), Some(26.0)));
         assert!(has_brazilian(g));
+        assert_eq!(g.installed_bytes(), Some((64.3 * (1u64 << 30) as f64) as u64), "its page's Original Size: what it takes installed");
         assert!(SOURCES[4].own && !SOURCES[3].own, "published on SwarmPlay's own branch");
     }
 

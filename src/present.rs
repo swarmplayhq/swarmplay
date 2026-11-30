@@ -339,7 +339,12 @@ impl App {
             let p = if i.abs_diff(self.sel) < 12 { prio::TILE } else { prio::PREFETCH };
             let img = self.get_img(&req, p);
             keys.push(req.map(|r| r.key).unwrap_or_default());
-            let (disc, progress) = match it { RowItem::Repack(r) => (true, self.repack_progress(*r)), _ => (false, -1.0) };
+            let (disc, progress) = match it {
+                RowItem::Repack(r) => (true, self.repack_progress(*r)),
+                // Moving to another drive: a bar along its foot, as an install's.
+                RowItem::Local(l) => (false, self.move_progress(&self.locals[*l].l.path).map_or(-1.0, |(f, _)| f)),
+                _ => (false, -1.0),
+            };
             tiles.push(TileData { loaded: img.is_some(), image: img.unwrap_or_default(), special: *it == RowItem::All, welcome: *it == RowItem::Welcome, badge: self.tile_badge_label(*it).into(), disc, progress });
         }
         self.tile_keys = keys;
@@ -376,6 +381,8 @@ impl App {
                 let sub = if let Some(s) = self.session_for_local(l) {
                     let _ = s;
                     tr!("Playing now")
+                } else if let Some((_, line)) = self.move_progress(&lv.l.path) {
+                    line
                 } else {
                     let pt = self.playtime(&lv.l);
                     // As a console's: when, then how long in all (from an hour on).

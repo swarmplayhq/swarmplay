@@ -496,6 +496,8 @@ pub struct App {
     /// The install card's drives (where, and its button's words) and the repack it's for.
     pub power_choices: Vec<(std::path::PathBuf, String)>,
     pub power_repack: usize,
+    /// The card's drives are for a finished download (its key and name): Install on another drive.
+    pub power_install: Option<(String, String)>,
     /// What the island last opened to say about downloads, and its opening (a newer one's timer
     /// closes it, not an older one's).
     pub ring_shown: String,
@@ -908,6 +910,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         boot_first_scan: true,
         power_choices: Vec::new(),
         power_repack: 0,
+        power_install: None,
         ring_shown: String::new(),
         ring_open_seq: 0,
         vpn_busy: String::new(),
