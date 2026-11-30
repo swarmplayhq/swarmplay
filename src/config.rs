@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn every_profile_keeps_one_id_whoever_comes_or_goes() {
-        let mut c: Config = serde_json::from_slice(br#"{"profiles": [{"user_name": "Ana"}, {"user_name": "Bia"}], "profile": 1}"#).unwrap();
+        let mut c: Config = serde_json::from_slice(br#"{"user_name": "Bia", "profiles": [{"user_name": "Ana"}, {"user_name": "Bia"}], "profile": 1}"#).unwrap();
         c.keep_profile();
         assert_eq!(c.profiles.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["p0", "p1"], "older files: by their place");
         assert_eq!(c.profile_id(), "p1");
