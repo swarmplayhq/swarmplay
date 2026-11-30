@@ -37,6 +37,9 @@ pub struct Setup {
     /// The file list, shown: folded by default into one line ("Choose files"), as a console's
     /// download asks nothing about files; opened to pick some.
     pub files_open: bool,
+    /// A repack's (FitGirl's): installing unpacks it to its full size, `installed` when its page says.
+    pub repack: bool,
+    pub installed: Option<u64>,
     /// Each folder's drive, looked up at most every few seconds (a slow drive mustn't stall
     /// the panel, which is drawn every second).
     drives: std::cell::RefCell<Vec<(PathBuf, std::time::Instant, Option<downloads::Drive>)>>,
@@ -108,8 +111,10 @@ impl App {
             },
         };
         if let Some(old) = looked_up.filter(|old| key.as_ref() != Some(old)) { let _ = self.downloads.discard(&old); }
+        let repack = game.is_some_and(|g| !g.g.maker.is_empty());
+        let installed = game.filter(|_| repack).and_then(|g| g.g.installed_bytes());
         self.setup = Some(Setup { key, platform, created, entries: vec![], indices: vec![], on: vec![], error, begin_error: String::new(),
-            focus: Focus::Cancel, moved: false, edit: 0, begun: false, files_open: false, drives: Default::default() });
+            focus: Focus::Cancel, moved: false, edit: 0, begun: false, files_open: false, repack, installed, drives: Default::default() });
         self.setup_model.set_vec(vec![]);
         let ui = self.ui();
         ui.set_setup_title(name.into());
@@ -224,6 +229,8 @@ impl App {
                 (tr!("Needs {} · {} free on {}", size_label(need), size_label(d.free), d.mount.display()), need as f32 / d.free.max(1) as f32, need > d.free)
             }
         };
+        // Installed, a repack unpacks to its full size (and its unpacker needs room to work).
+        let inst_need = if setup.repack && known { crate::repack::room_needed(total, setup.installed) } else { need };
         view.inst = match &inst_drive {
             None => (tr!("Use a full folder path, like ~/Games"), 0.0, true),
             Some(d) if !known => (tr!("{} free on {}", size_label(d.free), d.mount.display()), 0.0, false),
@@ -231,13 +238,13 @@ impl App {
                 // On the same drive as the download, the download takes its space first.
                 let same = dl_drive.as_ref().is_some_and(|dl| dl.shares(d));
                 let free = if same { d.free.saturating_sub(need) } else { d.free };
-                if need > free && short.is_none() { short = Some((d.mount.clone(), need - free, true)); }
+                if inst_need > free && short.is_none() { short = Some((d.mount.clone(), inst_need - free, true)); }
                 let line = if same {
-                    tr!("Needs about {} · {} free on {} after the download", size_label(need), size_label(free), d.mount.display())
+                    tr!("Needs about {} · {} free on {} after the download", size_label(inst_need), size_label(free), d.mount.display())
                 } else {
-                    tr!("Needs about {} · {} free on {}", size_label(need), size_label(free), d.mount.display())
+                    tr!("Needs about {} · {} free on {}", size_label(inst_need), size_label(free), d.mount.display())
                 };
-                (line, need as f32 / free.max(1) as f32, need > free)
+                (line, inst_need as f32 / free.max(1) as f32, inst_need > free)
             }
         };
         if known {
@@ -447,14 +454,19 @@ impl App {
         self.push_setup();
     }
 
-    /// Other drive: the next of Settings → Storage's drives, for the download and the install
-    /// together (a console's single choice; nothing to type). Downloads go in its SwarmPlay/Downloads
-    /// and the game in its SwarmPlay/Games, as Storage set them up.
+    /// Other drive: the next of Settings → Storage's drives, for the download (1) or the install
+    /// (2) alone, so a game can download on one drive and install on another with more room
+    /// (nothing to type). Downloads go in its SwarmPlay/Downloads and the game in its
+    /// SwarmPlay/Games, as Storage set them up.
     pub fn setup_change(&mut self, which: i32) {
         let places: Vec<crate::storage::Place> = self.storage_places().into_iter().filter(|p| p.total > 0).collect();
         let ui = self.ui();
-        let current = util::expand_home(ui.get_setup_inst_path().trim());
-        let here = places.iter().position(|p| util::expand_home(&p.install) == current).unwrap_or(0);
+        let current = util::expand_home(if which == 1 { ui.get_setup_dl_path() } else { ui.get_setup_inst_path() }.trim());
+        let path = |p: &crate::storage::Place| util::expand_home(if which == 1 { &p.download } else { &p.install });
+        // By its drive: a folder typed by hand on one of them counts as that one.
+        let dev = |p: &std::path::Path| crate::downloads::drive(p).map(|d| d.dev);
+        let here = places.iter().position(|p| path(p) == current)
+            .or_else(|| dev(&current).and_then(|d| places.iter().position(|p| p.dev == d))).unwrap_or(0);
         if let Some(setup) = self.setup.as_mut() {
             setup.edit = 0;
             setup.focus = if which == 1 { Focus::ChangeDownload } else { Focus::ChangeInstall };
@@ -466,8 +478,7 @@ impl App {
             }
         }
         if let Some(next) = places.get((here + 1) % places.len().max(1)).filter(|_| places.len() > 1) {
-            ui.set_setup_dl_path(next.download.clone().into());
-            ui.set_setup_inst_path(next.install.clone().into());
+            if which == 1 { ui.set_setup_dl_path(next.download.clone().into()); } else { ui.set_setup_inst_path(next.install.clone().into()); }
             audio::play(Sound::Move);
         } else {
             audio::play(Sound::Error);

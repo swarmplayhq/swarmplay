@@ -176,34 +176,72 @@ impl App {
         else { vec![mk("repack_install", &tr!("Install"), "download", true)] }
     }
 
-    /// Install pressed: where to? A button for each game folder's drive with room.
+    /// What a repack takes on its drive once installed, when its catalog page says.
+    fn repack_installed(&self, v: &RepackV) -> Option<u64> {
+        v.cat.and_then(|c| self.games.get(c)).and_then(|g| g.g.installed_bytes())
+    }
+
+    /// The drives a game can go to, with room for `need`: (games folder, drive's name, free bytes).
+    /// The folder new games go to first, then the other game folders and Storage's places.
+    fn drives_with_room(&self, need: u64) -> Vec<(PathBuf, String, u64)> {
+        let (dirs, install) = { let c = self.cfg.lock().unwrap(); (c.game_dir_paths(), crate::util::expand_home(&c.install_dir)) };
+        let places = self.storage_places().into_iter().map(|p| crate::util::expand_home(&p.install));
+        let mut choices: Vec<(PathBuf, String, u64)> = Vec::new();
+        for d in std::iter::once(install).chain(dirs).chain(places) {
+            if !crate::storage::drive_connected(&d) { continue; }
+            let mount = crate::storage::mount_point(&d);
+            if choices.iter().any(|(p, _, _)| crate::storage::mount_point(p) == mount) { continue; }
+            let free = crate::downloads::free_space(&d).unwrap_or(0);
+            choices.push((d, crate::storage::drive_name(&mount), free));
+        }
+        choices.retain(|(_, _, free)| *free > need);
+        choices
+    }
+
+    /// Install pressed: where to? A button for each drive with room for the game installed.
     pub fn repack_ask(&mut self, r: usize) {
         let Some(v) = self.repacks.get(r) else { return };
         if self.repack_job.is_some() {
             return self.toast(&tr!("One install at a time"), &tr!("{} is installing", self.repack_job.as_ref().map(|j| j.name.clone()).unwrap_or_default()), "alert", crate::toast::FAILED);
         }
-        let need = v.r.size() as f64 / 1e9;
-        let (dirs, install) = { let c = self.cfg.lock().unwrap(); (c.game_dir_paths(), crate::util::expand_home(&c.install_dir)) };
-        let mut choices: Vec<(PathBuf, String, f64)> = Vec::new();
-        for d in std::iter::once(install).chain(dirs) {
-            if !crate::storage::drive_connected(&d) { continue; }
-            let mount = crate::storage::mount_point(&d);
-            if choices.iter().any(|(p, _, _)| crate::storage::mount_point(p) == mount) { continue; }
-            let free = crate::pc::free_gb(&d).or_else(|| d.parent().and_then(crate::pc::free_gb)).unwrap_or(0.0);
-            choices.push((d, crate::storage::drive_name(&mount), free));
-        }
-        // Room for at least what's read (an unpacked game is bigger still).
-        choices.retain(|(_, _, free)| *free > need);
+        let need = crate::repack::room_needed(v.r.size(), self.repack_installed(v));
+        let choices = self.drives_with_room(need);
         if choices.is_empty() {
-            return self.toast(&tr!("No drive has room for it"), &tr!("It needs more than {} free", crate::storage::size(v.r.size())), "alert", crate::toast::FAILED);
+            return self.toast(&tr!("No drive has room for it"), &tr!("It needs about {} free", crate::storage::size(need)), "alert", crate::toast::FAILED);
         }
-        self.power_choices = choices.iter().map(|(p, name, free)| (p.clone(), tr!("Install on {} · {} free", name, crate::storage::size((*free * 1e9) as u64)))).collect();
+        self.power_choices = choices.iter().map(|(p, name, free)| (p.clone(), tr!("Install on {} · {} free", name, crate::storage::size(*free)))).collect();
         self.power_repack = r;
+        self.power_install = None;
+        self.power_ask(crate::os::power::Power::Repack);
+    }
+
+    /// Install on another drive (Downloads, a finished download): a button for each drive with
+    /// room for the game installed, as a repack's Install asks.
+    pub fn install_elsewhere(&mut self, key: &str) {
+        let Some(job) = self.downloads.job(key) else { return };
+        let game = self.games.iter().find(|g| g.g.id == job.topic);
+        let need = match game {
+            Some(g) if !g.g.maker.is_empty() => crate::repack::room_needed(job.total, g.g.installed_bytes()),
+            _ => job.total + job.total / 10,
+        };
+        // Not the drive it was going to: that's why another is asked for.
+        let current = job.install_to.clone().unwrap_or_else(|| crate::util::expand_home(&self.cfg.lock().unwrap().install_dir));
+        let here = crate::storage::mount_point(&current);
+        let choices: Vec<_> = self.drives_with_room(need).into_iter().filter(|(p, _, _)| crate::storage::mount_point(p) != here).collect();
+        if choices.is_empty() {
+            audio::play(Sound::Error);
+            return self.note_download(key, &tr!("No other drive has room for it: it needs about {} free", crate::storage::size(need)));
+        }
+        self.power_choices = choices.iter().map(|(p, name, free)| (p.clone(), tr!("Install on {} · {} free", name, crate::storage::size(*free)))).collect();
+        self.power_install = Some((key.to_string(), job.name.clone()));
         self.power_ask(crate::os::power::Power::Repack);
     }
 
     /// The card's words: what it is and what happens.
     pub fn repack_card_words(&self) -> (String, String) {
+        if let Some((_, name)) = &self.power_install {
+            return (tr!("Install {} on another drive?", name), tr!("The download stays where it is; the game is installed on the drive you choose."));
+        }
         let Some(v) = self.repacks.get(self.power_repack) else { return (String::new(), String::new()) };
         let mut text = tr!("SwarmPlay checks its files, then installs it out of sight: no installer windows.");
         if v.r.brazilian() { text = format!("{text} {}", tr!("Brazilian Portuguese included.")); }
@@ -212,18 +250,27 @@ impl App {
 
     /// A drive chosen on the card: install there.
     pub fn repack_start(&mut self, base: PathBuf) {
+        if let Some((key, _)) = self.power_install.take() {
+            self.install_failures.remove(&key);
+            self.downloads.set_install_to(&key, Some(base));
+            return self.install_download(&key);
+        }
         let Some(v) = self.repacks.get(self.power_repack).cloned() else { return };
-        self.repack_begin(v, base, None);
+        if let Err(e) = self.repack_begin(v.clone(), base, None) {
+            audio::play(Sound::Error);
+            self.toast(&tr!("Couldn't install {}", v.r.name), &e, "alert", crate::toast::FAILED);
+        }
     }
 
     /// A repack downloaded from the catalog (FitGirl's), installed like one found on a drive: its
     /// folder is the download's, or the one folder in it.
-    pub fn repack_from_download(&mut self, key: &str, folder: &std::path::Path, cat: Option<usize>, base: PathBuf) -> bool {
+    /// Not one (false): installed as any other download. One that can't start says why.
+    pub fn repack_from_download(&mut self, key: &str, folder: &std::path::Path, cat: Option<usize>, base: PathBuf) -> Result<bool, String> {
         let found = crate::repack::find(folder).or_else(|| {
             let dirs: Vec<PathBuf> = std::fs::read_dir(folder).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
             (dirs.len() == 1).then(|| crate::repack::find(&dirs[0])).flatten()
         });
-        let Some(mut r) = found else { return false };
+        let Some(mut r) = found else { return Ok(false) };
         // Named as the catalog names the game (the folder may be the torrent's).
         if let Some(c) = cat { r.name = self.games[c].name.clone(); }
         // Installed already (before installs from a download were recorded): recorded now, so
@@ -237,26 +284,30 @@ impl App {
                 Ok(()) => crate::log!("repack: {} was already installed at {}", r.name, dest.display()),
                 Err(e) => crate::log!("repack: {} is installed at {}, but not recorded: {e:#}", r.name, dest.display()),
             }
-            return true;
+            return Ok(true);
         }
         if self.repack_job.is_some() {
-            self.toast(&tr!("One install at a time"), &tr!("{} is installing", self.repack_job.as_ref().map(|j| j.name.clone()).unwrap_or_default()), "alert", crate::toast::FAILED);
-            return true;
+            return Err(tr!("{} is installing: one install at a time", self.repack_job.as_ref().map(|j| j.name.clone()).unwrap_or_default()));
         }
-        self.repack_begin(RepackV { r, cat }, base, Some(key.to_string()));
-        true
+        self.repack_begin(RepackV { r, cat }, base, Some(key.to_string()))?;
+        Ok(true)
     }
 
-    fn repack_begin(&mut self, v: RepackV, base: PathBuf, key: Option<String>) {
+    fn repack_begin(&mut self, v: RepackV, base: PathBuf, key: Option<String>) -> Result<(), String> {
         let dest = base.join(crate::pcgame::folder_name(&v.r.name));
         if crate::pcgame::Manifest::read(&dest).is_some() {
-            return self.toast(&tr!("Already installed"), &dest.display().to_string(), "alert", crate::toast::FAILED);
+            return Err(tr!("Already installed at {}", dest.display()));
+        }
+        // Room for the game installed, checked now rather than after an hour of unpacking (the
+        // download on the same drive is already counted: it's there).
+        let need = crate::repack::room_needed(v.r.size(), self.repack_installed(&v));
+        let free = crate::downloads::free_space(&base).unwrap_or(u64::MAX);
+        if free < need {
+            return Err(crate::repack::no_room(&base, need, free));
         }
         let topic = v.cat.map(|c| self.games[c].g.id).unwrap_or(0);
         if let Some(key) = &key {
-            if let Err(e) = self.installer.outside_begin(key, topic, &v.r.name, v.r.size()) {
-                return self.toast(&tr!("Couldn't install {}", v.r.name), &format!("{e:#}"), "alert", crate::toast::FAILED);
-            }
+            self.installer.outside_begin(key, topic, &v.r.name, v.r.size()).map_err(|e| format!("{e:#}"))?;
         }
         // The prefix it'll play in (sessions.rs: prefixes/<the game's id>), so what its installer
         // set up there is there for the game.
@@ -282,6 +333,7 @@ impl App {
                 .map(|()| dest);
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.repack_done(result)));
         });
+        Ok(())
     }
 
     fn repack_progressed(&mut self, phase: u8, frac: f32) {

@@ -18,10 +18,14 @@
 //!   starts Microsoft's DirectX and Visual C++ setups with no options, wizards waiting for clicks:
 //!   they're ended too (Proton brings DirectX), and the Visual C++ runtimes are installed after,
 //!   quietly. And its Wine session can outlive it: once the installer itself is gone, it's done.
+//! - FitGirl's newer ones end by running `host.cmd` ("Applying redirection rules for fake FitGirl
+//!   sites", the prefix's hosts file) in a console window: emptied before it runs, and ended if seen.
 //! - It plays music while it works (FitGirl's has a soundtrack, silent mode or not): its sound is
 //!   muted as soon as it starts playing.
 //! - It reports success even when unpacking failed (it deletes what it wrote): the result is checked
 //!   by its size, and progress is how far its processes have read into the `.bin` files.
+//! - A full drive fails it near the end, after the longest wait ("Unable to write data to disk"):
+//!   the room is checked before it starts (`room_needed`), and a drive filling up ends it at once.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -167,6 +171,23 @@ pub fn md5_entries(list: &Path, dir: &Path) -> Vec<(PathBuf, String)> {
     }).filter(|(p, _)| p.is_file()).collect()
 }
 
+/// Room an install needs on its drive: the game installed (its page's size, or about twice its
+/// archives when that isn't known) and a margin for what the unpacker writes beside it as it works.
+pub fn room_needed(archives: u64, installed: Option<u64>) -> u64 {
+    let game = installed.unwrap_or(archives.saturating_mul(2)).max(archives);
+    game + game / 10 + (2 << 30)
+}
+
+/// Below this much free on the game's drive while unpacking, the unpacker can't finish.
+const FULL: u64 = 128 << 20;
+
+/// "Not enough space on <drive>" for an install, with what it needs and what's free.
+pub fn no_room(dest: &Path, need: u64, free: u64) -> String {
+    let drive = crate::storage::drive_name(&crate::storage::mount_point(dest));
+    tr!("Not enough space on {}: the installed game needs about {}, and {} is free. Free up space, or install on another drive.",
+        drive, crate::storage::size(need), crate::storage::size(free))
+}
+
 /// Check the archives against the repack's MD5 list. `progress(done, total)` in bytes. A damaged
 /// file is named: getting it again from the torrent mends it.
 pub fn verify(r: &Repack, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<(), String> {
@@ -260,6 +281,14 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
         last_cpu = cpu;
         if done != last_done || busy { last_done = done; last_move = Instant::now(); }
         progress(done, total);
+        // The drive full while still unpacking: the unpacker fails at its next write and deletes
+        // everything it wrote (an install that got to the end with little left isn't touched).
+        if ticks % 4 == 0 && done < total * 97 / 100 && crate::downloads::free_space(dest).is_some_and(|free| free < FULL) {
+            stop(&runner, label, prefix, &mut child);
+            cleanup(&copied);
+            crate::log!("repack: {} stopped, its drive is full", r.name);
+            return Err(no_room(dest, room_needed(total, None), crate::downloads::free_space(dest).unwrap_or(0)));
+        }
         // Reading stopped partway and nothing working for minutes: the unpacker failed and its
         // message box waits.
         if done > 0 && done < total * 97 / 100 && last_move.elapsed() > Duration::from_secs(240) {
@@ -275,6 +304,12 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
     // compressed archives; a failed unpack leaves a few MB, or nothing.)
     let size = dir_size(dest);
     if size < total / 2 {
+        // Out of room while unpacking (it deleted what it wrote, so the drive looks free again):
+        // its log says the file couldn't be written.
+        let log_text = std::fs::read(&log).map(|b| String::from_utf8_lossy(&b).to_lowercase()).unwrap_or_default();
+        if log_text.contains("unable to write") || log_text.contains("not enough space") || log_text.contains("disk is full") {
+            return Err(no_room(dest, room_needed(total, None), crate::downloads::free_space(dest).unwrap_or(0)));
+        }
         return Err(tr!("The repack couldn't be unpacked (see {})", log.display()));
     }
     runtimes(&runner, label, prefix, dest);
@@ -330,6 +365,12 @@ fn comm(pid: u32) -> String {
     std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default().trim().to_ascii_lowercase()
 }
 
+/// A process's command line, lower-case (Wine's show the Windows one: `c:\windows\system32\cmd.exe /c …`).
+fn cmdline(pid: u32) -> String {
+    let raw = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+    String::from_utf8_lossy(&raw).replace('\0', " ").to_lowercase()
+}
+
 /// The game's manifest, so the Library lists it and Play starts the right program.
 fn write_manifest(r: &Repack, dest: &Path, topic: i64) -> Result<(), String> {
     let mut files = Vec::new();
@@ -365,6 +406,8 @@ fn place_helpers(prefix: &Path) -> Vec<PathBuf> {
     let mut placed = Vec::new();
     let Ok(rd) = std::fs::read_dir(&temp) else { return placed };
     for dir in rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+        // Its console window at the end: nothing to run (see the module's notes).
+        quiet_host_cmd(&dir);
         // The installer's own folder: it holds the unpacker.
         if !dir.join("unarc.dll").is_file() && !dir.join("ISDone.dll").is_file() { continue; }
         let Ok(files) = std::fs::read_dir(&dir) else { continue };
@@ -380,6 +423,19 @@ fn place_helpers(prefix: &Path) -> Vec<PathBuf> {
     }
     placed
 }
+
+/// FitGirl's `host.cmd`, emptied: it only edits the prefix's hosts file, in a console window.
+fn quiet_host_cmd(dir: &Path) {
+    let Ok(files) = std::fs::read_dir(dir) else { return };
+    for f in files.flatten().map(|e| e.path()) {
+        let named = f.file_name().is_some_and(|n| n.eq_ignore_ascii_case("host.cmd"));
+        if named && std::fs::read(&f).is_ok_and(|b| b != QUIET_CMD) && std::fs::write(&f, QUIET_CMD).is_ok() {
+            crate::log!("repack: its host.cmd emptied");
+        }
+    }
+}
+
+const QUIET_CMD: &[u8] = b"@exit /b 0\r\n";
 
 fn whoami() -> String {
     std::env::var("USER").unwrap_or_else(|_| "steamuser".into())
@@ -432,7 +488,9 @@ fn same_prefix(value: &[u8], want: &Path) -> bool {
 fn end_wizards(pids: &[u32]) {
     for pid in pids {
         let name = comm(*pid);
-        if ["quicksfv", "dxwebsetup", "dxsetup", "vc_redist", "vcredist"].iter().any(|w| name.starts_with(w)) {
+        // FitGirl's host.cmd's console, if it ran before it was emptied.
+        let host_cmd = name == "cmd.exe" && cmdline(*pid).contains("host.cmd");
+        if host_cmd || ["quicksfv", "dxwebsetup", "dxsetup", "vc_redist", "vcredist"].iter().any(|w| name.starts_with(w)) {
             unsafe { libc::kill(*pid as i32, libc::SIGTERM); }
             crate::log!("repack: ended {name}");
         }
@@ -565,6 +623,26 @@ mod tests {
         let (open, pids) = reading(Path::new(&prefix), &r);
         eprintln!("processes {pids:?}, reading {open:?}");
         assert!(!pids.is_empty(), "its processes are found");
+    }
+
+    #[test]
+    fn the_room_needed_is_the_installed_game_and_a_margin() {
+        let gib = 1u64 << 30;
+        // Resonance: 28 GB of archives, 64.3 GB installed: about 73 GB, far more than its archives.
+        let need = room_needed(28 * gib, Some(64 * gib + 3 * gib / 10));
+        assert!(need > 70 * gib && need < 75 * gib, "{need}");
+        assert!(room_needed(10 * gib, None) >= 20 * gib, "not known: twice its archives");
+        assert!(room_needed(10 * gib, Some(gib)) >= 10 * gib, "never less than its archives");
+    }
+
+    #[test]
+    fn its_host_cmd_is_emptied() {
+        let dir = std::env::temp_dir().join(format!("swarmplay-hostcmd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Host.cmd"), b"@echo Applying redirection rules for fake FitGirl sites...").unwrap();
+        quiet_host_cmd(&dir);
+        assert_eq!(std::fs::read(dir.join("Host.cmd")).unwrap(), QUIET_CMD);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

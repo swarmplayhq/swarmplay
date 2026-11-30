@@ -226,12 +226,9 @@ impl App {
             let size = size_of(&p);
             total += size.unwrap_or(0);
             let platform = self.locals[l].l.platform.label();
-            let (sub, busy, bar) = match &self.games_view.moving {
-                Some(m) if m.from == p => {
-                    let f = if m.total > 0 { m.done.load(Ordering::Relaxed) as f32 / m.total as f32 } else { 0.0 };
-                    (tr!("Moving to {} · {}%", m.drive, (f * 100.0).floor() as u32), true, f.clamp(0.0, 1.0))
-                }
-                _ => (format!("{platform} · {}", drive_of(&p)), false, 0.0),
+            let (sub, busy, bar) = match self.move_progress(&p) {
+                Some((f, line)) => (line, true, f),
+                None => (format!("{platform} · {}", drive_of(&p)), false, 0.0),
             };
             rows.push(GameRowData {
                 image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: self.locals[l].name.clone().into(), sub: sub.into(),
@@ -438,6 +435,7 @@ impl App {
         self.games_view.moving = Some(Moving { from: from.to_path_buf(), name: game.clone(), drive: place.name.clone(), done: done.clone(), total: size, cancel: cancel.clone() });
         audio::play(Sound::Select);
         self.toast(&tr!("Moving {}", game), &tr!("To {} · you can keep playing other games", place.name), "disk", crate::toast::INFO);
+        if self.view == 0 { self.push_move_on_home(); }
         let from = from.to_path_buf();
         std::thread::spawn(move || {
             let hidden = root.join(format!("{MOVING}{}", name.to_string_lossy()));
@@ -455,6 +453,7 @@ impl App {
 
     fn move_finished(&mut self, from: &Path, to: &Path, result: Result<()>) {
         let Some(m) = self.games_view.moving.take() else { return };
+        if self.view == 0 { self.push_move_on_home(); }
         match result {
             Ok(()) => {
                 // What's kept about it follows it: the installer's record (so Delete deletes it
@@ -489,9 +488,32 @@ impl App {
         self.games_push();
     }
 
-    /// Every second while a move runs: its progress on the list.
+    /// Every second while a move runs: its progress on the list, and on its tile on Home.
     pub fn games_tick(&mut self) {
-        if self.games_view.moving.is_some() { self.games_push(); }
+        if self.games_view.moving.is_none() { return; }
+        self.games_push();
+        if self.view == 0 { self.push_move_on_home(); }
+    }
+
+    /// How far a game's move is (below 0: not moving), and the line for it.
+    pub fn move_progress(&self, path: &Path) -> Option<(f32, String)> {
+        let m = self.games_view.moving.as_ref().filter(|m| m.from == path)?;
+        let f = if m.total > 0 { (m.done.load(Ordering::Relaxed) as f32 / m.total as f32).clamp(0.0, 1.0) } else { 0.0 };
+        Some((f, tr!("Moving to {} · {}%", m.drive, (f * 100.0).floor() as u32)))
+    }
+
+    /// The Home row's tiles' move bars, and the line under the chosen one's name: only what changed.
+    pub fn push_move_on_home(&mut self) {
+        use slint::Model;
+        for (i, it) in self.row.clone().into_iter().enumerate() {
+            let RowItem::Local(l) = it else { continue };
+            let progress = self.move_progress(&self.locals[l].l.path).map_or(-1.0, |(f, _)| f);
+            if let Some(mut tile) = self.tile_model.row_data(i).filter(|t| (t.progress - progress).abs() > 1e-4) {
+                tile.progress = progress;
+                self.tile_model.set_row_data(i, tile);
+            }
+        }
+        self.push_row_text();
     }
 }
 

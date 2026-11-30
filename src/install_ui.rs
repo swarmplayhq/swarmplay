@@ -56,7 +56,7 @@ impl App {
         let name = match game { Some(game) if platform == crate::platform::Platform::Pc => game.name.clone(), _ => job.name };
         // A repack (FitGirl's): its own installer, run like a disc's copy (src/repack_ui.rs).
         let cat = self.games.iter().position(|g| g.g.id == job.topic);
-        if game.is_some_and(|g| !g.g.maker.is_empty()) && self.repack_from_download(key, &job.folder, cat, destination.clone()) {
+        if game.is_some_and(|g| !g.g.maker.is_empty()) && self.repack_from_download(key, &job.folder, cat, destination.clone()).map_err(anyhow::Error::msg)? {
             return Ok(());
         }
         let skip = self.downloads.left_out(key)?;

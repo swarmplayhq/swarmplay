@@ -101,6 +101,7 @@ impl App {
     fn power_choose(&mut self, sel: usize) {
         let Some(what) = self.power.what else { return self.back() };
         if sel == cancel_at(self) {
+            self.power_install = None;
             return self.back();
         }
         if what == Power::Repack {
