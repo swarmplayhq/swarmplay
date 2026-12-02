@@ -349,7 +349,7 @@ impl App {
         while self.overlay != Overlay::Downloads && self.stack.iter().any(|(overlay, _, _)| *overlay == Overlay::Downloads) {
             // What's being typed in Settings is kept, as when clicking away from it.
             if self.overlay == Overlay::Settings && self.edit_index >= 0 {
-                let text = self.ui().get_edit_text().to_string();
+                let text = self.ui().st().get_edit_text().to_string();
                 self.finish_edit(Some(text));
             }
             self.back();
@@ -365,10 +365,10 @@ impl App {
             self.dl_shelf = 0.0;
         }
         let ui = self.ui();
-        ui.set_download_consent(false);
-        ui.set_download_is_install(false);
-        ui.set_download_focus_path(false);
-        ui.set_download_editing(false);
+        ui.st().set_download_consent(false);
+        ui.st().set_download_is_install(false);
+        ui.st().set_download_focus_path(false);
+        ui.st().set_download_editing(false);
         if let Some(key) = key {
             self.dl_sel = Some(key.into());
             self.dl_filter = 0;
@@ -392,7 +392,7 @@ impl App {
         audio::play(Sound::Select);
         self.menu_target = None;
         self.menu_actions = items;
-        self.ui().set_menu_anchor(0);
+        self.ui().st().set_menu_anchor(0);
         self.push_overlay(Overlay::Menu, Z_MENU, 0);
         self.menu_download = Some(key.to_string());
         self.push_menu(&row.title);
@@ -400,12 +400,12 @@ impl App {
 
     /// Only installing by hand asks for confirmation now (downloads start from the panel).
     pub fn confirm_download(&mut self) {
-        if self.overlay != Overlay::Downloads || !self.ui().get_download_consent() { return; }
-        if self.ui().get_download_is_install() { self.confirm_install(); }
+        if self.overlay != Overlay::Downloads || !self.ui().st().get_download_consent() { return; }
+        if self.ui().st().get_download_is_install() { self.confirm_install(); }
     }
 
     pub fn download_action(&mut self, key: &str, action: &str) {
-        if self.overlay != Overlay::Downloads || self.ui().get_download_consent() { return; }
+        if self.overlay != Overlay::Downloads || self.ui().st().get_download_consent() { return; }
         let jobs = self.downloads.snapshot();
         let Some(job) = jobs.iter().find(|job| job.key == key) else { return };
         let install = self.installer.snapshot().into_iter().find(|record| record.key == key);
@@ -645,27 +645,27 @@ impl App {
             }
         }
         // Set only when they change: new models rebuild their rows (and lose hover).
-        if !ui.get_download_tabs().iter().eq(tabs.iter().cloned()) { ui.set_download_tabs(ModelRc::new(VecModel::from(tabs))); }
-        ui.set_download_filter(self.dl_filter as i32);
-        ui.set_download_sel(sel as i32);
-        ui.set_download_focus_btn(self.dl_btn);
-        ui.set_download_shelf_x(self.dl_shelf * scale);
-        ui.set_download_down(mbps(down).into());
-        ui.set_download_up(mbps(up).into());
+        if !ui.st().get_download_tabs().iter().eq(tabs.iter().cloned()) { ui.st().set_download_tabs(ModelRc::new(VecModel::from(tabs))); }
+        ui.st().set_download_filter(self.dl_filter as i32);
+        ui.st().set_download_sel(sel as i32);
+        ui.st().set_download_focus_btn(self.dl_btn);
+        ui.st().set_download_shelf_x(self.dl_shelf * scale);
+        ui.st().set_download_down(mbps(down).into());
+        ui.st().set_download_up(mbps(up).into());
         let (vpn_text, vpn_kind) = match vpn { None => (String::new(), 0), Some(Some(_)) => (tr!("VPN on"), 1), Some(None) => (tr!("Waiting for your VPN"), 2) };
-        ui.set_download_delete_open(self.dl_delete.is_some());
-        ui.set_download_delete_title(self.dl_delete.as_ref().and_then(|(key, _)| jobs.iter().find(|job| &job.key == key)).map(|job| job.name.clone()).unwrap_or_default().into());
+        ui.st().set_download_delete_open(self.dl_delete.is_some());
+        ui.st().set_download_delete_title(self.dl_delete.as_ref().and_then(|(key, _)| jobs.iter().find(|job| &job.key == key)).map(|job| job.name.clone()).unwrap_or_default().into());
         let choices = self.delete_choices();
-        if !ui.get_download_delete_choices().iter().eq(choices.iter().cloned()) { ui.set_download_delete_choices(ModelRc::new(VecModel::from(choices))); }
-        ui.set_download_delete_sel(self.dl_delete_sel as i32);
-        ui.set_download_has_glass(glass.is_some());
-        ui.set_download_glass(glass.unwrap_or_default());
-        ui.set_download_has_any(!jobs.is_empty());
-        ui.set_download_page_note(self.dl_page_note.as_str().into());
-        ui.set_download_empty_title(match self.dl_filter { 0 => tr!("Nothing downloading"), 1 => tr!("Nothing in progress"), 2 => tr!("Nothing needs you"), _ => tr!("Nothing ready to play yet") }.into());
-        ui.set_download_vpn(vpn_text.into());
-        ui.set_download_vpn_kind(vpn_kind);
-        ui.set_zone(Z_DOWNLOADS);
+        if !ui.st().get_download_delete_choices().iter().eq(choices.iter().cloned()) { ui.st().set_download_delete_choices(ModelRc::new(VecModel::from(choices))); }
+        ui.st().set_download_delete_sel(self.dl_delete_sel as i32);
+        ui.st().set_download_has_glass(glass.is_some());
+        ui.st().set_download_glass(glass.unwrap_or_default());
+        ui.st().set_download_has_any(!jobs.is_empty());
+        ui.st().set_download_page_note(self.dl_page_note.as_str().into());
+        ui.st().set_download_empty_title(match self.dl_filter { 0 => tr!("Nothing downloading"), 1 => tr!("Nothing in progress"), 2 => tr!("Nothing needs you"), _ => tr!("Nothing ready to play yet") }.into());
+        ui.st().set_download_vpn(vpn_text.into());
+        ui.st().set_download_vpn_kind(vpn_kind);
+        ui.st().set_zone(Z_DOWNLOADS);
     }
 
     /// The downloads the shelf shows, in its order (after the filter).
@@ -874,10 +874,10 @@ impl App {
             None => (tr!("Nothing downloading"), tr!("Open Downloads"), -1.0, 0),
         };
         let ui = self.ui();
-        ui.set_cc_dl_title(title.into());
-        ui.set_cc_dl_sub(if sub.is_empty() { tr!("Open Downloads") } else { sub }.into());
-        ui.set_cc_dl_frac(frac);
-        ui.set_cc_dl_kind(kind);
+        ui.st().set_cc_dl_title(title.into());
+        ui.st().set_cc_dl_sub(if sub.is_empty() { tr!("Open Downloads") } else { sub }.into());
+        ui.st().set_cc_dl_frac(frac);
+        ui.st().set_cc_dl_kind(kind);
     }
 
     /// The top bar's ring: what needs you (until you've looked), else what's downloading, else
@@ -954,26 +954,26 @@ impl App {
         // percentage's width is with every digit a 0, so it doesn't jiggle as numbers change.
         let sizer: String = suffix.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect();
         let ui = self.ui();
-        ui.set_ring_kind(kind);
-        ui.set_ring_label(words.as_str().into());
-        ui.set_ring_suffix(suffix.as_str().into());
-        ui.set_ring_sizer(sizer.into());
-        ui.set_ring_path(ring_path(frac).into());
+        ui.st().set_ring_kind(kind);
+        ui.st().set_ring_label(words.as_str().into());
+        ui.st().set_ring_suffix(suffix.as_str().into());
+        ui.st().set_ring_sizer(sizer.into());
+        ui.st().set_ring_path(ring_path(frac).into());
         // Closed, the island shows the percentage in its ring.
-        ui.set_ring_pct(if suffix.is_empty() { String::new() } else { pct(frac) }.into());
+        ui.st().set_ring_pct(if suffix.is_empty() { String::new() } else { pct(frac) }.into());
         // News (something started, changed what it's doing, finished, needs you) opens the island
         // to say it, then it closes back to its ring. Not under the start screen or a page over the
         // bar: it waits for them to go (the Downloads page says it all itself).
         let news = if kind == 0 { String::new() } else { format!("{kind} {words}") };
         if self.overlay == Overlay::Downloads || news.is_empty() { self.ring_shown = news; }
         // One thing at a time: news of a new SwarmPlay being said goes first.
-        else if news != self.ring_shown && !self.boot.active && self.overlay == Overlay::None && !ui.get_upd_open() {
+        else if news != self.ring_shown && !self.boot.active && self.overlay == Overlay::None && !ui.st().get_upd_open() {
             self.ring_shown = news;
             self.ring_open_seq += 1;
             let seq = self.ring_open_seq;
-            ui.set_ring_open(true);
+            ui.st().set_ring_open(true);
             slint::Timer::single_shot(crate::update::ISLAND_OPEN, move || with_app(move |app| {
-                if app.ring_open_seq == seq { app.ui().set_ring_open(false); }
+                if app.ring_open_seq == seq { app.ui().st().set_ring_open(false); }
             }));
         }
         // The ring went (nothing's happening): its place in the top bar goes too.
@@ -987,8 +987,8 @@ impl App {
     pub fn push_bar_glass(&mut self, make: bool) {
         let Ok(glass) = self.bg_glass(make) else { return };
         let ui = self.ui();
-        ui.set_bar_has_glass(glass.is_some());
-        ui.set_bar_glass(glass.unwrap_or_default());
+        ui.st().set_bar_has_glass(glass.is_some());
+        ui.st().set_bar_glass(glass.unwrap_or_default());
     }
 
     pub fn act_downloads(&mut self, action: Act) {
@@ -1003,10 +1003,10 @@ impl App {
             }
             return self.push_downloads();
         }
-        if self.ui().get_download_consent() {
+        if self.ui().st().get_download_consent() {
             if action == Act::Back {
                 self.install_pending = None;
-                self.ui().set_download_consent(false);
+                self.ui().st().set_download_consent(false);
                 self.push_downloads();
                 return;
             }

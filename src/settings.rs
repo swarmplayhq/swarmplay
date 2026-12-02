@@ -577,7 +577,7 @@ impl App {
         let n = self.settings_sections.len();
         if i < n && i != self.settings_section {
             self.settings_section = i;
-            self.ui().set_settings_y(0.0);
+            self.ui().st().set_settings_y(0.0);
         }
         self.set_focus(Z_SETTINGS_NAV, i as i32);
         self.push_settings_nav();
@@ -588,7 +588,7 @@ impl App {
         let sections: Vec<SettingSection> = self.settings_headers.iter().map(|h| self.section_info(h)).collect();
         if sections != self.settings_sections {
             self.settings_sections = sections;
-            self.ui().set_settings_sections(model(self.settings_sections.clone()));
+            self.ui().st().set_settings_sections(model(self.settings_sections.clone()));
         }
     }
 
@@ -598,14 +598,14 @@ impl App {
         let over_home = self.stack.last().is_some_and(|(overlay, _, _)| *overlay == Overlay::None);
         let Ok(glass) = (if over_home { self.bg_glass(make) } else { Ok(None) }) else { return };
         let ui = self.ui();
-        ui.set_settings_has_glass(glass.is_some());
-        ui.set_settings_glass(glass.unwrap_or_default());
+        ui.st().set_settings_has_glass(glass.is_some());
+        ui.st().set_settings_glass(glass.unwrap_or_default());
     }
 
     /// The first page (the list of sections, Quit under them) or a section's page.
     pub fn set_settings_root(&mut self, on: bool) {
         self.settings_root = on;
-        self.ui().set_settings_root(on);
+        self.ui().st().set_settings_root(on);
     }
 
     pub fn act_settings_nav(&mut self, a: Act) {
@@ -676,9 +676,9 @@ impl App {
     pub fn push_settings_nav(&mut self) {
         let ui = self.ui();
         let s = self.settings_sections.get(self.settings_section).cloned().unwrap_or_default();
-        ui.set_settings_section(self.settings_section as i32);
-        ui.set_settings_title(s.label);
-        ui.set_settings_sub(s.sub);
+        ui.st().set_settings_section(self.settings_section as i32);
+        ui.st().set_settings_title(s.label);
+        ui.st().set_settings_sub(s.sub);
     }
 
     /// Open Settings with this row selected.
@@ -695,11 +695,11 @@ impl App {
         let footer: Vec<SettingData> = self.settings_footer().into_iter().map(|i| self.settings_rows[i].clone()).collect();
         self.push_settings_glass(true);
         let ui = self.ui();
-        ui.set_settings(model(self.settings_rows.clone()));
-        ui.set_settings_sections(model(self.settings_sections.clone()));
-        ui.set_settings_footer(model(footer));
-        ui.set_settings_version(self.version_line().into());
-        ui.set_edit_index(self.edit_index);
+        ui.st().set_settings(model(self.settings_rows.clone()));
+        ui.st().set_settings_sections(model(self.settings_sections.clone()));
+        ui.st().set_settings_footer(model(footer));
+        ui.st().set_settings_version(self.version_line().into());
+        ui.st().set_edit_index(self.edit_index);
         self.push_settings_nav();
     }
 
@@ -729,7 +729,7 @@ impl App {
         let (_, h) = self.logical_size();
         let view = f32::min(960.0, h - 40.0) - 48.0 - (42.0 + 24.0) * r - 8.0 - 26.0 - 26.0 * r - 48.0;
         let max = (y + 24.0 - view).max(0.0);
-        self.ui().set_settings_y(-(target - view * 0.35).clamp(0.0, max) * self.scale);
+        self.ui().st().set_settings_y(-(target - view * 0.35).clamp(0.0, max) * self.scale);
     }
 
     /// The language changed: everything already handed to the window is written again in it (the
@@ -980,8 +980,8 @@ impl App {
                 audio::play(Sound::Select);
                 self.edit_index = i as i32;
                 let ui = self.ui();
-                ui.set_edit_text(text.into());
-                ui.set_edit_index(i as i32);
+                ui.st().set_edit_text(text.into());
+                ui.st().set_edit_index(i as i32);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
                 | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope => {
@@ -1160,8 +1160,8 @@ impl App {
             self.focus_setting_row(i);
             self.edit_index = i as i32;
             let ui = self.ui();
-            ui.set_edit_text("~/Downloads/".into());
-            ui.set_edit_index(i as i32);
+            ui.st().set_edit_text("~/Downloads/".into());
+            ui.st().set_edit_index(i as i32);
             return;
         }
         // Said on the row pressed: Add a VPN, or Your VPN when there's none yet.

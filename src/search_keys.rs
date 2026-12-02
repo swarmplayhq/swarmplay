@@ -137,7 +137,7 @@ impl App {
             return self.start_search_edit();
         }
         // Searching is Browse's (src/store.rs).
-        if self.store_tab != 1 { self.store_tab = 1; self.ui().set_store_tab(1); }
+        if self.store_tab != 1 { self.store_tab = 1; self.ui().st().set_store_tab(1); }
         if self.view != 1 {
             self.switch_view(1, false);
         }
@@ -192,7 +192,7 @@ impl App {
             *name = q.chars().take(NAME_MAX).collect();
             return;
         }
-        self.ui().set_query(q.clone().into());
+        self.ui().st().set_query(q.clone().into());
         // The results (and with them the suggestions: see `push_grid`) follow.
         self.on_search(q);
     }
@@ -377,17 +377,17 @@ impl App {
             crate::WjKey { label: label.into(), w: width, focused, accent, on: false, icon: "".into() };
         let m = |v: Vec<crate::WjKey>| -> slint::ModelRc<crate::WjKey> { std::rc::Rc::new(slint::VecModel::from(v)).into() };
         let width = WIDTH / suggestions.len().max(1) as f32;
-        ui.set_sk_suggestions(m(suggestions.iter().enumerate()
+        ui.st().set_sk_suggestions(m(suggestions.iter().enumerate()
             .map(|(c, (_, label))| key(label, width, s.row == SUGGESTIONS && s.col == c, false)).collect()));
-        ui.set_sk_suggestions_label(if suggestions.is_empty() { String::new() } else if self.query.trim().is_empty() { tr!("Recent searches") } else { tr!("Best matches") }.into());
+        ui.st().set_sk_suggestions_label(if suggestions.is_empty() { String::new() } else if self.query.trim().is_empty() { tr!("Recent searches") } else { tr!("Best matches") }.into());
         let rows: Vec<slint::ModelRc<crate::WjKey>> = rows(s.accents).iter().enumerate().map(|(r, chars)| m(chars.chars().enumerate()
             .map(|(c, ch)| key(&ch.to_string(), 1.0, s.row == r + 1 && s.col == c, false)).collect())).collect();
         let mut rows = rows.into_iter();
-        ui.set_sk_row1(rows.next().unwrap_or_default());
-        ui.set_sk_row2(rows.next().unwrap_or_default());
-        ui.set_sk_row3(rows.next().unwrap_or_default());
-        ui.set_sk_row4(rows.next().unwrap_or_default());
-        ui.set_sk_actions(m(ACTIONS.iter().enumerate().map(|(c, (a, width))| {
+        ui.st().set_sk_row1(rows.next().unwrap_or_default());
+        ui.st().set_sk_row2(rows.next().unwrap_or_default());
+        ui.st().set_sk_row3(rows.next().unwrap_or_default());
+        ui.st().set_sk_row4(rows.next().unwrap_or_default());
+        ui.st().set_sk_actions(m(ACTIONS.iter().enumerate().map(|(c, (a, width))| {
             let label = match a {
                 Action::Space => tr!("Space"),
                 // What pressing it brings: the accents, or the plain letters back.
@@ -398,10 +398,10 @@ impl App {
             };
             crate::WjKey { on: *a == Action::Accents && s.accents, ..key(&label, *width, s.row == ACTION_ROW && s.col == c, *a == Action::Done) }
         }).collect()));
-        ui.set_sk_name(s.name.is_some());
-        ui.set_sk_text(self.sk_text().into());
+        ui.st().set_sk_name(s.name.is_some());
+        ui.st().set_sk_text(self.sk_text().into());
         let n = self.filtered.len();
-        ui.set_sk_count(if s.name.is_some() || self.query.trim().is_empty() {
+        ui.st().set_sk_count(if s.name.is_some() || self.query.trim().is_empty() {
             String::new()
         } else if !self.search_note.is_empty() {
             self.search_note.clone()
@@ -410,8 +410,8 @@ impl App {
         } else {
             tr!("{n} game" | "{n} games" % n)
         }.into());
-        ui.set_sk_count_warn(s.name.is_none() && (!self.search_note.is_empty() || (n == 0 && !self.query.trim().is_empty())));
-        ui.set_sk_enter_done(s.typed || (s.row == ACTION_ROW && ACTIONS[s.col].0 == Action::Done));
+        ui.st().set_sk_count_warn(s.name.is_none() && (!self.search_note.is_empty() || (n == 0 && !self.query.trim().is_empty())));
+        ui.st().set_sk_enter_done(s.typed || (s.row == ACTION_ROW && ACTIONS[s.col].0 == Action::Done));
     }
 }
 

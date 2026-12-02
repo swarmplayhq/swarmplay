@@ -84,8 +84,8 @@ impl App {
             .then(|| slint::Image::load_from_path(&util::expand_home(&cfg.theme_image)).ok())
             .flatten();
         // The picture can't be read: the default wallpaper, not an empty one.
-        ui.set_wallpaper_kind(if kind == YOUR_IMAGE && image.is_none() { 1 } else { kind as i32 });
-        ui.set_wallpaper_image(image.unwrap_or_default());
+        ui.st().set_wallpaper_kind(if kind == YOUR_IMAGE && image.is_none() { 1 } else { kind as i32 });
+        ui.st().set_wallpaper_image(image.unwrap_or_default());
         // An avatar without a colour of its own wears the accent.
         self.push_user();
     }

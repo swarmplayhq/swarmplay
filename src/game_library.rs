@@ -60,7 +60,7 @@ impl App {
 
     /// The grid to the screen (again as art and downloads come in).
     pub fn lib_push(&mut self) {
-        if !self.ui().get_lib_open() { return; }
+        if !self.ui().st().get_lib_open() { return; }
         let installs = self.installer.snapshot();
         let mut tiles = Vec::new();
         let mut keys = Vec::new();
@@ -103,9 +103,9 @@ impl App {
         let installed = self.locals.len();
         let collection = self.lib_view.items.len().max(installed);
         let ui = self.ui();
-        ui.set_lib_tab(self.lib_view.tab);
-        ui.set_lib_tabs(model(vec![tr!("Installed · {}", installed).into(), tr!("Your collection · {}", if self.lib_view.tab == 1 { collection } else { self.lib_collection_count() }).into()]));
-        ui.set_lib_tiles(model(tiles));
+        ui.st().set_lib_tab(self.lib_view.tab);
+        ui.st().set_lib_tabs(model(vec![tr!("Installed · {}", installed).into(), tr!("Your collection · {}", if self.lib_view.tab == 1 { collection } else { self.lib_collection_count() }).into()]));
+        ui.st().set_lib_tiles(model(tiles));
     }
 
     /// How many the collection tab would hold (shown on its tab while the other is open).

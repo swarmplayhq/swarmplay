@@ -23,9 +23,9 @@ impl App {
             ProfileData { initial: crate::app::user_initial(&name).into(), name: name.into(), tint, has_picture: picture.is_some(), picture: picture.unwrap_or_default() }
         }).collect();
         let ui = self.ui();
-        ui.set_boot_profiles(model(rows));
-        ui.set_boot_pick(self.boot.pick);
-        ui.set_boot_chosen(self.boot.chosen);
+        ui.st().set_boot_profiles(model(rows));
+        ui.st().set_boot_pick(self.boot.pick);
+        ui.st().set_boot_chosen(self.boot.chosen);
     }
 
     /// Left and Right along the row, ✕ on someone (or on Add user).
@@ -41,7 +41,7 @@ impl App {
             _ => return,
         }
         audio::play(Sound::Move);
-        self.ui().set_boot_pick(self.boot.pick);
+        self.ui().st().set_boot_pick(self.boot.pick);
     }
 
     pub fn click_boot_profile(&mut self, i: i32) {
@@ -50,7 +50,7 @@ impl App {
         }
         if i != self.boot.pick {
             self.boot.pick = i;
-            self.ui().set_boot_pick(i);
+            self.ui().st().set_boot_pick(i);
         }
         self.boot_choose(i);
     }
@@ -75,7 +75,7 @@ impl App {
         }
         audio::play(Sound::Profile);
         self.boot.chosen = true;
-        self.ui().set_boot_chosen(true);
+        self.ui().st().set_boot_chosen(true);
         // Ready (it usually is by the time someone chooses): straight in; else as soon as it is.
         if self.boot.ready {
             self.boot_finish();
@@ -132,7 +132,7 @@ impl App {
         let i = self.cfg.lock().unwrap().profile as i32;
         self.boot.pick = i + 1;
         if self.boot.active {
-            self.ui().set_overlay(crate::boot::OVERLAY_BOOT);
+            self.ui().st().set_overlay(crate::boot::OVERLAY_BOOT);
             self.push_boot_profiles();
         }
     }

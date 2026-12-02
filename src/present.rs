@@ -350,7 +350,7 @@ impl App {
         self.tile_keys = keys;
         self.tile_model.set_vec(tiles);
         let ui = self.ui();
-        ui.set_sel(self.sel as i32);
+        ui.st().set_sel(self.sel as i32);
         self.push_row_text();
     }
 
@@ -405,18 +405,18 @@ impl App {
             }
         };
         let ui = self.ui();
-        let front_b = ui.get_row_front_b();
+        let front_b = ui.st().get_row_front_b();
         let flip = std::mem::take(&mut self.row_flip);
         // New selection: write the hidden slot and crossfade to it; otherwise update in place.
         if flip != front_b {
-            ui.set_row_name_b(name.into());
-            ui.set_row_sub_b(sub.into());
+            ui.st().set_row_name_b(name.into());
+            ui.st().set_row_sub_b(sub.into());
         } else {
-            ui.set_row_name(name.into());
-            ui.set_row_sub(sub.into());
+            ui.st().set_row_name(name.into());
+            ui.st().set_row_sub(sub.into());
         }
         if flip {
-            ui.set_row_front_b(!front_b);
+            ui.st().set_row_front_b(!front_b);
         }
     }
 
@@ -505,14 +505,14 @@ impl App {
 
     pub fn push_hero_kicker(&mut self) {
         let ui = self.ui();
-        let mut h = if ui.get_hero_front_b() { ui.get_hero_b() } else { ui.get_hero() };
+        let mut h = if ui.st().get_hero_front_b() { ui.st().get_hero_b() } else { ui.st().get_hero() };
         if let Some(it) = self.row.get(self.sel).copied() {
             if it.is_game() {
                 let (k, a, live) = self.kicker_for(self.row_target(self.sel), false);
                 h.kicker = k.into();
                 h.kicker_accent = a.into();
                 h.kicker_live = live;
-                if ui.get_hero_front_b() { ui.set_hero_b(h) } else { ui.set_hero(h) }
+                if ui.st().get_hero_front_b() { ui.st().set_hero_b(h) } else { ui.st().set_hero(h) }
             }
         }
     }
@@ -612,7 +612,7 @@ impl App {
                     let r = self.target_info(t).and_then(|i| i.shots.first().cloned()).and_then(|u| req_url(&u, 480, 0.0));
                     self.peek_shot_key = r.as_ref().map(|r| r.key.clone()).unwrap_or_default();
                     let img = self.get_img(&r, prio::DETAIL);
-                    self.ui().set_home_peek_shot(img.unwrap_or_default());
+                    self.ui().st().set_home_peek_shot(img.unwrap_or_default());
                 }
             }
         }
@@ -621,7 +621,7 @@ impl App {
         if self.zone == Z_HOME_PEEK && (self.home_peek == 0 || self.idx as usize >= self.home_peek) && self.overlay == Overlay::None {
             self.set_focus(Z_ACTIONS, 0);
         }
-        self.ui().set_home_peek(model(peek));
+        self.ui().st().set_home_peek(model(peek));
         self.push_welcome();
         // No tiles to select: selection lives on the buttons.
         if self.row.is_empty() && self.zone == Z_ROW && self.overlay == Overlay::None && !self.hero_actions.is_empty() {
@@ -633,15 +633,15 @@ impl App {
         // A new selection goes into the hidden layer, which then crossfades in; anything else
         // (a logo arriving, the play timer) updates the visible layer in place.
         let ui = self.ui();
-        ui.set_home_has_game(!self.row.is_empty());
-        let front_b = ui.get_hero_front_b();
+        ui.st().set_home_has_game(!self.row.is_empty());
+        let front_b = ui.st().get_hero_front_b();
         if std::mem::take(&mut self.hero_flip) {
-            if front_b { ui.set_hero(h) } else { ui.set_hero_b(h) }
-            ui.set_hero_front_b(!front_b);
+            if front_b { ui.st().set_hero(h) } else { ui.st().set_hero_b(h) }
+            ui.st().set_hero_front_b(!front_b);
         } else if front_b {
-            ui.set_hero_b(h)
+            ui.st().set_hero_b(h)
         } else {
-            ui.set_hero(h)
+            ui.st().set_hero(h)
         }
     }
 
@@ -740,11 +740,11 @@ impl App {
     /// Once the new art has settled (its 1.6 s zoom in), it drifts in slowly, as a console's
     /// does, until the selection changes.
     fn bg_drift(&mut self) {
-        self.ui().set_bg_drift(false);
+        self.ui().st().set_bg_drift(false);
         self.bg_drift_gen += 1;
         let generation = self.bg_drift_gen;
         slint::Timer::single_shot(std::time::Duration::from_millis(1700), move || with_app(move |app| {
-            if app.bg_drift_gen == generation { app.ui().set_bg_drift(true); }
+            if app.bg_drift_gen == generation { app.ui().st().set_bg_drift(true); }
         }));
     }
 
@@ -754,11 +754,11 @@ impl App {
         self.bg_show_b = !self.bg_show_b;
         let ui = self.ui();
         if self.bg_show_b {
-            ui.set_bg_b(img);
+            ui.st().set_bg_b(img);
         } else {
-            ui.set_bg_a(img);
+            ui.st().set_bg_a(img);
         }
-        ui.set_bg_show_b(self.bg_show_b);
+        ui.st().set_bg_show_b(self.bg_show_b);
         self.bg_drift();
         self.bg_changed();
     }
@@ -800,11 +800,11 @@ impl App {
         self.bg_show_b = !self.bg_show_b;
         let ui = self.ui();
         if self.bg_show_b {
-            ui.set_bg_b(img);
+            ui.st().set_bg_b(img);
         } else {
-            ui.set_bg_a(img);
+            ui.st().set_bg_a(img);
         }
-        ui.set_bg_show_b(self.bg_show_b);
+        ui.st().set_bg_show_b(self.bg_show_b);
         self.bg_drift();
         self.bg_changed();
     }
@@ -813,7 +813,7 @@ impl App {
     pub fn refresh_images(&mut self, key: &str) {
         self.games_image(key);
         if !self.peek_shot_key.is_empty() && key == self.peek_shot_key {
-            if let Some(img) = self.images.get(key) { self.ui().set_home_peek_shot(img); }
+            if let Some(img) = self.images.get(key) { self.ui().st().set_home_peek_shot(img); }
         }
         // A strip thumbnail of the viewer came in (only one that did: see discover_image).
         if self.overlay == Overlay::Viewer && self.images.get(key).is_some() && self.viewer_strip_keys.iter().any(|k| k == key) { self.push_viewer(); }
@@ -879,12 +879,12 @@ impl App {
         self.card_w = grid.card;
         self.row_h = grid.row;
         let (ui, k) = (self.ui(), self.scale);
-        ui.set_card_w(self.card_w * k);
-        ui.set_row_h(self.row_h * k);
-        ui.set_grid_gap(grid.gap * k);
-        ui.set_library_type_scale(grid.typography);
-        ui.set_library_top(crate::library_layout::TOP * k);
-        ui.set_library_compact(compact);
+        ui.st().set_card_w(self.card_w * k);
+        ui.st().set_row_h(self.row_h * k);
+        ui.st().set_grid_gap(grid.gap * k);
+        ui.st().set_library_type_scale(grid.typography);
+        ui.st().set_library_top(crate::library_layout::TOP * k);
+        ui.st().set_library_compact(compact);
     }
 
     /// Window size in design units (the 1920×1080 canvas the UI is laid out on).
@@ -920,15 +920,15 @@ impl App {
 
     pub fn push_library(&mut self) {
         let ui = self.ui();
-        ui.set_sort_label(crate::app::sort_label(self.sort).into());
-        ui.set_sort_options(model((0..SORTS.len()).map(|i| SharedString::from(crate::app::sort_label(i))).collect()));
-        ui.set_sort_selected(self.sort as i32);
+        ui.st().set_sort_label(crate::app::sort_label(self.sort).into());
+        ui.st().set_sort_options(model((0..SORTS.len()).map(|i| SharedString::from(crate::app::sort_label(i))).collect()));
+        ui.st().set_sort_selected(self.sort as i32);
         // When the list (and its availability) was last counted: the newest count, else when the
         // launcher last loaded it. Each game's own date is in its Game Hub's technical details.
         let counted = self.games.iter().map(|game| game.g.peers_observed.as_str()).filter_map(util::parse_iso_date).max()
             .or_else(|| (self.catalog_updated > 0.0).then(|| util::civil_from_days((self.catalog_updated / 86400.0) as i64)));
         let updated = util::fmt_date(counted);
-        ui.set_peer_snapshot_label(if updated.is_empty() { SharedString::default() } else { tr!("List updated {updated}", updated).into() });
+        ui.st().set_peer_snapshot_label(if updated.is_empty() { SharedString::default() } else { tr!("List updated {updated}", updated).into() });
         self.push_genres();
         self.push_grid();
     }
@@ -997,23 +997,23 @@ impl App {
         let max_scroll = (x - view_w).max(0.0);
         let scroll = (focus_x - view_w * 0.35).clamp(0.0, max_scroll);
         let ui = self.ui();
-        ui.set_genres(model(chips));
-        ui.set_status_filters(model(statuses));
-        ui.set_status_filters_end(status_end);
-        ui.set_genres_x(-scroll);
-        ui.set_genres_more_right(x - scroll > view_w + 1.0);
+        ui.st().set_genres(model(chips));
+        ui.st().set_status_filters(model(statuses));
+        ui.st().set_status_filters_end(status_end);
+        ui.st().set_genres_x(-scroll);
+        ui.st().set_genres_more_right(x - scroll > view_w + 1.0);
     }
 
     pub fn push_grid(&mut self) {
         let rows = self.filtered.len().div_ceil(self.cols.max(1));
         let ui = self.ui();
-        ui.set_grid_h((rows as f32 * self.row_h + 60.0) * self.scale);
+        ui.st().set_grid_h((rows as f32 * self.row_h + 60.0) * self.scale);
         let releases = tr!("{n} release" | "{n} releases" % self.games.len());
-        ui.set_filter_summary(self.filter_summary().into());
-        ui.set_count_label(if self.filtered.len() == self.library_total {
+        ui.st().set_filter_summary(self.filter_summary().into());
+        ui.st().set_count_label(if self.filtered.len() == self.library_total {
             format!("{} · {releases}", tr!("{n} game" | "{n} games" % self.filtered.len()))
         } else { format!("{} · {releases}", tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len())) }.into());
-        ui.set_grid_empty(if !self.filtered.is_empty() {
+        ui.st().set_grid_empty(if !self.filtered.is_empty() {
             "".into()
         } else if self.games.is_empty() {
             (if self.syncing { tr!("Loading catalog…") } else { tr!("Catalog is empty") }).into()
@@ -1025,7 +1025,7 @@ impl App {
         } else {
             tr!("No games match “{}”", self.query.trim()).into()
         });
-        ui.set_search_note(self.search_note.clone().into());
+        ui.st().set_search_note(self.search_note.clone().into());
         if self.zone == Z_GRID && self.idx as usize >= self.filtered.len() {
             let i = self.filtered.len().saturating_sub(1) as i32;
             self.set_focus(if self.filtered.is_empty() { Z_SEARCH } else { Z_GRID }, i.max(0));
@@ -1045,8 +1045,8 @@ impl App {
         let from = self.grid_scroll;
         self.grid_scroll = pos;
         let ui = self.ui();
-        ui.set_grid_glide(glide_ms.max(0));
-        ui.set_grid_y(-pos * self.scale);
+        ui.st().set_grid_glide(glide_ms.max(0));
+        ui.st().set_grid_y(-pos * self.scale);
         // Cover the whole glide path so no row is missing mid-animation, then trim.
         self.push_grid_window_span(from.min(pos), from.max(pos));
         if (from - pos).abs() > 1.0 {
@@ -1527,7 +1527,7 @@ impl App {
         if self.overlay == Overlay::Hub && self.zone == Z_HUB && self.idx as usize >= self.hub_actions.len() {
             self.set_focus(Z_HUB, 0);
         }
-        self.ui().set_hub(h);
+        self.ui().st().set_hub(h);
     }
 
     /// The results behind the Hub's verdict, in smaller text under it: what was seen on Linux
@@ -1574,12 +1574,12 @@ impl App {
         let ui = self.ui();
         let at = |l: f32| l / self.scale - 110.0;
         // Never scroll past the real end of the page (measured by the UI, not estimated).
-        let max = ((ui.get_hub_content_h() - ui.get_hub_view_h()) / self.scale).max(0.0);
-        let about = at(ui.get_hub_at_about());
+        let max = ((ui.st().get_hub_content_h() - ui.st().get_hub_view_h()) / self.scale).max(0.0);
+        let about = at(ui.st().get_hub_at_about());
         let y = match self.zone {
-            Z_VERSIONS | Z_RELEASES => at(ui.get_hub_at_versions()),
-            Z_SHOTS => at(ui.get_hub_at_shots()),
-            Z_HUB_DETAILS => at(ui.get_hub_at_details()),
+            Z_VERSIONS | Z_RELEASES => at(ui.st().get_hub_at_versions()),
+            Z_SHOTS => at(ui.st().get_hub_at_shots()),
+            Z_HUB_DETAILS => at(ui.st().get_hub_at_details()),
             Z_DESC => about + self.idx as f32 * 360.0,
             _ => 0.0,
         };
@@ -1587,8 +1587,8 @@ impl App {
             // At the bottom already: don't let further presses build up.
             self.idx = ((max - about) / 360.0).ceil().max(0.0) as i32;
         }
-        ui.set_hub_glide(420);
-        ui.set_hub_y(-y.clamp(0.0, max) * self.scale);
+        ui.st().set_hub_glide(420);
+        ui.st().set_hub_y(-y.clamp(0.0, max) * self.scale);
     }
 
     /// The wheel or a touchpad over the Hub's page: a notch glides a step, a touchpad follows.
@@ -1598,9 +1598,9 @@ impl App {
         let notches = dy / 60.0;
         let is_wheel = dy.abs() >= 59.0 && (notches - notches.round()).abs() < 0.01;
         let step = if is_wheel { notches * 160.0 * self.scale } else { dy };
-        let max = (ui.get_hub_content_h() - ui.get_hub_view_h()).max(0.0);
-        ui.set_hub_glide(if is_wheel { 220 } else { 0 });
-        ui.set_hub_y((ui.get_hub_y() + step).clamp(-max, 0.0));
+        let max = (ui.st().get_hub_content_h() - ui.st().get_hub_view_h()).max(0.0);
+        ui.st().set_hub_glide(if is_wheel { 220 } else { 0 });
+        ui.st().set_hub_y((ui.st().get_hub_y() + step).clamp(-max, 0.0));
     }
 
     /// The viewer's full-size copies of the selected screenshot and the next one.
@@ -1620,7 +1620,7 @@ impl App {
         let view = w - 96.0 + 30.0;
         let x = self.idx as f32 * 424.0;
         let total = self.hub_shots.len() as f32 * 424.0 + 72.0;
-        self.ui().set_shots_x(-(x - view * 0.4).clamp(0.0, (total - view).max(0.0)) * self.scale);
+        self.ui().st().set_shots_x(-(x - view * 0.4).clamp(0.0, (total - view).max(0.0)) * self.scale);
     }
 
     pub fn push_viewer(&mut self) {
@@ -1647,27 +1647,27 @@ impl App {
         }
         self.viewer_strip_keys = keys;
         let ui = self.ui();
-        ui.set_viewer_strip(model(strip));
+        ui.st().set_viewer_strip(model(strip));
         // Show the already-loaded thumbnail instantly while the full-size image decodes.
         let thumb = shot_req(&u, 480).and_then(|r| self.images.get(&r.key));
         if let Some(img) = img.or(thumb) {
-            ui.set_viewer_image(img);
+            ui.st().set_viewer_image(img);
         }
-        ui.set_viewer_count(tr!("{0} of {1}", self.viewer_i + 1, n).into());
+        ui.st().set_viewer_count(tr!("{0} of {1}", self.viewer_i + 1, n).into());
         // The gallery's: what it is and when, a recording's ▶, □ to delete.
         let gallery = self.media_view.viewing && u.starts_with('/');
-        ui.set_viewer_media(gallery);
-        ui.set_viewer_caption(if gallery { crate::media::caption(std::path::Path::new(&u)) } else { String::new() }.into());
-        ui.set_viewer_video(gallery && crate::media::is_video(&u));
-        ui.set_viewer_confirm(gallery && self.media_view.confirm_delete.as_deref() == Some(u.as_str()));
-        ui.set_viewer_index(self.viewer_i as i32);
+        ui.st().set_viewer_media(gallery);
+        ui.st().set_viewer_caption(if gallery { crate::media::caption(std::path::Path::new(&u)) } else { String::new() }.into());
+        ui.st().set_viewer_video(gallery && crate::media::is_video(&u));
+        ui.st().set_viewer_confirm(gallery && self.media_view.confirm_delete.as_deref() == Some(u.as_str()));
+        ui.st().set_viewer_index(self.viewer_i as i32);
     }
 
     pub fn push_menu(&mut self, title: &str) {
         let items: Vec<MenuItem> = self.menu_actions.iter().map(|a| MenuItem { label: a.label.clone().into(), icon: a.icon.into() }).collect();
         let ui = self.ui();
-        ui.set_menu_title(title.into());
-        ui.set_menu_items(model(items));
+        ui.st().set_menu_title(title.into());
+        ui.st().set_menu_items(model(items));
     }
 
     pub fn push_launch(&mut self, l: usize) {
@@ -1678,9 +1678,9 @@ impl App {
         self.launch_keys = [&bg, &icon].iter().filter_map(|r| r.as_ref().map(|r| r.key.clone())).collect();
         let (bgi, ici) = (self.get_img(&bg, prio::HERO), self.get_img(&icon, prio::HERO));
         let ui = self.ui();
-        ui.set_launch_name(self.locals[l].name.clone().into());
-        ui.set_launch_bg(bgi.unwrap_or_default());
-        ui.set_launch_icon(ici.unwrap_or_default());
+        ui.st().set_launch_name(self.locals[l].name.clone().into());
+        ui.st().set_launch_bg(bgi.unwrap_or_default());
+        ui.st().set_launch_icon(ici.unwrap_or_default());
     }
 }
 

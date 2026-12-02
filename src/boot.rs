@@ -81,12 +81,12 @@ impl App {
             ..Default::default()
         };
         let ui = self.ui();
-        ui.set_overlay(OVERLAY_BOOT);
-        ui.set_boot_first(first);
+        ui.st().set_overlay(OVERLAY_BOOT);
+        ui.st().set_boot_first(first);
         // On the USB stick this comes right after "Welcome to AzrakOS" (Try): not a second welcome.
-        ui.set_boot_stick(crate::os::system::on_usb());
-        ui.set_boot_ready(false);
-        ui.set_boot_progress(0.0);
+        ui.st().set_boot_stick(crate::os::system::on_usb());
+        ui.st().set_boot_ready(false);
+        ui.st().set_boot_progress(0.0);
         self.boot.kyty_note = if cfg.emulator_ok() && !kyty_needed {
             "KytyPS5 emulator found".into()
         } else if kyty_needed {
@@ -164,10 +164,10 @@ impl App {
         });
         let progress = self.boot_progress();
         let ui = self.ui();
-        ui.set_boot_steps(model(steps));
-        ui.set_boot_status(status.into());
-        ui.set_boot_detail(detail.into());
-        ui.set_boot_progress(progress.max(ui.get_boot_progress()));
+        ui.st().set_boot_steps(model(steps));
+        ui.st().set_boot_status(status.into());
+        ui.st().set_boot_detail(detail.into());
+        ui.st().set_boot_progress(progress.max(ui.st().get_boot_progress()));
     }
 
     /// Feed the backdrop's cover wall with covers that are already on disk (up to 40).
@@ -189,7 +189,7 @@ impl App {
             if let Some(img) = self.images.want(&r.key, r.src, r.w, r.crop, crate::images::prio::TILE) {
                 self.boot.cover_shown.push(r.key.clone());
                 self.boot.cover_imgs.push(img);
-                self.ui().set_boot_covers(model(self.boot.cover_imgs.clone()));
+                self.ui().st().set_boot_covers(model(self.boot.cover_imgs.clone()));
             }
         }
     }
@@ -201,7 +201,7 @@ impl App {
         self.boot.cover_shown.push(key.to_string());
         if let Some(img) = self.images.get(key) {
             self.boot.cover_imgs.push(img);
-            self.ui().set_boot_covers(model(self.boot.cover_imgs.clone()));
+            self.ui().st().set_boot_covers(model(self.boot.cover_imgs.clone()));
         }
     }
 
@@ -351,9 +351,9 @@ impl App {
         self.push_all();
         self.boot_render();
         let ui = self.ui();
-        ui.set_boot_progress(1.0);
+        ui.st().set_boot_progress(1.0);
         if self.boot.first {
-            ui.set_boot_ready(true);
+            ui.st().set_boot_ready(true);
             audio::play(Sound::Select);
         } else if self.boot.chosen {
             // Keep the splash up for a short, smooth beat even when everything is cached.
@@ -393,7 +393,7 @@ impl App {
         self.notify_digest();
         self.push_notes();
         let ui = self.ui();
-        ui.set_overlay(0);
+        ui.st().set_overlay(0);
         self.home_in_begin();
         self.set_focus(self.home_zone(), 0);
         self.show_row_background(self.sel, true);

@@ -276,9 +276,9 @@ impl App {
             title: n.title.clone().into(), sub: n.body.clone().into(), icon: n.icon.clone().into(), kind: n.kind, id: n.id as i32, time: age(now, n.time).into(),
         }).collect();
         let ui = self.ui();
-        ui.set_toasts(model(toasts));
-        ui.set_notif_count(self.notes.unread() as i32);
-        ui.set_notif_last(self.notes.notes.first().map(|n| n.title.clone()).unwrap_or_else(|| tr!("Nothing new")).into());
+        ui.st().set_toasts(model(toasts));
+        ui.st().set_notif_count(self.notes.unread() as i32);
+        ui.st().set_notif_last(self.notes.notes.first().map(|n| n.title.clone()).unwrap_or_else(|| tr!("Nothing new")).into());
         if self.overlay == Overlay::Notifications { self.push_note_rows(); }
     }
 
@@ -292,7 +292,7 @@ impl App {
             NoteRow { group: header.into(), title: n.title.clone().into(), body: n.body.clone().into(), age: age(now, n.time).into(),
                 kind: n.kind, icon: n.icon.clone().into(), unread: !n.read, has_action: n.action != Action::None }
         }).collect();
-        self.ui().set_notes(model(rows));
+        self.ui().st().set_notes(model(rows));
     }
 
     /// The list of notifications, `focus` (a notification's id) chosen.

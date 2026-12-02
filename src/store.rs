@@ -47,7 +47,7 @@ impl App {
     pub fn store_switch(&mut self, tab: i32) {
         if self.store_tab != tab { audio::play(Sound::Tab); }
         self.store_tab = tab;
-        self.ui().set_store_tab(tab);
+        self.ui().st().set_store_tab(tab);
         if tab == 0 {
             self.refresh_discover();
             self.set_focus(Z_DISCOVER, 0);
@@ -63,7 +63,7 @@ impl App {
     /// L1/R1 anywhere on Home or the Store: Home ← Discover ↔ Browse.
     pub fn store_tab_key(&mut self, next: bool) {
         match (self.view, self.store_tab, next) {
-            (0, _, true) => { self.store_tab = 0; self.ui().set_store_tab(0); self.switch_view(1, true); }
+            (0, _, true) => { self.store_tab = 0; self.ui().st().set_store_tab(0); self.switch_view(1, true); }
             (1, 0, true) => self.store_switch(1),
             (1, 1, false) => self.store_switch(0),
             (1, 0, false) => self.switch_view(0, true),
@@ -118,8 +118,8 @@ impl App {
         self.discover_hero = featured;
         self.discover_keys = keys;
         let ui = self.ui();
-        ui.set_discover_hero(hero);
-        ui.set_discover_rows(model(rows));
+        ui.st().set_discover_hero(hero);
+        ui.st().set_discover_rows(model(rows));
     }
 
     /// Art for Discover came in.
@@ -205,9 +205,9 @@ impl App {
             crate::FilterRow { label: label.into(), value: value.into() }
         }).collect();
         let ui = self.ui();
-        ui.set_filter_rows(model(rows));
-        ui.set_filter_count(self.ui().get_count_label());
-        ui.set_filter_summary(self.filter_summary().into());
+        ui.st().set_filter_rows(model(rows));
+        ui.st().set_filter_count(self.ui().st().get_count_label());
+        ui.st().set_filter_summary(self.filter_summary().into());
     }
 
     /// ◂ ▸ (or ✕, forwards) on a line: the next choice, shown at once behind the panel.

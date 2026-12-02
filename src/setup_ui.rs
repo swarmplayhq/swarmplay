@@ -117,17 +117,17 @@ impl App {
             focus: Focus::Cancel, moved: false, edit: 0, begun: false, files_open: false, repack, installed, drives: Default::default() });
         self.setup_model.set_vec(vec![]);
         let ui = self.ui();
-        ui.set_setup_title(name.into());
+        ui.st().set_setup_title(name.into());
         // One that couldn't start: the folders it was tried with (its error is about them).
         let (download_dir, install_dir) = match self.tried_dirs.clone() {
             // Only while that attempt is the one shown (still waiting, saying why).
             Some((tried, dl, inst)) if existing_failed.as_ref() == Some(&tried) => (dl, inst),
             _ => (download_dir, install_dir),
         };
-        ui.set_setup_dl_path(download_dir.into());
-        ui.set_setup_inst_path(install_dir.into());
-        ui.set_setup_edit(0);
-        ui.set_setup_editing(false);
+        ui.st().set_setup_dl_path(download_dir.into());
+        ui.st().set_setup_inst_path(install_dir.into());
+        ui.st().set_setup_edit(0);
+        ui.st().set_setup_editing(false);
         self.push_overlay(Overlay::Setup, Z_SETUP, 0);
         audio::play(Sound::Select);
         self.push_setup();
@@ -159,8 +159,8 @@ impl App {
             }
         }
         let ui = self.ui();
-        ui.set_setup_edit(0);
-        ui.set_setup_editing(false);
+        ui.st().set_setup_edit(0);
+        ui.st().set_setup_editing(false);
         ui.invoke_focus_root();
     }
 
@@ -207,7 +207,7 @@ impl App {
             view.state = 1;
         }
         // Where it goes, and the space on each drive.
-        let (dl_path, inst_path) = (util::expand_home(ui.get_setup_dl_path().trim()), util::expand_home(ui.get_setup_inst_path().trim()));
+        let (dl_path, inst_path) = (util::expand_home(ui.st().get_setup_dl_path().trim()), util::expand_home(ui.st().get_setup_inst_path().trim()));
         let known = view.state == 1;
         // What it needs: the chosen files, and what the engine writes beside them.
         let spill = job.as_ref().filter(|_| known).map_or(0, |job| {
@@ -350,30 +350,30 @@ impl App {
         let over_hub = self.stack.iter().any(|(overlay, _, _)| *overlay == Overlay::Hub);
         let glass = if over_hub { let key = self.bg_key.clone(); self.frost_of(&key) } else { None };
         let ui = self.ui();
-        ui.set_setup_has_glass(glass.is_some());
-        ui.set_setup_glass(glass.unwrap_or_default());
-        ui.set_setup_state(view.state);
-        ui.set_setup_message_title(view.message_title.into());
-        ui.set_setup_message(view.message.into());
-        ui.set_setup_count(if view.state == 1 { tr!("{} of {n} file" | "{} of {n} files" % view.choosable, view.picked) } else { String::new() }.into());
-        ui.set_setup_total(if view.state == 1 { size_label(view.total) } else { String::new() }.into());
-        ui.set_setup_all_state(if view.picked == 0 { 0 } else if view.picked == view.choosable { 2 } else { 1 });
-        ui.set_setup_notice(view.notice.into());
-        ui.set_setup_notice_kind(view.notice_kind);
-        ui.set_setup_vpn(vpn.0.into());
-        ui.set_setup_vpn_ok(vpn.1);
-        ui.set_setup_dl_line(view.dl.0.into());
-        ui.set_setup_dl_frac(view.dl.1);
-        ui.set_setup_dl_bad(view.dl.2);
-        ui.set_setup_inst_line(view.inst.0.into());
-        ui.set_setup_inst_frac(view.inst.1);
-        ui.set_setup_inst_bad(view.inst.2);
-        ui.set_setup_go_label(view.go_label.into());
-        ui.set_setup_go_enabled(view.go_enabled);
-        ui.set_setup_focus_row(if let Focus::Row(i) = focus { i as i32 } else { -1 });
-        ui.set_setup_focus_item(match focus { Focus::Row(_) => 0, Focus::ChangeDownload => 1, Focus::ChangeInstall => 2, Focus::Go => 3, Focus::Cancel => 4, Focus::Files => 5 });
-        ui.set_setup_files_open(self.setup.as_ref().is_some_and(|s| s.files_open));
-        ui.set_setup_edit(edit);
+        ui.st().set_setup_has_glass(glass.is_some());
+        ui.st().set_setup_glass(glass.unwrap_or_default());
+        ui.st().set_setup_state(view.state);
+        ui.st().set_setup_message_title(view.message_title.into());
+        ui.st().set_setup_message(view.message.into());
+        ui.st().set_setup_count(if view.state == 1 { tr!("{} of {n} file" | "{} of {n} files" % view.choosable, view.picked) } else { String::new() }.into());
+        ui.st().set_setup_total(if view.state == 1 { size_label(view.total) } else { String::new() }.into());
+        ui.st().set_setup_all_state(if view.picked == 0 { 0 } else if view.picked == view.choosable { 2 } else { 1 });
+        ui.st().set_setup_notice(view.notice.into());
+        ui.st().set_setup_notice_kind(view.notice_kind);
+        ui.st().set_setup_vpn(vpn.0.into());
+        ui.st().set_setup_vpn_ok(vpn.1);
+        ui.st().set_setup_dl_line(view.dl.0.into());
+        ui.st().set_setup_dl_frac(view.dl.1);
+        ui.st().set_setup_dl_bad(view.dl.2);
+        ui.st().set_setup_inst_line(view.inst.0.into());
+        ui.st().set_setup_inst_frac(view.inst.1);
+        ui.st().set_setup_inst_bad(view.inst.2);
+        ui.st().set_setup_go_label(view.go_label.into());
+        ui.st().set_setup_go_enabled(view.go_enabled);
+        ui.st().set_setup_focus_row(if let Focus::Row(i) = focus { i as i32 } else { -1 });
+        ui.st().set_setup_focus_item(match focus { Focus::Row(_) => 0, Focus::ChangeDownload => 1, Focus::ChangeInstall => 2, Focus::Go => 3, Focus::Cancel => 4, Focus::Files => 5 });
+        ui.st().set_setup_files_open(self.setup.as_ref().is_some_and(|s| s.files_open));
+        ui.st().set_setup_edit(edit);
     }
 
     fn setup_focus(&mut self, focus: Focus) {
@@ -387,10 +387,10 @@ impl App {
 
     pub fn act_setup(&mut self, a: Act) {
         let Some(setup) = self.setup.as_ref() else { return self.back() };
-        let listed = self.ui().get_setup_state() == 1;
+        let listed = self.ui().st().get_setup_state() == 1;
         let open = setup.files_open;
         let rows = if listed && open { setup.entries.len() } else { 0 };
-        let go = self.ui().get_setup_go_enabled();
+        let go = self.ui().st().get_setup_go_enabled();
         let bottom = if go { Focus::Go } else { Focus::Cancel };
         let next = match (a, setup.focus) {
             // ○ on the open list folds it again (the panel stays).
@@ -461,7 +461,7 @@ impl App {
     pub fn setup_change(&mut self, which: i32) {
         let places: Vec<crate::storage::Place> = self.storage_places().into_iter().filter(|p| p.total > 0).collect();
         let ui = self.ui();
-        let current = util::expand_home(if which == 1 { ui.get_setup_dl_path() } else { ui.get_setup_inst_path() }.trim());
+        let current = util::expand_home(if which == 1 { ui.st().get_setup_dl_path() } else { ui.st().get_setup_inst_path() }.trim());
         let path = |p: &crate::storage::Place| util::expand_home(if which == 1 { &p.download } else { &p.install });
         // By its drive: a folder typed by hand on one of them counts as that one.
         let dev = |p: &std::path::Path| crate::downloads::drive(p).map(|d| d.dev);
@@ -478,7 +478,7 @@ impl App {
             }
         }
         if let Some(next) = places.get((here + 1) % places.len().max(1)).filter(|_| places.len() > 1) {
-            if which == 1 { ui.set_setup_dl_path(next.download.clone().into()); } else { ui.set_setup_inst_path(next.install.clone().into()); }
+            if which == 1 { ui.st().set_setup_dl_path(next.download.clone().into()); } else { ui.st().set_setup_inst_path(next.install.clone().into()); }
             audio::play(Sound::Move);
         } else {
             audio::play(Sound::Error);
@@ -494,7 +494,7 @@ impl App {
     pub fn setup_edit_done(&mut self) {
         if let Some(setup) = self.setup.as_mut() { setup.edit = 0; }
         let ui = self.ui();
-        ui.set_setup_editing(false);
+        ui.st().set_setup_editing(false);
         ui.invoke_focus_root();
         self.push_setup();
     }
@@ -516,7 +516,7 @@ impl App {
         let setup = self.setup.as_ref().unwrap();
         let selected: Vec<usize> = setup.on.iter().zip(&setup.indices).filter(|(on, _)| **on).map(|(_, &i)| i).collect();
         let ui = self.ui();
-        let (download_dir, install_dir) = (ui.get_setup_dl_path().trim().to_string(), ui.get_setup_inst_path().trim().to_string());
+        let (download_dir, install_dir) = (ui.st().get_setup_dl_path().trim().to_string(), ui.st().get_setup_inst_path().trim().to_string());
         match self.downloads.begin(&key, util::expand_home(&download_dir), selected, Some(util::expand_home(&install_dir))) {
             Ok(()) => {
                 self.chosen_dirs = Some((key.clone(), download_dir, install_dir));
