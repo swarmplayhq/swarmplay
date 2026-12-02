@@ -156,6 +156,7 @@ impl App {
             w.global::<crate::S>().set_t(s.get_t());
             w.global::<crate::Theme>().set_accent(t.get_accent());
             w.global::<crate::Theme>().set_glow(t.get_glow());
+            w.global::<crate::Motion>().set_k(main.global::<crate::Motion>().get_k());
         }
     }
 
@@ -446,6 +447,7 @@ impl App {
             blurred: self.ov_hosted(),
             accent: theme.get_accent().as_argb_encoded(),
             glow: theme.get_glow().as_argb_encoded(),
+            reduce_motion: self.cfg.lock().unwrap().reduce_motion,
         }
     }
 

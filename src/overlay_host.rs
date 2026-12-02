@@ -57,6 +57,8 @@ pub struct OvState {
     /// The theme's colours (ARGB), the same as the launcher's.
     pub accent: u32,
     pub glow: u32,
+    /// Settings → Accessibility → Reduce motion: the panel appears in place too.
+    pub reduce_motion: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -119,6 +121,7 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     let theme = w.global::<crate::Theme>();
     if s.accent != 0 { theme.set_accent(slint::Color::from_argb_encoded(s.accent)); }
     if s.glow != 0 { theme.set_glow(slint::Color::from_argb_encoded(s.glow)); }
+    w.global::<crate::Motion>().set_k(if s.reduce_motion { 0.0 } else { 1.0 });
 }
 
 /// What the helper says back: a click on an item (ui/overlay.slint's numbers), a key.

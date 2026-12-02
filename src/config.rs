@@ -72,6 +72,8 @@ pub struct Config {
     /// while the panel is up.
     pub overlay_toasts: bool,
     pub overlay_pause: bool,
+    /// Settings → Accessibility → Reduce motion: screens and highlights appear in place (Motion.k = 0).
+    pub reduce_motion: bool,
     /// The performance overlay over games (src/perf_hud.rs): "Off", "Simple", "Detailed", "Full".
     pub perf_hud: String,
     /// Games play inside a Gamescope of their own (src/gamescope.rs), where the overlay is
@@ -181,6 +183,7 @@ impl Default for Config {
             drives: Vec::new(),
             overlay_toasts: true,
             overlay_pause: false,
+            reduce_motion: false,
             perf_hud: "Off".into(),
             game_gamescope: true,
             replay_secs: 60,

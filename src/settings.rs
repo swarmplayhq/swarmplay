@@ -94,6 +94,8 @@ pub enum SId {
     ThemeWallpaper,
     ThemeImage,
     ThemeAccent,
+    // Accessibility
+    ReduceMotion,
     // Launcher
     Display,
     Language,
@@ -357,6 +359,12 @@ impl App {
         header(&mut rows, "THEME");
         rows.extend(self.theme_rows());
 
+        header(&mut rows, "ACCESSIBILITY");
+        let mut r = row(2, &tr!("Reduce motion"));
+        r.on = cfg.reduce_motion;
+        r.hint = tr!("Screens, cards and highlights appear in place instead of sliding and growing").into();
+        rows.push((SId::ReduceMotion, r));
+
         header(&mut rows, "LAUNCHER");
         let mut r = row(3, &tr!("Language"));
         r.value = crate::i18n::current().name().into();
@@ -519,6 +527,7 @@ impl App {
                 else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { (String::new(), 0) }
             }),
             "THEME" => (tr!("Wallpaper and accent colour"), (String::new(), 0)),
+            "ACCESSIBILITY" => (tr!("Motion and how things are shown"), (String::new(), 0)),
             "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
             "STORAGE" => (tr!("Where games download and install, and the room left"), match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
@@ -534,7 +543,7 @@ impl App {
         // Its icon on the first page (ui/theme.slint Icons.get).
         let icon = match header {
             "SYSTEM" => "wifi", "GAMES" => "grid", "PLAYING" => "gamepad", "STORAGE" => "disk", "SOUND" => "sound", "NOTIFICATIONS" => "bell", "DOWNLOADS" => "download", "REMOTE PLAY" => "cast",
-            "UPDATES" => "retry", "THEME" => "palette", "LAUNCHER" => "gear", "ADVANCED" => "log", _ => "info",
+            "UPDATES" => "retry", "THEME" => "palette", "ACCESSIBILITY" => "eye", "LAUNCHER" => "gear", "ADVANCED" => "log", _ => "info",
         };
         SettingSection { label: label.into(), sub: sub.into(), note: note.into(), note_kind, icon: icon.into() }
     }
@@ -916,9 +925,10 @@ impl App {
                 self.save_cfg(|c| c.seed_after_download = on);
                 self.push_downloads();
             }
-            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads => {
+            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion => {
                 let on = dir > 0;
                 self.save_cfg(|c| match id {
+                    SId::ReduceMotion => c.reduce_motion = on,
                     SId::WineSdlPads => c.wine_xinput_pads = on,
                     SId::OverlayPause => c.overlay_pause = on,
                     SId::Fullscreen => c.fullscreen = on,
@@ -927,6 +937,7 @@ impl App {
                     SId::AutoUpdate => (c.app_auto_update, c.kyty_auto_update, c.shad_auto_update) = (on, on, on),
                     _ => {}
                 });
+                if id == SId::ReduceMotion { self.apply_motion(); }
                 if id == SId::AutoUpdate && on {
                     self.kyty_check(false);
                     self.shad_tick();
@@ -984,7 +995,7 @@ impl App {
                 ui.st().set_edit_index(i as i32);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
-                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope => {
+                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
@@ -1236,7 +1247,7 @@ mod tests {
 
     #[test]
     fn every_section_has_a_title() {
-        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "LAUNCHER", "ADVANCED", "ABOUT"] {
+        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "ACCESSIBILITY", "LAUNCHER", "ADVANCED", "ABOUT"] {
             let t = section_title(key);
             assert!(!t.is_empty());
             // In English the title is the key, written as a title.
@@ -1269,6 +1280,7 @@ fn section_title(key: &str) -> String {
         "DOWNLOADS" => tr!("Downloads"),
         "UPDATES" => tr!("Updates"),
         "THEME" => tr!("Theme"),
+        "ACCESSIBILITY" => tr!("Accessibility"),
         "LAUNCHER" => tr!("Launcher"),
         "ADVANCED" => tr!("Advanced"),
         "ABOUT" => tr!("About"),
