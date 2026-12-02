@@ -698,16 +698,16 @@ impl App {
             CardMode::Pin => (tr!("Pair {name}?", name = c.pending.name), tr!("Type the 4-digit PIN that {name} shows.", name = c.pending.name)),
             CardMode::Login => (tr!("Sign in to Tailscale"), tr!("Scan this with your phone, or open the address on any device, and sign in. It's free; use the same account on every device.")),
         };
-        ui.set_remote_mode(c.mode as i32);
-        ui.set_remote_title(title.into());
-        ui.set_remote_text(text.into());
+        ui.st().set_remote_mode(c.mode as i32);
+        ui.st().set_remote_title(title.into());
+        ui.st().set_remote_text(text.into());
         let digits: Vec<i32> = c.digits.iter().map(|d| d.map_or(-1, i32::from)).collect();
-        ui.set_remote_digits(std::rc::Rc::new(slint::VecModel::from(digits)).into());
-        ui.set_remote_pos(c.pos as i32);
-        ui.set_remote_busy(c.busy);
-        ui.set_remote_error(c.error.clone().into());
-        ui.set_remote_url(c.url.clone().into());
-        ui.set_remote_qr(if c.url.is_empty() { slint::Image::default() } else { qr_image(&c.url) });
+        ui.st().set_remote_digits(std::rc::Rc::new(slint::VecModel::from(digits)).into());
+        ui.st().set_remote_pos(c.pos as i32);
+        ui.st().set_remote_busy(c.busy);
+        ui.st().set_remote_error(c.error.clone().into());
+        ui.st().set_remote_url(c.url.clone().into());
+        ui.st().set_remote_qr(if c.url.is_empty() { slint::Image::default() } else { qr_image(&c.url) });
     }
 }
 

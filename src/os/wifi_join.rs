@@ -304,14 +304,14 @@ impl App {
     pub fn wj_push(&self) {
         let ui = self.ui();
         let w = &self.wj;
-        ui.set_wj_ssid(w.ssid.clone().into());
-        ui.set_wj_sub(tr!("Secured · {}", w.signal).into());
-        ui.set_wj_field(if w.show { w.text.clone() } else { "●".repeat(w.text.chars().count()) }.into());
-        ui.set_wj_show(w.show);
-        ui.set_wj_error(w.error.clone().into());
-        ui.set_wj_note(w.note.clone().into());
-        ui.set_wj_enter_joins(w.enter_joins());
-        ui.set_wj_busy(w.busy);
+        ui.st().set_wj_ssid(w.ssid.clone().into());
+        ui.st().set_wj_sub(tr!("Secured · {}", w.signal).into());
+        ui.st().set_wj_field(if w.show { w.text.clone() } else { "●".repeat(w.text.chars().count()) }.into());
+        ui.st().set_wj_show(w.show);
+        ui.st().set_wj_error(w.error.clone().into());
+        ui.st().set_wj_note(w.note.clone().into());
+        ui.st().set_wj_enter_joins(w.enter_joins());
+        ui.st().set_wj_busy(w.busy);
         let key = |label: &str, width: f32, focused: bool, accent: bool, on: bool, icon: &str|
             crate::WjKey { label: label.into(), w: width, focused, accent, on, icon: icon.into() };
         let rows: Vec<Vec<crate::WjKey>> = (0..4).map(|r| (0..COLS).map(|c| {
@@ -334,11 +334,11 @@ impl App {
         }).collect();
         let m = |v: Vec<crate::WjKey>| -> slint::ModelRc<crate::WjKey> { std::rc::Rc::new(slint::VecModel::from(v)).into() };
         let mut rows = rows.into_iter();
-        ui.set_wj_row0(m(rows.next().unwrap_or_default()));
-        ui.set_wj_row1(m(rows.next().unwrap_or_default()));
-        ui.set_wj_row2(m(rows.next().unwrap_or_default()));
-        ui.set_wj_row3(m(rows.next().unwrap_or_default()));
-        ui.set_wj_row4(m(actions));
+        ui.st().set_wj_row0(m(rows.next().unwrap_or_default()));
+        ui.st().set_wj_row1(m(rows.next().unwrap_or_default()));
+        ui.st().set_wj_row2(m(rows.next().unwrap_or_default()));
+        ui.st().set_wj_row3(m(rows.next().unwrap_or_default()));
+        ui.st().set_wj_row4(m(actions));
     }
 }
 

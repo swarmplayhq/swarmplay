@@ -201,7 +201,7 @@ impl App {
     pub fn games_push(&mut self) {
         // On top, or under its menu or the Delete card (a move's progress shows there too).
         let on_top = self.overlay == Overlay::Games;
-        if !on_top && !self.ui().get_games_open() { return; }
+        if !on_top && !self.ui().st().get_games_open() { return; }
         // Sizes counted since: biggest first again, the same game selected, on screen too. Not
         // under a menu: what it's about mustn't move from under it.
         if on_top {
@@ -245,10 +245,10 @@ impl App {
         let sub = if picked > 0 { tr!("{n} picked · □ deletes them · ○ lets go" | "{n} picked · □ deletes them · ○ lets go" % picked) }
             else { tr!("{} game · {}" | "{} games · {}" % n, n, crate::storage::size(total)) };
         let ui = self.ui();
-        ui.set_games_title(title.into());
-        ui.set_games_sub(sub.into());
-        ui.set_games_picking(picked > 0);
-        ui.set_games_rows(model(rows));
+        ui.st().set_games_title(title.into());
+        ui.st().set_games_sub(sub.into());
+        ui.st().set_games_picking(picked > 0);
+        ui.st().set_games_rows(model(rows));
         if on_top && n > 0 && self.idx >= n as i32 { self.set_focus(Z_GAMES, n as i32 - 1); }
     }
 
@@ -308,7 +308,7 @@ impl App {
         self.menu_target = Some(t);
         self.menu_actions = items;
         audio::play(Sound::Select);
-        self.ui().set_menu_anchor(0);
+        self.ui().st().set_menu_anchor(0);
         self.push_overlay(Overlay::Menu, Z_MENU, 0);
         self.push_menu(&title);
     }

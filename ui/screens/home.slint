@@ -1,0 +1,400 @@
+import { Motion, S, Theme, Icons, Zone, HeroData } from "../theme.slint";
+import { FocusRing, Btn, Badge } from "../widgets.slint";
+import { HeroView } from "../parts.slint";
+import { AppState } from "../state.slint";
+
+export component HomeScreen inherits Rectangle {
+    opacity: AppState.view == 0 ? 1 : 0;
+    visible: self.opacity > 0;
+    x: AppState.view == 0 ? 0 : -(40px * S.k);
+    y: -AppState.home-lift;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate x { duration: Motion.long; easing: Motion.glide; }
+    animate y { duration: Motion.long; easing: Motion.glide; }
+
+    // The wheel scrolls Home like a page (down to the cards, then into the Hub). Under
+    // everything: the tile row's own wheel and the buttons come first.
+    TouchArea {
+        scroll-event(e) => {
+            AppState.home-wheel(e.delta-y / 1px);
+            return EventResult.accept;
+        }
+    }
+
+    // Tile row: the selected tile is larger with its name beside it (PS5 home).
+    // As a console's: the selected game big and anchored left, the rest after its name.
+    property <length> big: (196px * S.k);
+    property <length> small: (128px * S.k);
+    property <length> gap: (18px * S.k);
+    property <length> x0: (96px * S.k);
+    property <length> label-w: min((560px * S.k), max(row-name-t.preferred-width, row-sub-t.preferred-width)) + gap * 2.6;
+
+    Rectangle {
+        y: (128px * S.k);
+        height: (236px * S.k);
+        // Scrolled off under the tabs while Home is scrolled down.
+        opacity: AppState.home-lift > 0 ? 0 : 1;
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        for t[i] in AppState.tiles: Rectangle {
+            x: i < AppState.sel ? root.x0 - (AppState.sel - i) * (root.small + root.gap) - root.gap
+                : i == AppState.sel ? root.x0 : root.x0 + root.big + root.label-w + (i - AppState.sel - 1) * (root.small + root.gap);
+            y: 0;
+            width: i == AppState.sel ? root.big : root.small;
+            height: self.width;
+            opacity: i < AppState.sel ? 0 : 1;
+            visible: self.x < AppState.win-w + (40px * S.k) && i >= AppState.sel - 2;
+            animate x { duration: Motion.long; easing: Motion.glide; }
+            // The one chosen grows with a little spring.
+            animate width { duration: Motion.medium; easing: Motion.pop; }
+            animate opacity { duration: Motion.base; easing: Motion.standard; }
+            // Home coming in: the chosen game slides in from the right, the rest after it
+            // one by one, further.
+            property <float> come: i == AppState.sel ? AppState.hin(360, 620) : AppState.hin(420 + max(0, i - AppState.sel - 1) * 55, 650);
+            Rectangle {
+            x: (1 - self.come) * (i == AppState.sel ? (90px * S.k) : (160px * S.k));
+            property <float> come: parent.come;
+            width: parent.width;
+            height: parent.height;
+            opacity: self.come;
+            transform-scale: i == AppState.sel ? 0.9 + 0.1 * self.come : 1;
+            FocusRing { w: parent.width; h: parent.height; on: i == AppState.sel && AppState.zone == Zone.row && AppState.overlay == 0; radius: (22px * S.k); }
+            // A repack on a drive: its disc peeks out from behind the cover, further when
+            // chosen, and spins while it installs.
+            if t.disc: Rectangle {
+                property <bool> chosen: i == AppState.sel;
+                property <bool> spinning: t.progress >= 0;
+                width: parent.width * (chosen || spinning ? 0.52 : 0.44);
+                height: self.width;
+                // Its middle stays just inside the cover's corner; most of it shows.
+                x: parent.width - self.width * (chosen || spinning ? 0.6 : 0.5);
+                y: -self.height * (chosen || spinning ? 0.4 : 0.3);
+                animate x, y, width { duration: Motion.page; easing: Motion.spring; }
+                border-radius: self.width / 2;
+                background: @radial-gradient(circle, #1a2233 0%, #1a2233 14%, #c3ccd9 15%, #8995a8 32%, #d9e0ea 50%, #9aa6b8 72%, #e4e9f0 90%, #7d8a9e 100%);
+                border-width: 1px;
+                border-color: #ffffff66;
+                drop-shadow-blur: (18px * S.k);
+                drop-shadow-color: #000000a0;
+                transform-rotation: spinning ? animation-tick() / 1ms * 0.42deg : 0deg;
+                // Its grooves.
+                for ring in [0.86, 0.68, 0.5]: Rectangle {
+                    width: parent.width * ring; height: self.width;
+                    border-radius: self.width / 2;
+                    border-width: 1px;
+                    border-color: #ffffff38;
+                }
+                // Its sheen: iridescent arcs that show it turning.
+                for arc[k] in [
+                    { c: #ff6fd8aa, d: "M 50 9 A 41 41 0 0 1 91 50", w: 9 },
+                    { c: #5fd4ffaa, d: "M 50 91 A 41 41 0 0 1 9 50", w: 9 },
+                    { c: #fff27a8c, d: "M 79 21 A 41 41 0 0 1 91 50", w: 9 },
+                    { c: #ffffffcc, d: "M 50 24 A 26 26 0 0 1 72 37", w: 4 },
+                    { c: #a68bff88, d: "M 50 76 A 26 26 0 0 1 28 63", w: 4 },
+                ]: Path {
+                    width: parent.width; height: parent.height;
+                    viewbox-width: 100; viewbox-height: 100;
+                    commands: arc.d;
+                    stroke: arc.c;
+                    stroke-width: arc.w * 1px * S.k * parent.width / (100px * S.k);
+                    stroke-line-cap: round;
+                }
+                // The hole.
+                Rectangle {
+                    width: parent.width * 0.16; height: self.width;
+                    border-radius: self.width / 2;
+                    background: #05070f;
+                    border-width: (2px * S.k);
+                    border-color: #ffffff4d;
+                }
+            }
+            Rectangle {
+                border-radius: (22px * S.k);
+                clip: true;
+                background: t.welcome ? @linear-gradient(135deg, Theme.accent.darker(0.45) 0%, Theme.accent 60%, Theme.accent.brighter(0.35) 100%)
+                    : t.special ? #ffffff1f : Theme.panel;
+                border-width: t.special ? 1px : 0;
+                border-color: Theme.line;
+                drop-shadow-blur: 0;
+                if t.welcome: Image {
+                    source: Icons.sparkle;
+                    colorize: #ffffff;
+                    width: parent.width * 0.4;
+                    height: self.width;
+                }
+                if !t.special && !t.welcome: Image {
+                    source: t.image;
+                    width: parent.width;
+                    height: parent.height;
+                    image-fit: cover;
+                    opacity: t.loaded ? 1 : 0;
+                    animate opacity { duration: Motion.base; easing: Motion.standard; }
+                }
+                if t.special: Image {
+                    source: Icons.grid;
+                    colorize: Theme.text;
+                    width: parent.width * 0.42;
+                    height: self.width;
+                }
+                // Installing: the cover dims a little and a bar fills along its foot.
+                if t.progress >= 0: Rectangle {
+                    background: @linear-gradient(180deg, #00000000 55%, #000000a6 100%);
+                }
+                if t.progress >= 0: Rectangle {
+                    x: (12px * S.k);
+                    y: parent.height - (18px * S.k);
+                    width: parent.width - (24px * S.k);
+                    height: (6px * S.k);
+                    border-radius: self.height / 2;
+                    background: #ffffff33;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * clamp(t.progress, 0, 1);
+                        border-radius: parent.border-radius;
+                        background: @linear-gradient(90deg, Theme.accent 0%, #8fd3ff 100%);
+                        animate width { duration: Motion.slow; easing: Motion.standard; }
+                    }
+                }
+            }
+            if t.badge != "": Badge {
+                x: (10px * S.k);
+                y: parent.height - self.height - (10px * S.k);
+                text: t.badge;
+                size: i == AppState.sel ? (13px * S.k) : (10px * S.k);
+            }
+            Rectangle {
+                border-radius: (18px * S.k);
+                border-width: t.badge == "Playing" ? (3px * S.k) : 0;
+                border-color: Theme.ok;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { AppState.click(Zone.row, i); }
+            }
+            }
+        }
+        // Name beside the selected tile: sized by the front slot; the two slots crossfade.
+        row-name-t := Text { visible: false; text: AppState.row-front-b ? AppState.row-name-b : AppState.row-name; font-size: (30px * S.k); font-weight: 500; }
+        row-sub-t := Text { visible: false; text: AppState.row-front-b ? AppState.row-sub-b : AppState.row-sub; font-size: (18px * S.k); }
+        for slot in [0, 1]: Rectangle {
+            property <bool> front: (slot == 1) == AppState.row-front-b;
+            x: root.x0 + root.big + root.gap * 1.2 + (front ? 0 : (14px * S.k));
+            y: 0;
+            height: root.big;
+            width: min((560px * S.k), max(row-name-t.preferred-width, row-sub-t.preferred-width));
+            opacity: front ? 1 : 0;
+            animate opacity { duration: front ? Motion.medium : Motion.micro; easing: Motion.standard; }
+            animate x { duration: front ? Motion.long : Motion.micro; easing: Motion.glide; }
+            Rectangle {
+            x: -(1 - AppState.hin(520, 520)) * (24px * S.k);
+            opacity: AppState.hin(520, 520);
+            VerticalLayout {
+                alignment: center;
+                spacing: (6px * S.k);
+                Text { text: slot == 0 ? AppState.row-name : AppState.row-name-b; font-size: (30px * S.k); font-weight: 500; color: Theme.text; overflow: elide; }
+                Text { text: slot == 0 ? AppState.row-sub : AppState.row-sub-b; font-size: (18px * S.k); color: Theme.text2; overflow: elide; }
+            }
+            }
+        }
+        TouchArea {
+            scroll-event(e) => {
+                AppState.row-wheel((e.delta-y + e.delta-x) / 1px);
+                return EventResult.accept;
+            }
+        }
+    }
+
+    // No games yet: the welcome screen's calm backdrop (no game's art, which would read as
+    // an ad or as a game you own) and the way to a first game.
+    if !AppState.home-has-game: Rectangle {
+        property <HeroData> h: AppState.hero-front-b ? AppState.hero-b : AppState.hero;
+        background: #05070f;
+        Rectangle {
+            x: AppState.win-w * 0.30 - self.width / 2;
+            y: AppState.win-h * 0.38 - self.height / 2;
+            width: (1100px * S.k);
+            height: self.width;
+            background: @radial-gradient(circle, #1f4fd13d 0%, #1f4fd100 65%);
+        }
+        Rectangle {
+            x: AppState.win-w * 0.72 - self.width / 2;
+            y: AppState.win-h * 0.62 - self.height / 2;
+            width: (1000px * S.k);
+            height: self.width;
+            background: @radial-gradient(circle, #8b5cf62e 0%, #8b5cf600 65%);
+        }
+        VerticalLayout {
+            x: (96px * S.k);
+            y: (300px * S.k);
+            width: AppState.win-w - (192px * S.k);
+            height: self.preferred-height;
+            spacing: 0;
+            Image { source: Icons.app; width: (88px * S.k); height: (88px * S.k); image-fit: contain; }
+            Rectangle { height: (36px * S.k); }
+            Text { text: h.title; font-size: (72px * S.k); font-weight: 700; color: Theme.text; }
+            Rectangle { height: (18px * S.k); }
+            Text { text: h.desc; font-size: (30px * S.k); color: Theme.text2; wrap: word-wrap; }
+            Rectangle { height: (10px * S.k); }
+            Text { text: @tr("Already have games on this PC? Add the folder they're in."); font-size: (21px * S.k); color: Theme.text3; wrap: word-wrap; }
+            Rectangle { height: (40px * S.k); }
+            HorizontalLayout {
+                spacing: (16px * S.k);
+                alignment: start;
+                for a[i] in h.actions: Btn {
+                    data: a;
+                    focused: AppState.zone == Zone.actions && AppState.overlay == 0 && AppState.idx == i;
+                    dim: AppState.zone == Zone.actions && AppState.overlay == 0 && AppState.idx != i;
+                    clicked => { AppState.click(Zone.actions, i); }
+                }
+            }
+        }
+    }
+
+    // Hero: two layers crossfade when the selection changes (the new game's details
+    // rise in while the old ones fade), like the PS5 home screen.
+    if AppState.home-has-game && !AppState.home-welcome: Rectangle {
+    for slot in [0, 1]: HeroView {
+        x: (96px * S.k);
+        width: (900px * S.k);
+        base-y: (360px * S.k);
+        height: AppState.win-h - (360px * S.k) - (AppState.home-peek.length > 0 ? (196px * S.k) : (112px * S.k));
+        data: slot == 0 ? AppState.hero : AppState.hero-b;
+        front: (slot == 1) == AppState.hero-front-b;
+        focus-idx: AppState.zone == Zone.actions && AppState.overlay == 0 ? AppState.idx : -1;
+        rise: AppState.hin(660, 620);
+        rise-btn: min(AppState.hin(800, 580), AppState.sw(340, 420));
+        swap: AppState.sw(220, 480);
+        action(i) => { AppState.click(Zone.actions, i); }
+    }
+    }
+    // The Game Hub's cards peek at the bottom (Down reaches them; each opens the Hub there).
+    // Welcome: six widgets, three by two, on glass over the wallpaper.
+    if AppState.home-has-game && AppState.home-welcome: Rectangle {
+        property <length> gap: (20px * S.k);
+        property <length> w: AppState.win-w - (192px * S.k);
+        property <length> cw: (self.w - self.gap * 2) / 3;
+        property <length> ch: min((210px * S.k), (AppState.win-h - (430px * S.k) - (110px * S.k)) / 2);
+        x: (96px * S.k);
+        y: (410px * S.k);
+        width: self.w;
+        height: self.ch * 2 + self.gap;
+        for wd[i] in AppState.welcome: widget := Rectangle {
+            property <bool> f: AppState.zone == Zone.welcome && AppState.idx == i && AppState.overlay == 0;
+            property <color> tone: wd.kind == 1 ? Theme.ok : wd.kind == 2 ? Theme.warn : wd.kind == 3 ? Theme.danger : Theme.text;
+            x: mod(i, 3) * (parent.cw + parent.gap);
+            y: floor(i / 3) * (parent.ch + parent.gap) - (f ? (8px * S.k) : 0);
+            width: parent.cw;
+            height: parent.ch;
+            animate y { duration: Motion.base; easing: Motion.glide; }
+            // They come in one after another when the Welcome is chosen.
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            opacity: self.shown ? 1 : 0;
+            transform-scale: !self.shown ? 0.94 : ta-w.pressed ? 0.97 : 1;
+            animate opacity { duration: Motion.long; delay: i * 45ms; easing: Motion.standard; }
+            animate transform-scale { duration: Motion.page; delay: ta-w.has-hover ? 0ms : i * 45ms; easing: Motion.glide; }
+            Rectangle {
+                border-radius: (22px * S.k);
+                background: widget.f ? #ffffff2b : ta-w.has-hover ? #ffffff1a : #0a0f1d8c;
+                border-width: 1px;
+                border-color: widget.f ? #ffffff00 : #ffffff1f;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+            }
+            FocusRing { w: parent.width; h: parent.height; on: widget.f; radius: (22px * S.k); glow: false; }
+            VerticalLayout {
+                padding: (24px * S.k);
+                spacing: (6px * S.k);
+                alignment: start;
+                HorizontalLayout {
+                    spacing: (12px * S.k);
+                    alignment: start;
+                    Rectangle {
+                        width: (40px * S.k); height: self.width;
+                        border-radius: self.width / 2;
+                        background: #ffffff1a;
+                        Image {
+                            source: wd.icon == 0 ? Icons.gamepad : wd.icon == 1 ? Icons.disk : wd.icon == 2 ? Icons.download
+                                : wd.icon == 3 ? Icons.sparkle : wd.icon == 4 ? Icons.grid : Icons.gear;
+                            colorize: Theme.text;
+                            width: (22px * S.k); height: self.width;
+                        }
+                    }
+                    Text { text: wd.title; font-size: (18px * S.k); font-weight: 600; color: Theme.text2; vertical-alignment: center; }
+                }
+                Rectangle { height: (6px * S.k); }
+                Text { text: wd.value; font-size: (32px * S.k); font-weight: 700; color: widget.tone; overflow: elide; }
+                Text { text: wd.sub; font-size: (17px * S.k); color: Theme.text2; overflow: elide; }
+                if wd.progress >= 0: Rectangle {
+                    height: (6px * S.k);
+                    Rectangle { y: (4px * S.k); height: (6px * S.k); border-radius: (3px * S.k); background: #ffffff1f; }
+                    Rectangle {
+                        x: 0; y: (4px * S.k);
+                        width: parent.width * clamp(wd.progress, 0, 1);
+                        height: (6px * S.k);
+                        border-radius: (3px * S.k);
+                        background: widget.tone == Theme.text ? Theme.accent : widget.tone;
+                        animate width { duration: Motion.long; easing: Motion.standard; }
+                    }
+                }
+            }
+            ta-w := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.welcome, i); } }
+        }
+    }
+    if AppState.home-peek.length > 0 && !AppState.home-welcome: HorizontalLayout {
+        x: (96px * S.k);
+        y: AppState.win-h - (96px * S.k);
+        width: AppState.win-w - (192px * S.k);
+        height: (150px * S.k);
+        spacing: (18px * S.k);
+        for p[i] in AppState.home-peek: peek-card := Rectangle {
+            property <bool> f: AppState.zone == Zone.home-peek && AppState.idx == i && AppState.overlay == 0;
+            // Equal columns, whatever their text.
+            width: (AppState.win-w - (192px * S.k) - (54px * S.k)) / 4;
+            y: f ? -(14px * S.k) : ta-peek.has-hover ? -(6px * S.k) : 0;
+            // Pressed in, then the Hub rises from it (and it rises with Home).
+            transform-scale: ta-peek.pressed ? 0.97 : AppState.hub-open && AppState.hub-scrolled && f ? 1.03 : 1;
+            animate y { duration: Motion.base; easing: Motion.glide; }
+            animate transform-scale { duration: Motion.base; easing: Motion.standard; }
+            // Home coming in: the cards rise one after another.
+            // Another game chosen: they wait a beat and rise in, one after another.
+            Rectangle {
+            property <float> come: min(AppState.hin(920 + i * 70, 640), AppState.sw(300 + i * 50, 480));
+            y: (1 - self.come) * (60px * S.k);
+            opacity: self.come;
+            // Glass over the game's art: lighter when chosen, with the ring (no halo, which
+            // would fill the card) around it.
+            Rectangle {
+                border-radius: (18px * S.k);
+                background: peek-card.f ? #ffffff26 : ta-peek.has-hover ? #ffffff1f : #ffffff12;
+                border-width: 1px;
+                border-color: peek-card.f ? #ffffff00 : #ffffff1f;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+            }
+            // Trailers & screenshots: its first screenshot behind the words.
+            if i == 2: Rectangle {
+                border-radius: (18px * S.k);
+                clip: true;
+                Image { source: AppState.home-peek-shot; width: parent.width; height: parent.height; image-fit: cover; opacity: 0.55; }
+                Rectangle { background: @linear-gradient(180deg, #050a1ccc 0%, #050a1c33 100%); }
+            }
+            // Compatibility: how well it plays, as a coloured bar under the words.
+            if p.kind > 0: Rectangle {
+                x: (22px * S.k); y: (74px * S.k);
+                width: parent.width * 0.5; height: (5px * S.k);
+                border-radius: (3px * S.k);
+                background: p.kind == 1 ? Theme.ok : p.kind == 2 ? Theme.warn : Theme.danger;
+            }
+            FocusRing { w: parent.width; h: parent.height; on: peek-card.f; radius: (18px * S.k); glow: false; }
+            VerticalLayout {
+                padding-left: (22px * S.k);
+                padding-right: (22px * S.k);
+                padding-top: (18px * S.k);
+                spacing: (4px * S.k);
+                alignment: start;
+                Text { text: p.key; font-size: (19px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                Text { text: p.value; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
+            }
+            ta-peek := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.home-peek, i); } }
+            }
+        }
+    }
+}

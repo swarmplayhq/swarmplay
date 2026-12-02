@@ -177,18 +177,18 @@ impl App {
             (_, false) => (tr!("Restart now?"), tr!("The PC restarts and comes back here."), tr!("Restart")),
             (_, true) => (tr!("Restarting…"), tr!("The PC comes back here in a moment."), String::new()),
         };
-        ui.set_power_title(title.into());
-        ui.set_power_text(text.into());
+        ui.st().set_power_title(title.into());
+        ui.st().set_power_text(text.into());
         let buttons: Vec<slint::SharedString> = if p.what == Some(Power::Repack) {
             self.power_choices.iter().map(|(_, words)| words.into()).chain(std::iter::once(tr!("Cancel").into())).collect()
         } else { vec![yes.into(), tr!("Cancel").into()] };
-        ui.set_power_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
-        ui.set_power_stack(p.what == Some(Power::Repack));
+        ui.st().set_power_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
+        ui.st().set_power_stack(p.what == Some(Power::Repack));
         let installing = p.what == Some(Power::App) && self.installer.snapshot().iter().any(|r| r.state.active());
-        ui.set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete)) || installing);
-        ui.set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
-        ui.set_power_sel(p.sel as i32);
-        ui.set_power_busy(p.busy);
+        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete)) || installing);
+        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
+        ui.st().set_power_sel(p.sel as i32);
+        ui.st().set_power_busy(p.busy);
     }
 }
 

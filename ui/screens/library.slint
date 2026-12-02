@@ -1,0 +1,468 @@
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { FocusRing, Badge, KeyCap, Shimmer, Cover } from "../widgets.slint";
+import { LibraryFilter } from "../library.slint";
+import { AppState } from "../state.slint";
+
+export component LibraryScreen inherits Rectangle {
+    // The search field's width (the window anchors the Sort picker beside it), and its focus.
+    out property <length> search-w: library-search.width;
+    public function focus-search() { search-input.focus(); search-input.select-all(); }
+    // After type-to-search put the first letter in: keep typing after it, not over it. Offsets
+    // are UTF-8 bytes (4 per character at most) and clamped to the end of the text.
+    public function search-cursor-to-end() { search-input.set-selection-offsets(AppState.query.character-count * 4, AppState.query.character-count * 4); }
+    opacity: AppState.view == 1 ? 1 : 0;
+    visible: self.opacity > 0;
+    x: AppState.view == 1 ? 0 : (40px * S.k);
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate x { duration: Motion.long; easing: Motion.glide; }
+
+    // Grid (virtualized: only rows near the viewport exist).
+    // Scrolling is driven from Rust (wheel, touchpad, keyboard, controller) so each input
+    // gets the right step and a short glide; only rows near the viewport exist.
+    grid := Rectangle {
+        visible: AppState.store-tab == 1;
+        y: AppState.library-top;
+        height: AppState.win-h - AppState.library-top;
+        width: AppState.win-w;
+        clip: true;
+        TouchArea {
+            scroll-event(e) => {
+                AppState.grid-wheel(e.delta-y / 1px);
+                return EventResult.accept;
+            }
+        }
+        Rectangle {
+        y: AppState.grid-y;
+        height: AppState.grid-h;
+        animate y { duration: AppState.grid-glide; easing: Motion.standard; }
+        for r in AppState.grid-rows: Rectangle {
+            y: r.index * AppState.row-h + (26px * S.k);
+            height: AppState.row-h;
+            for c[j] in r.cards: Rectangle {
+                x: (96px * S.k) + j * (AppState.card-w + AppState.grid-gap);
+                width: AppState.card-w;
+                height: AppState.row-h;
+                property <bool> f: AppState.zone == Zone.grid && AppState.idx == c.index && AppState.overlay == 0;
+                Rectangle {
+                    y: 0;
+                    height: AppState.card-w * 1.5;   // official covers are 2:3
+                    transform-scale: ta-card.pressed ? 0.97 : f ? 1.05 : ta-card.has-hover ? 1.025 : 1.0;
+                    animate transform-scale { duration: Motion.base; easing: Motion.pop; }
+                    FocusRing { w: parent.width; h: parent.height; on: f; radius: (14px * S.k); }
+                    Rectangle {
+                        border-radius: (14px * S.k);
+                        clip: true;
+                        background: Theme.panel;
+                        Shimmer { active: !c.loaded && !c.no-art; }
+                        Cover { source: c.image; loaded: c.loaded; }
+                        // No artwork for this game: its name, on the console's colours.
+                        if c.no-art: Rectangle {
+                            background: c.console == "PC" ? @linear-gradient(160deg, #1d3a2f 0%, #0d1714 100%)
+                                : c.console == "PS4" ? @linear-gradient(160deg, #1b2d52 0%, #0b1224 100%)
+                                : @linear-gradient(160deg, #26304f 0%, #0e1222 100%);
+                            Text {
+                                x: parent.width * 0.1;
+                                width: parent.width * 0.8;
+                                text: c.title;
+                                font-size: max((15px * S.k), parent.width * 0.11);
+                                font-weight: 700;
+                                color: #e8ecf6;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Badge { x: (10px * S.k); y: (10px * S.k); text: c.badge; size: (14px * S.k); }
+                        if c.compat != "": Rectangle {
+                            x: (10px * S.k);
+                            y: parent.height - self.height - (10px * S.k);
+                            width: cp.preferred-width + (30px * S.k);
+                            height: (28px * S.k);
+                            border-radius: (6px * S.k);
+                            background: #000000c4;
+                            Rectangle {
+                                x: (9px * S.k);
+                                width: (8px * S.k);
+                                height: (8px * S.k);
+                                border-radius: (4px * S.k);
+                                background: Theme.compat-color(c.compat-level);
+                            }
+                            cp := Text {
+                                x: (23px * S.k);
+                                text: c.compat;
+                                font-size: (15px * AppState.library-type-scale);
+                                font-weight: 700;
+                                color: #ffffff;
+                            }
+                        }
+                        if c.rating != "": Rectangle {
+                            x: parent.width - self.width - (10px * S.k);
+                            y: parent.height - self.height - (10px * S.k);
+                            width: rt.preferred-width + (16px * S.k);
+                            height: (26px * S.k);
+                            border-radius: (6px * S.k);
+                            background: #000000b8;
+                            rt := Text { text: "★ " + c.rating; font-size: (14px * S.k); font-weight: 700; color: #ffd666; }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    y: AppState.card-w * 1.5 + (14px * S.k);
+                    width: parent.width;
+                    height: (102px * AppState.library-type-scale) + (8px * S.k);
+                    alignment: start;
+                    spacing: (4px * S.k);
+                    // Every card reserves two title lines, including short titles.
+                    Rectangle {
+                        height: (52px * AppState.library-type-scale);
+                        clip: true;
+                        title-t := Text {
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            text: c.title;
+                            font-size: (20px * AppState.library-type-scale);
+                            font-weight: 500;
+                            color: f ? #ffffff : Theme.text;
+                            wrap: word-wrap;
+                            overflow: elide;
+                            vertical-alignment: top;
+                        }
+                    }
+                    HorizontalLayout {
+                        height: (26px * AppState.library-type-scale);
+                        spacing: (6px * S.k);
+                        // The size fits beside the platforms; only a long "Size unknown" on
+                        // the narrowest cards shortens.
+                        Text { text: c.meta; font-size: (18px * AppState.library-type-scale); font-weight: 500; color: Theme.text2; overflow: elide; }
+                        Rectangle { horizontal-stretch: 1; }
+                        // The platforms the game is on, off the cover (one card, every
+                        // platform: Hades on PS5, PS4 and PC): filled tags, each in its
+                        // colour, PS5 white like the console, PS4 PlayStation blue, PC green.
+                        // A one-console Library shows the release count instead.
+                        HorizontalLayout {
+                            spacing: (4px * S.k);
+                            for p in c.consoles: Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                width: pt.preferred-width + (9px * AppState.library-type-scale);
+                                height: (20px * AppState.library-type-scale);
+                                border-radius: (5px * AppState.library-type-scale);
+                                background: p == "PS4" ? #2563eb : p == "PC" ? #15803d : #f1f3f8;
+                                pt := Text {
+                                    text: p;
+                                    font-size: (13px * AppState.library-type-scale);
+                                    font-weight: 800;
+                                    letter-spacing: (0.3px * S.k);
+                                    color: p == "PS5" ? #0b1020 : #ffffff;
+                                }
+                            }
+                        }
+                        if c.consoles.length == 0 && c.releases != "": Text { text: c.releases; font-size: (15px * AppState.library-type-scale); color: Theme.text3; overflow: elide; }
+                    }
+                    // How easy it is to download; the seeder counts are in the Game Hub's details.
+                    HorizontalLayout {
+                        height: (24px * AppState.library-type-scale);
+                        spacing: (6px * S.k);
+                        alignment: start;
+                        Rectangle {
+                            width: (8px * S.k); height: self.width; y: (parent.height - self.height) / 2;
+                            border-radius: self.width / 2;
+                            background: c.availability-kind == 1 ? Theme.ok : c.availability-kind == 2 ? Theme.warn : Theme.text3;
+                        }
+                        Text { text: @tr("Availability"); font-size: (16px * AppState.library-type-scale); color: Theme.text3; overflow: elide; }
+                        Text {
+                            text: c.availability;
+                            font-size: (16px * AppState.library-type-scale);
+                            font-weight: 600;
+                            color: c.availability-kind == 1 ? Theme.ok : c.availability-kind == 2 ? Theme.warn : Theme.text3;
+                        }
+                    }
+                }
+                ta-card := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { AppState.click(Zone.grid, c.index); }
+                }
+            }
+        }
+        }
+    }
+    if AppState.grid-empty != "": Text {
+        y: (420px * S.k);
+        width: AppState.win-w;
+        horizontal-alignment: center;
+        text: AppState.grid-empty;
+        font-size: (24px * S.k);
+        color: Theme.text3;
+    }
+
+                // ---- The Store's tabs (both modes, same place) and Discover.
+    if AppState.store-tab == 0: Flickable {
+        y: (180px * S.k);
+        width: AppState.win-w;
+        height: AppState.win-h - self.y;
+        interactive: false;
+        property <int> drow: floor(AppState.zone == Zone.discover ? AppState.idx / 100 : 0);
+        content-height: (470px * S.k) + AppState.discover-rows.length * (300px * S.k);
+        content-y: -max(0px, min(drow == 0 ? 0px : (430px * S.k) + (drow - 1) * (300px * S.k) - (160px * S.k), self.content-height - self.height));
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
+        // The featured game: its art, name, facts and one button.
+        Rectangle {
+            x: (96px * S.k); y: 0;
+            width: AppState.win-w - (192px * S.k); height: (400px * S.k);
+            border-radius: (24px * S.k);
+            clip: true;
+            background: #0c1838;
+            Image { source: AppState.discover-hero.image; width: parent.width; height: parent.height; image-fit: cover; opacity: AppState.discover-hero.loaded ? 1 : 0; animate opacity { duration: Motion.medium; easing: Motion.standard; } }
+            Rectangle { background: @linear-gradient(90deg, #050a1cf0 0%, #050a1c99 45%, #050a1c00 80%); }
+            VerticalLayout {
+                x: (48px * S.k); y: (36px * S.k);
+                width: parent.width * 0.55;
+                height: parent.height - (72px * S.k);
+                alignment: end;
+                spacing: (10px * S.k);
+                Text { text: AppState.discover-hero.kicker; font-size: (14px * S.k); font-weight: 700; letter-spacing: (1.6px * S.k); color: Theme.accent.brighter(0.5); }
+                Text { text: AppState.discover-hero.title; font-size: (44px * S.k); font-weight: 800; color: Theme.text; overflow: elide; }
+                Text { text: AppState.discover-hero.sub; font-size: (18px * S.k); color: Theme.text2; }
+                Rectangle { height: (8px * S.k); }
+                HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        property <bool> f: AppState.zone == Zone.discover && AppState.idx == 0 && AppState.overlay == 0;
+                        width: hb.preferred-width + (48px * S.k); height: (56px * S.k);
+                        border-radius: self.height / 2;
+                        background: f ? #ffffff : #ffffff26;
+                        drop-shadow-blur: f ? (24px * S.k) : 0;
+                        drop-shadow-color: #8cb9ffaa;
+                        animate background { duration: Motion.short; easing: Motion.standard; }
+                        hb := Text { text: @tr("View in the Game Hub"); font-size: (19px * S.k); font-weight: 700; color: parent.f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, 0); } }
+                    }
+                }
+            }
+        }
+        for row[r] in AppState.discover-rows: drow-r := Rectangle {
+            x: (96px * S.k);
+            y: (440px * S.k) + r * (300px * S.k);
+            width: AppState.win-w - (192px * S.k);
+            height: (290px * S.k);
+            Text { x: 0; y: 0; width: parent.width; height: (32px * S.k); horizontal-alignment: left; text: row.title; font-size: (22px * S.k); font-weight: 700; color: Theme.text; vertical-alignment: top; }
+            property <int> fcol: AppState.zone == Zone.discover && floor(AppState.idx / 100) == r + 1 ? mod(AppState.idx, 100) : -1;
+            property <length> tw: (196px * S.k);
+            property <length> gap: (18px * S.k);
+            property <length> shift: max(0px, min(max(0, self.fcol) * (self.tw + self.gap) - (self.width - self.tw) / 2, row.tiles.length * (self.tw + self.gap) - self.gap - self.width));
+            Rectangle {
+                y: (44px * S.k);
+                width: parent.width; height: (240px * S.k);
+                clip: true;
+                for t[c] in row.tiles: Rectangle {
+                    property <bool> f: c == drow-r.fcol && AppState.overlay == 0;
+                    x: c * (drow-r.tw + drow-r.gap) - drow-r.shift;
+                    animate x { duration: Motion.medium; easing: Motion.standard; }
+                    y: (8px * S.k);
+                    width: drow-r.tw; height: (180px * S.k);
+                    Rectangle {
+                        width: parent.width; height: parent.height;
+                        border-radius: (14px * S.k);
+                        clip: true;
+                        background: #ffffff12;
+                        Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
+                        if t.badge != "": Rectangle {
+                            x: (8px * S.k); y: (8px * S.k);
+                            width: dbt.preferred-width + (14px * S.k); height: (24px * S.k);
+                            border-radius: (6px * S.k);
+                            background: t.kind == 1 ? #0e6b4bd9 : #1e4fc8e6;
+                            dbt := Text { text: t.badge; font-size: (12px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+                        }
+                    }
+                    if f: Rectangle {
+                        x: -(6px * S.k); y: -(6px * S.k);
+                        width: parent.width + (12px * S.k); height: parent.height + (12px * S.k);
+                        border-radius: (19px * S.k);
+                        border-width: (3px * S.k);
+                        border-color: #f5f7fb;
+                    }
+                    Text { x: 0; y: parent.height + (10px * S.k); width: parent.width; height: (22px * S.k); vertical-alignment: top; text: t.label; font-size: (16px * S.k); font-weight: 600; color: f ? Theme.text : Theme.text2; overflow: elide; }
+                    TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, (r + 1) * 100 + c); } }
+                }
+            }
+        }
+    }
+    // Header: search, sort, count, genre chips (Browse only).
+    Rectangle {
+        visible: AppState.store-tab == 1;
+        y: 0;
+        height: AppState.library-top;
+        background: @linear-gradient(180deg, #070a14 0%, #070a14 88%, #070a1400 100%);
+        HorizontalLayout {
+            x: (96px * S.k) + (312px * S.k);
+            y: (112px * S.k);
+            width: AppState.win-w - (192px * S.k) - (312px * S.k);
+            height: (62px * S.k);
+            spacing: (18px * S.k);
+            library-search := Rectangle {
+                width: min((600px * S.k), max((180px * S.k), parent.width - library-sort.width - density.width - (54px * S.k)));
+                border-radius: (31px * S.k);
+                background: AppState.zone == Zone.search && AppState.idx == 0 ? #ffffff1f : ta-search.has-hover ? #ffffff17 : #ffffff0f;
+                border-width: AppState.zone == Zone.search && AppState.idx == 0 ? (3px * S.k) : 0;
+                border-color: #f5f7fb;
+                animate background { duration: Motion.micro; easing: Motion.standard; }
+                Image { x: (24px * S.k); source: Icons.search; colorize: Theme.text2; width: (24px * S.k); height: (24px * S.k); }
+                search-input := TextInput {
+                    x: (62px * S.k);
+                    width: parent.width - (86px * S.k);
+                    height: parent.height;
+                    vertical-alignment: center;
+                    font-size: (22px * AppState.library-type-scale);
+                    color: Theme.text;
+                    text <=> AppState.query;
+                    single-line: true;
+                    edited => { AppState.search-edited(self.text); }
+                    accepted => { AppState.search-done(true); }
+                }
+                if AppState.query == "": Text {
+                    x: (62px * S.k);
+                    text: @tr("Search games");
+                    font-size: (22px * AppState.library-type-scale);
+                    color: Theme.text3;
+                    vertical-alignment: center;
+                }
+                ta-search := TouchArea {
+                    mouse-cursor: text;
+                    clicked => { AppState.click(Zone.search, 0); }
+                }
+            }
+            library-sort := Rectangle {
+                width: sort-row.preferred-width + (40px * S.k);
+                border-radius: (31px * S.k);
+                // Sort and filter: its panel holds the sort, the filters and the covers' size.
+                background: AppState.zone == Zone.search && AppState.idx == 1 ? #ffffff1f : ta-sort.has-hover ? #ffffff17 : #ffffff0f;
+                border-width: AppState.zone == Zone.search && AppState.idx == 1 ? (3px * S.k) : 0;
+                border-color: #f5f7fb;
+                sort-row := HorizontalLayout {
+                    spacing: (10px * S.k);
+                    alignment: center;
+                    Image { source: Icons.grid; colorize: Theme.text2; width: (20px * S.k); height: (20px * S.k); y: (parent.height - (20px * S.k)) / 2; }
+                    Text { text: @tr("Sort and filter"); font-size: (20px * AppState.library-type-scale); color: Theme.text; vertical-alignment: center; }
+                }
+                ta-sort := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.search, 1); } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            density := Rectangle {
+                // Covers' size is on Sort and filter now.
+                visible: false;
+                width: 0;
+                border-radius: (31px * S.k); background: #ffffff0f;
+                density-row := HorizontalLayout {
+                    padding: (5px * S.k); spacing: (4px * S.k);
+                    for label[i] in [AppState.win-w < 1000px ? @tr("Roomy") : @tr("Comfortable"), @tr("Compact")]: Rectangle {
+                        width: dt.preferred-width + (28px * S.k);
+                        border-radius: (26px * S.k);
+                        property <bool> chosen: AppState.library-compact == (i == 1);
+                        background: chosen ? #ffffff24 : transparent;
+                        border-width: AppState.zone == Zone.density && AppState.idx == i && AppState.overlay == 0 ? (3px * S.k) : 0;
+                        border-color: #f5f7fb;
+                        dt := Text { text: label; font-size: (17px * AppState.library-type-scale); color: chosen ? Theme.text : Theme.text3; vertical-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.density, i); } }
+                    }
+                }
+            }
+        }
+        // The two ways out of a long grid: search from anywhere, back to its top.
+        HorizontalLayout {
+            x: (AppState.win-w - self.width) / 2; y: (191px * S.k); height: (26px * S.k);
+            width: self.preferred-width;
+            spacing: (10px * S.k);
+            KeyCap { text: AppState.pad-hints ? "△" : "/"; round: AppState.pad-hints; }
+            Text { text: @tr("Search"); font-size: (15px * S.k); color: Theme.hint; vertical-alignment: center; }
+            Rectangle { width: (8px * S.k); }
+            KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; }
+            Text { text: @tr("Top"); font-size: (15px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+        // What's chosen on Sort and filter, and how many games that leaves.
+        Text {
+            x: (96px * S.k); y: (188px * S.k); width: (AppState.win-w - (192px * S.k)) * 0.36; height: (32px * S.k);
+            text: AppState.filter-summary; font-size: (18px * AppState.library-type-scale); color: Theme.text2; overflow: elide; vertical-alignment: center;
+        }
+        Text {
+            x: AppState.win-w - (96px * S.k) - self.width; y: (188px * S.k); width: (AppState.win-w - (192px * S.k)) * 0.3; height: (32px * S.k);
+            text: AppState.count-label; font-size: (18px * AppState.library-type-scale); color: Theme.hint; horizontal-alignment: right; overflow: elide; vertical-alignment: center;
+        }
+        Rectangle {
+            x: (96px * S.k);
+            visible: false;
+            y: (192px * S.k);
+            width: AppState.win-w - (192px * S.k);
+            height: (52px * S.k);
+            for g in AppState.status-filters: LibraryFilter {
+                x: g.x; y: (4px * S.k); data: g; type-scale: AppState.library-type-scale; tab: true;
+                focused: AppState.zone == Zone.chips && AppState.idx == g.index && AppState.overlay == 0;
+                clicked => { AppState.click(Zone.chips, g.index); }
+            }
+            // The result count, only where it fits beside the chips (narrow windows drop it).
+            Rectangle {
+                x: parent.width - self.width; width: max(count.preferred-width, snapshot.preferred-width);
+                visible: AppState.status-filters-end + (24px * S.k) <= self.x;
+                VerticalLayout {
+                    alignment: center; spacing: (3px * S.k);
+                    count := Text { text: AppState.count-label; font-size: (18px * AppState.library-type-scale); color: Theme.text2; horizontal-alignment: right; }
+                    // A typo: the near spelling searched for stands in for the list's date.
+                    snapshot := Text {
+                        text: AppState.search-note != "" ? AppState.search-note : AppState.peer-snapshot-label;
+                        font-size: (16px * AppState.library-type-scale); color: AppState.search-note != "" ? Theme.warn : Theme.text3; horizontal-alignment: right;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            visible: false;
+            x: (96px * S.k); y: (254px * S.k); width: AppState.win-w - (192px * S.k);
+            height: (52px * S.k);
+            Text { x: 0; y: 0; height: parent.height; text: @tr("Genre"); font-size: (17px * AppState.library-type-scale); font-weight: 500; color: Theme.hint; width: (76px * S.k); horizontal-alignment: left; vertical-alignment: center; }
+            Rectangle {
+                x: (80px * S.k); y: (6px * S.k); width: (36px * S.k); height: (36px * S.k);
+                border-radius: (18px * S.k); background: AppState.genres-x < 0 ? #ffffff14 : transparent;
+                Image { source: Icons.chevl; colorize: AppState.genres-x < 0 ? Theme.text : Theme.text3; width: (20px * S.k); height: (20px * S.k); }
+                TouchArea { enabled: AppState.genres-x < 0; mouse-cursor: pointer; clicked => { AppState.genres-scroll(-3); } }
+            }
+            Flickable {
+                x: (124px * S.k); width: parent.width - (168px * S.k); height: parent.height;
+                content-x: AppState.genres-x; interactive: false;
+                for g in AppState.genres: LibraryFilter {
+                    x: g.x; y: (4px * S.k); data: g; type-scale: AppState.library-type-scale;
+                    focused: AppState.zone == Zone.chips && AppState.idx == g.index && AppState.overlay == 0;
+                    clicked => { AppState.click(Zone.chips, g.index); }
+                }
+            }
+            // Chips scrolled past either edge fade out instead of being sliced off.
+            if AppState.genres-x < 0: Rectangle {
+                x: (124px * S.k); width: (48px * S.k); height: parent.height;
+                background: @linear-gradient(90deg, #070a14, #070a1400);
+            }
+            if AppState.genres-more-right: Rectangle {
+                x: parent.width - (92px * S.k); width: (48px * S.k); height: parent.height;
+                background: @linear-gradient(90deg, #070a1400, #070a14);
+            }
+            Rectangle {
+                x: parent.width - (36px * S.k); y: (6px * S.k); width: (36px * S.k); height: (36px * S.k);
+                border-radius: (18px * S.k); background: AppState.genres-more-right ? #ffffff14 : transparent;
+                Image { source: Icons.chevr; colorize: AppState.genres-more-right ? Theme.text : Theme.text3; width: (20px * S.k); height: (20px * S.k); }
+                TouchArea { enabled: AppState.genres-more-right; mouse-cursor: pointer; clicked => { AppState.genres-scroll(3); } }
+            }
+        }
+    }
+    // Discover · Browse, where Browse's search starts (it moves right to make room).
+    HorizontalLayout {
+        x: (96px * S.k); y: (112px * S.k); height: (56px * S.k);
+        width: (300px * S.k);
+        spacing: (10px * S.k); alignment: start;
+        for t[i] in [@tr("Discover"), @tr("Browse")]: Rectangle {
+            property <bool> cur: i == AppState.store-tab;
+            width: sdt.preferred-width + (40px * S.k);
+            border-radius: self.height / 2;
+            background: cur ? #f2f5fb : ta-dt.has-hover ? #ffffff24 : #ffffff12;
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            sdt := Text { text: t; font-size: (18px * S.k); font-weight: 600; color: cur ? #0a0f22 : Theme.text2; vertical-alignment: center; horizontal-alignment: center; }
+            ta-dt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, -2 - i); } }
+        }
+    }
+}

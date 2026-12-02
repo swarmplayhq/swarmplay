@@ -15,6 +15,45 @@ export global S {
     in property <float> t: 1.0;
 }
 
+// How everything moves: one set of durations and curves for the whole launcher, so every screen
+// opens, closes and glides the same way (as a console's do). `k` stretches them all; 0 is
+// Settings → Accessibility → Reduce motion (things then appear in place).
+// Set from Rust (src/theme.rs apply_motion): 0 is Reduce motion. Motion itself isn't exported to
+// Rust (its curves can't be).
+export global MotionPrefs {
+    in property <float> k: 1.0;
+}
+
+export global Motion {
+    out property <float> k: MotionPrefs.k;
+    out property <duration> micro: 120ms * k;   // a press, a highlight's colour
+    out property <duration> short: 180ms * k;   // a fade, a small thing showing
+    out property <duration> base: 240ms * k;    // most moves and crossfades
+    out property <duration> medium: 300ms * k;  // panels, cards coming in
+    out property <duration> long: 420ms * k;    // a focus gliding along a row, a page scrolling
+    out property <duration> page: 560ms * k;    // a whole screen coming or going, a spring settling
+    out property <duration> slow: 900ms * k;    // the background's art crossfading
+    // Fast start, long soft landing: what nearly everything uses.
+    out property <easing> standard: cubic-bezier(0.22, 1, 0.36, 1);
+    // Even softer landing, for a highlight or a row gliding to where it stops.
+    out property <easing> glide: ease-out-expo;
+    // A little past and back: something new arriving (a badge, a card).
+    out property <easing> pop: ease-out-back;
+    // A spring: tiles growing as they take focus.
+    out property <easing> spring: cubic-bezier(0.32, 1.32, 0.56, 1);
+    // Leaving: speeds up as it goes, and is shorter than coming in.
+    out property <easing> exit: ease-in-quad;
+    // A stagger step: lists come in one item after another.
+    out property <duration> step: 30ms * k;
+
+    // 0 before `a`, 1 after `b`, a straight line between.
+    pure public function ramp(t: float, a: float, b: float) -> float { return clamp((t - a) / (b - a), 0, 1); }
+    // Fast, then settling (an ease-out cubic).
+    pure public function settle(x: float) -> float { return 1 - (1 - x) * (1 - x) * (1 - x); }
+    // Slow, then faster (an ease-in).
+    pure public function speed(x: float) -> float { return x * x; }
+}
+
 export global Theme {
     out property <color> bg: #05070f;
     out property <color> panel: #121a31;

@@ -1,0 +1,123 @@
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+
+export component GameLibraryScreen inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 22;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(180deg, #04060ebb 0%, #04060ee0 45%, #04060ef2 100%); }
+    TouchArea {}
+    HorizontalLayout {
+        x: (96px * S.k); y: (40px * S.k); height: (64px * S.k);
+        spacing: (18px * S.k); alignment: start;
+        Rectangle {
+            width: (52px * S.k); height: self.width; y: (6px * S.k);
+            border-radius: self.width / 2;
+            background: ta-lb.has-hover ? #ffffff2e : #ffffff17;
+            Image { source: Icons.chevl; colorize: Theme.text; width: (24px * S.k); height: self.width; }
+            ta-lb := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.library, -1); } }
+        }
+        Text { text: @tr("Game Library"); font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+    }
+    // The tabs, L1 and R1 either side (as a console's).
+    HorizontalLayout {
+        x: (96px * S.k); y: (128px * S.k); height: (44px * S.k);
+        spacing: (12px * S.k); alignment: start;
+        KeyCap { text: AppState.pad-hints ? "L1" : "Q"; round: false; y: (10px * S.k); }
+        for t[i] in AppState.lib-tabs: Rectangle {
+            property <bool> cur: i == AppState.lib-tab;
+            width: ltl.preferred-width + (36px * S.k);
+            border-radius: self.height / 2;
+            background: cur ? #f2f5fb : ta-lt.has-hover ? #ffffff24 : #ffffff12;
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            ltl := Text { text: t; font-size: (17px * S.k); font-weight: 600; color: cur ? #0a0f22 : Theme.text2; vertical-alignment: center; horizontal-alignment: center; }
+            ta-lt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.library, -2 - i); } }
+        }
+        KeyCap { text: AppState.pad-hints ? "R1" : "E"; round: false; y: (10px * S.k); }
+    }
+    property <length> gw: AppState.win-w - (192px * S.k);
+    property <length> gap: (22px * S.k);
+    property <length> tw: (gw - 5 * gap) / 6;
+    property <length> th: tw + (66px * S.k);
+    if AppState.lib-tiles.length == 0: Text {
+        x: (96px * S.k); y: (210px * S.k);
+        text: AppState.lib-tab == 0 ? @tr("No games installed yet · download one from the Store") : @tr("Nothing here yet · download a game from the Store");
+        font-size: (20px * S.k); color: Theme.hint;
+    }
+    Flickable {
+        x: (96px * S.k) - (8px * S.k);
+        y: (196px * S.k);
+        width: root.gw + (16px * S.k);
+        height: AppState.win-h - self.y - (80px * S.k);
+        interactive: false;
+        content-height: (floor((AppState.lib-tiles.length + 5) / 6) * (root.th + root.gap)) + (24px * S.k);
+        // Only as far as needed to show the selected row whole.
+        content-y: -max(0px, min(floor(AppState.idx / 6) * (root.th + root.gap) - (self.height - root.th - 2 * root.gap), self.content-height - self.height));
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
+        for t[i] in AppState.lib-tiles: Rectangle {
+            property <bool> f: AppState.zone == Zone.library && AppState.idx == i;
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            x: (8px * S.k) + mod(i, 6) * (root.tw + root.gap);
+            y: (8px * S.k) + floor(i / 6) * (root.th + root.gap);
+            width: root.tw;
+            height: root.th;
+            opacity: self.shown ? 1 : 0;
+            animate opacity { duration: Motion.base; delay: min(i, 12) * 18ms; easing: Motion.standard; }
+            lcover := Rectangle {
+                x: 0; y: 0;
+                width: root.tw; height: root.tw;
+                border-radius: (16px * S.k);
+                clip: true;
+                background: #ffffff12;
+                transform-scale: f ? 1.04 : 1.0;
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
+                if t.badge != "": Rectangle {
+                    x: (10px * S.k); y: (10px * S.k);
+                    width: lbt.preferred-width + (16px * S.k); height: (26px * S.k);
+                    border-radius: (7px * S.k);
+                    background: t.kind == 1 ? #0e6b4bd9 : t.kind == 2 ? #1e4fc8e6 : t.kind == 3 ? #5b4512e6 : #000000a8;
+                    lbt := Text { text: t.badge; font-size: (13px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+                }
+                if t.bar >= 0: Rectangle {
+                    x: (10px * S.k); y: parent.height - (16px * S.k);
+                    width: parent.width - (20px * S.k); height: (5px * S.k);
+                    border-radius: (3px * S.k);
+                    background: #ffffff40;
+                    Rectangle { x: 0; width: parent.width * clamp(t.bar, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #ffffff; animate width { duration: Motion.slow; easing: Motion.standard; } }
+                }
+            }
+            // The focus halo, as on Home.
+            if f: Rectangle {
+                x: -(6px * S.k) - (lcover.width * 0.02); y: -(6px * S.k) - (lcover.height * 0.02);
+                width: lcover.width * 1.04 + (12px * S.k); height: lcover.height * 1.04 + (12px * S.k);
+                border-radius: (21px * S.k);
+                border-width: (3px * S.k);
+                border-color: #f5f7fb;
+            }
+            Text { x: 0; y: root.tw + (14px * S.k); width: parent.width; height: (24px * S.k); vertical-alignment: top; text: t.label; font-size: (18px * S.k); font-weight: 600; color: f ? Theme.text : Theme.text2; overflow: elide; }
+            Text { x: 0; y: root.tw + (40px * S.k); width: parent.width; height: (20px * S.k); vertical-alignment: top; text: t.sub; font-size: (14px * S.k); color: Theme.hint; overflow: elide; }
+            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.library, i); } }
+        }
+    }
+    HorizontalLayout {
+        x: AppState.win-w - self.width - (96px * S.k); y: AppState.win-h - (60px * S.k);
+        width: self.preferred-width; height: (26px * S.k);
+        spacing: (22px * S.k);
+        for h in AppState.pad-hints
+            ? [{ k: "✕", l: @tr("Play") }, { k: "☰", l: @tr("Options") }, { k: "L1 R1", l: @tr("Tabs") }, { k: "○", l: @tr("Back") }]
+            : [{ k: "Enter", l: @tr("Play") }, { k: "O", l: @tr("Options") }, { k: "Q E", l: @tr("Tabs") }, { k: "Esc", l: @tr("Back") }]: HorizontalLayout {
+            spacing: (8px * S.k);
+            KeyCap { text: h.k; round: AppState.pad-hints && h.k.character-count == 1; }
+            Text { text: h.l; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+    }
+}

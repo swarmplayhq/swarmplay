@@ -336,20 +336,20 @@ impl App {
                  tr!("Try again, or keep trying AzrakOS from the USB stick."))
             }
         };
-        ui.set_osi_phase(s.phase as i32);
-        ui.set_osi_title(title.into());
-        ui.set_osi_sub(sub.into());
-        ui.set_osi_text(text.into());
-        ui.set_osi_text_warn(text_warn);
-        ui.set_osi_mok(mok);
-        ui.set_osi_note(note.into());
+        ui.st().set_osi_phase(s.phase as i32);
+        ui.st().set_osi_title(title.into());
+        ui.st().set_osi_sub(sub.into());
+        ui.st().set_osi_text(text.into());
+        ui.st().set_osi_text_warn(text_warn);
+        ui.st().set_osi_mok(mok);
+        ui.st().set_osi_note(note.into());
         if !s.said.is_empty() {
             small = s.said.clone();
         }
-        ui.set_osi_small(small.into());
-        ui.set_osi_sel(s.sel as i32);
-        ui.set_osi_progress(s.progress);
-        ui.set_osi_busy(s.loading);
+        ui.st().set_osi_small(small.into());
+        ui.st().set_osi_sel(s.sel as i32);
+        ui.st().set_osi_progress(s.progress);
+        ui.st().set_osi_busy(s.loading);
         let rows: Vec<crate::OsiDisk> = s.disks.iter().map(|d| crate::OsiDisk {
             label: d.model.clone().into(),
             // A USB disk here is never the stick itself (the installer leaves it out).
@@ -357,10 +357,10 @@ impl App {
                 .into_iter().flatten().collect::<Vec<_>>().join(" · ").into(),
             warn: d.windows,
         }).collect();
-        ui.set_osi_disks(std::rc::Rc::new(slint::VecModel::from(rows)).into());
+        ui.st().set_osi_disks(std::rc::Rc::new(slint::VecModel::from(rows)).into());
         let buttons: Vec<slint::SharedString> = self.osi_buttons().into_iter().map(Into::into).collect();
-        ui.set_osi_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
-        ui.set_osi_button_base(if s.phase == Phase::Pick { s.disks.len() as i32 } else { 0 });
+        ui.st().set_osi_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
+        ui.st().set_osi_button_base(if s.phase == Phase::Pick { s.disks.len() as i32 } else { 0 });
     }
 }
 

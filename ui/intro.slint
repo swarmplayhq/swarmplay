@@ -3,16 +3,8 @@
 // running through them), then the swarm dissolving to the right and the black lifting off the
 // start screen. Everything is a function of `t` (seconds since it began), so a skip is a jump.
 
-import { S } from "theme.slint";
-
-export global Motion {
-    // 0 before `a`, 1 after `b`, a straight line between.
-    pure public function ramp(t: float, a: float, b: float) -> float { return clamp((t - a) / (b - a), 0, 1); }
-    // Fast, then settling (an ease-out cubic).
-    pure public function settle(x: float) -> float { return 1 - (1 - x) * (1 - x) * (1 - x); }
-    // Slow, then faster (an ease-in).
-    pure public function speed(x: float) -> float { return x * x; }
-}
+import { S, Motion } from "theme.slint";
+export { Motion }
 
 export component DotLogo inherits Rectangle {
     in property <float> t;

@@ -215,7 +215,7 @@ impl App {
         self.media_push();
         // The recordings' stills come in as they're made.
         make_stills(videos, |app| {
-            if app.ui().get_media_open() { app.media_push(); }
+            if app.ui().st().get_media_open() { app.media_push(); }
             if app.overlay == Overlay::Viewer && app.media_view.viewing { app.push_viewer(); }
         });
     }
@@ -227,7 +227,7 @@ impl App {
 
     /// The grid, the tabs and the focused one's caption, to the screen.
     pub fn media_push(&mut self) {
-        if !self.ui().get_media_open() { return; }
+        if !self.ui().st().get_media_open() { return; }
         let mut tiles = Vec::new();
         let mut keys = Vec::new();
         for path in self.media_view.items.clone() {
@@ -245,15 +245,15 @@ impl App {
         let caption = if self.zone == Z_MEDIA { self.media_view.items.get(i).map(|p| caption(Path::new(p))).unwrap_or_default() } else { String::new() };
         let confirm = self.media_view.confirm_delete.is_some() && self.media_view.confirm_delete.as_ref() == self.media_view.items.get(i);
         let ui = self.ui();
-        ui.set_media_tab(self.media_view.tab);
-        ui.set_media_tabs(model(vec![
+        ui.st().set_media_tab(self.media_view.tab);
+        ui.st().set_media_tabs(model(vec![
             tr!("All · {}", self.media_view.all.len()).into(),
             tr!("Screenshots · {}", shots).into(),
             tr!("Video clips · {}", clips).into(),
         ]));
-        ui.set_media_tiles(model(tiles));
-        ui.set_media_caption(caption.into());
-        ui.set_media_confirm(confirm);
+        ui.st().set_media_tiles(model(tiles));
+        ui.st().set_media_caption(caption.into());
+        ui.st().set_media_confirm(confirm);
     }
 
     /// A picture came in.

@@ -266,11 +266,11 @@ impl App {
         let note = p.note.clone();
         let step = if p.at.is_some() { 1 } else { 0 };
         let ui = self.ui();
-        ui.set_pick_title(title.into());
-        ui.set_pick_path(path.into());
-        ui.set_pick_note(note.into());
-        ui.set_pick_step(step);
-        ui.set_pick_rows(model(rows));
+        ui.st().set_pick_title(title.into());
+        ui.st().set_pick_path(path.into());
+        ui.st().set_pick_note(note.into());
+        ui.st().set_pick_step(step);
+        ui.st().set_pick_rows(model(rows));
     }
 
     pub fn act_folder_pick(&mut self, a: Act) {

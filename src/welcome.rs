@@ -30,15 +30,15 @@ impl App {
     pub fn push_welcome(&mut self) {
         let on = self.on_welcome();
         let ui = self.ui();
-        ui.set_home_welcome(on);
+        ui.st().set_home_welcome(on);
         if on {
             // In place: new rows would come in again (their entrance) every refresh.
             let widgets = self.welcome_widgets();
-            let shown = ui.get_welcome();
+            let shown = ui.st().get_welcome();
             if shown.row_count() == widgets.len() {
                 for (i, w) in widgets.into_iter().enumerate() { shown.set_row_data(i, w); }
             } else {
-                ui.set_welcome(model(widgets));
+                ui.st().set_welcome(model(widgets));
             }
         }
         self.welcome_read = util::now_secs();

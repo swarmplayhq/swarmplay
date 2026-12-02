@@ -1,4 +1,4 @@
-import { Theme, S, Icons, GenreChip } from "theme.slint";
+import { Motion, Theme, S, Icons, GenreChip } from "theme.slint";
 
 export component LibraryFilter inherits Rectangle {
     in property <GenreChip> data;
@@ -15,7 +15,7 @@ export component LibraryFilter inherits Rectangle {
         : data.on ? #f5f7fb : ta.has-hover ? #ffffff1a : transparent;
     border-width: focused ? (3px * S.k) : root.tab || data.on ? 0 : 1px;
     border-color: focused ? #f5f7fb : #ffffff1f;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.micro; easing: Motion.standard; }
     HorizontalLayout {
         alignment: center; spacing: (6px * S.k);
         Text {

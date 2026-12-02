@@ -1,0 +1,387 @@
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap, BackButton, AvatarCircle } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+
+export component ProfilePage inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 27;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+    background: @linear-gradient(180deg, #0a0f1f 0%, #05070f 100%);
+    TouchArea {}
+    // The cover: your wallpaper, lower while editing (the rows need the room).
+    property <length> cover-h: AppState.prof-edit ? AppState.win-h * 0.27 : AppState.win-h * 0.40;
+    animate cover-h { duration: Motion.long; easing: Motion.glide; }
+    Rectangle {
+        x: 0; y: 0; width: parent.width; height: root.cover-h;
+        clip: true;
+        Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+        // A wash of your colour, then down into the page.
+        Rectangle { background: @linear-gradient(120deg, AppState.user-color.with-alpha(0.35) 0%, AppState.user-color.with-alpha(0) 60%); }
+        Rectangle { background: @linear-gradient(180deg, #05070f00 35%, #0a0f1fee 92%, #0a0f1f 100%); }
+    }
+    HorizontalLayout {
+        x: (96px * S.k); y: (40px * S.k); height: (64px * S.k);
+        spacing: (18px * S.k); alignment: start;
+        Rectangle {
+            width: (52px * S.k); height: self.width; y: (6px * S.k);
+            border-radius: self.width / 2;
+            background: pp-ta-pb.has-hover ? #ffffff40 : #00000040;
+            Image { source: Icons.chevl; colorize: Theme.text; width: (24px * S.k); height: self.width; }
+            pp-ta-pb := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, -1); } }
+        }
+        Text { text: AppState.prof-edit ? @tr("Edit profile") : @tr("Profile"); font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+    }
+    // Your avatar, large, over the cover's edge.
+    property <length> av: AppState.prof-edit ? (150px * S.k) : (200px * S.k);
+    animate av { duration: Motion.long; easing: Motion.glide; }
+    Rectangle {
+        x: (96px * S.k) - (8px * S.k); y: root.cover-h - root.av * 0.62 - (8px * S.k);
+        width: root.av + (16px * S.k); height: self.width;
+        border-radius: self.width / 2;
+        background: #0a0f1f;
+        drop-shadow-blur: (40px * S.k);
+        drop-shadow-color: #00000099;
+        AvatarCircle {
+            x: (8px * S.k); y: (8px * S.k);
+            size: root.av;
+            initial: AppState.user-initial; tint: AppState.user-color;
+            picture: AppState.user-picture; has-picture: AppState.user-has-picture;
+        }
+    }
+    // Name, what you're doing, who plays here.
+    property <length> name-x: (96px * S.k) + root.av + (40px * S.k);
+    VerticalLayout {
+        x: root.name-x; y: root.cover-h - (4px * S.k);
+        width: AppState.win-w - self.x - (96px * S.k) - pp-pbtn.preferred-width - (24px * S.k);
+        spacing: (6px * S.k);
+        Text { text: AppState.user-name; font-size: (44px * S.t); font-weight: 700; color: Theme.text; overflow: elide; }
+        HorizontalLayout {
+            spacing: (10px * S.k);
+            alignment: start;
+            Rectangle { width: (12px * S.k); height: self.width; y: (8px * S.k); border-radius: self.width / 2; background: AppState.profile-playing ? Theme.ok : Theme.accent.brighter(0.4); }
+            Text { text: AppState.profile-status + "  ·  " + AppState.prof-people; font-size: (18px * S.k); color: AppState.profile-playing ? Theme.ok : Theme.text2; overflow: elide; }
+        }
+    }
+    // Edit profile, Switch user: to the right, level with the name.
+    pp-pbtn := HorizontalLayout {
+        x: AppState.win-w - self.preferred-width - (96px * S.k); y: root.cover-h + (8px * S.k);
+        height: (54px * S.k);
+        spacing: (14px * S.k);
+        for b[i] in AppState.prof-buttons: Rectangle {
+            property <bool> f: AppState.zone == Zone.profile-page && !AppState.prof-edit && AppState.idx == i;
+            property <bool> cur: AppState.prof-edit && i == 0;
+            width: pp-pbl.preferred-width + (48px * S.k);
+            border-radius: self.height / 2;
+            background: f ? #f2f5fb : cur ? #ffffff30 : pp-ta-pbt.has-hover ? #ffffff26 : #ffffff14;
+            border-width: 1px;
+            border-color: f ? transparent : #ffffff1c;
+            transform-scale: f ? 1.05 : 1.0;
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+            pp-pbl := Text { text: b; font-size: (18px * S.k); font-weight: 600; color: f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
+            pp-ta-pbt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
+        }
+    }
+    property <length> body-y: root.cover-h + root.av * 0.38 + (40px * S.k);
+    // Your numbers.
+    if !AppState.prof-edit: HorizontalLayout {
+        x: (96px * S.k); y: root.body-y;
+        height: (78px * S.k);
+        spacing: (14px * S.k);
+        alignment: start;
+        for st[i] in AppState.prof-stats: Rectangle {
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            width: max((170px * S.k), pp-stc.preferred-width + (44px * S.k));
+            border-radius: (16px * S.k);
+            background: #ffffff0d;
+            border-width: 1px;
+            border-color: #ffffff12;
+            opacity: self.shown ? 1 : 0;
+            animate opacity { duration: Motion.medium; delay: i * 50ms; easing: Motion.standard; }
+            pp-stc := VerticalLayout {
+                padding-left: (22px * S.k); padding-right: (22px * S.k);
+                alignment: center;
+                spacing: (2px * S.k);
+                Text { text: st.value; font-size: (30px * S.k); font-weight: 700; color: Theme.text; }
+                Text { text: st.key; font-size: (15px * S.k); color: Theme.hint; }
+            }
+        }
+    }
+    // Your games, most recently played first.
+    property <length> gy: root.body-y + (78px * S.k) + (44px * S.k);
+    property <length> tw: (200px * S.k);
+    property <length> gap: (24px * S.k);
+    if !AppState.prof-edit: Text {
+        x: (96px * S.k); y: root.gy;
+        text: @tr("Games you've played");
+        font-size: (22px * S.k); font-weight: 600; color: Theme.text;
+    }
+    if !AppState.prof-edit && AppState.prof-games.length == 0: Text {
+        x: (96px * S.k); y: root.gy + (48px * S.k);
+        text: @tr("Nothing played yet · the games you play show here, with your hours");
+        font-size: (19px * S.k); color: Theme.hint;
+    }
+    if !AppState.prof-edit: Flickable {
+        x: (96px * S.k) - (12px * S.k);
+        y: root.gy + (40px * S.k);
+        width: AppState.win-w - (192px * S.k) + (24px * S.k);
+        height: root.tw + (90px * S.k);
+        interactive: false;
+        property <int> fi: AppState.zone == Zone.profile-page && AppState.idx >= 100 ? AppState.idx - 100 : 0;
+        content-width: AppState.prof-games.length * (root.tw + root.gap) + (24px * S.k);
+        // As far as needed to show the selected cover whole.
+        content-x: -max(0px, min(self.fi * (root.tw + root.gap) - (self.width - root.tw - 2 * root.gap), self.content-width - self.width));
+        animate content-x { duration: Motion.medium; easing: Motion.standard; }
+        for t[i] in AppState.prof-games: Rectangle {
+            property <bool> f: AppState.zone == Zone.profile-page && !AppState.prof-edit && AppState.idx == 100 + i;
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            x: (12px * S.k) + i * (root.tw + root.gap);
+            y: (12px * S.k);
+            width: root.tw; height: root.tw + (70px * S.k);
+            opacity: self.shown ? 1 : 0;
+            animate opacity { duration: Motion.base; delay: min(i, 10) * 30ms; easing: Motion.standard; }
+            pp-pcov := Rectangle {
+                x: 0; y: 0; width: root.tw; height: root.tw;
+                border-radius: (18px * S.k);
+                clip: true;
+                background: #ffffff12;
+                transform-scale: f ? 1.05 : 1.0;
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
+                Rectangle {
+                    x: (10px * S.k); y: (10px * S.k);
+                    width: pp-ptb.preferred-width + (14px * S.k); height: (24px * S.k);
+                    border-radius: (7px * S.k);
+                    background: #000000a8;
+                    pp-ptb := Text { text: t.badge; font-size: (12px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+                }
+            }
+            if f: Rectangle {
+                x: -(6px * S.k) - (pp-pcov.width * 0.025); y: -(6px * S.k) - (pp-pcov.height * 0.025);
+                width: pp-pcov.width * 1.05 + (12px * S.k); height: pp-pcov.height * 1.05 + (12px * S.k);
+                border-radius: (23px * S.k);
+                border-width: (3px * S.k);
+                border-color: #f5f7fb;
+            }
+            Text { x: 0; y: root.tw + (16px * S.k); width: parent.width; height: (24px * S.k); vertical-alignment: top; text: t.label; font-size: (18px * S.k); font-weight: 600; color: f ? Theme.text : Theme.text2; overflow: elide; }
+            Text { x: 0; y: root.tw + (42px * S.k); width: parent.width; height: (20px * S.k); vertical-alignment: top; text: t.sub; font-size: (14px * S.k); color: Theme.hint; overflow: elide; }
+            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, 100 + i); } }
+        }
+    }
+    // Edit profile: who you are, row by row (Settings' own rows).
+    if AppState.prof-edit: Flickable {
+        x: (96px * S.k); y: root.body-y;
+        width: min(AppState.win-w - (192px * S.k), (1100px * S.k));
+        height: AppState.win-h - self.y - (84px * S.k);
+        interactive: false;
+        property <length> rh: (74px * S.k);
+        content-height: AppState.prof-rows.length * self.rh;
+        content-y: -max(0px, min(AppState.idx * self.rh - (self.height - 2 * self.rh), self.content-height - self.height));
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
+        for r[i] in AppState.prof-rows: Rectangle {
+            property <bool> f: AppState.zone == Zone.profile-page && AppState.idx == i;
+            property <bool> cycle: r.kind == 3;
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            y: i * parent.rh;
+            height: parent.rh - (8px * S.k);
+            border-radius: (16px * S.k);
+            background: f ? #f2f5fb : pp-ta-pr.has-hover ? #ffffff14 : #ffffff0a;
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            opacity: self.shown ? 1 : 0;
+            animate opacity { duration: Motion.base; delay: i * 35ms; easing: Motion.standard; }
+            pp-ta-pr := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
+            VerticalLayout {
+                x: (24px * S.k);
+                width: parent.width * 0.55;
+                alignment: center;
+                spacing: (2px * S.k);
+                Text { text: r.label; font-size: (19px * S.k); font-weight: 600; color: f ? #0a0f22 : r.danger ? #ff8a80 : Theme.text; overflow: elide; }
+                if r.hint != "": Text { text: r.hint; font-size: (14px * S.k); color: f ? #3a4256 : r.hint-kind == 2 ? #ffb4a8 : Theme.hint; overflow: elide; }
+            }
+            HorizontalLayout {
+                x: parent.width - self.preferred-width - (18px * S.k);
+                height: parent.height;
+                spacing: (10px * S.k);
+                if cycle: Rectangle {
+                    width: (34px * S.k); height: self.width; y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    background: pp-ta-pl.has-hover ? (f ? #0a0f2214 : #ffffff1a) : transparent;
+                    Image { source: Icons.chevl; colorize: f ? #0a0f22 : Theme.text2; width: (18px * S.k); height: self.width; }
+                    pp-ta-pl := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, -2 - 2 * i); } }
+                }
+                Text { text: r.value; font-size: (18px * S.k); color: f ? #0a0f22 : Theme.text2; vertical-alignment: center; }
+                if cycle: Rectangle {
+                    width: (34px * S.k); height: self.width; y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    background: pp-ta-pn.has-hover ? (f ? #0a0f2214 : #ffffff1a) : transparent;
+                    Image { source: Icons.chevr; colorize: f ? #0a0f22 : Theme.text2; width: (18px * S.k); height: self.width; }
+                    pp-ta-pn := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, -3 - 2 * i); } }
+                }
+                if !cycle: Image { source: Icons.chevr; colorize: f ? #0a0f22 : Theme.hint; width: (20px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+            }
+        }
+    }
+    HorizontalLayout {
+        x: AppState.win-w - self.width - (96px * S.k); y: AppState.win-h - (60px * S.k);
+        width: self.preferred-width; height: (26px * S.k);
+        spacing: (22px * S.k);
+        for h in AppState.prof-edit
+            ? (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "◂ ▸", l: @tr("Change") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: @tr("Select") }, { k: "◂ ▸", l: @tr("Change") }, { k: "Esc", l: @tr("Back") }])
+            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: @tr("Select") }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }]): HorizontalLayout {
+            spacing: (8px * S.k);
+            KeyCap { text: h.k; round: AppState.pad-hints && h.k.character-count == 1; }
+            Text { text: h.l; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+    }
+}
+
+export component ProfileCard inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 24;
+    background: on ? #03050c8c : #03050c00;
+    animate background { duration: Motion.short; easing: Motion.standard; }
+    TouchArea { clicked => { AppState.click(Zone.profile-card, -1); } }
+    Rectangle {
+        x: AppState.win-w - self.width - (96px * S.k);
+        y: (100px * S.k);
+        width: (460px * S.k);
+        height: pcl.preferred-height;
+        border-radius: (24px * S.k);
+        background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: (50px * S.k);
+        drop-shadow-color: #000000aa;
+        opacity: root.on ? 1 : 0;
+        transform-scale: root.on ? 1.0 : 0.96;
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+        animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+        TouchArea {}
+        pcl := VerticalLayout {
+            padding: (28px * S.k);
+            spacing: (6px * S.k);
+            HorizontalLayout {
+                spacing: (18px * S.k);
+                Rectangle {
+                    width: (88px * S.k); height: self.width;
+                    border-radius: self.width / 2;
+                    clip: true;
+                    background: AppState.user-color;
+                    border-width: (3px * S.k);
+                    border-color: #ffffff30;
+                    if AppState.user-has-picture: Image { source: AppState.user-picture; width: parent.width; height: parent.height; image-fit: cover; }
+                    if !AppState.user-has-picture: Text { text: AppState.user-initial; font-size: (40px * S.k); font-weight: 700; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: (4px * S.k);
+                    Text { text: AppState.user-name; font-size: (26px * S.k); font-weight: 700; color: Theme.text; overflow: elide; }
+                    HorizontalLayout {
+                        spacing: (8px * S.k);
+                        alignment: start;
+                        Rectangle { width: (10px * S.k); height: self.width; y: (7px * S.k); border-radius: self.width / 2; background: AppState.profile-playing ? Theme.ok : Theme.accent.brighter(0.4); }
+                        Text { text: AppState.profile-status; font-size: (16px * S.k); color: AppState.profile-playing ? Theme.ok : Theme.text2; overflow: elide; }
+                    }
+                }
+            }
+            Text { text: AppState.profile-stats; font-size: (16px * S.k); color: Theme.text2; }
+            Rectangle { height: (10px * S.k); }
+            for it[i] in AppState.profile-items: Rectangle {
+                property <bool> f: AppState.zone == Zone.profile-card && AppState.idx == i;
+                height: (58px * S.k);
+                border-radius: (14px * S.k);
+                background: f ? #ffffff : ta-pi.has-hover ? #ffffff14 : transparent;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                Text { x: (18px * S.k); text: it; font-size: (18px * S.k); font-weight: 600; color: f ? #0a0f22 : Theme.text; vertical-alignment: center; height: parent.height; }
+                ta-pi := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-card, i); } }
+            }
+        }
+    }
+}
+
+export component AvatarPicker inherits Rectangle {
+    property <bool> came: false;
+    init => { self.came = true; }
+    opacity: came ? 1 : 0;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    background: #05070f;
+    TouchArea {}
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 6 : AppState.wallpaper-kind; image: AppState.wallpaper-image; opacity: 0.55; }
+    Rectangle { background: #05070fa6; }
+    HorizontalLayout {
+        x: (96px * S.k); y: (64px * S.k); height: (56px * S.k);
+        spacing: (16px * S.k);
+        BackButton { clicked => { AppState.click(Zone.avatar, -1); } }
+        Text { text: @tr("Choose an avatar"); font-size: (40px * S.t); font-weight: 700; color: Theme.text; vertical-alignment: center; }
+    }
+    Rectangle {
+        x: (96px * S.k); y: (160px * S.k);
+        width: parent.width - (192px * S.k); height: parent.height - (240px * S.k);
+        clip: true;
+        // The highlighted row stays in view: the grid slides up under it.
+        Rectangle {
+        y: -max(0, floor(AppState.idx / 7) - 1) * (196px * S.k);
+        animate y { duration: Motion.base; easing: Motion.standard; }
+        for c[i] in AppState.avatar-choices: Rectangle {
+            property <bool> f: AppState.zone == Zone.avatar && AppState.idx == i;
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            x: mod(i, 7) * (176px * S.k) + (8px * S.k);
+            y: floor(i / 7) * (196px * S.k) + (8px * S.k);
+            width: (150px * S.k); height: (180px * S.k);
+            opacity: shown ? 1 : 0;
+            animate opacity { duration: Motion.base; delay: min(i, 20) * 25ms; easing: Motion.standard; }
+            av-c := AvatarCircle {
+                x: (7px * S.k); y: (4px * S.k);
+                size: (136px * S.k);
+                initial: c.kind == 0 ? AppState.user-initial : "";
+                tint: c.kind == 0 ? AppState.user-color : #1b2236;
+                picture: c.image;
+                has-picture: c.has-image;
+                ring: f;
+                transform-scale: f ? 1.08 : 1;
+                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
+                drop-shadow-blur: f ? (28px * S.k) : 0;
+                drop-shadow-color: Theme.glow;
+            }
+            if c.kind == 2: Image { x: (52px * S.k); y: (49px * S.k); source: Icons.folder; colorize: Theme.text2; width: (46px * S.k); height: self.width; }
+            if c.kind == 3 && !c.has-image: Rectangle {
+                x: (7px * S.k); y: (4px * S.k); width: (136px * S.k); height: self.width; border-radius: self.width / 2;
+                background: #ffffff10;
+            }
+            Text {
+                y: (148px * S.k); width: parent.width;
+                text: c.label;
+                font-size: (15px * S.t); color: f ? Theme.text : Theme.text2;
+                horizontal-alignment: center; overflow: elide;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { AppState.click(Zone.avatar, i); }
+                moved => { AppState.hover(Zone.avatar, i); }
+            }
+        }
+    }
+    }
+    HorizontalLayout {
+        x: parent.width - self.width - (96px * S.k); y: parent.height - (56px * S.k);
+        width: self.preferred-width; height: self.preferred-height;
+        spacing: (22px * S.k);
+        for h in AppState.pad-hints ? [{ key: "✕", what: @tr("Select") }, { key: "○", what: @tr("Back") }] : [{ key: "Enter", what: @tr("Select") }, { key: "Esc", what: @tr("Back") }]: HorizontalLayout {
+            spacing: (8px * S.k);
+            KeyCap { text: h.key; round: AppState.pad-hints && h.key.character-count == 1; }
+            Text { text: h.what; font-size: (17px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+    }
+}

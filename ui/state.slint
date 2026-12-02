@@ -1,0 +1,463 @@
+import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { Motion } from "intro.slint";
+
+// Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
+// screens (ui/screens/) read it from here, so each can live in its own file.
+export global AppState {
+    // The window's size (AppWindow keeps these up to date).
+    in-out property <length> win-w: 1920px;
+    in-out property <length> win-h: 1080px;
+    in property <int> view;          // 0 home, 1 library
+    in property <int> overlay;       // 0 none, 1 hub, 2 settings, 3 viewer, 4 launch, 5 menu
+    in property <int> zone;
+    in property <int> idx;
+    in property <string> clock;
+    // The Game Hub's sections peeking under Home (title, a line about it); none: not shown.
+    in property <[Fact]> home-peek;
+    // On AzrakOS (the launcher is the whole system): Power shuts down instead of quitting.
+    in property <bool> on-os;
+    // A laptop's battery (src/battery.rs): shown next to the clock when the PC has one.
+    in property <bool> battery-shown;
+    in property <int> battery-percent;
+    in property <bool> battery-plugged;
+    in property <string> app-version;
+    in property <RunningData> running;
+    in property <string> status;
+    in property <bool> status-busy;
+    in property <[DownloadData]> downloads;
+    in property <bool> download-consent;
+    in property <bool> download-is-install;
+    in-out property <bool> download-focus-path;
+    in property <string> download-title;
+    in property <string> download-error;
+    in property <string> download-privacy;
+    in property <string> download-install-note;
+    in property <string> download-warning;
+    in-out property <string> download-path;
+    in-out property <bool> download-editing;
+    // The Downloads page: the selected download, the button with focus (-1: the shelf), the filter.
+    in property <int> download-sel;
+    in property <int> download-focus-btn: -1;
+    in property <[DlTab]> download-tabs;
+    in property <int> download-filter;
+    in property <length> download-shelf-x;
+    in property <string> download-down;
+    in property <string> download-up;
+    in property <string> download-vpn;
+    in property <int> download-vpn-kind;
+    in property <bool> download-has-any;
+    in property <string> download-empty-title;
+    in property <string> download-page-note;
+    in property <image> download-glass;
+    in property <bool> download-delete-open;
+    in property <string> download-delete-title;
+    in property <[DlChoice]> download-delete-choices;
+    in property <int> download-delete-sel;
+    in property <bool> download-has-glass;
+    in property <image> setup-glass;
+    in property <bool> setup-has-glass;
+    // The Download & install panel.
+    in property <string> setup-title;
+    in property <string> setup-vpn;
+    in property <bool> setup-vpn-ok;
+    in property <int> setup-state;
+    in property <string> setup-message-title;
+    in property <string> setup-message;
+    in property <[SetupFile]> setup-files;
+    in property <string> setup-count;
+    in property <string> setup-total;
+    in property <int> setup-all-state;
+    in property <string> setup-notice;
+    in property <int> setup-notice-kind;
+    in-out property <string> setup-dl-path;
+    in-out property <string> setup-inst-path;
+    in property <string> setup-dl-line;
+    in property <float> setup-dl-frac;
+    in property <bool> setup-dl-bad;
+    in property <string> setup-inst-line;
+    in property <float> setup-inst-frac;
+    in property <bool> setup-inst-bad;
+    in property <string> setup-go-label;
+    in property <bool> setup-go-enabled;
+    in property <int> setup-focus-row: -1;
+    in property <int> setup-focus-item;
+    in property <int> setup-edit;
+    in-out property <bool> setup-editing;
+    in property <bool> pad-hints;
+    // Trailer player: video frames come from libmpv through an OpenGL texture (src/trailer.rs).
+    in property <image> trailer-frame;
+    in property <string> trailer-title;
+    in property <float> trailer-progress;
+    in property <string> trailer-time;
+    in property <bool> trailer-paused;
+    in property <bool> trailer-loading;
+    in property <bool> trailer-controls;
+    in property <image> bg-a;
+    in property <image> bg-b;
+    in property <bool> bg-show-b;
+    in property <bool> bg-dim;
+
+    in property <[TileData]> tiles;
+    in property <int> sel;
+    in property <string> row-name;
+    in property <string> row-name-b;
+    in property <string> row-sub-b;
+    in property <bool> row-front-b;
+    in property <string> row-sub;
+    in property <HeroData> hero;
+    in property <HeroData> hero-b;
+    in property <bool> hero-front-b;
+
+    in-out property <string> query;
+    in property <string> sort-label;
+    in property <string> count-label;
+    in property <string> peer-snapshot-label;
+    in property <string> search-note;                 // nothing matched as typed: what was searched for instead
+    in property <[string]> sort-options;
+    in property <int> sort-selected;
+    in property <bool> library-compact;
+    in property <float> library-type-scale: 1;
+    in property <length> library-top: (324px * S.k);
+    in property <[GenreChip]> status-filters;
+    in property <[GenreChip]> genres;
+    in property <length> genres-x;
+    in property <bool> genres-more-right;
+    in property <length> status-filters-end; // right edge of the last status/console chip
+    in property <[CardRow]> grid-rows;
+    in-out property <length> grid-y;
+    in property <duration> grid-glide;
+    in property <length> grid-h;
+    in property <length> card-w;
+    in property <length> row-h;
+    in property <length> grid-gap;
+    in property <string> grid-empty;
+
+    in property <HubData> hub;
+    in property <bool> hub-open;
+    // The Hub was opened from Home's cards: it rises from under Home, as the page scrolling on.
+    in property <bool> hub-scrolled;
+    // The overlay fading out before it closes (src/app.rs back_soft), by its number; 0 none.
+    in property <int> closing;
+    // The Hub waits to come in until it's at the section it opens on; it goes out before closing.
+    in property <bool> hub-ready: true;
+    in property <bool> hub-leaving;
+    // How long the Hub's page glides to where it's scrolled (0: follows a touchpad as it moves).
+    in property <duration> hub-glide: 420ms;
+    callback hub-wheel(float);
+    // The Welcome tile is selected: its widgets (src/welcome.rs) show in place of a game's hero.
+    in property <bool> home-welcome;
+    // Settings → Theme's wallpaper (src/theme.rs): 0 the game's art, else one of Wallpaper's.
+    in property <int> wallpaper-kind;
+    in property <image> wallpaper-image;
+    // Settings shows its first page (the list of sections), else a section's page.
+    in property <bool> settings-root: true;
+    in property <[WidgetData]> welcome;
+    callback home-wheel(float);
+    // How far Home has scrolled up: enough to show the Hub's cards whole while one is chosen,
+    // and on under the Hub that rises over it.
+    out property <length> home-lift: AppState.view != 0 ? 0
+        : AppState.overlay == 0 && AppState.zone == Zone.home-peek ? (92px * S.k)
+        : AppState.hub-open && AppState.hub-scrolled ? (AppState.hub-leaving ? (92px * S.k) : AppState.win-h * 0.4)
+        : 0;
+    in property <bool> home-has-game: true;
+    in-out property <length> hub-content-h;
+    out property <length> hub-text-w: min((1560px * S.k), AppState.win-w - (192px * S.k));
+    // Where the Hub's sections start in its page (they report it; Rust scrolls to them).
+    in-out property <length> hub-at-versions;
+    in-out property <length> hub-at-shots;
+    in-out property <length> hub-at-details;
+    in-out property <length> hub-at-about;
+    in-out property <length> hub-col-h;
+    out property <length> hub-view-h: AppState.win-h;
+    in-out property <length> hub-y;
+    in property <length> shots-x;
+
+    in property <[SettingData]> settings;
+    // The top bar's download ring: 0 none, 1 downloading, 2 installing, 3 needs you, 4 verifying,
+    // 5 ready (finished while Downloads was closed); its words,
+    // its arc (SVG path on a 36×36 box), and the art behind the bar, blurred, for its glass.
+    in property <int> ring-kind;
+    // The top bar's avatar: the first letter of who's signed in.
+    in property <string> user-initial: "?";
+    in property <string> user-name;
+    // The avatar's colour (the accent's unless one was chosen: src/app.rs push_user).
+    in property <color> user-color: #0a6cff;
+    // The avatar's picture (src/avatar.rs), when it has one.
+    in property <image> user-picture;
+    in property <bool> user-has-picture;
+    // The profile card (src/profile_card.rs): what's going on, totals, its lines.
+    in property <string> profile-status;
+    in property <bool> profile-playing;
+    in property <string> profile-stats;
+    in property <[string]> profile-items;
+    // Home: the background art's slow drift once settled, and the first screenshot on the Hub's
+    // Trailers & screenshots card.
+    in property <bool> bg-drift;
+    in property <image> home-peek-shot;
+    // The grid of avatars to choose from (src/avatar.rs).
+    in property <[AvatarChoice]> avatar-choices;
+    // The first-run setup (src/onboard.rs): its page, a number per page (a new one plays the
+    // entrance), the way it went, and whether it's open (also under what it opened).
+    in property <OnboardData> onboard;
+    in property <[int]> onboard-page;
+    in property <int> onboard-dir: 1;
+    in property <bool> onboard-open;
+    in property <string> ring-label;
+    in property <string> ring-suffix;
+    in property <string> ring-sizer;
+    in property <string> ring-path: "M 18 3";
+    in property <image> bar-glass;
+    in property <bool> bar-has-glass;
+    in-out property <length> settings-y;
+    // Settings' left column: its sections, the one shown, and the rows under them (Quit).
+    in property <[SettingSection]> settings-sections;
+    // Updates wants you (an update ready, a restart to finish one): a dot on the top bar's gear.
+    in property <bool> settings-dot;
+    // A new SwarmPlay (src/update.rs `push_update`): 0 none, 1 out, 2 being got (the ring), 3 ready
+    // to restart into; what it says when open; open to say news (it closes again by itself).
+    in property <int> upd-kind;
+    in property <string> upd-text;
+    in property <string> upd-ring: "M 18 3";
+    in property <bool> upd-open;
+    // The downloads island open to say news (it closes again by itself), and the percentage its
+    // ring shows while closed.
+    in property <bool> ring-open;
+    in property <string> ring-pct;
+    in property <int> settings-section;
+    in property <string> settings-title;
+    in property <string> settings-sub;
+    in property <[SettingData]> settings-footer;
+    in property <string> settings-version;
+    // The art behind the sheet, blurred, for its glass.
+    in property <image> settings-glass;
+    in property <bool> settings-has-glass;
+    in property <int> edit-index: -1;
+    in-out property <string> edit-text;
+
+    in property <image> viewer-image;
+    in property <string> viewer-count;
+
+    in property <image> launch-bg;
+    in property <image> launch-icon;
+    in property <string> launch-name;
+    in property <string> launch-sub: @tr("Starting with KytyPS5…");
+    // Which controller the game will get; without one, the keyboard layout is shown.
+    in property <string> launch-controller;
+    in property <bool> launch-keyboard;
+    // PS4 games run on shadPS4, whose keyboard layout differs from KytyPS5's.
+    in property <bool> launch-ps4;
+    in property <bool> controls-ps4;
+    // Install AzrakOS from the USB stick (os/install.rs). Phase: 0 welcome, 1 disk, 2 last check,
+    // 3 installing, 4 done, 5 failed. Buttons are numbered from osi-button-base (after the disks).
+    in property <int> osi-phase;
+    in property <string> osi-title;
+    // The disk's name and size under the title (last check); osi-text-warn: Windows is on it.
+    in property <string> osi-sub;
+    in property <string> osi-text;
+    in property <bool> osi-text-warn;
+    // Installed, and Secure Boot's blue key screen (MokManager) comes at the restart.
+    in property <bool> osi-mok;
+    in property <string> osi-note;
+    in property <string> osi-small;
+    in property <int> osi-sel;
+    in property <float> osi-progress;
+    in property <bool> osi-busy;
+    in property <[OsiDisk]> osi-disks;
+    in property <[string]> osi-buttons;
+    in property <int> osi-button-base;
+    // Joining a secured Wi-Fi network (os/wifi_join.rs): the field shows dots unless wj-show.
+    in property <string> wj-ssid;
+    in property <string> wj-sub;
+    in property <string> wj-field;
+    in property <bool> wj-show;
+    in property <string> wj-error;
+    in property <string> wj-note;          // not tried yet (too short): said gently, not in red
+    in property <bool> wj-enter-joins;     // a keyboard's Enter joins now (after typing, or on Join)
+    in property <bool> wj-busy;
+    in property <[WjKey]> wj-row0;
+    in property <[WjKey]> wj-row1;
+    in property <[WjKey]> wj-row2;
+    in property <[WjKey]> wj-row3;
+    in property <[WjKey]> wj-row4;
+    // The Library's search on a controller (search_keys.rs): the field is `query`.
+    in property <[WjKey]> sk-suggestions;
+    in property <string> sk-suggestions-label;   // "Recent searches" or "Best matches"
+    in property <[WjKey]> sk-row1;
+    in property <[WjKey]> sk-row2;
+    in property <[WjKey]> sk-row3;
+    in property <[WjKey]> sk-row4;
+    in property <[WjKey]> sk-actions;
+    in property <string> sk-count;               // "12 games", or what a typo searched for instead
+    in property <bool> sk-count-warn;
+    // The keyboard types a name (Who's playing?, Settings → Your name) instead of a search.
+    in property <bool> sk-name;
+    in property <string> sk-text;
+    in property <bool> sk-enter-done;            // a keyboard's Enter shows the results now
+    // "Restart now?" / "Shut down now?" (os/power.rs): busy once confirmed, with no buttons.
+    in property <string> power-title;
+    in property <string> power-text;
+    in property <[string]> power-buttons;
+    in property <bool> power-danger;
+    // The card's icon (Icons.get); empty: the power symbol.
+    in property <string> power-icon;
+    in property <int> power-sel;
+    in property <bool> power-busy;
+    // Its buttons one under another, full width (a choice of drives to install a repack to).
+    in property <bool> power-stack;
+    // Remote play's card (src/remote_ui.rs): 0 waiting for a device, 1 its PIN, 2 Tailscale's
+    // sign-in as a code to scan.
+    in property <int> remote-mode;
+    in property <string> remote-title;
+    in property <string> remote-text;
+    in property <[int]> remote-digits;           // -1: not typed yet
+    in property <int> remote-pos;
+    in property <bool> remote-busy;
+    in property <string> remote-error;
+    in property <string> remote-url;
+    in property <image> remote-qr;
+
+    in property <string> menu-title;
+    // The gallery's picture shown, by its place among the Hub's screenshots.
+    in property <int> viewer-index;
+    // The viewer's strip: the Game Hub's screenshots or the Media gallery's.
+    in property <[Shot]> viewer-strip;
+    // The Media gallery's in the viewer: what it is and when, a recording (▶), □ asked once.
+    in property <bool> viewer-media;
+    in property <string> viewer-caption;
+    in property <bool> viewer-video;
+    in property <bool> viewer-confirm;
+    // The Media gallery page (src/media.rs): open (also under the viewer), its filter tabs, the
+    // tiles, the focused one's game and date, and □ asked once on it.
+    in property <bool> media-open;
+    in property <int> media-tab;
+    in property <[string]> media-tabs;
+    in property <[MediaTile]> media-tiles;
+    in property <string> media-caption;
+    in property <bool> media-confirm;
+    callback viewer-step(int);
+    in property <[MenuItem]> menu-items;
+    // Where the Options menu opens: 0 the middle, 1 beside Home's ··· button, 2 the bottom right
+    // corner (Power, from the Control Center).
+    in property <int> menu-anchor;
+    // Notifications (src/toast.rs): the cards showing (newest first), how many are unread and
+    // the newest one's title (the Control Center's card), and the list.
+    in property <[ToastData]> toasts;
+    in property <int> notif-count;
+    in property <string> notif-last;
+    in property <[NoteRow]> notes;
+    // The drive and folder picker (src/folder_pick.rs, overlay 18): step 0 the drives, 1 a folder.
+    in property <string> pick-title;
+    in property <string> pick-path;
+    in property <string> pick-note;
+    in property <int> pick-step;
+    in property <[PickRow]> pick-rows;
+    // Installed games (src/games.rs).
+    in property <string> games-title;
+    in property <string> games-sub;
+    in property <bool> games-picking;
+    // Open, perhaps under its Options menu or the Delete card (which then show over it).
+    in property <bool> games-open;
+    // Downloads open under its More menu (src/download_ui.rs).
+    in property <bool> dl-open;
+    // The Control Center's Downloads card (src/download_ui.rs): what's true now, its bar (-1 none).
+    in property <string> cc-dl-title;
+    in property <string> cc-dl-sub;
+    in property <float> cc-dl-frac: -1;
+    in property <int> cc-dl-kind;
+    // The Game Library (src/game_library.rs): open (perhaps under its Options menu), its tab, covers.
+    in property <bool> lib-open;
+    // Your profile page (src/profile_page.rs): open (perhaps under the avatar's page or a game's
+    // menu), editing, your numbers, its buttons, your games, the edit rows, who plays here.
+    in property <bool> prof-open;
+    in property <bool> prof-edit;
+    in property <[Fact]> prof-stats;
+    in property <[string]> prof-buttons;
+    in property <[LibTile]> prof-games;
+    in property <[SettingData]> prof-rows;
+    in property <string> prof-people;
+    // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured game and rows.
+    in property <int> store-tab;
+    in property <DiscoverHero> discover-hero;
+    in property <[DiscoverRow]> discover-rows;
+    // Browse's Sort and filter (src/store.rs): its lines, what's chosen in words, the count.
+    in property <[FilterRow]> filter-rows;
+    in property <string> filter-summary;
+    in property <string> filter-count;
+    in property <int> lib-tab;
+    in property <[string]> lib-tabs;
+    in property <[LibTile]> lib-tiles;
+    in property <[GameRowData]> games-rows;
+    callback toast-click(int);
+
+    in property <bool> boot-first;
+    // Started with "Try AzrakOS" on the USB stick, right after "Welcome to AzrakOS": this screen
+    // carries on from it instead of welcoming again.
+    in property <bool> boot-stick;
+    in property <bool> boot-ready;
+    in property <float> boot-progress;
+    in property <string> boot-status;
+    in property <string> boot-detail;
+    in property <[BootStep]> boot-steps;
+    in property <[image]> boot-covers;
+    // Who's playing, on every start after the first (src/profiles.rs): everyone, the one
+    // highlighted (0: Add user), and whether they've chosen (it's getting ready).
+    in property <[ProfileData]> boot-profiles;
+    in property <int> boot-pick: 1;
+    in property <bool> boot-chosen;
+
+    // ---------------------------------------------------------------- callbacks to Rust
+    callback key(string, bool, bool, bool) -> bool;   // text, ctrl, alt, repeat
+    callback click(int, int);                         // zone, index
+    callback hover(int, int);                         // zone, index: the mouse moved onto it
+    callback row-wheel(float);
+    callback grid-scrolled();
+    callback grid-wheel(float);
+    callback resized();
+    callback search-edited(string);
+    callback search-done(bool);                       // accepted (Enter)
+    callback edit-done(string, bool);
+    callback download-confirm();
+    callback download-action(string, string);
+    callback trailer-action(string);                // toggle, close, controls, seek:<0..1>
+    callback download-close();
+    callback download-select(int);
+    callback download-delete-choose(int);
+    callback download-filter-clicked(int);
+    callback setup-toggle(int);
+    // The Download panel's file list is open (folded into "Choose files" by default).
+    in property <bool> setup-files-open;
+    callback setup-go();
+    callback setup-cancel();
+    callback setup-change(int);
+    callback setup-edit-done();
+    callback setup-edit-left(int);
+    // Settings' Back hint clicked: as Esc or ○.
+    callback settings-back();
+    callback hub-release(int);
+    callback genres-scroll(int);
+    in-out property <bool> hub-details-open;
+
+    // The start-up animation (src/intro.rs, ui/intro.slint): on from the first frame (black), its
+    // clock started once the window is up; `intro-t` is 100 (long done) whenever it's off.
+    in property <bool> intro-on;
+    in-out property <bool> intro-running;
+    in-out property <duration> intro-t0;
+    out property <float> intro-t: !AppState.intro-on ? 100 : !AppState.intro-running ? 0 : (animation-tick() - AppState.intro-t0) / 1s;
+    callback intro-skip();
+    // Home coming in after the start screen (src/intro.rs): ms since it began, long done when off.
+    in-out property <bool> home-in-on;
+    in-out property <duration> home-in-t0;
+    out property <float> home-in: !AppState.home-in-on ? 100000 : (animation-tick() - AppState.home-in-t0) / 1ms;
+    public function start-home-in() { AppState.home-in-t0 = animation-tick(); AppState.home-in-on = true; }
+    // How far a part has come in: starts at `at` ms, settles over `dur` ms.
+    public pure function hin(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(AppState.home-in, at, at + dur)); }
+    // Another game chosen on Home (hero-front-b flips): ms since, so its details and the Hub's
+    // cards wait a beat and rise in. The clock runs only for a second after each change.
+    in-out property <bool> swap-on;
+    in-out property <duration> swap-t0;
+    out property <float> swap-ms: !AppState.swap-on ? 100000 : (animation-tick() - AppState.swap-t0) / 1ms;
+    public pure function sw(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(AppState.swap-ms, at, at + dur)); }
+    public function start-intro() { AppState.intro-t0 = animation-tick(); AppState.intro-running = true; }
+    // Straight to the swarm leaving (2.3 s in).
+    public function skip-intro() { if AppState.intro-t < 2.3 { AppState.intro-t0 = animation-tick() - 2300ms; AppState.intro-running = true; } }
+}

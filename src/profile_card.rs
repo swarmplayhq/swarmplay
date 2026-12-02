@@ -22,10 +22,10 @@ impl App {
         let stats = format!("{} · {}", tr!("{n} game played" | "{n} games played" % games), played);
         let labels = [tr!("Profile"), tr!("Switch user"), tr!("Media gallery"), tr!("Power")];
         let ui = self.ui();
-        ui.set_profile_status(status.into());
-        ui.set_profile_playing(!self.live.is_empty());
-        ui.set_profile_stats(stats.into());
-        ui.set_profile_items(model(labels.into_iter().map(slint::SharedString::from).collect()));
+        ui.st().set_profile_status(status.into());
+        ui.st().set_profile_playing(!self.live.is_empty());
+        ui.st().set_profile_stats(stats.into());
+        ui.st().set_profile_items(model(labels.into_iter().map(slint::SharedString::from).collect()));
         self.push_overlay(Overlay::ProfileCard, Z_PROFILE_CARD, 0);
     }
 

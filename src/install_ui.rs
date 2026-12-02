@@ -26,7 +26,7 @@ impl App {
 
     pub fn confirm_install(&mut self) {
         let Some(key) = self.install_pending.clone() else { return; };
-        let destination = self.ui().get_download_path().trim().to_owned();
+        let destination = self.ui().st().get_download_path().trim().to_owned();
         match self.start_install(&key, Some(util::expand_home(&destination))) {
             Ok(()) => {
                 { let mut cfg = self.cfg.lock().unwrap(); cfg.install_dir = destination; cfg.save(); }
@@ -34,7 +34,7 @@ impl App {
                 self.push_installs();
                 self.open_downloads(Some(&key));
             }
-            Err(error) => self.ui().set_download_error(format!("{error:#}").into()),
+            Err(error) => self.ui().st().set_download_error(format!("{error:#}").into()),
         }
     }
 

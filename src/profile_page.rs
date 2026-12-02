@@ -89,14 +89,14 @@ impl App {
         self.profile_view.keys = keys;
         self.profile_view.rows = rows.iter().map(|(id, _)| *id).collect();
         let ui = self.ui();
-        ui.set_profile_status(status.into());
-        ui.set_profile_playing(!self.live.is_empty());
-        ui.set_prof_edit(self.profile_view.edit);
-        ui.set_prof_stats(model(stats.into_iter().map(|(k, v)| Fact { key: k.into(), value: v.into(), kind: 0 }).collect()));
-        ui.set_prof_buttons(model(vec![tr!("Edit profile").into(), tr!("Switch user").into()]));
-        ui.set_prof_games(model(tiles));
-        ui.set_prof_rows(model(rows.into_iter().map(|(_, r)| r).collect()));
-        ui.set_prof_people(tr!("{n} player on this PC" | "{n} players on this PC" % people).into());
+        ui.st().set_profile_status(status.into());
+        ui.st().set_profile_playing(!self.live.is_empty());
+        ui.st().set_prof_edit(self.profile_view.edit);
+        ui.st().set_prof_stats(model(stats.into_iter().map(|(k, v)| Fact { key: k.into(), value: v.into(), kind: 0 }).collect()));
+        ui.st().set_prof_buttons(model(vec![tr!("Edit profile").into(), tr!("Switch user").into()]));
+        ui.st().set_prof_games(model(tiles));
+        ui.st().set_prof_rows(model(rows.into_iter().map(|(_, r)| r).collect()));
+        ui.st().set_prof_people(tr!("{n} player on this PC" | "{n} players on this PC" % people).into());
     }
 
     /// Art for a game came in.

@@ -1,0 +1,142 @@
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
+import { AppState } from "../state.slint";
+
+export component RemoteCard inherits Rectangle {
+    property <float> t: animation-tick() / 1ms / 1000;
+    property <bool> entered: false;
+    property <bool> full: AppState.remote-digits.length == 4 && AppState.remote-digits[0] >= 0 && AppState.remote-digits[1] >= 0 && AppState.remote-digits[2] >= 0 && AppState.remote-digits[3] >= 0;
+    init => { entered = true; }
+    background: entered ? #03050cd9 : #03050c00;
+    animate background { duration: Motion.short; easing: Motion.standard; }
+    TouchArea { clicked => { AppState.click(Zone.remote, -1); } }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: (680px * S.k);
+                border-radius: (26px * S.k);
+                background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
+                border-width: 1px;
+                border-color: Theme.line;
+                drop-shadow-blur: (60px * S.k);
+                drop-shadow-color: #000000aa;
+                opacity: root.entered ? 1 : 0;
+                transform-scale: root.entered ? 1.0 : 0.94;
+                animate opacity { duration: Motion.short; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                TouchArea {}
+                VerticalLayout {
+                    padding: (44px * S.k);
+                    spacing: 0;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: (64px * S.k);
+                            height: self.width;
+                            border-radius: (18px * S.k);
+                            background: Theme.accent.with-alpha(0.16);
+                            if AppState.remote-busy || AppState.remote-mode == 0: Image { source: Icons.spinner; width: (32px * S.k); height: self.width; transform-rotation: root.t * 400deg; }
+                            if !AppState.remote-busy && AppState.remote-mode != 0: Image { source: AppState.remote-mode == 2 ? Icons.lock : Icons.cast; colorize: #8fb6ff; width: (32px * S.k); height: self.width; }
+                        }
+                    }
+                    Rectangle { height: (22px * S.k); }
+                    Text { text: AppState.remote-title; font-size: (34px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
+                    Rectangle { height: (10px * S.k); }
+                    Text { text: AppState.remote-text; font-size: (20px * S.k); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
+                    Rectangle { height: (30px * S.k); }
+
+                    // The PIN: four boxes, the selected one lit; ▲▼ change it.
+                    if AppState.remote-mode == 1: HorizontalLayout {
+                        alignment: center;
+                        spacing: (16px * S.k);
+                        for d[i] in AppState.remote-digits: Rectangle {
+                            property <bool> f: i == AppState.remote-pos && !AppState.remote-busy;
+                            width: (84px * S.k);
+                            height: (104px * S.k);
+                            border-radius: (18px * S.k);
+                            background: f ? #ffffff1f : #ffffff0d;
+                            border-width: f ? (3px * S.k) : 1px;
+                            border-color: f ? #ffffff : (AppState.remote-error != "" ? Theme.danger.with-alpha(0.7) : #ffffff2e);
+                            drop-shadow-blur: f ? (26px * S.k) : 0;
+                            drop-shadow-color: #8cb9ffaa;
+                            transform-scale: f ? 1.06 : 1.0;
+                            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                            if f: Text { y: (6px * S.k); text: "▲"; font-size: (12px * S.k); color: Theme.text2; horizontal-alignment: center; width: parent.width; }
+                            Text {
+                                text: d >= 0 ? d : "";
+                                font-size: (48px * S.k);
+                                font-weight: 700;
+                                color: Theme.text;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            // A caret where the next digit goes.
+                            if f && d < 0: Rectangle {
+                                width: (3px * S.k);
+                                height: (40px * S.k);
+                                background: #ffffff;
+                                opacity: Math.mod(root.t, 1.0) < 0.55 ? 1 : 0;
+                            }
+                            if f: Text { y: parent.height - (22px * S.k); text: "▼"; font-size: (12px * S.k); color: Theme.text2; horizontal-alignment: center; width: parent.width; }
+                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.remote, i); } }
+                        }
+                    }
+                    if AppState.remote-mode == 1 && AppState.remote-error != "": Rectangle { height: (16px * S.k); }
+                    if AppState.remote-mode == 1 && AppState.remote-error != "": Text {
+                        text: AppState.remote-error; font-size: (18px * S.k); color: #ff8f9c; horizontal-alignment: center; wrap: word-wrap;
+                    }
+
+                    // Tailscale's sign-in page as a code, with its address under it.
+                    if AppState.remote-mode == 2 && AppState.remote-url == "": HorizontalLayout {
+                        alignment: center;
+                        spacing: (12px * S.k);
+                        Image { source: Icons.spinner; width: (24px * S.k); height: self.width; transform-rotation: root.t * 400deg; }
+                        Text { text: @tr("Getting the sign-in page…"); font-size: (18px * S.k); color: Theme.text2; vertical-alignment: center; }
+                    }
+                    if AppState.remote-mode == 2 && AppState.remote-url != "": VerticalLayout {
+                        spacing: (14px * S.k);
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: (300px * S.k);
+                                height: self.width;
+                                border-radius: (18px * S.k);
+                                background: #ffffff;
+                                Image { source: AppState.remote-qr; width: parent.width - (16px * S.k); height: self.width; image-rendering: pixelated; }
+                            }
+                        }
+                        Text { text: AppState.remote-url; font-size: (16px * S.k); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: (10px * S.k);
+                            Image { source: Icons.spinner; width: (18px * S.k); height: self.width; transform-rotation: root.t * 400deg; }
+                            Text { text: @tr("Waiting for you to sign in…"); font-size: (16px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        }
+                    }
+
+                    if !AppState.remote-busy: Rectangle { height: (28px * S.k); }
+                    if !AppState.remote-busy: HorizontalLayout {
+                        alignment: center;
+                        spacing: (26px * S.k);
+                        if AppState.remote-mode == 1: HorizontalLayout {
+                            spacing: (10px * S.k);
+                            opacity: root.full ? 1 : 0.55;
+                            animate opacity { duration: Motion.short; easing: Motion.standard; }
+                            KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; fg: AppState.pad-hints ? #8fb6ff : #ffffff; }
+                            Text { text: root.full ? @tr("Pair") : @tr("Next"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.remote, 10); } }
+                        }
+                        HorizontalLayout {
+                            spacing: (10px * S.k);
+                            KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; fg: AppState.pad-hints ? #ff8f9c : #ffffff; }
+                            Text { text: @tr("Cancel"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

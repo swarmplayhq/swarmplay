@@ -94,6 +94,8 @@ pub enum SId {
     ThemeWallpaper,
     ThemeImage,
     ThemeAccent,
+    // Accessibility
+    ReduceMotion,
     // Launcher
     Display,
     Language,
@@ -357,6 +359,12 @@ impl App {
         header(&mut rows, "THEME");
         rows.extend(self.theme_rows());
 
+        header(&mut rows, "ACCESSIBILITY");
+        let mut r = row(2, &tr!("Reduce motion"));
+        r.on = cfg.reduce_motion;
+        r.hint = tr!("Screens, cards and highlights appear in place instead of sliding and growing").into();
+        rows.push((SId::ReduceMotion, r));
+
         header(&mut rows, "LAUNCHER");
         let mut r = row(3, &tr!("Language"));
         r.value = crate::i18n::current().name().into();
@@ -519,6 +527,7 @@ impl App {
                 else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { (String::new(), 0) }
             }),
             "THEME" => (tr!("Wallpaper and accent colour"), (String::new(), 0)),
+            "ACCESSIBILITY" => (tr!("Motion and how things are shown"), (String::new(), 0)),
             "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
             "STORAGE" => (tr!("Where games download and install, and the room left"), match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
@@ -534,7 +543,7 @@ impl App {
         // Its icon on the first page (ui/theme.slint Icons.get).
         let icon = match header {
             "SYSTEM" => "wifi", "GAMES" => "grid", "PLAYING" => "gamepad", "STORAGE" => "disk", "SOUND" => "sound", "NOTIFICATIONS" => "bell", "DOWNLOADS" => "download", "REMOTE PLAY" => "cast",
-            "UPDATES" => "retry", "THEME" => "palette", "LAUNCHER" => "gear", "ADVANCED" => "log", _ => "info",
+            "UPDATES" => "retry", "THEME" => "palette", "ACCESSIBILITY" => "eye", "LAUNCHER" => "gear", "ADVANCED" => "log", _ => "info",
         };
         SettingSection { label: label.into(), sub: sub.into(), note: note.into(), note_kind, icon: icon.into() }
     }
@@ -577,7 +586,7 @@ impl App {
         let n = self.settings_sections.len();
         if i < n && i != self.settings_section {
             self.settings_section = i;
-            self.ui().set_settings_y(0.0);
+            self.ui().st().set_settings_y(0.0);
         }
         self.set_focus(Z_SETTINGS_NAV, i as i32);
         self.push_settings_nav();
@@ -588,7 +597,7 @@ impl App {
         let sections: Vec<SettingSection> = self.settings_headers.iter().map(|h| self.section_info(h)).collect();
         if sections != self.settings_sections {
             self.settings_sections = sections;
-            self.ui().set_settings_sections(model(self.settings_sections.clone()));
+            self.ui().st().set_settings_sections(model(self.settings_sections.clone()));
         }
     }
 
@@ -598,14 +607,14 @@ impl App {
         let over_home = self.stack.last().is_some_and(|(overlay, _, _)| *overlay == Overlay::None);
         let Ok(glass) = (if over_home { self.bg_glass(make) } else { Ok(None) }) else { return };
         let ui = self.ui();
-        ui.set_settings_has_glass(glass.is_some());
-        ui.set_settings_glass(glass.unwrap_or_default());
+        ui.st().set_settings_has_glass(glass.is_some());
+        ui.st().set_settings_glass(glass.unwrap_or_default());
     }
 
     /// The first page (the list of sections, Quit under them) or a section's page.
     pub fn set_settings_root(&mut self, on: bool) {
         self.settings_root = on;
-        self.ui().set_settings_root(on);
+        self.ui().st().set_settings_root(on);
     }
 
     pub fn act_settings_nav(&mut self, a: Act) {
@@ -676,9 +685,9 @@ impl App {
     pub fn push_settings_nav(&mut self) {
         let ui = self.ui();
         let s = self.settings_sections.get(self.settings_section).cloned().unwrap_or_default();
-        ui.set_settings_section(self.settings_section as i32);
-        ui.set_settings_title(s.label);
-        ui.set_settings_sub(s.sub);
+        ui.st().set_settings_section(self.settings_section as i32);
+        ui.st().set_settings_title(s.label);
+        ui.st().set_settings_sub(s.sub);
     }
 
     /// Open Settings with this row selected.
@@ -695,11 +704,11 @@ impl App {
         let footer: Vec<SettingData> = self.settings_footer().into_iter().map(|i| self.settings_rows[i].clone()).collect();
         self.push_settings_glass(true);
         let ui = self.ui();
-        ui.set_settings(model(self.settings_rows.clone()));
-        ui.set_settings_sections(model(self.settings_sections.clone()));
-        ui.set_settings_footer(model(footer));
-        ui.set_settings_version(self.version_line().into());
-        ui.set_edit_index(self.edit_index);
+        ui.st().set_settings(model(self.settings_rows.clone()));
+        ui.st().set_settings_sections(model(self.settings_sections.clone()));
+        ui.st().set_settings_footer(model(footer));
+        ui.st().set_settings_version(self.version_line().into());
+        ui.st().set_edit_index(self.edit_index);
         self.push_settings_nav();
     }
 
@@ -729,7 +738,7 @@ impl App {
         let (_, h) = self.logical_size();
         let view = f32::min(960.0, h - 40.0) - 48.0 - (42.0 + 24.0) * r - 8.0 - 26.0 - 26.0 * r - 48.0;
         let max = (y + 24.0 - view).max(0.0);
-        self.ui().set_settings_y(-(target - view * 0.35).clamp(0.0, max) * self.scale);
+        self.ui().st().set_settings_y(-(target - view * 0.35).clamp(0.0, max) * self.scale);
     }
 
     /// The language changed: everything already handed to the window is written again in it (the
@@ -916,9 +925,10 @@ impl App {
                 self.save_cfg(|c| c.seed_after_download = on);
                 self.push_downloads();
             }
-            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads => {
+            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion => {
                 let on = dir > 0;
                 self.save_cfg(|c| match id {
+                    SId::ReduceMotion => c.reduce_motion = on,
                     SId::WineSdlPads => c.wine_xinput_pads = on,
                     SId::OverlayPause => c.overlay_pause = on,
                     SId::Fullscreen => c.fullscreen = on,
@@ -927,6 +937,7 @@ impl App {
                     SId::AutoUpdate => (c.app_auto_update, c.kyty_auto_update, c.shad_auto_update) = (on, on, on),
                     _ => {}
                 });
+                if id == SId::ReduceMotion { self.apply_motion(); }
                 if id == SId::AutoUpdate && on {
                     self.kyty_check(false);
                     self.shad_tick();
@@ -980,11 +991,11 @@ impl App {
                 audio::play(Sound::Select);
                 self.edit_index = i as i32;
                 let ui = self.ui();
-                ui.set_edit_text(text.into());
-                ui.set_edit_index(i as i32);
+                ui.st().set_edit_text(text.into());
+                ui.st().set_edit_index(i as i32);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
-                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope => {
+                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
@@ -1160,8 +1171,8 @@ impl App {
             self.focus_setting_row(i);
             self.edit_index = i as i32;
             let ui = self.ui();
-            ui.set_edit_text("~/Downloads/".into());
-            ui.set_edit_index(i as i32);
+            ui.st().set_edit_text("~/Downloads/".into());
+            ui.st().set_edit_index(i as i32);
             return;
         }
         // Said on the row pressed: Add a VPN, or Your VPN when there's none yet.
@@ -1236,7 +1247,7 @@ mod tests {
 
     #[test]
     fn every_section_has_a_title() {
-        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "LAUNCHER", "ADVANCED", "ABOUT"] {
+        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "ACCESSIBILITY", "LAUNCHER", "ADVANCED", "ABOUT"] {
             let t = section_title(key);
             assert!(!t.is_empty());
             // In English the title is the key, written as a title.
@@ -1269,6 +1280,7 @@ fn section_title(key: &str) -> String {
         "DOWNLOADS" => tr!("Downloads"),
         "UPDATES" => tr!("Updates"),
         "THEME" => tr!("Theme"),
+        "ACCESSIBILITY" => tr!("Accessibility"),
         "LAUNCHER" => tr!("Launcher"),
         "ADVANCED" => tr!("Advanced"),
         "ABOUT" => tr!("About"),

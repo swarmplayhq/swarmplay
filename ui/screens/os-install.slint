@@ -1,0 +1,316 @@
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
+import { AppState } from "../state.slint";
+
+export component OsInstallScreen inherits Rectangle {
+    property <float> t: animation-tick() / 1ms / 1000;
+    background: #05070f;
+    TouchArea {}
+    // The library's covers drifting behind, as on the start screen.
+    property <length> cw: (190px * S.k);
+    property <length> ch: (285px * S.k);
+    property <length> cg: (22px * S.k);
+    property <int> cols: ceil(AppState.win-w / (cw + cg)) + 1;
+    property <int> rows: ceil(AppState.win-h / (ch + cg)) + 2;
+    Rectangle {
+        opacity: AppState.boot-covers.length > 0 ? 0.22 : 0;
+        for c in root.cols: Rectangle {
+            property <float> speed: 10 + mod(c * 7, 9);
+            property <length> shift: (root.t * speed * 1px * S.k) + c * (97px * S.k);
+            property <length> loop-h: root.rows * (root.ch + root.cg);
+            x: c * (root.cw + root.cg) - (40px * S.k);
+            width: root.cw;
+            for r in root.rows: Rectangle {
+                property <int> k: mod(c * 7 + r * 11, max(1, AppState.boot-covers.length));
+                y: mod(r * (root.ch + root.cg) / 1px - shift / 1px, loop-h / 1px) * 1px - root.ch;
+                height: root.ch;
+                border-radius: (14px * S.k);
+                clip: true;
+                background: #121a31;
+                if AppState.boot-covers.length > 0: Image { source: AppState.boot-covers[k]; width: parent.width; height: parent.height; image-fit: cover; }
+            }
+        }
+    }
+    Rectangle { background: @radial-gradient(circle, #05070fe6 0%, #05070fb8 50%, #05070f66 100%); }
+    Rectangle {
+        x: AppState.win-w * (0.5 + 0.08 * sin(root.t * 8deg)) - self.width / 2;
+        y: AppState.win-h * (0.42 + 0.05 * cos(root.t * 6deg)) - self.height / 2;
+        width: (1200px * S.k);
+        height: self.width;
+        background: @radial-gradient(circle, #1f4fd133 0%, #1f4fd100 65%);
+    }
+    // The start screen's two drifting lights, so the screen is alive even before (or
+    // without) covers to drift behind it.
+    Rectangle {
+        x: AppState.win-w * (0.30 + 0.06 * sin(root.t * 9deg)) - self.width / 2;
+        y: AppState.win-h * (0.35 + 0.05 * cos(root.t * 7deg)) - self.height / 2;
+        width: (1100px * S.k);
+        height: self.width;
+        background: @radial-gradient(circle, #1f4fd12e 0%, #1f4fd100 65%);
+    }
+    Rectangle {
+        x: AppState.win-w * (0.70 + 0.05 * cos(root.t * 8deg)) - self.width / 2;
+        y: AppState.win-h * (0.62 + 0.06 * sin(root.t * 6deg)) - self.height / 2;
+        width: (1000px * S.k);
+        height: self.width;
+        background: @radial-gradient(circle, #8b5cf62e 0%, #8b5cf600 65%);
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 0;
+        HorizontalLayout {
+            alignment: center;
+            Image { source: Icons.app; width: (104px * S.k); height: self.width; image-fit: contain; }
+        }
+        Rectangle { height: (20px * S.k); }
+        Text { text: "AZRAKOS"; font-size: (18px * S.k); font-weight: 600; letter-spacing: (4px * S.k); color: Theme.text2; horizontal-alignment: center; }
+        Rectangle { height: (14px * S.k); }
+        Text { text: AppState.osi-title; font-size: (52px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+        if AppState.osi-sub != "": Rectangle { height: (8px * S.k); }
+        if AppState.osi-sub != "": HorizontalLayout {
+            alignment: center;
+            Text {
+                text: AppState.osi-sub;
+                max-width: (900px * S.k);
+                font-size: (26px * S.k);
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+        Rectangle { height: (14px * S.k); }
+        HorizontalLayout {
+            alignment: center;
+            Text {
+                text: AppState.osi-text;
+                width: (780px * S.k);
+                font-size: (22px * S.k);
+                font-weight: AppState.osi-text-warn ? 700 : 400;
+                color: AppState.osi-text-warn ? Theme.warn : Theme.text2;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        Rectangle { height: (34px * S.k); }
+
+        // The disks to choose from.
+        if AppState.osi-phase == 1 && AppState.osi-disks.length > 0: HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: (660px * S.k);
+                spacing: (12px * S.k);
+                for d[i] in AppState.osi-disks: Rectangle {
+                    property <bool> f: i == AppState.osi-sel;
+                    height: (84px * S.k);
+                    border-radius: (18px * S.k);
+                    background: f ? #16234acc : #0b1122cc;
+                    border-width: f ? (2px * S.k) : 1px;
+                    border-color: f ? Theme.ring : #ffffff17;
+                    drop-shadow-blur: f ? (24px * S.k) : 0;
+                    drop-shadow-color: Theme.glow;
+                    animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                    HorizontalLayout {
+                        padding-left: (24px * S.k);
+                        padding-right: (24px * S.k);
+                        spacing: (18px * S.k);
+                        Image { source: Icons.download; colorize: f ? Theme.text : Theme.text2; width: (30px * S.k); height: self.width; y: (27px * S.k); }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: (4px * S.k);
+                            Text { text: d.label; font-size: (21px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                            Text { text: d.detail; font-size: (17px * S.k); color: d.warn ? Theme.warn : Theme.text2; }
+                        }
+                    }
+                    // The highlight follows the mouse, so it shows what a click (or ✕) does.
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { AppState.click(Zone.os-install, i); }
+                        changed has-hover => { if self.has-hover { AppState.hover(Zone.os-install, i); } }
+                    }
+                }
+            }
+        }
+        if AppState.osi-phase == 1 && AppState.osi-busy: HorizontalLayout {
+            alignment: center;
+            Image { source: Icons.spinner; width: (28px * S.k); height: self.width; transform-rotation: root.t * 400deg; }
+        }
+
+        // Installing: the progress.
+        if AppState.osi-phase == 3: HorizontalLayout {
+            alignment: center;
+            spacing: (16px * S.k);
+            Rectangle {
+                width: (560px * S.k);
+                height: (8px * S.k);
+                y: (9px * S.k);
+                border-radius: (4px * S.k);
+                background: #ffffff1a;
+                clip: true;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * max(0.02, AppState.osi-progress);
+                    border-radius: (4px * S.k);
+                    background: @linear-gradient(90deg, #2f6dff 0%, #6ea8ff 60%, #b4d0ff 100%);
+                    animate width { duration: Motion.page; easing: Motion.standard; }
+                    drop-shadow-blur: (12px * S.k);
+                    drop-shadow-color: #3d8bff99;
+                }
+                Rectangle {
+                    x: mod(root.t * 0.6, 1.4) * parent.width - self.width;
+                    width: (120px * S.k);
+                    background: @linear-gradient(90deg, #ffffff00 0%, #ffffff55 50%, #ffffff00 100%);
+                }
+            }
+            Text { text: round(AppState.osi-progress * 100) + "%"; font-size: (18px * S.k); font-weight: 600; color: Theme.text2; min-width: (48px * S.k); }
+        }
+
+        if AppState.osi-note != "": Rectangle { height: AppState.osi-phase == 3 ? (30px * S.k) : (22px * S.k); }
+        if AppState.osi-note != "": HorizontalLayout {
+            alignment: center;
+            // Installing: "Keep the PC on" is the one thing to know, so it's large.
+            Text {
+                text: AppState.osi-note;
+                width: (720px * S.k);
+                font-size: AppState.osi-phase == 3 ? (28px * S.k) : (18px * S.k);
+                font-weight: AppState.osi-phase == 3 ? 700 : 400;
+                color: AppState.osi-phase == 2 ? Theme.warn : AppState.osi-phase == 3 ? Theme.text : Theme.text3;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        if AppState.osi-small != "": Rectangle { height: (8px * S.k); }
+        if AppState.osi-small != "": HorizontalLayout {
+            alignment: center;
+            Text {
+                text: AppState.osi-small;
+                width: (720px * S.k);
+                font-size: (15px * S.k);
+                color: Theme.text3;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        // Installed with Secure Boot on: what to press on the blue key screen, one step
+        // per line. It takes a keyboard (the controller doesn't work there yet).
+        if AppState.osi-phase == 4 && AppState.osi-mok: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: (680px * S.k);
+                height: mok.preferred-height;
+                border-radius: (18px * S.k);
+                background: #ffb54712;
+                border-width: 1px;
+                border-color: #ffb54759;
+                clip: true;
+                Rectangle { x: 0; width: (5px * S.k); background: Theme.warn; }
+                mok := VerticalLayout {
+                    padding: (26px * S.k);
+                    padding-left: (34px * S.k);
+                    spacing: (10px * S.k);
+                    HorizontalLayout {
+                        spacing: (10px * S.k);
+                        Image { source: Icons.lock; colorize: Theme.warn; width: (22px * S.k); height: self.width; y: (3px * S.k); }
+                        Text { text: @tr("Before you restart"); font-size: (24px * S.k); font-weight: 700; color: Theme.warn; }
+                    }
+                    Text {
+                        text: @tr("A blue screen comes up once after the restart. On it, use a keyboard's arrow keys and Enter:");
+                        width: (620px * S.k);
+                        font-size: (18px * S.k);
+                        color: Theme.text2;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { height: (2px * S.k); }
+                    for st[n] in [
+                        { a: @tr("Choose "), b: "“Enroll MOK”" },
+                        { a: "", b: "“Continue”" },
+                        { a: "", b: "“Yes”" },
+                        { a: @tr("Type the password "), b: "universalblue" },
+                        { a: "", b: "“Reboot”" },
+                    ]: HorizontalLayout {
+                        spacing: (14px * S.k);
+                        Rectangle {
+                            width: (28px * S.k);
+                            height: self.width;
+                            border-radius: self.width / 2;
+                            background: #ffb54726;
+                            Text { text: n + 1; font-size: (15px * S.k); font-weight: 700; color: Theme.warn; }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            if st.a != "": Text { text: st.a; font-size: (20px * S.k); color: Theme.text2; vertical-alignment: center; }
+                            Text { text: st.b; font-size: (20px * S.k); font-weight: 700; color: n == 3 ? Theme.warn : Theme.text; vertical-alignment: center; }
+                        }
+                    }
+                    Rectangle { height: (4px * S.k); }
+                    Text {
+                        text: @tr("This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; the PC asks again later.");
+                        width: (620px * S.k);
+                        font-size: (16px * S.k);
+                        color: Theme.text3;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        Rectangle { height: (40px * S.k); }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: (16px * S.k);
+            for b[j] in AppState.osi-buttons: Rectangle {
+                property <int> i: AppState.osi-button-base + j;
+                property <bool> f: i == AppState.osi-sel;
+                property <bool> danger: AppState.osi-phase == 2 && j == 0;
+                height: (62px * S.k);
+                width: bl.preferred-width + (56px * S.k);
+                border-radius: (31px * S.k);
+                // Erasing stays red even unfocused, so it never passes for a harmless button.
+                background: f ? (danger ? Theme.danger : #ffffff) : (danger ? #ff5a6a26 : #ffffff14);
+                border-width: danger ? (2px * S.k) : 1px;
+                border-color: danger ? Theme.danger : #ffffff2e;
+                drop-shadow-blur: f ? (26px * S.k) + (6px * S.k) * sin(root.t * 150deg) : 0;
+                drop-shadow-color: danger ? #ff5a6a88 : #8cb9ffaa;
+                transform-scale: f ? 1.0 : 0.97;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                bl := HorizontalLayout {
+                    alignment: center;
+                    spacing: (12px * S.k);
+                    if f: KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; fg: #ffffff; bg: #0a0d18; y: (16px * S.k); }
+                    Text { text: b; font-size: (20px * S.k); font-weight: 600; color: f ? (danger ? #ffffff : #0a0d18) : (danger ? #ff8f9c : Theme.text); vertical-alignment: center; }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { AppState.click(Zone.os-install, parent.i); }
+                    changed has-hover => { if self.has-hover { AppState.hover(Zone.os-install, parent.i); } }
+                }
+            }
+        }
+    }
+
+    // Where Back goes is never on screen as a button (disks, last check, failed): its
+    // key is, like on the launcher's other screens. Clicking it goes back too.
+    if AppState.osi-phase == 1 || AppState.osi-phase == 2 || AppState.osi-phase == 5: Rectangle {
+        x: AppState.win-w - self.width - (76px * S.k);
+        y: AppState.win-h - self.height - (30px * S.k);
+        width: osi-hint.preferred-width;
+        height: (50px * S.k);
+        border-radius: (25px * S.k);
+        background: #070a14e6;
+        border-width: 1px;
+        border-color: Theme.line;
+        osi-hint := HorizontalLayout {
+            padding-left: (20px * S.k);
+            padding-right: (22px * S.k);
+            spacing: (10px * S.k);
+            alignment: center;
+            KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; fg: AppState.pad-hints ? #ff8f9c : #ffffff; y: (10px * S.k); }
+            Text { text: @tr("Back"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.os-install, -1); } }
+    }
+}

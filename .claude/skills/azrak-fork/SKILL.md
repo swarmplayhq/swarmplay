@@ -8,7 +8,8 @@ description: Build, test, install, update and release SwarmPlay, the user's fork
 The program and everything a person sees is **SwarmPlay** (binary `swarmplay`, icon `assets/swarmplay.svg`,
 menu entry `swarmplay.desktop`). The Cargo package, data folders (`util::APP_NAME = "azrak"`), file markers
 (`.azrak-owned`, `.azrak-game.json`), the game catalog (`update::REPO`) and AzrakOS keep upstream's names on
-purpose: installs keep working and upstream merges stay easy.
+purpose: installs keep working. Since 2026-12-02 SwarmPlay goes its own way: no more merges from
+upstream, so the code can be organized freely.
 
 - Source: `~/Projects/swarmplay` (`origin` = swarmplayhq/swarmplay, `upstream` = AzrakHQ/azrak-launcher).
 - Installed binary: `~/.local/bin/swarmplay` (previous one kept as `swarmplay.previous`). Menu entry: `~/.local/share/applications/swarmplay.desktop`.
@@ -141,7 +142,7 @@ compare the PNGs (Read them), and say in the PR what changed on screen.
 
 ## Translations (English + Brazilian Portuguese)
 
-Every visible text goes through the translation: `@tr("…")` in `ui/*.slint`, `tr!("…")` (crate `tr`, the same
+Every visible text goes through the translation: `@tr("…")` in `ui/*.slint` and `ui/screens/*.slint`, `tr!("…")` (crate `tr`, the same
 syntax) in Rust; plurals `tr!("{n} game" | "{n} games" % n)`; no format specs inside (`crate::i18n::num`,
 `::date`, `::clock` format values). Values saved in config stay English keys, shown through a `label()` with
 `tr!` literals. Not translated: game titles, paths, raw OS errors (after a translated label), logs, test texts.
@@ -171,7 +172,7 @@ Settings → Launcher → Set up again opens it any time.
 
 Match the surrounding code: dense one-line `ensure!`/`match` arms, comments that say why in plain words,
 tests named as sentences. The general `rust-skills` guidelines apply only where they don't fight this style;
-upstream merges stay easier the closer the fork's code looks to upstream's.
+the UI's layout (AppState, screens, Motion tokens) is in `ui/README.md`.
 
 ## Review
 

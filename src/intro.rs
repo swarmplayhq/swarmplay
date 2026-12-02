@@ -43,10 +43,10 @@ impl App {
             return;
         }
         self.intro = Intro { on: true, at: None };
-        self.ui().set_intro_on(true);
+        self.ui().st().set_intro_on(true);
         slint::Timer::single_shot(Duration::from_millis(80), || with_app(|app| {
             app.intro.at = Some(Instant::now());
-            app.ui().invoke_start_intro();
+            app.ui().st().invoke_start_intro();
             app.intro_end_later();
         }));
         // The chime as the first dots arrive.
@@ -62,16 +62,16 @@ impl App {
         let Some(at) = self.intro.at else { return };
         if self.intro.on && at.elapsed() < LEAVING {
             self.intro.at = Instant::now().checked_sub(LEAVING);
-            self.ui().invoke_skip_intro();
+            self.ui().st().invoke_skip_intro();
         }
     }
 
     /// Home coming in after the start screen, as a console's: the game's art lights up, the
     /// games slide in from the right, the logo, the buttons and the Hub's cards rise (ui: `hin`).
     pub fn home_in_begin(&mut self) {
-        self.ui().invoke_start_home_in();
+        self.ui().st().invoke_start_home_in();
         // Everything has come in by 1.8 s: the clock stops ticking.
-        slint::Timer::single_shot(Duration::from_millis(2000), || with_app(|app| app.ui().set_home_in_on(false)));
+        slint::Timer::single_shot(Duration::from_millis(2000), || with_app(|app| app.ui().st().set_home_in_on(false)));
     }
 
     /// Off once everything has come in: the UI's clock stops ticking then.
@@ -86,7 +86,7 @@ impl App {
                 return app.intro_end_later();
             }
             app.intro.on = false;
-            app.ui().set_intro_on(false);
+            app.ui().st().set_intro_on(false);
         }));
     }
 }

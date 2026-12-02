@@ -57,10 +57,10 @@ impl App {
                 let item = items[i];
                 // The panel slides away first, then what's chosen opens over the screen underneath.
                 audio::play(Sound::Select);
-                self.ui().set_closing(Overlay::ControlCenter as i32);
+                self.ui().st().set_closing(Overlay::ControlCenter as i32);
                 slint::Timer::single_shot(std::time::Duration::from_millis(170), move || with_app(move |app| {
                     if app.overlay == Overlay::ControlCenter { app.back(); }
-                    app.ui().set_closing(0);
+                    app.ui().st().set_closing(0);
                     match item {
                         "resume" => app.resume_game(None),
                         "stop" => app.stop_game(None),
@@ -90,7 +90,7 @@ impl App {
         };
         self.menu_target = None;
         audio::play(Sound::Select);
-        self.ui().set_menu_anchor(2);
+        self.ui().st().set_menu_anchor(2);
         self.push_overlay(Overlay::Menu, Z_MENU, 0);
         self.push_menu(&tr::tr!("Power"));
     }

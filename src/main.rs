@@ -58,6 +58,7 @@ mod media;
 mod trailer;
 mod config;
 mod display;
+mod frame_stats;
 mod download_ui;
 mod setup_ui;
 mod downloads;
@@ -81,6 +82,13 @@ mod versions;
 mod words;
 
 slint::include_modules!();
+
+impl AppWindow {
+    /// What the window shows and reports back (ui/state.slint): every screen reads it from there.
+    pub fn st(&self) -> AppState<'_> {
+        slint::ComponentHandle::global::<AppState>(self)
+    }
+}
 
 const HELP: &str = "\
 SwarmPlay — a console-style game launcher for Linux
@@ -212,7 +220,8 @@ fn main() {
     if let Err(e) = slint::set_xdg_app_id(crate::update::ICON_NAME) {
         eprintln!("could not set the app id: {e}");
     }
-    ui.set_app_version(env!("CARGO_PKG_VERSION").into());
+    ui.st().set_app_version(env!("CARGO_PKG_VERSION").into());
+    frame_stats::watch(&ui);
     app::run(ui, mons, target, windowed);
 }
 

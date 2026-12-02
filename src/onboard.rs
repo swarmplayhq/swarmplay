@@ -172,7 +172,7 @@ impl App {
         self.ov_check_helper();
         self.build_settings();
         self.push_overlay(Overlay::Onboard, Z_ONBOARD, 0);
-        self.ui().set_onboard_open(true);
+        self.ui().st().set_onboard_open(true);
         if first_run.is_none() {
             audio::play(Sound::Open);
         }
@@ -346,11 +346,11 @@ impl App {
             ob.buttons = buttons;
         }
         let ui = self.ui();
-        ui.set_onboard(data);
-        ui.set_onboard_dir(dir);
+        ui.st().set_onboard(data);
+        ui.st().set_onboard_dir(dir);
         // A new page: a new model, so the window makes the page again and plays its entrance.
-        if ui.get_onboard_page().row_count() != 1 || ui.get_onboard_page().row_data(0) != Some(page) {
-            ui.set_onboard_page(model(vec![page]));
+        if ui.st().get_onboard_page().row_count() != 1 || ui.st().get_onboard_page().row_data(0) != Some(page) {
+            ui.st().set_onboard_page(model(vec![page]));
         }
         // Rows can go (a network out of reach): the highlight stays on something there.
         if self.overlay == Overlay::Onboard && self.zone == Z_ONBOARD {
@@ -547,10 +547,10 @@ impl App {
 
     /// Off the screen, back to what was under it.
     fn onboard_pop(&mut self) {
-        self.ui().set_onboard_open(false);
+        self.ui().st().set_onboard_open(false);
         let (ov, zone, idx) = self.stack.pop().unwrap_or((Overlay::None, Z_ROW, 0));
         self.overlay = ov;
-        self.ui().set_overlay(ov as i32);
+        self.ui().st().set_overlay(ov as i32);
         self.set_focus(zone, idx);
         self.music_update();
     }

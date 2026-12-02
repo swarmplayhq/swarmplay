@@ -84,10 +84,18 @@ impl App {
             .then(|| slint::Image::load_from_path(&util::expand_home(&cfg.theme_image)).ok())
             .flatten();
         // The picture can't be read: the default wallpaper, not an empty one.
-        ui.set_wallpaper_kind(if kind == YOUR_IMAGE && image.is_none() { 1 } else { kind as i32 });
-        ui.set_wallpaper_image(image.unwrap_or_default());
+        ui.st().set_wallpaper_kind(if kind == YOUR_IMAGE && image.is_none() { 1 } else { kind as i32 });
+        ui.st().set_wallpaper_image(image.unwrap_or_default());
         // An avatar without a colour of its own wears the accent.
         self.push_user();
+        self.apply_motion();
+    }
+
+    /// Settings → Accessibility → Reduce motion: every animation's length (ui/theme.slint Motion.k).
+    pub fn apply_motion(&self) {
+        let reduce = self.cfg.lock().unwrap().reduce_motion;
+        slint::ComponentHandle::global::<crate::MotionPrefs>(&self.ui()).set_k(if reduce { 0.0 } else { 1.0 });
+        self.ov_style();
     }
 
     pub fn theme_rows(&self) -> Vec<(SId, SettingData)> {

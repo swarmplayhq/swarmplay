@@ -374,22 +374,22 @@ impl App {
             _ => String::new(),
         };
         let ui = self.ui();
-        ui.set_upd_kind(kind);
-        ui.set_upd_text(text.into());
-        ui.set_upd_ring(crate::download_ui::ring_path(self.upd.fraction).into());
+        ui.st().set_upd_kind(kind);
+        ui.st().set_upd_text(text.into());
+        ui.st().set_upd_ring(crate::download_ui::ring_path(self.upd.fraction).into());
         // Gone (nothing newer after all) while chosen: Search takes the focus.
         if kind == 0 && self.zone == Z_TOP && self.idx == 7 { self.set_focus(Z_TOP, 5); }
         // News is said where it's seen: not under the start screen or a page over the bar (it
         // waits for them to go).
         let key = format!("{kind} {version}");
         // One island says one thing at a time: the downloads' news first, then this.
-        if kind == 0 || key == self.upd.shown || self.boot.active || self.overlay != Overlay::None || ui.get_ring_open() { return; }
+        if kind == 0 || key == self.upd.shown || self.boot.active || self.overlay != Overlay::None || ui.st().get_ring_open() { return; }
         self.upd.shown = key;
         self.upd.open_seq += 1;
         let seq = self.upd.open_seq;
-        ui.set_upd_open(true);
+        ui.st().set_upd_open(true);
         slint::Timer::single_shot(ISLAND_OPEN, move || with_app(move |app| {
-            if app.upd.open_seq == seq { app.ui().set_upd_open(false); }
+            if app.upd.open_seq == seq { app.ui().st().set_upd_open(false); }
         }));
     }
 

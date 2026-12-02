@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-11-30 18:23+0000\n"
+"POT-Creation-Date: 2026-12-02 21:56+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -4064,6 +4064,10 @@ msgid "AMD CPU patches (PS5 games)"
 msgstr "Correções para CPU AMD (jogos de PS5)"
 
 #: src/settings.rs
+msgid "Accessibility"
+msgstr "Acessibilidade"
+
+#: src/settings.rs
 msgid "Add a VPN from a file"
 msgstr "Adicionar uma VPN de um arquivo"
 
@@ -4265,6 +4269,10 @@ msgid "Launcher"
 msgstr "SwarmPlay"
 
 #: src/settings.rs
+msgid "Motion and how things are shown"
+msgstr "Movimento e como as coisas aparecem"
+
+#: src/settings.rs
 msgid "Moves to {label} after your game: the launcher can't restart while one is running"
 msgstr "Vai para {label} depois do seu jogo: o SwarmPlay não pode reiniciar com um jogo aberto"
 
@@ -4355,6 +4363,10 @@ msgid "Reads the processor, memory and graphics card"
 msgstr "Lê o processador, a memória e a placa de vídeo"
 
 #: src/settings.rs
+msgid "Reduce motion"
+msgstr "Reduzir movimento"
+
+#: src/settings.rs
 msgid "Reloading…"
 msgstr "Recarregando…"
 
@@ -4397,6 +4409,10 @@ msgstr "Roda jogos de PS5 · você usa uma versão própria{} · trocar mantém 
 #: src/settings.rs
 msgid "Same as accent"
 msgstr "A mesma do destaque"
+
+#: src/settings.rs
+msgid "Screens, cards and highlights appear in place instead of sliding and growing"
+msgstr "Telas, cards e destaques aparecem no lugar em vez de deslizar e crescer"
 
 #: src/settings.rs
 msgid "Sending more makes downloads faster too · Unlimited uses all of your connection"
@@ -5523,626 +5539,673 @@ msgid_plural "{n} sharing"
 msgstr[0] "{n} compartilhando"
 msgstr[1] "{n} compartilhando"
 
-#: ui/app.slint:349
-msgid "Starting with KytyPS5…"
-msgstr "Iniciando com o KytyPS5…"
-
-#: ui/app.slint:861
-msgid "Already have games on this PC? Add the folder they're in."
-msgstr "Já tem jogos neste PC? Adicione a pasta onde eles estão."
-
-#: ui/app.slint:1187
-msgid "Availability"
-msgstr "Disponibilidade"
-
-#: ui/app.slint:1252
-msgid "View in the Game Hub"
-msgstr "Ver no Hub do jogo"
-
-#: ui/app.slint:1339
-msgid "Search games"
-msgstr "Pesquisar jogos"
-
-#: ui/app.slint:1360 ui/app.slint:3593
-msgid "Sort and filter"
-msgstr "Ordenar e filtrar"
-
-#: ui/app.slint:1372
-msgid "Comfortable"
-msgstr "Confortável"
-
-#: ui/app.slint:1372
-msgid "Compact"
-msgstr "Compacto"
-
-#: ui/app.slint:1372
-msgid "Roomy"
-msgstr "Espaçoso"
-
-#: ui/app.slint:1391 ui/app.slint:1903 ui/app.slint:1904
-msgid "Search"
-msgstr "Pesquisar"
-
-#: ui/app.slint:1394
-msgid "Top"
-msgstr "Topo"
-
-#: ui/app.slint:1435
-msgid "Genre"
-msgstr "Gênero"
-
-#: ui/app.slint:1473
-msgid "Browse"
-msgstr "Navegar"
-
-#: ui/app.slint:1473
-msgid "Discover"
-msgstr "Descobrir"
-
-#: ui/app.slint:1496
-msgid "Games"
-msgstr "Jogos"
-
-#: ui/app.slint:1496 ui/app.slint:3888
-msgid "Store"
-msgstr "Loja"
-
-#: ui/app.slint:1551
-msgid "Resume"
-msgstr "Retomar"
-
-#: ui/app.slint:1551
-msgid "Stop"
-msgstr "Parar"
-
-#: ui/app.slint:1900 ui/app.slint:1903 ui/app.slint:1904 ui/app.slint:1907
-#: ui/app.slint:1910 ui/app.slint:1911 ui/app.slint:2742 ui/app.slint:2751
-#: ui/app.slint:3443 ui/app.slint:3444 ui/app.slint:3446 ui/app.slint:4130
-#: ui/app.slint:4427 ui/onboard.slint:258 ui/onboard.slint:259
+#: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
+#: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
+#: ui/onboard.slint:260 ui/screens/boot.slint:139 ui/screens/profile.slint:238
+#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
+#: ui/screens/settings.slint:464
 msgid "Select"
 msgstr "Selecionar"
 
-#: ui/app.slint:1903 ui/app.slint:1904
+#: ui/app.slint:169 ui/app.slint:170
 msgid "Control Center"
 msgstr "Central de controle"
 
-#: ui/app.slint:1903 ui/app.slint:1904 ui/app.slint:1907 ui/app.slint:1908
-#: ui/app.slint:3200 ui/app.slint:3445 ui/app.slint:3446 ui/app.slint:3981
-#: ui/app.slint:3983 ui/app.slint:5686
+#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
+#: ui/screens/game-library.slint:117 ui/screens/launch.slint:70
+#: ui/screens/launch.slint:231 ui/screens/profile.slint:239
 msgid "Options"
 msgstr "Opções"
 
-#: ui/app.slint:1903 ui/app.slint:1904 ui/app.slint:1907 ui/app.slint:1908
+#: ui/app.slint:169 ui/app.slint:170 ui/screens/library.slint:376
+msgid "Search"
+msgstr "Pesquisar"
+
+#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
 msgid "Trailer"
 msgstr "Trailer"
 
-#: ui/app.slint:1907 ui/app.slint:1908 ui/app.slint:1910 ui/app.slint:1911
-#: ui/app.slint:2749 ui/app.slint:2752 ui/app.slint:2967 ui/app.slint:3029
-#: ui/app.slint:3030 ui/app.slint:3199 ui/app.slint:3443 ui/app.slint:3444
-#: ui/app.slint:3445 ui/app.slint:3564 ui/app.slint:4427 ui/app.slint:4742
-#: ui/app.slint:5630 ui/downloads.slint:405 ui/onboard.slint:259
-#: ui/widgets.slint:131
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:176 ui/app.slint:177
+#: ui/onboard.slint:259 ui/onboard.slint:260
+#: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
+#: ui/screens/media.slint:135 ui/screens/media.slint:194
+#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
+#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
+#: ui/screens/settings.slint:462
 msgid "Back"
 msgstr "Voltar"
 
-#. What Download gets, when the title (a store's name) doesn't say it all.
-#: ui/app.slint:1989
-msgid "Release: {}"
-msgstr "Versão: {}"
+#: ui/app.slint:397
+msgid "Click to open"
+msgstr "Clique para abrir"
 
-#: ui/app.slint:2022
-msgid "Compatibility"
-msgstr "Compatibilidade"
+#: ui/app.slint:397
+msgid "PS  to see it"
+msgstr "PS  para ver"
 
-#: ui/app.slint:2064
-msgid "Versions"
-msgstr "Versões"
+#: ui/downloads.slint:160
+msgid "No downloads"
+msgstr "Nenhum download"
 
-#: ui/app.slint:2102
-msgid "Best for this PC"
-msgstr "Melhor para este PC"
+#: ui/downloads.slint:162
+msgid "Pick a game in the Library and press Download. It installs by itself when it's done."
+msgstr "Escolha um jogo na Biblioteca e pressione Fazer download. Ele se instala sozinho quando terminar."
 
-#: ui/app.slint:2105
-msgid "Showing"
-msgstr "Em exibição"
+#: ui/downloads.slint:162
+msgid "Switch filters with L1 and R1."
+msgstr "Troque os filtros com L1 e R1."
 
-#: ui/app.slint:2119
-msgid "Each version has its own saves and updates."
-msgstr "Cada versão tem seus próprios dados salvos e atualizações."
+#: ui/downloads.slint:162
+msgid "Switch filters with Q and E."
+msgstr "Troque os filtros com Q e E."
 
-#: ui/app.slint:2142
-msgid "Choose another release"
-msgstr "Escolher outra versão"
-
-#: ui/app.slint:2161
-msgid "Trailers & screenshots"
-msgstr "Trailers e capturas de tela"
-
-#: ui/app.slint:2209
-msgid "Details"
-msgstr "Detalhes"
-
-#: ui/app.slint:2236
-msgid "+  Technical details & installed game"
-msgstr "+  Detalhes técnicos e jogo instalado"
-
-#: ui/app.slint:2236
-msgid "−  Hide technical details"
-msgstr "−  Ocultar detalhes técnicos"
-
-#: ui/app.slint:2257
-msgid "About"
-msgstr "Sobre"
-
-#: ui/app.slint:2321 ui/app.slint:3888 ui/overlay.slint:202
-msgid "Settings"
-msgstr "Configurações"
-
-#: ui/app.slint:2608
-msgid "Not set"
-msgstr "Não definido"
-
-#: ui/app.slint:2718
-msgid "Version {} · Linux"
-msgstr "Versão {} · Linux"
-
-#: ui/app.slint:2719
-msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
-msgstr "Jogos de PS5 no KytyPS5 · jogos de PS4 no shadPS4"
-
-#: ui/app.slint:2743 ui/app.slint:2752 ui/app.slint:4852 ui/app.slint:4853
-msgid "Close"
-msgstr "Fechar"
-
-#: ui/app.slint:2748
-msgid "Remove"
-msgstr "Remover"
-
-#: ui/app.slint:2751 ui/app.slint:3443 ui/app.slint:3444 ui/app.slint:3620
-msgid "Change"
-msgstr "Alterar"
-
-#: ui/app.slint:2751 ui/app.slint:5510 ui/app.slint:5630 ui/app.slint:5631
-msgid "Open"
-msgstr "Abrir"
-
-#: ui/app.slint:2859
-msgid "Media Gallery"
-msgstr "Galeria de mídia"
-
-#: ui/app.slint:2894
-msgid "No captures yet"
-msgstr "Nenhuma captura ainda"
-
-#: ui/app.slint:2894
-msgid "No screenshots yet"
-msgstr "Nenhuma captura ainda"
-
-#: ui/app.slint:2894
-msgid "No video clips yet"
-msgstr "Nenhum clipe de vídeo ainda"
-
-#: ui/app.slint:2898
-msgid "In a game, press Create for screenshots and recordings · hold it for a screenshot at once"
-msgstr "Num jogo, aperte Criar para capturas de tela e gravações · segure para capturar a tela na hora"
-
-#: ui/app.slint:2899
-msgid "In a game: swarmplay --screenshot and swarmplay --record, bound to keys in your desktop's settings"
-msgstr "Num jogo: swarmplay --screenshot e swarmplay --record, associados a teclas nas configurações do seu desktop"
-
-#: ui/app.slint:2948
-msgid "Delete?"
-msgstr "Excluir?"
-
-#: ui/app.slint:2967 ui/app.slint:2968 ui/app.slint:3029 ui/app.slint:3030
-#: ui/app.slint:3564 ui/app.slint:4852 ui/app.slint:4994
-msgid "Delete"
-msgstr "Apagar"
-
-#: ui/app.slint:2967 ui/app.slint:2968
-msgid "Filter"
-msgstr "Filtrar"
-
-#: ui/app.slint:2967 ui/app.slint:2968 ui/app.slint:3029 ui/app.slint:3030
-msgid "Press again to delete"
-msgstr "Aperte de novo para excluir"
-
-#: ui/app.slint:2967 ui/app.slint:2968
-msgid "View"
-msgstr "Ver"
-
-#: ui/app.slint:3029 ui/app.slint:3030 ui/app.slint:3199 ui/app.slint:3200
+#: ui/downloads.slint:229 ui/screens/game-library.slint:116
+#: ui/screens/media.slint:194
 msgid "Play"
 msgstr "Jogar"
 
-#: ui/app.slint:3110
-msgid "Game Library"
-msgstr "Biblioteca de jogos"
+#: ui/downloads.slint:373
+msgid "Delete {}?"
+msgstr "Excluir {}?"
 
-#: ui/app.slint:3134
-msgid "No games installed yet · download one from the Store"
-msgstr "Nenhum jogo instalado ainda · faça o download de um na Loja"
+#: ui/downloads.slint:374
+msgid "Deleted files can't be brought back. Downloading again is always possible."
+msgstr "Arquivos excluídos não podem ser recuperados. Sempre é possível fazer o download de novo."
 
-#: ui/app.slint:3134
-msgid "Nothing here yet · download a game from the Store"
-msgstr "Nada aqui ainda · faça o download de um jogo na Loja"
+#: ui/downloads.slint:397
+msgid "Cancel never deletes what you've downloaded"
+msgstr "Cancelar nunca apaga o que você já baixou"
 
-#: ui/app.slint:3199 ui/app.slint:3200
-msgid "Tabs"
-msgstr "Abas"
+#: ui/downloads.slint:403
+msgid "More"
+msgstr "Mais"
 
-#: ui/app.slint:3243
-msgid "Edit profile"
-msgstr "Editar perfil"
+#: ui/downloads.slint:405
+msgid "Enter Select · Esc Back"
+msgstr "Enter Selecionar · Esc Voltar"
 
-#: ui/app.slint:3243
-msgid "Profile"
-msgstr "Perfil"
+#: ui/downloads.slint:405
+msgid "Enter {} · O More · Esc Back"
+msgstr "Enter {} · O Mais · Esc Voltar"
 
-#: ui/app.slint:3328
-msgid "Games you've played"
-msgstr "Jogos que você jogou"
+#: ui/downloads.slint:439
+msgid "Install game"
+msgstr "Instalar jogo"
 
-#: ui/app.slint:3333
-msgid "Nothing played yet · the games you play show here, with your hours"
-msgstr "Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
+#: ui/downloads.slint:439
+msgid "Set up a download"
+msgstr "Configurar um download"
 
-#: ui/app.slint:3489
-msgid "No games installed here"
-msgstr "Nenhum jogo instalado aqui"
+#: ui/downloads.slint:442
+msgid "Extract or copy this completed download into your game library. Installation runs in the background, checks free space and validates the game folder before publishing it. Existing games are never overwritten; original downloads are kept."
+msgstr "Extraia ou copie este download concluído para a sua biblioteca de jogos. A instalação roda em segundo plano, confere o espaço livre e valida a pasta do jogo antes de publicá-la. Jogos existentes nunca são sobrescritos; os downloads originais são mantidos."
 
-#: ui/app.slint:3563
-msgid "Let go"
-msgstr "Soltar"
+#: ui/downloads.slint:442
+msgid "Looking up this magnet contacts trackers, DHT and peers and reveals your IP address, even before its private flag is known."
+msgstr "Buscar este magnet contata trackers, DHT e outros usuários e revela o seu endereço IP, mesmo antes de se saber se ele é privado."
 
-#: ui/app.slint:3563 ui/app.slint:3564
-msgid "Pick"
-msgstr "Selecionar"
+#: ui/downloads.slint:442
+msgid "Only download content you are authorized to obtain and share. {} Transfers upload pieces, up to the limit in Settings. After completion, seeding continues by default while the launcher is open; switch it off in Settings or stop an individual seed in Downloads."
+msgstr "Só faça download de conteúdo que você tem permissão para obter e compartilhar. {} As transferências enviam partes, até o limite definido em Configurações. Depois de concluído, o compartilhamento (seed) continua por padrão enquanto o SwarmPlay estiver aberto; desative em Configurações ou pare um compartilhamento em Downloads."
+
+#: ui/downloads.slint:448
+msgid "Destination · an owned subfolder will be created here"
+msgstr "Destino · uma subpasta própria será criada aqui"
+
+#: ui/downloads.slint:448
+msgid "Game library destination · confirm where the game will be installed"
+msgstr "Destino na biblioteca · confirme onde o jogo será instalado"
+
+#: ui/downloads.slint:460
+msgid "First: retrieve metadata only. Then: review the file list and size and choose Start download. Installation is a separate explicit step."
+msgstr "Primeiro: só os metadados são buscados. Depois: revise a lista de arquivos e o tamanho e escolha Iniciar download. A instalação é uma etapa separada."
+
+#: ui/downloads.slint:465
+msgid "Install"
+msgstr "Instalar"
+
+#: ui/downloads.slint:465
+msgid "Look up metadata"
+msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/app.slint:3620 ui/app.slint:3621 ui/app.slint:4852 ui/app.slint:4853
+#: ui/downloads.slint:520 ui/screens/keyboards.slint:107
+#: ui/screens/menus.slint:53
 msgid "Done"
 msgstr "OK"
 
-#: ui/app.slint:3807
-msgid "NOW PLAYING · {}"
-msgstr "JOGANDO AGORA · {}"
+#. A drive at a time (Settings → Storage's); no folder to type.
+#: ui/downloads.slint:520
+msgid "Other drive"
+msgstr "Outra unidade"
 
-#: ui/app.slint:3813 ui/overlay.slint:125
-msgid "Back to game"
-msgstr "Voltar ao jogo"
+#: ui/downloads.slint:612
+msgid "Download & install"
+msgstr "Fazer download e instalar"
 
-#: ui/app.slint:3813 ui/overlay.slint:126
-msgid "Close game"
-msgstr "Fechar jogo"
+#: ui/downloads.slint:640
+msgid "Files"
+msgstr "Arquivos"
 
-#: ui/app.slint:3837 ui/overlay.slint:144
-msgid "DOWNLOADS"
-msgstr "DOWNLOADS"
+#: ui/downloads.slint:644
+msgid "Select all"
+msgstr "Selecionar tudo"
 
-#: ui/app.slint:3866
-msgid "NOTIFICATIONS"
-msgstr "NOTIFICAÇÕES"
+#: ui/downloads.slint:665
+msgid "Choose files"
+msgstr "Escolher arquivos"
 
-#: ui/app.slint:3876
-msgid "Open notifications"
-msgstr "Abrir notificações"
+#: ui/downloads.slint:666
+msgid "Every file downloads · press to pick some"
+msgstr "Todos os arquivos serão baixados · aperte para escolher"
 
-#: ui/app.slint:3888
-msgid "Controls"
-msgstr "Controles"
+#: ui/downloads.slint:666
+msgid "Some files left out · press to change"
+msgstr "Alguns arquivos ficam de fora · aperte para mudar"
 
-#: ui/app.slint:3888
-msgid "Media"
-msgstr "Mídia"
+#: ui/downloads.slint:707
+msgid "Getting the file list from other players…"
+msgstr "Buscando a lista de arquivos com outros jogadores…"
 
-#: ui/app.slint:3889 ui/overlay.slint:203
-msgid "Power"
-msgstr "Energia"
+#: ui/downloads.slint:726
+msgid "Download to"
+msgstr "Baixar em"
 
-#: ui/app.slint:3889
-msgid "Quit"
-msgstr "Sair"
+#: ui/downloads.slint:732
+msgid "Install to"
+msgstr "Instalar em"
 
-#: ui/app.slint:3973
-msgid "No controller connected: you'll play with the keyboard."
-msgstr "Nenhum controle conectado: você vai jogar com o teclado."
+#: ui/downloads.slint:738
+msgid "Only download games you're allowed to. The download stays after installing, so other players can get it too."
+msgstr "Só faça download de jogos que você tem permissão para baixar. O download continua depois de instalar, para que outros jogadores também possam obtê-lo."
 
-#: ui/app.slint:3974
-msgid "Games play best with a controller. Connect one before starting a game."
-msgstr "Os jogos funcionam melhor com um controle. Conecte um antes de iniciar um jogo."
-
-#: ui/app.slint:3981 ui/app.slint:3983
-msgid "Arrows"
-msgstr "Setas"
-
-#: ui/app.slint:3981 ui/app.slint:3983 ui/app.slint:5686 ui/app.slint:5703
-msgid "D-pad"
-msgstr "Botões direcionais"
-
-#: ui/app.slint:3981 ui/app.slint:3983
-msgid "Move"
-msgstr "Mover"
-
-#: ui/app.slint:4024
-msgid "Welcome back to SwarmPlay"
-msgstr "Boas-vindas de volta ao SwarmPlay"
-
-#: ui/app.slint:4032
-msgid "Who's using this controller?"
-msgstr "Quem está usando este controle?"
-
-#: ui/app.slint:4066
-msgid "Add user"
-msgstr "Adicionar usuário"
-
-#: ui/app.slint:4122
-msgid "Getting ready…"
-msgstr "Preparando…"
-
-#: ui/app.slint:4158
-msgid "Getting AzrakOS ready"
-msgstr "Preparando o AzrakOS"
-
-#: ui/app.slint:4158
-msgid "Welcome"
-msgstr "Boas-vindas"
-
-#: ui/app.slint:4165
-msgid "Setting up SwarmPlay"
-msgstr "Configurando o SwarmPlay"
-
-#: ui/app.slint:4172
-msgid "You can install it later from Settings."
-msgstr "Você pode instalar depois em Configurações."
-
-#: ui/app.slint:4299
-msgid "Skip and continue"
-msgstr "Pular e continuar"
-
-#: ui/app.slint:4299
-msgid "Start"
-msgstr "Iniciar"
-
-#: ui/app.slint:4372
-msgid "Choose an avatar"
-msgstr "Escolha um avatar"
-
-#: ui/app.slint:4646
-msgid "Before you restart"
-msgstr "Antes de reiniciar"
-
-#: ui/app.slint:4649
-msgid "A blue screen comes up once after the restart. On it, use a keyboard's arrow keys and Enter:"
-msgstr "Uma tela azul aparece uma vez depois de reiniciar. Nela, use as setas e o Enter de um teclado:"
-
-#: ui/app.slint:4657
-msgid "Choose "
-msgstr "Escolha "
-
-#: ui/app.slint:4660
-msgid "Type the password "
-msgstr "Digite a senha "
-
-#: ui/app.slint:4679
-msgid "This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; the PC asks again later."
-msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O AzrakOS inicia mesmo assim; o PC pergunta de novo depois."
-
-#: ui/app.slint:4795
-msgid "A name, initials (tlou) or a genre"
-msgstr "Um nome, iniciais (tlou) ou um gênero"
-
-#: ui/app.slint:4795
-msgid "Your name"
-msgstr "Seu nome"
-
-#: ui/app.slint:4852 ui/app.slint:4853
-msgid "Show results"
-msgstr "Ver resultados"
-
-#: ui/app.slint:4852 ui/app.slint:4994 ui/app.slint:5688
-msgid "Space"
-msgstr "Espaço"
-
-#: ui/app.slint:4853 ui/app.slint:4995
-msgid "Press the key"
-msgstr "Pressionar a tecla"
-
-#: ui/app.slint:4897
-msgid "Join {}"
-msgstr "Conectar-se a {}"
-
-#: ui/app.slint:4930
-msgid "Password"
-msgstr "Senha"
-
-#: ui/app.slint:4960
-msgid "Connecting to {}…"
-msgstr "Conectando a {}…"
-
-#: ui/app.slint:4961
-msgid "Choose the letters below"
-msgstr "Escolha as letras abaixo"
-
-#: ui/app.slint:4961
-msgid "Type with your keyboard, or choose the letters below"
-msgstr "Digite no teclado ou escolha as letras abaixo"
-
-#: ui/app.slint:4994 ui/app.slint:4995 ui/app.slint:5105 ui/app.slint:5244
+#: ui/downloads.slint:758 ui/screens/keyboards.slint:249
+#: ui/screens/menus.slint:233
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: ui/app.slint:4994 ui/app.slint:4995
+#: ui/library.slint:63
+msgid "Sort by"
+msgstr "Ordenar por"
+
+#: ui/onboard.slint:182
+msgid "Continue"
+msgstr "Continuar"
+
+#: ui/onboard.slint:216
+msgid "No controller yet"
+msgstr "Nenhum controle ainda"
+
+#: ui/onboard.slint:259
+msgctxt "Setup"
+msgid "Next"
+msgstr "Avançar"
+
+#: ui/overlay.slint:119
+msgid "PLAYING"
+msgstr "JOGANDO"
+
+#: ui/overlay.slint:126 ui/screens/control-center.slint:43
+msgid "Back to game"
+msgstr "Voltar ao jogo"
+
+#: ui/overlay.slint:127 ui/screens/control-center.slint:43
+msgid "Close game"
+msgstr "Fechar jogo"
+
+#: ui/overlay.slint:127
+msgid "Press again to close"
+msgstr "Pressione de novo para fechar"
+
+#: ui/overlay.slint:144
+msgid "ACTIVITY"
+msgstr "ATIVIDADE"
+
+#: ui/overlay.slint:145 ui/screens/control-center.slint:67
+msgid "DOWNLOADS"
+msgstr "DOWNLOADS"
+
+#: ui/overlay.slint:146
+msgid "CREATE"
+msgstr "CRIAR"
+
+#: ui/overlay.slint:146
+msgid "Capture and record"
+msgstr "Capturar e gravar"
+
+#: ui/overlay.slint:198
+msgid "Home"
+msgstr "Início"
+
+#: ui/overlay.slint:199 ui/screens/control-center.slint:160
+msgid "Notifications"
+msgstr "Notificações"
+
+#: ui/overlay.slint:201
+msgid "Mic muted"
+msgstr "Mic. mudo"
+
+#: ui/overlay.slint:201
+msgid "Mic on"
+msgstr "Mic. ligado"
+
+#: ui/overlay.slint:201
+msgid "No mic"
+msgstr "Sem mic."
+
+#: ui/overlay.slint:203 ui/screens/control-center.slint:118
+msgid "Settings"
+msgstr "Configurações"
+
+#: ui/overlay.slint:204 ui/screens/control-center.slint:119
+msgid "Power"
+msgstr "Energia"
+
+#: ui/overlay.slint:288
+msgid "← → Volume   Enter Done   Esc Done"
+msgstr "← → Volume   Enter OK   Esc OK"
+
+#: ui/overlay.slint:288
+msgid "◂ ▸ Volume   ✕ Done   ○ Done"
+msgstr "◂ ▸ Volume   ✕ OK   ○ OK"
+
+#: ui/overlay.slint:289 ui/overlay.slint:360
+msgid "Enter Select   Esc Back to game"
+msgstr "Enter Selecionar   Esc Voltar ao jogo"
+
+#: ui/overlay.slint:289
+msgid "✕ Select   ○ Back to game   PS Back to game"
+msgstr "✕ Selecionar   ○ Voltar ao jogo   PS Voltar ao jogo"
+
+#: ui/overlay.slint:312
+msgid "Create"
+msgstr "Criar"
+
+#: ui/overlay.slint:318
+msgid "Recording · {}"
+msgstr "Gravando · {}"
+
+#: ui/overlay.slint:327
+msgid "Take screenshot"
+msgstr "Capturar tela"
+
+#: ui/overlay.slint:328
+msgid "Start new recording"
+msgstr "Iniciar nova gravação"
+
+#: ui/overlay.slint:328
+msgid "Stop recording"
+msgstr "Parar gravação"
+
+#: ui/overlay.slint:329
+msgid "Save recent gameplay"
+msgstr "Salvar jogabilidade recente"
+
+#: ui/overlay.slint:330
+msgid "Media gallery"
+msgstr "Galeria de mídia"
+
+#: ui/overlay.slint:360
+msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
+msgstr "✕ Selecionar   ○ Voltar ao jogo   Segure Criar: captura de tela"
+
+#: ui/screens/boot.slint:33
+msgid "Welcome back to SwarmPlay"
+msgstr "Boas-vindas de volta ao SwarmPlay"
+
+#: ui/screens/boot.slint:41
+msgid "Who's using this controller?"
+msgstr "Quem está usando este controle?"
+
+#: ui/screens/boot.slint:75
+msgid "Add user"
+msgstr "Adicionar usuário"
+
+#: ui/screens/boot.slint:131
+msgid "Getting ready…"
+msgstr "Preparando…"
+
+#: ui/screens/boot.slint:167
+msgid "Getting AzrakOS ready"
+msgstr "Preparando o AzrakOS"
+
+#: ui/screens/boot.slint:167
+msgid "Welcome"
+msgstr "Boas-vindas"
+
+#: ui/screens/boot.slint:174
+msgid "Setting up SwarmPlay"
+msgstr "Configurando o SwarmPlay"
+
+#: ui/screens/boot.slint:181
+msgid "You can install it later from Settings."
+msgstr "Você pode instalar depois em Configurações."
+
+#: ui/screens/boot.slint:308
+msgid "Skip and continue"
+msgstr "Pular e continuar"
+
+#: ui/screens/boot.slint:308
+msgid "Start"
+msgstr "Iniciar"
+
+#: ui/screens/control-center.slint:37
+msgid "NOW PLAYING · {}"
+msgstr "JOGANDO AGORA · {}"
+
+#: ui/screens/control-center.slint:96
+msgid "NOTIFICATIONS"
+msgstr "NOTIFICAÇÕES"
+
+#: ui/screens/control-center.slint:106
+msgid "Open notifications"
+msgstr "Abrir notificações"
+
+#: ui/screens/control-center.slint:118
+msgid "Controls"
+msgstr "Controles"
+
+#: ui/screens/control-center.slint:118
+msgid "Media"
+msgstr "Mídia"
+
+#: ui/screens/control-center.slint:118 ui/screens/topbar.slint:15
+msgid "Store"
+msgstr "Loja"
+
+#: ui/screens/control-center.slint:119
+msgid "Quit"
+msgstr "Sair"
+
+#: ui/screens/control-center.slint:168
+msgid "No notifications"
+msgstr "Nenhuma notificação"
+
+#: ui/screens/control-center.slint:169
+msgid "Downloads, games ready to play and updates show up here."
+msgstr "Downloads, jogos prontos para jogar e atualizações aparecem aqui."
+
+#: ui/screens/control-center.slint:192
+msgid "Earlier"
+msgstr "Anteriores"
+
+#: ui/screens/control-center.slint:192
+msgid "Today"
+msgstr "Hoje"
+
+#: ui/screens/control-center.slint:233
+msgid "Clear all"
+msgstr "Limpar tudo"
+
+#: ui/screens/control-center.slint:242 ui/screens/games.slint:113
+#: ui/screens/keyboards.slint:107 ui/screens/media.slint:135
+#: ui/screens/media.slint:194
+msgid "Delete"
+msgstr "Apagar"
+
+#: ui/screens/control-center.slint:242 ui/screens/menus.slint:350
+#: ui/screens/settings.slint:464
+msgid "Open"
+msgstr "Abrir"
+
+#: ui/screens/game-library.slint:27
+msgid "Game Library"
+msgstr "Biblioteca de jogos"
+
+#: ui/screens/game-library.slint:51
+msgid "No games installed yet · download one from the Store"
+msgstr "Nenhum jogo instalado ainda · faça o download de um na Loja"
+
+#: ui/screens/game-library.slint:51
+msgid "Nothing here yet · download a game from the Store"
+msgstr "Nada aqui ainda · faça o download de um jogo na Loja"
+
+#: ui/screens/game-library.slint:116 ui/screens/game-library.slint:117
+msgid "Tabs"
+msgstr "Abas"
+
+#: ui/screens/games.slint:39
+msgid "No games installed here"
+msgstr "Nenhum jogo instalado aqui"
+
+#: ui/screens/games.slint:113
+msgid "Let go"
+msgstr "Soltar"
+
+#: ui/screens/games.slint:113 ui/screens/games.slint:114
+msgid "Pick"
+msgstr "Selecionar"
+
+#: ui/screens/home.slint:237
+msgid "Already have games on this PC? Add the folder they're in."
+msgstr "Já tem jogos neste PC? Adicione a pasta onde eles estão."
+
+#. What Download gets, when the title (a store's name) doesn't say it all.
+#: ui/screens/hub.slint:73
+msgid "Release: {}"
+msgstr "Versão: {}"
+
+#: ui/screens/hub.slint:106
+msgid "Compatibility"
+msgstr "Compatibilidade"
+
+#: ui/screens/hub.slint:148
+msgid "Versions"
+msgstr "Versões"
+
+#: ui/screens/hub.slint:186
+msgid "Best for this PC"
+msgstr "Melhor para este PC"
+
+#: ui/screens/hub.slint:189
+msgid "Showing"
+msgstr "Em exibição"
+
+#: ui/screens/hub.slint:203
+msgid "Each version has its own saves and updates."
+msgstr "Cada versão tem seus próprios dados salvos e atualizações."
+
+#: ui/screens/hub.slint:226
+msgid "Choose another release"
+msgstr "Escolher outra versão"
+
+#: ui/screens/hub.slint:245
+msgid "Trailers & screenshots"
+msgstr "Trailers e capturas de tela"
+
+#: ui/screens/hub.slint:293
+msgid "Details"
+msgstr "Detalhes"
+
+#: ui/screens/hub.slint:320
+msgid "+  Technical details & installed game"
+msgstr "+  Detalhes técnicos e jogo instalado"
+
+#: ui/screens/hub.slint:320
+msgid "−  Hide technical details"
+msgstr "−  Ocultar detalhes técnicos"
+
+#: ui/screens/hub.slint:341
+msgid "About"
+msgstr "Sobre"
+
+#: ui/screens/keyboards.slint:50
+msgid "A name, initials (tlou) or a genre"
+msgstr "Um nome, iniciais (tlou) ou um gênero"
+
+#: ui/screens/keyboards.slint:50
+msgid "Your name"
+msgstr "Seu nome"
+
+#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
+#: ui/screens/settings.slint:456
+msgid "Close"
+msgstr "Fechar"
+
+#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
+msgid "Show results"
+msgstr "Ver resultados"
+
+#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:249
+msgid "Space"
+msgstr "Espaço"
+
+#: ui/screens/keyboards.slint:108 ui/screens/keyboards.slint:250
+msgid "Press the key"
+msgstr "Pressionar a tecla"
+
+#: ui/screens/keyboards.slint:152
+msgid "Join {}"
+msgstr "Conectar-se a {}"
+
+#: ui/screens/keyboards.slint:185
+msgid "Password"
+msgstr "Senha"
+
+#: ui/screens/keyboards.slint:215
+msgid "Connecting to {}…"
+msgstr "Conectando a {}…"
+
+#: ui/screens/keyboards.slint:216
+msgid "Choose the letters below"
+msgstr "Escolha as letras abaixo"
+
+#: ui/screens/keyboards.slint:216
+msgid "Type with your keyboard, or choose the letters below"
+msgstr "Digite no teclado ou escolha as letras abaixo"
+
+#: ui/screens/keyboards.slint:249 ui/screens/keyboards.slint:250
 msgid "Join"
 msgstr "Conectar"
 
-#: ui/app.slint:4994
+#: ui/screens/keyboards.slint:249
 msgid "Shift"
 msgstr "Shift"
 
-#: ui/app.slint:4994
+#: ui/screens/keyboards.slint:249
 msgid "Symbols"
 msgstr "Símbolos"
 
-#: ui/app.slint:4995
+#: ui/screens/keyboards.slint:250
 msgid "Hide password"
 msgstr "Ocultar senha"
 
-#: ui/app.slint:4995
+#: ui/screens/keyboards.slint:250
 msgid "Show password"
 msgstr "Mostrar senha"
 
-#: ui/app.slint:5206
-msgid "Getting the sign-in page…"
-msgstr "Abrindo a página de login…"
+#: ui/screens/launch.slint:62
+msgid "No controller connected: you'll play with the keyboard."
+msgstr "Nenhum controle conectado: você vai jogar com o teclado."
 
-#: ui/app.slint:5225
-msgid "Waiting for you to sign in…"
-msgstr "Esperando você entrar…"
+#: ui/screens/launch.slint:63
+msgid "Games play best with a controller. Connect one before starting a game."
+msgstr "Os jogos funcionam melhor com um controle. Conecte um antes de iniciar um jogo."
 
-#: ui/app.slint:5238
-msgid "Next"
-msgstr "A seguir"
+#: ui/screens/launch.slint:70 ui/screens/launch.slint:72
+msgid "Arrows"
+msgstr "Setas"
 
-#: ui/app.slint:5238
-msgid "Pair"
-msgstr "Parear"
+#: ui/screens/launch.slint:70 ui/screens/launch.slint:72
+#: ui/screens/launch.slint:248
+msgid "D-pad"
+msgstr "Botões direcionais"
 
-#: ui/app.slint:5267
+#: ui/screens/launch.slint:70 ui/screens/launch.slint:72
+msgid "Move"
+msgstr "Mover"
+
+#: ui/screens/launch.slint:98
 msgid "Loading trailer…"
 msgstr "Carregando trailer…"
 
-#: ui/app.slint:5343
+#: ui/screens/launch.slint:174
 msgctxt "Trailer"
 msgid "Pause"
 msgstr "Pausar"
 
-#: ui/app.slint:5343
+#: ui/screens/launch.slint:174
 msgctxt "Trailer"
 msgid "Play"
 msgstr "Reproduzir"
 
-#: ui/app.slint:5407
-msgid "Click to open"
-msgstr "Clique para abrir"
-
-#: ui/app.slint:5407
-msgid "PS  to see it"
-msgstr "PS  para ver"
-
-#: ui/app.slint:5428 ui/overlay.slint:198
-msgid "Notifications"
-msgstr "Notificações"
-
-#: ui/app.slint:5436
-msgid "No notifications"
-msgstr "Nenhuma notificação"
-
-#: ui/app.slint:5437
-msgid "Downloads, games ready to play and updates show up here."
-msgstr "Downloads, jogos prontos para jogar e atualizações aparecem aqui."
-
-#: ui/app.slint:5460
-msgid "Earlier"
-msgstr "Anteriores"
-
-#: ui/app.slint:5460
-msgid "Today"
-msgstr "Hoje"
-
-#: ui/app.slint:5501
-msgid "Clear all"
-msgstr "Limpar tudo"
-
-#: ui/app.slint:5620
-msgid "No folders in here"
-msgstr "Nenhuma pasta aqui"
-
-#: ui/app.slint:5631
-msgid "Up"
-msgstr "Subir"
-
-#: ui/app.slint:5631
-msgid "Use this folder"
-msgstr "Usar esta pasta"
-
-#: ui/app.slint:5663
+#: ui/screens/launch.slint:208
 msgid "Keyboard controls in games"
 msgstr "Controles do teclado nos jogos"
 
-#: ui/app.slint:5670
+#: ui/screens/launch.slint:215
 msgid "PS4 games · shadPS4"
 msgstr "Jogos de PS4 · shadPS4"
 
-#: ui/app.slint:5670
+#: ui/screens/launch.slint:215
 msgid "PS5 games · KytyPS5"
 msgstr "Jogos de PS5 · KytyPS5"
 
-#: ui/app.slint:5679
+#: ui/screens/launch.slint:224
 msgid "◂ ▸ to switch"
 msgstr "◂ ▸ para trocar"
 
-#: ui/app.slint:5685
+#: ui/screens/launch.slint:230
 msgid "B  (or keypad 6)"
 msgstr "B  (ou 6 do teclado numérico)"
 
-#: ui/app.slint:5685
+#: ui/screens/launch.slint:230
 msgid "N  (or keypad 2)"
 msgstr "N  (ou 2 do teclado numérico)"
 
-#: ui/app.slint:5685
+#: ui/screens/launch.slint:230
 msgid "V  (or keypad 4)"
 msgstr "V  (ou 4 do teclado numérico)"
 
-#: ui/app.slint:5685 ui/app.slint:5702
+#: ui/screens/launch.slint:230 ui/screens/launch.slint:247
 msgid "□  Square"
 msgstr "□  Quadrado"
 
-#: ui/app.slint:5685 ui/app.slint:5702
+#: ui/screens/launch.slint:230 ui/screens/launch.slint:247
 msgid "○  Circle"
 msgstr "○  Bola"
 
-#: ui/app.slint:5685 ui/app.slint:5702
+#: ui/screens/launch.slint:230 ui/screens/launch.slint:247
 msgid "✕  Cross"
 msgstr "✕  Xis"
 
-#: ui/app.slint:5686 ui/app.slint:5703
+#: ui/screens/launch.slint:231 ui/screens/launch.slint:248
 msgid "Arrow keys"
 msgstr "Setas"
 
-#: ui/app.slint:5686
+#: ui/screens/launch.slint:231
 msgid "C  (or keypad 8)"
 msgstr "C  (ou 8 do teclado numérico)"
 
-#: ui/app.slint:5686 ui/app.slint:5702
+#: ui/screens/launch.slint:231 ui/screens/launch.slint:247
 msgid "△  Triangle"
 msgstr "△  Triângulo"
 
-#: ui/app.slint:5687 ui/app.slint:5704
+#: ui/screens/launch.slint:232 ui/screens/launch.slint:249
 msgid "Left stick"
 msgstr "Analógico esquerdo"
 
-#: ui/app.slint:5687 ui/app.slint:5704
+#: ui/screens/launch.slint:232 ui/screens/launch.slint:249
 msgid "Right stick"
 msgstr "Analógico direito"
 
-#: ui/app.slint:5688 ui/app.slint:5705
+#: ui/screens/launch.slint:233 ui/screens/launch.slint:250
 msgid "Touchpad"
 msgstr "Touchpad"
 
-#: ui/app.slint:5705
+#: ui/screens/launch.slint:250
 msgid "Left Shift  /  Left Ctrl"
 msgstr "Shift esquerdo  /  Ctrl esquerdo"
 
-#: ui/app.slint:5717
+#: ui/screens/launch.slint:262
 msgid "F7 turns the mouse into the right stick (press it again to release the mouse)."
 msgstr "F7 transforma o mouse no analógico direito (pressione de novo para soltar o mouse)."
 
-#: ui/app.slint:5717
+#: ui/screens/launch.slint:262
 msgid "shadPS4 keeps its key layout in its own settings file; these are its defaults."
 msgstr "O shadPS4 guarda o mapa de teclas no próprio arquivo de configurações; estes são os padrões dele."
 
-#: ui/app.slint:5719
+#: ui/screens/launch.slint:264
 msgid ""
 "Games play best with a controller: DualSense, DualShock 4, Xbox and most others work\n"
 "over USB or Bluetooth with no setup. Connect it before starting a game."
@@ -6150,231 +6213,195 @@ msgstr ""
 "Os jogos funcionam melhor com um controle: DualSense, DualShock 4, Xbox e a maioria dos outros funcionam\n"
 "por USB ou Bluetooth sem configuração. Conecte-o antes de iniciar um jogo."
 
-#: ui/downloads.slint:161
-msgid "No downloads"
-msgstr "Nenhum download"
+#: ui/screens/library.slint:172
+msgid "Availability"
+msgstr "Disponibilidade"
 
-#: ui/downloads.slint:163
-msgid "Pick a game in the Library and press Download. It installs by itself when it's done."
-msgstr "Escolha um jogo na Biblioteca e pressione Fazer download. Ele se instala sozinho quando terminar."
+#: ui/screens/library.slint:237
+msgid "View in the Game Hub"
+msgstr "Ver no Hub do jogo"
 
-#: ui/downloads.slint:163
-msgid "Switch filters with L1 and R1."
-msgstr "Troque os filtros com L1 e R1."
+#: ui/screens/library.slint:324
+msgid "Search games"
+msgstr "Pesquisar jogos"
 
-#: ui/downloads.slint:163
-msgid "Switch filters with Q and E."
-msgstr "Troque os filtros com Q e E."
+#: ui/screens/library.slint:345 ui/screens/menus.slint:26
+msgid "Sort and filter"
+msgstr "Ordenar e filtrar"
 
-#: ui/downloads.slint:374
-msgid "Delete {}?"
-msgstr "Excluir {}?"
+#: ui/screens/library.slint:357
+msgid "Comfortable"
+msgstr "Confortável"
 
-#: ui/downloads.slint:375
-msgid "Deleted files can't be brought back. Downloading again is always possible."
-msgstr "Arquivos excluídos não podem ser recuperados. Sempre é possível fazer o download de novo."
+#: ui/screens/library.slint:357
+msgid "Compact"
+msgstr "Compacto"
 
-#: ui/downloads.slint:398
-msgid "Cancel never deletes what you've downloaded"
-msgstr "Cancelar nunca apaga o que você já baixou"
+#: ui/screens/library.slint:357
+msgid "Roomy"
+msgstr "Espaçoso"
 
-#: ui/downloads.slint:404
-msgid "More"
-msgstr "Mais"
+#: ui/screens/library.slint:379
+msgid "Top"
+msgstr "Topo"
 
-#: ui/downloads.slint:406
-msgid "Enter Select · Esc Back"
-msgstr "Enter Selecionar · Esc Voltar"
+#: ui/screens/library.slint:420
+msgid "Genre"
+msgstr "Gênero"
 
-#: ui/downloads.slint:406
-msgid "Enter {} · O More · Esc Back"
-msgstr "Enter {} · O Mais · Esc Voltar"
+#: ui/screens/library.slint:458
+msgid "Browse"
+msgstr "Navegar"
 
-#: ui/downloads.slint:440
-msgid "Install game"
-msgstr "Instalar jogo"
+#: ui/screens/library.slint:458
+msgid "Discover"
+msgstr "Descobrir"
 
-#: ui/downloads.slint:440
-msgid "Set up a download"
-msgstr "Configurar um download"
-
-#: ui/downloads.slint:443
-msgid "Extract or copy this completed download into your game library. Installation runs in the background, checks free space and validates the game folder before publishing it. Existing games are never overwritten; original downloads are kept."
-msgstr "Extraia ou copie este download concluído para a sua biblioteca de jogos. A instalação roda em segundo plano, confere o espaço livre e valida a pasta do jogo antes de publicá-la. Jogos existentes nunca são sobrescritos; os downloads originais são mantidos."
-
-#: ui/downloads.slint:443
-msgid "Looking up this magnet contacts trackers, DHT and peers and reveals your IP address, even before its private flag is known."
-msgstr "Buscar este magnet contata trackers, DHT e outros usuários e revela o seu endereço IP, mesmo antes de se saber se ele é privado."
-
-#: ui/downloads.slint:443
-msgid "Only download content you are authorized to obtain and share. {} Transfers upload pieces, up to the limit in Settings. After completion, seeding continues by default while the launcher is open; switch it off in Settings or stop an individual seed in Downloads."
-msgstr "Só faça download de conteúdo que você tem permissão para obter e compartilhar. {} As transferências enviam partes, até o limite definido em Configurações. Depois de concluído, o compartilhamento (seed) continua por padrão enquanto o SwarmPlay estiver aberto; desative em Configurações ou pare um compartilhamento em Downloads."
-
-#: ui/downloads.slint:449
-msgid "Destination · an owned subfolder will be created here"
-msgstr "Destino · uma subpasta própria será criada aqui"
-
-#: ui/downloads.slint:449
-msgid "Game library destination · confirm where the game will be installed"
-msgstr "Destino na biblioteca · confirme onde o jogo será instalado"
-
-#: ui/downloads.slint:461
-msgid "First: retrieve metadata only. Then: review the file list and size and choose Start download. Installation is a separate explicit step."
-msgstr "Primeiro: só os metadados são buscados. Depois: revise a lista de arquivos e o tamanho e escolha Iniciar download. A instalação é uma etapa separada."
-
-#: ui/downloads.slint:466
-msgid "Install"
-msgstr "Instalar"
-
-#: ui/downloads.slint:466
-msgid "Look up metadata"
-msgstr "Buscar metadados"
-
-#. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:521
-msgid "Other drive"
-msgstr "Outra unidade"
-
-#: ui/downloads.slint:613
-msgid "Download & install"
-msgstr "Fazer download e instalar"
-
-#: ui/downloads.slint:641
-msgid "Files"
-msgstr "Arquivos"
-
-#: ui/downloads.slint:645
-msgid "Select all"
-msgstr "Selecionar tudo"
-
-#: ui/downloads.slint:666
-msgid "Choose files"
-msgstr "Escolher arquivos"
-
-#: ui/downloads.slint:667
-msgid "Every file downloads · press to pick some"
-msgstr "Todos os arquivos serão baixados · aperte para escolher"
-
-#: ui/downloads.slint:667
-msgid "Some files left out · press to change"
-msgstr "Alguns arquivos ficam de fora · aperte para mudar"
-
-#: ui/downloads.slint:708
-msgid "Getting the file list from other players…"
-msgstr "Buscando a lista de arquivos com outros jogadores…"
-
-#: ui/downloads.slint:727
-msgid "Download to"
-msgstr "Baixar em"
-
-#: ui/downloads.slint:733
-msgid "Install to"
-msgstr "Instalar em"
-
-#: ui/downloads.slint:739
-msgid "Only download games you're allowed to. The download stays after installing, so other players can get it too."
-msgstr "Só faça download de jogos que você tem permissão para baixar. O download continua depois de instalar, para que outros jogadores também possam obtê-lo."
-
-#: ui/library.slint:63
-msgid "Sort by"
-msgstr "Ordenar por"
-
-#: ui/onboard.slint:181
-msgid "Continue"
-msgstr "Continuar"
-
-#: ui/onboard.slint:215
-msgid "No controller yet"
-msgstr "Nenhum controle ainda"
-
-#: ui/onboard.slint:258
-msgctxt "Setup"
-msgid "Next"
-msgstr "Avançar"
-
-#: ui/overlay.slint:118
-msgid "PLAYING"
-msgstr "JOGANDO"
-
-#: ui/overlay.slint:126
-msgid "Press again to close"
-msgstr "Pressione de novo para fechar"
-
-#: ui/overlay.slint:143
-msgid "ACTIVITY"
-msgstr "ATIVIDADE"
-
-#: ui/overlay.slint:145
-msgid "CREATE"
-msgstr "CRIAR"
-
-#: ui/overlay.slint:145
-msgid "Capture and record"
-msgstr "Capturar e gravar"
-
-#: ui/overlay.slint:197
-msgid "Home"
-msgstr "Início"
-
-#: ui/overlay.slint:200
-msgid "Mic muted"
-msgstr "Mic. mudo"
-
-#: ui/overlay.slint:200
-msgid "Mic on"
-msgstr "Mic. ligado"
-
-#: ui/overlay.slint:200
-msgid "No mic"
-msgstr "Sem mic."
-
-#: ui/overlay.slint:287
-msgid "← → Volume   Enter Done   Esc Done"
-msgstr "← → Volume   Enter OK   Esc OK"
-
-#: ui/overlay.slint:287
-msgid "◂ ▸ Volume   ✕ Done   ○ Done"
-msgstr "◂ ▸ Volume   ✕ OK   ○ OK"
-
-#: ui/overlay.slint:288 ui/overlay.slint:359
-msgid "Enter Select   Esc Back to game"
-msgstr "Enter Selecionar   Esc Voltar ao jogo"
-
-#: ui/overlay.slint:288
-msgid "✕ Select   ○ Back to game   PS Back to game"
-msgstr "✕ Selecionar   ○ Voltar ao jogo   PS Voltar ao jogo"
-
-#: ui/overlay.slint:311
-msgid "Create"
-msgstr "Criar"
-
-#: ui/overlay.slint:317
-msgid "Recording · {}"
-msgstr "Gravando · {}"
-
-#: ui/overlay.slint:326
-msgid "Take screenshot"
-msgstr "Capturar tela"
-
-#: ui/overlay.slint:327
-msgid "Start new recording"
-msgstr "Iniciar nova gravação"
-
-#: ui/overlay.slint:327
-msgid "Stop recording"
-msgstr "Parar gravação"
-
-#: ui/overlay.slint:328
-msgid "Save recent gameplay"
-msgstr "Salvar jogabilidade recente"
-
-#: ui/overlay.slint:329
-msgid "Media gallery"
+#: ui/screens/media.slint:27
+msgid "Media Gallery"
 msgstr "Galeria de mídia"
 
-#: ui/overlay.slint:359
-msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
-msgstr "✕ Selecionar   ○ Voltar ao jogo   Segure Criar: captura de tela"
+#: ui/screens/media.slint:62
+msgid "No captures yet"
+msgstr "Nenhuma captura ainda"
+
+#: ui/screens/media.slint:62
+msgid "No screenshots yet"
+msgstr "Nenhuma captura ainda"
+
+#: ui/screens/media.slint:62
+msgid "No video clips yet"
+msgstr "Nenhum clipe de vídeo ainda"
+
+#: ui/screens/media.slint:66
+msgid "In a game, press Create for screenshots and recordings · hold it for a screenshot at once"
+msgstr "Num jogo, aperte Criar para capturas de tela e gravações · segure para capturar a tela na hora"
+
+#: ui/screens/media.slint:67
+msgid "In a game: swarmplay --screenshot and swarmplay --record, bound to keys in your desktop's settings"
+msgstr "Num jogo: swarmplay --screenshot e swarmplay --record, associados a teclas nas configurações do seu desktop"
+
+#: ui/screens/media.slint:116
+msgid "Delete?"
+msgstr "Excluir?"
+
+#: ui/screens/media.slint:135 ui/screens/media.slint:136
+msgid "Filter"
+msgstr "Filtrar"
+
+#: ui/screens/media.slint:135 ui/screens/media.slint:136
+#: ui/screens/media.slint:195
+msgid "Press again to delete"
+msgstr "Aperte de novo para excluir"
+
+#: ui/screens/media.slint:135 ui/screens/media.slint:136
+msgid "View"
+msgstr "Ver"
+
+#: ui/screens/menus.slint:53 ui/screens/menus.slint:54
+#: ui/screens/profile.slint:238
+msgid "Change"
+msgstr "Alterar"
+
+#: ui/screens/menus.slint:340
+msgid "No folders in here"
+msgstr "Nenhuma pasta aqui"
+
+#: ui/screens/menus.slint:351
+msgid "Up"
+msgstr "Subir"
+
+#: ui/screens/menus.slint:351
+msgid "Use this folder"
+msgstr "Usar esta pasta"
+
+#: ui/screens/os-install.slint:216
+msgid "Before you restart"
+msgstr "Antes de reiniciar"
+
+#: ui/screens/os-install.slint:219
+msgid "A blue screen comes up once after the restart. On it, use a keyboard's arrow keys and Enter:"
+msgstr "Uma tela azul aparece uma vez depois de reiniciar. Nela, use as setas e o Enter de um teclado:"
+
+#: ui/screens/os-install.slint:227
+msgid "Choose "
+msgstr "Escolha "
+
+#: ui/screens/os-install.slint:230
+msgid "Type the password "
+msgstr "Digite a senha "
+
+#: ui/screens/os-install.slint:249
+msgid "This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; the PC asks again later."
+msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O AzrakOS inicia mesmo assim; o PC pergunta de novo depois."
+
+#: ui/screens/profile.slint:37
+msgid "Edit profile"
+msgstr "Editar perfil"
+
+#: ui/screens/profile.slint:37
+msgid "Profile"
+msgstr "Perfil"
+
+#: ui/screens/profile.slint:122
+msgid "Games you've played"
+msgstr "Jogos que você jogou"
+
+#: ui/screens/profile.slint:127
+msgid "Nothing played yet · the games you play show here, with your hours"
+msgstr "Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
+
+#: ui/screens/profile.slint:326
+msgid "Choose an avatar"
+msgstr "Escolha um avatar"
+
+#: ui/screens/remote.slint:97
+msgid "Getting the sign-in page…"
+msgstr "Abrindo a página de login…"
+
+#: ui/screens/remote.slint:116
+msgid "Waiting for you to sign in…"
+msgstr "Esperando você entrar…"
+
+#: ui/screens/remote.slint:129
+msgid "Next"
+msgstr "A seguir"
+
+#: ui/screens/remote.slint:129
+msgid "Pair"
+msgstr "Parear"
+
+#: ui/screens/settings.slint:321
+msgid "Not set"
+msgstr "Não definido"
+
+#: ui/screens/settings.slint:431
+msgid "Version {} · Linux"
+msgstr "Versão {} · Linux"
+
+#: ui/screens/settings.slint:432
+msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
+msgstr "Jogos de PS5 no KytyPS5 · jogos de PS4 no shadPS4"
+
+#: ui/screens/settings.slint:461
+msgid "Remove"
+msgstr "Remover"
+
+#: ui/screens/topbar.slint:15
+msgid "Games"
+msgstr "Jogos"
+
+#: ui/screens/topbar.slint:70
+msgid "Resume"
+msgstr "Retomar"
+
+#: ui/screens/topbar.slint:70
+msgid "Stop"
+msgstr "Parar"
+
+#: ui/state.slint:243
+msgid "Starting with KytyPS5…"
+msgstr "Iniciando com o KytyPS5…"
 
 #: ui/widgets.slint:269
 msgid "INSTALLED"

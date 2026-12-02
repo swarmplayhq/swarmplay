@@ -151,7 +151,7 @@ impl App {
                 if model.row_data(i).as_ref() != Some(&r) { model.set_row_data(i, r); }
             }
         }
-        self.ui().set_avatar_choices(model.into());
+        self.ui().st().set_avatar_choices(model.into());
     }
 
     /// A game's art arrived: its square fills in.

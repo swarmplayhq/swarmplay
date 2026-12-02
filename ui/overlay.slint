@@ -1,3 +1,6 @@
+import { Motion, S, Theme, Icons, ToastData } from "theme.slint";
+import { FocusRing } from "widgets.slint";
+
 // The in-game overlay (src/overlay_ui.rs): a see-through window the size of the screen over a running
 // game, with the game itself playing behind the panel. In a game's Gamescope it is a window of
 // Gamescope's own, drawn by `swarmplay --overlay-host` (src/overlay_host.rs), the game blurred behind
@@ -9,8 +12,6 @@
 // Notifications show in the top right corner without taking the game's input. Laid out on the same
 // 1920×1080 canvas as the launcher (S.k), in the theme's colours.
 
-import { S, Theme, Icons, ToastData } from "theme.slint";
-import { FocusRing } from "widgets.slint";
 
 export component OverlayWindow inherits Window {
     title: "SwarmPlay Overlay";
@@ -77,7 +78,7 @@ export component OverlayWindow inherits Window {
     Rectangle {
         background: #04060e;
         opacity: root.open ? (root.blurred ? 0.3 : 0.5) : 0;
-        animate opacity { duration: 240ms; easing: ease-out-quad; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
         TouchArea { enabled: root.open; clicked => { root.click(-1); } }
     }
     // Darker towards the bottom, under the panel.
@@ -86,7 +87,7 @@ export component OverlayWindow inherits Window {
         height: (640px * S.k);
         background: @linear-gradient(180deg, #04060e00 0%, #04060ee6 100%);
         opacity: root.open ? 1 : 0;
-        animate opacity { duration: 300ms; easing: ease-out-quad; }
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
     }
 
     // ---- The panel, from the bottom.
@@ -94,7 +95,7 @@ export component OverlayWindow inherits Window {
         property <length> h: (430px * S.k);
         y: root.open && !root.create ? root.height - self.h : root.height + (20px * S.k);
         height: self.h;
-        animate y { duration: 360ms; easing: ease-out-expo; }
+        animate y { duration: Motion.long; easing: Motion.glide; }
         background: #0f1424f5;
         border-width: 1px;
         border-color: #ffffff1c;
@@ -130,9 +131,9 @@ export component OverlayWindow inherits Window {
                             height: (52px * S.k);
                             border-radius: self.height / 2;
                             background: f ? (b.danger ? Theme.danger : #f5f7fb) : ta-b.has-hover ? #ffffff2e : #ffffff1a;
-                            animate background { duration: 140ms; }
+                            animate background { duration: Motion.micro; easing: Motion.standard; }
                             transform-scale: f ? 1.04 : 1;
-                            animate transform-scale { duration: 200ms; easing: ease-out-quad; }
+                            animate transform-scale { duration: Motion.short; easing: Motion.standard; }
                             btn-t := Text { text: b.label; font-size: (18px * S.k); font-weight: 600; color: f ? (b.danger ? #ffffff : #0a0d18) : Theme.text; }
                             ta-b := TouchArea { mouse-cursor: pointer; clicked => { root.click(i); } }
                         }
@@ -149,9 +150,9 @@ export component OverlayWindow inherits Window {
                 width: (330px * S.k);
                 border-radius: (20px * S.k);
                 background: f ? #ffffff2b : ta-c.has-hover ? #ffffff1f : #1c2440;
-                animate background { duration: 140ms; }
+                animate background { duration: Motion.micro; easing: Motion.standard; }
                 transform-scale: f ? 1.03 : 1;
-                animate transform-scale { duration: 220ms; easing: ease-out-quad; }
+                animate transform-scale { duration: Motion.base; easing: Motion.standard; }
                 FocusRing { w: parent.width; h: parent.height; on: card.f; radius: (20px * S.k); glow: false; }
                 VerticalLayout {
                     padding: (22px * S.k);
@@ -177,7 +178,7 @@ export component OverlayWindow inherits Window {
                             x: 0; width: parent.width * clamp(root.dl-progress, 0, 1);
                             border-radius: parent.border-radius;
                             background: Theme.accent.brighter(0.2);
-                            animate width { duration: 400ms; }
+                            animate width { duration: Motion.long; easing: Motion.standard; }
                         }
                     }
                 }
@@ -211,9 +212,9 @@ export component OverlayWindow inherits Window {
                         width: (72px * S.k); height: self.width;
                         border-radius: self.width / 2;
                         background: f ? #f5f7fb : ta-i.has-hover ? #ffffff2e : b.icon == 6 && root.mic == 1 ? #d6283933 : #ffffff17;
-                        animate background { duration: 140ms; }
+                        animate background { duration: Motion.micro; easing: Motion.standard; }
                         transform-scale: f ? 1.06 : 1;
-                        animate transform-scale { duration: 200ms; easing: ease-out-quad; }
+                        animate transform-scale { duration: Motion.short; easing: Motion.standard; }
                         Image {
                             source: b.icon == 0 ? Icons.grid : b.icon == 1 ? Icons.sound : b.icon == 2 ? Icons.gear : b.icon == 4 ? Icons.gauge
                                 : b.icon == 5 ? Icons.bell : b.icon == 6 ? (root.mic == 1 ? Icons.mic-off : Icons.mic) : Icons.power;
@@ -239,8 +240,8 @@ export component OverlayWindow inherits Window {
                     height: root.vol-edit ? (8px * S.k) : (4px * S.k);
                     border-radius: self.height / 2;
                     background: #ffffff1f;
-                    animate height { duration: 140ms; }
-                    Rectangle { x: 0; width: parent.width * clamp(root.volume-level, 0, 1); border-radius: parent.border-radius; background: Theme.accent.brighter(0.2); animate width { duration: 120ms; } }
+                    animate height { duration: Motion.micro; easing: Motion.standard; }
+                    Rectangle { x: 0; width: parent.width * clamp(root.volume-level, 0, 1); border-radius: parent.border-radius; background: Theme.accent.brighter(0.2); animate width { duration: Motion.micro; easing: Motion.standard; } }
                 }
                 // FPS: how much it shows, in three steps, and the level's name.
                 if b.icon == 4: HorizontalLayout {
@@ -249,7 +250,7 @@ export component OverlayWindow inherits Window {
                     for n in 3: Rectangle {
                         border-radius: self.height / 2;
                         background: root.perf-level > n ? Theme.accent.brighter(0.2) : #ffffff1f;
-                        animate background { duration: 160ms; }
+                        animate background { duration: Motion.short; easing: Motion.standard; }
                     }
                 }
                 if b.icon == 4: Text {
@@ -296,7 +297,7 @@ export component OverlayWindow inherits Window {
         property <length> h: (300px * S.k);
         y: root.open && root.create ? root.height - self.h : root.height + (20px * S.k);
         height: self.h;
-        animate y { duration: 360ms; easing: ease-out-expo; }
+        animate y { duration: Motion.long; easing: Motion.glide; }
         background: #0f1424f5;
         border-width: 1px;
         border-color: #ffffff1c;
@@ -332,9 +333,9 @@ export component OverlayWindow inherits Window {
                 width: (300px * S.k);
                 border-radius: (20px * S.k);
                 background: f ? #f5f7fb : ta-ct.has-hover ? #ffffff2b : #1c2440;
-                animate background { duration: 140ms; }
+                animate background { duration: Motion.micro; easing: Motion.standard; }
                 transform-scale: f ? 1.04 : 1;
-                animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
                 opacity: c.ok || ct.f ? 1 : 0.6;
                 VerticalLayout {
                     padding: (24px * S.k);
@@ -370,8 +371,8 @@ export component OverlayWindow inherits Window {
         x: root.compact ? 0px : root.width - self.width - (root.toast-shown ? (64px * S.k) : (16px * S.k));
         y: root.compact ? 0px : (48px * S.k);
         opacity: root.toast-shown ? 1 : 0;
-        animate x { duration: 420ms; easing: ease-out-expo; }
-        animate opacity { duration: 240ms; easing: ease-out-quad; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
         border-radius: (18px * S.k);
         background: #1a1e2bf5;
         border-width: 1px;

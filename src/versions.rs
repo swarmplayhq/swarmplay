@@ -290,7 +290,7 @@ impl App {
         };
         self.move_focus(to, idx);
         if to == Z_SHOTS {
-            self.ui().set_shots_x(0.0);
+            self.ui().st().set_shots_x(0.0);
             self.prefetch_viewer();
         }
     }
