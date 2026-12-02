@@ -121,7 +121,7 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     let theme = w.global::<crate::Theme>();
     if s.accent != 0 { theme.set_accent(slint::Color::from_argb_encoded(s.accent)); }
     if s.glow != 0 { theme.set_glow(slint::Color::from_argb_encoded(s.glow)); }
-    w.global::<crate::Motion>().set_k(if s.reduce_motion { 0.0 } else { 1.0 });
+    w.global::<crate::MotionPrefs>().set_k(if s.reduce_motion { 0.0 } else { 1.0 });
 }
 
 /// What the helper says back: a click on an item (ui/overlay.slint's numbers), a key.

@@ -18,8 +18,14 @@ export global S {
 // How everything moves: one set of durations and curves for the whole launcher, so every screen
 // opens, closes and glides the same way (as a console's do). `k` stretches them all; 0 is
 // Settings → Accessibility → Reduce motion (things then appear in place).
+// Set from Rust (src/theme.rs apply_motion): 0 is Reduce motion. Motion itself isn't exported to
+// Rust (its curves can't be).
+export global MotionPrefs {
+    in property <float> k: 1.0;
+}
+
 export global Motion {
-    in-out property <float> k: 1.0;
+    out property <float> k: MotionPrefs.k;
     out property <duration> micro: 120ms * k;   // a press, a highlight's colour
     out property <duration> short: 180ms * k;   // a fade, a small thing showing
     out property <duration> base: 240ms * k;    // most moves and crossfades

@@ -94,7 +94,7 @@ impl App {
     /// Settings → Accessibility → Reduce motion: every animation's length (ui/theme.slint Motion.k).
     pub fn apply_motion(&self) {
         let reduce = self.cfg.lock().unwrap().reduce_motion;
-        slint::ComponentHandle::global::<crate::Motion>(&self.ui()).set_k(if reduce { 0.0 } else { 1.0 });
+        slint::ComponentHandle::global::<crate::MotionPrefs>(&self.ui()).set_k(if reduce { 0.0 } else { 1.0 });
         self.ov_style();
     }
 

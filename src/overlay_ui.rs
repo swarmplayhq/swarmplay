@@ -156,7 +156,7 @@ impl App {
             w.global::<crate::S>().set_t(s.get_t());
             w.global::<crate::Theme>().set_accent(t.get_accent());
             w.global::<crate::Theme>().set_glow(t.get_glow());
-            w.global::<crate::Motion>().set_k(main.global::<crate::Motion>().get_k());
+            w.global::<crate::MotionPrefs>().set_k(main.global::<crate::MotionPrefs>().get_k());
         }
     }
 
