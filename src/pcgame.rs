@@ -13,7 +13,14 @@ use std::path::{Path, PathBuf};
 use tr::tr;
 
 /// Written into an installed PC game's folder; the Library finds PC games by it.
-pub const MANIFEST: &str = ".azrak-game.json";
+pub const MANIFEST: &str = ".swarmplay-game.json";
+/// Games set up before SwarmPlay had a name of its own: still read, rewritten under MANIFEST.
+pub const LEGACY_MANIFEST: &str = ".azrak-game.json";
+
+/// A folder holds a PC game's manifest (either name).
+pub fn has_manifest(dir: &Path) -> bool {
+    dir.join(MANIFEST).is_file() || dir.join(LEGACY_MANIFEST).is_file()
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -43,7 +50,7 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn read(dir: &Path) -> Option<Self> {
-        let file = std::fs::File::open(dir.join(MANIFEST)).ok()?;
+        let file = std::fs::File::open(dir.join(MANIFEST)).or_else(|_| std::fs::File::open(dir.join(LEGACY_MANIFEST))).ok()?;
         let mut bytes = Vec::new();
         file.take(64 * 1024).read_to_end(&mut bytes).ok()?;
         let m: Self = serde_json::from_slice(&bytes).ok()?;
@@ -72,6 +79,8 @@ pub fn rotate_launch(dir: &Path) -> Result<Manifest, String> {
     };
     let bytes = serde_json::to_vec_pretty(&m).map_err(|e| e.to_string())?;
     crate::util::atomic_write(&dir.join(MANIFEST), &bytes).map_err(|e| e.to_string())?;
+    // The old name's copy would only go stale beside it.
+    let _ = std::fs::remove_file(dir.join(LEGACY_MANIFEST));
     Ok(m)
 }
 
@@ -367,6 +376,16 @@ pub fn which(tool: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_manifest_of_the_old_name_is_read_and_seen() {
+        let t = tempfile::tempdir().unwrap();
+        std::fs::write(t.path().join("game.sh"), "#!/bin/sh\n").unwrap();
+        let m = Manifest { version: 1, name: "Celeste".into(), topic: 5, launch: "game.sh".into(), kind: Kind::Script, alternatives: vec![] };
+        std::fs::write(t.path().join(LEGACY_MANIFEST), serde_json::to_vec(&m).unwrap()).unwrap();
+        assert!(has_manifest(t.path()));
+        assert_eq!(Manifest::read(t.path()).map(|m| m.launch), Some("game.sh".into()));
+    }
 
     fn elf(kind: u16, machine: u16, interp: bool) -> Vec<u8> {
         let mut h = vec![0u8; 0x200];

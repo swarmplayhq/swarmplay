@@ -173,7 +173,7 @@ impl App {
             (Some(Power::ShutDown), false) => (tr!("Shut down now?"), tr!("The PC turns off. Its power button turns it on again."), tr!("Shut down")),
             (Some(Power::ShutDown), true) => (tr!("Shutting down…"), tr!("See you soon."), String::new()),
             (Some(Power::Update), false) => (tr!("Restart and update?"),
-                tr!("AzrakOS {} is downloaded. The PC restarts into it and comes back here.", p.next), tr!("Restart and update")),
+                tr!("SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here.", p.next), tr!("Restart and update")),
             (_, false) => (tr!("Restart now?"), tr!("The PC restarts and comes back here."), tr!("Restart")),
             (_, true) => (tr!("Restarting…"), tr!("The PC comes back here in a moment."), String::new()),
         };

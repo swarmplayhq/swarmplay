@@ -11,7 +11,7 @@ use tr::tr;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SId {
     Header,
-    // System (AzrakOS only; see os/system_ui.rs)
+    // System (SwarmPlayOS only; see os/system_ui.rs)
     Internet,
     WifiNet(u16),
     WifiMore,
@@ -257,7 +257,7 @@ impl App {
         rows.push((SId::Downloads, r));
 
         header(&mut rows, "UPDATES");
-        // Azrak Launcher
+        // SwarmPlay
         let cur = crate::update::current_version();
         let latest = self.upd.latest.as_ref().map(|r| r.version.clone());
         let mut r = row(4, "SwarmPlay");

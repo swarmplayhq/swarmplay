@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-02 21:56+0000\n"
+"POT-Creation-Date: 2026-12-02 22:29+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2213,23 +2213,6 @@ msgid "A game is running: close it first, then install"
 msgstr "Um jogo está aberto: feche-o antes de instalar"
 
 #: src/os/install.rs
-msgid "AzrakOS is installed"
-msgstr "O AzrakOS está instalado"
-
-#. Also on Home, which is where the player is after Later.
-#: src/os/install.rs
-msgid "AzrakOS is installed: restart without the USB stick"
-msgstr "O AzrakOS está instalado: reinicie sem o pendrive"
-
-#: src/os/install.rs
-msgid "AzrakOS needs a disk of 40 GB or more (not the USB stick). Connect one, then try again."
-msgstr "O AzrakOS precisa de um disco de 40 GB ou mais (que não seja o pendrive). Conecte um e tente novamente."
-
-#: src/os/install.rs
-msgid "AzrakOS replaces everything on this disk."
-msgstr "O AzrakOS substitui tudo o que há neste disco."
-
-#: src/os/install.rs
 msgid "Couldn't list the disks: {e}"
 msgstr "Não foi possível listar os discos: {e}"
 
@@ -2275,8 +2258,8 @@ msgid "Installed: restart without the USB stick to start it"
 msgstr "Instalado: reinicie sem o pendrive para abri-lo"
 
 #: src/os/install.rs
-msgid "Installing AzrakOS"
-msgstr "Instalando o AzrakOS"
+msgid "Installing SwarmPlayOS"
+msgstr "Instalando o SwarmPlayOS"
 
 #: src/os/install.rs
 msgid "Keep the PC on"
@@ -2295,12 +2278,29 @@ msgid "No disk to install on"
 msgstr "Nenhum disco para instalar"
 
 #: src/os/install.rs
-msgid "Remove the USB stick, then restart: the PC starts straight into AzrakOS."
-msgstr "Remova o pendrive e reinicie: o PC vai iniciar direto no AzrakOS."
+msgid "Remove the USB stick, then restart: the PC starts straight into SwarmPlayOS."
+msgstr "Remova o pendrive e reinicie: o PC vai iniciar direto no SwarmPlayOS."
 
 #: src/os/install.rs
-msgid "Something went wrong while copying AzrakOS to the disk."
-msgstr "Algo deu errado ao copiar o AzrakOS para o disco."
+msgid "Something went wrong while copying SwarmPlayOS to the disk."
+msgstr "Algo deu errado ao copiar o SwarmPlayOS para o disco."
+
+#: src/os/install.rs
+msgid "SwarmPlayOS is installed"
+msgstr "O SwarmPlayOS está instalado"
+
+#. Also on Home, which is where the player is after Later.
+#: src/os/install.rs
+msgid "SwarmPlayOS is installed: restart without the USB stick"
+msgstr "O SwarmPlayOS está instalado: reinicie sem o pendrive"
+
+#: src/os/install.rs
+msgid "SwarmPlayOS needs a disk of 40 GB or more (not the USB stick). Connect one, then try again."
+msgstr "O SwarmPlayOS precisa de um disco de 40 GB ou mais (que não seja o pendrive). Conecte um e tente novamente."
+
+#: src/os/install.rs
+msgid "SwarmPlayOS replaces everything on this disk."
+msgstr "O SwarmPlayOS substitui tudo o que há neste disco."
 
 #. With the key screen, its panel says what the driver needs instead.
 #: src/os/install.rs
@@ -2316,24 +2316,24 @@ msgid "This takes a few minutes."
 msgstr "Isso leva alguns minutos."
 
 #: src/os/install.rs
-msgid "Try AzrakOS"
-msgstr "Experimentar o AzrakOS"
+msgid "Try SwarmPlayOS"
+msgstr "Experimentar o SwarmPlayOS"
 
 #: src/os/install.rs
 msgid "Try again"
 msgstr "Tentar novamente"
 
 #: src/os/install.rs
-msgid "Try again, or keep trying AzrakOS from the USB stick."
-msgstr "Tente novamente, ou continue experimentando o AzrakOS pelo pendrive."
+msgid "Try again, or keep trying SwarmPlayOS from the USB stick."
+msgstr "Tente novamente, ou continue experimentando o SwarmPlayOS pelo pendrive."
 
 #: src/os/install.rs
-msgid "Welcome to AzrakOS"
-msgstr "Boas-vindas ao AzrakOS"
+msgid "Welcome to SwarmPlayOS"
+msgstr "Boas-vindas ao SwarmPlayOS"
 
 #: src/os/install.rs
-msgid "Where should AzrakOS go?"
-msgstr "Onde instalar o AzrakOS?"
+msgid "Where should SwarmPlayOS go?"
+msgstr "Onde instalar o SwarmPlayOS?"
 
 #: src/os/install.rs
 msgid "Windows and everything on this disk will be deleted."
@@ -2351,10 +2351,6 @@ msgstr "Você está usando pelo pendrive, e nada neste PC mudou. Experimente o q
 #: src/os/power.rs
 msgid "A game is running: close it first, so its progress is saved"
 msgstr "Um jogo está aberto: feche-o antes, para salvar o progresso"
-
-#: src/os/power.rs
-msgid "AzrakOS {} is downloaded. The PC restarts into it and comes back here."
-msgstr "O AzrakOS {} foi baixado. O PC reinicia nele e volta para cá."
 
 #: src/os/power.rs
 msgid "Couldn't restart"
@@ -2419,6 +2415,10 @@ msgstr "O SwarmPlay fecha e abre de novo em um instante."
 #: src/os/power.rs
 msgid "SwarmPlay {} is installed: it closes and opens again in the new version."
 msgstr "O SwarmPlay {} está instalado: ele fecha e abre de novo na versão nova."
+
+#: src/os/power.rs
+msgid "SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here."
+msgstr "O SwarmPlayOS {} foi baixado. O PC reinicia nele e volta para cá."
 
 #: src/os/power.rs
 msgid "The PC comes back here in a moment."
@@ -2521,8 +2521,8 @@ msgid "Good"
 msgstr "Bom"
 
 #: src/os/system_ui.rs
-msgid "Install AzrakOS on this PC"
-msgstr "Instalar o AzrakOS neste PC"
+msgid "Install SwarmPlayOS on this PC"
+msgstr "Instalar o SwarmPlayOS neste PC"
 
 #: src/os/system_ui.rs
 msgid "Looking for Wi-Fi…"
@@ -2622,8 +2622,8 @@ msgid "Wired controllers work as they are · a USB Bluetooth adapter adds wirele
 msgstr "Controles com fio funcionam assim mesmo · um adaptador Bluetooth USB permite os sem fio"
 
 #: src/os/system_ui.rs
-msgid "You're running AzrakOS from the USB stick · installing erases the disk you choose"
-msgstr "Você está usando o AzrakOS pelo pendrive · instalar apaga o disco escolhido"
+msgid "You're running SwarmPlayOS from the USB stick · installing erases the disk you choose"
+msgstr "Você está usando o SwarmPlayOS pelo pendrive · instalar apaga o disco escolhido"
 
 #: src/os/system_ui.rs src/overlay_ui.rs
 msgid "{} more"
@@ -2921,7 +2921,7 @@ msgstr "nada nele inicia um jogo"
 msgid "May run slowly"
 msgstr "Pode ficar lento"
 
-# SwarmPlay · group "system" (overlay, PC, AzrakOS) — merged into azrak.po.
+# SwarmPlay · group "system" (overlay, PC, SwarmPlayOS) — merged into swarmplay.po.
 #: src/pc.rs
 msgid "Should run well"
 msgstr "Deve rodar bem"
@@ -5866,8 +5866,8 @@ msgid "Getting ready…"
 msgstr "Preparando…"
 
 #: ui/screens/boot.slint:167
-msgid "Getting AzrakOS ready"
-msgstr "Preparando o AzrakOS"
+msgid "Getting SwarmPlayOS ready"
+msgstr "Preparando o SwarmPlayOS"
 
 #: ui/screens/boot.slint:167
 msgid "Welcome"
@@ -6332,8 +6332,8 @@ msgid "Type the password "
 msgstr "Digite a senha "
 
 #: ui/screens/os-install.slint:249
-msgid "This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; the PC asks again later."
-msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O AzrakOS inicia mesmo assim; o PC pergunta de novo depois."
+msgid "This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still starts; the PC asks again later."
+msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O SwarmPlayOS inicia mesmo assim; o PC pergunta de novo depois."
 
 #: ui/screens/profile.slint:37
 msgid "Edit profile"

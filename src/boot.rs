@@ -70,7 +70,7 @@ impl App {
         // The start screen waits for the game list and the Home screen's own pictures, nothing
         // more: every game's pictures and details, and the emulators, keep coming in the
         // background (the status line shows them). Waiting for them took minutes on a first
-        // start, and on the AzrakOS USB stick every start is a first start.
+        // start, and on the SwarmPlayOS USB stick every start is a first start.
         self.boot = Boot {
             active: true,
             first,
@@ -83,7 +83,7 @@ impl App {
         let ui = self.ui();
         ui.st().set_overlay(OVERLAY_BOOT);
         ui.st().set_boot_first(first);
-        // On the USB stick this comes right after "Welcome to AzrakOS" (Try): not a second welcome.
+        // On the USB stick this comes right after "Welcome to SwarmPlayOS" (Try): not a second welcome.
         ui.st().set_boot_stick(crate::os::system::on_usb());
         ui.st().set_boot_ready(false);
         ui.st().set_boot_progress(0.0);
@@ -408,7 +408,7 @@ impl App {
             self.set_status(&p, true);
         }
         self.shad_tick();
-        // AzrakOS was installed from the USB stick with "Later" before the launcher started.
+        // SwarmPlayOS was installed from the USB stick with "Later" before the launcher started.
         if self.osi.tell_installed {
             self.osi_tell_installed();
         }

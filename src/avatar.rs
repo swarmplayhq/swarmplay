@@ -1,7 +1,7 @@
 //! Avatars: the picture on someone's profile, chosen as on a console from a grid: their initial
 //! on a colour, the system account's picture, a picture of their own (the folder picker, files
 //! shown), or the art of the games here. What's chosen is cut to a square, made small and kept
-//! in ~/.config/azrak/avatars/, so it never depends on a cache or a file that moves.
+//! in ~/.config/swarmplay/avatars/, so it never depends on a cache or a file that moves.
 
 use crate::app::*;
 use crate::audio::{self, Sound};

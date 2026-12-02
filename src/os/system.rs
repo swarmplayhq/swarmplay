@@ -1,4 +1,4 @@
-//! The console side of AzrakOS: there is no desktop to fall back to, so the launcher
+//! The console side of SwarmPlayOS: there is no desktop to fall back to, so the launcher
 //! itself connects to Wi-Fi, pairs controllers, picks the sound output, restarts, shuts down and
 //! reports system updates. Everything goes through the standard tools (NetworkManager, BlueZ,
 //! PipeWire, systemd, rpm-ostree); on an ordinary desktop none of it is shown.
@@ -7,12 +7,20 @@ use std::path::Path;
 use std::process::Command;
 use tr::tr;
 
-/// Written into the OS image (built in github.com/AzrakHQ/azrak-os).
-pub const MARKER: &str = "/usr/lib/azrak-os/release";
+/// Written into the OS image (built in github.com/swarmplayhq/swarmplay-os).
+pub const MARKER: &str = "/usr/lib/swarmplay-os/release";
+/// What an image built under Azrak Launcher's name writes instead: still recognised.
+const LEGACY_MARKER: &str = "/usr/lib/azrak-os/release";
 
-/// Running on AzrakOS (or pretending to, for screenshots: `AZRAK_OS=1`).
+/// An environment flag under SwarmPlay's name, or the one images from before the rename set.
+fn flag(name: &str) -> bool {
+    let legacy = name.replacen("SWARMPLAY_", "AZRAK_", 1);
+    [name, legacy.as_str()].iter().any(|n| std::env::var_os(n).is_some_and(|v| v == "1"))
+}
+
+/// Running on SwarmPlayOS (or pretending to, for screenshots: `SWARMPLAY_OS=1`).
 pub fn on_os() -> bool {
-    std::env::var_os("AZRAK_OS").is_some_and(|v| v == "1") || Path::new(MARKER).exists()
+    flag("SWARMPLAY_OS") || Path::new(MARKER).exists() || Path::new(LEGACY_MARKER).exists()
 }
 
 /// Run a system tool and wait at most `seconds` (some wait forever for missing hardware, e.g.
@@ -218,19 +226,22 @@ pub fn set_output(name: &str) -> Result<(), String> {
 
 // ------------------------------------------------------------------ installing from the USB stick
 
-/// The AzrakOS USB stick's installer (github.com/AzrakHQ/azrak-os, live/), or a stand-in for
-/// screenshots and tests (`AZRAK_INSTALLER`, run as the user instead of through pkexec).
+/// The SwarmPlayOS USB stick's installer (github.com/swarmplayhq/swarmplay-os, live/), or a stand-in for
+/// screenshots and tests (`SWARMPLAY_INSTALLER`, run as the user instead of through pkexec).
 fn installer() -> (String, bool) {
-    match std::env::var("AZRAK_INSTALLER") {
+    match std::env::var("SWARMPLAY_INSTALLER") {
         Ok(p) if !p.is_empty() => (p, true),
-        _ => ("/usr/libexec/azrak-os/install".into(), false),
+        // A stick built under Azrak Launcher's name has it at the old path.
+        _ if !Path::new("/usr/libexec/swarmplay-os/install").exists() && Path::new("/usr/libexec/azrak-os/install").exists() =>
+            ("/usr/libexec/azrak-os/install".into(), false),
+        _ => ("/usr/libexec/swarmplay-os/install".into(), false),
     }
 }
 
-/// Running from the AzrakOS USB stick, so "Install AzrakOS on this PC" is offered (or pretending
-/// to, for screenshots: `AZRAK_USB=1`).
+/// Running from the SwarmPlayOS USB stick, so "Install SwarmPlayOS on this PC" is offered (or pretending
+/// to, for screenshots: `SWARMPLAY_USB=1`).
 pub fn on_usb() -> bool {
-    if std::env::var_os("AZRAK_USB").is_some_and(|v| v == "1") {
+    if flag("SWARMPLAY_USB") {
         return true;
     }
     on_os() && Path::new(&installer().0).exists()
@@ -258,7 +269,7 @@ impl Disk {
     }
 }
 
-/// The disks AzrakOS can be installed on (not the USB stick it runs from, nothing under 40 GB).
+/// The disks SwarmPlayOS can be installed on (not the USB stick it runs from, nothing under 40 GB).
 pub fn install_disks() -> Result<Vec<Disk>, String> {
     run(&installer().0, &["--disks"]).map(|t| parse_disks(&t))
 }
@@ -306,7 +317,7 @@ pub fn parse_install_line(line: &str) -> Option<InstallEvent> {
     }
 }
 
-/// Erase `disk` and install AzrakOS on it, as root through pkexec (the stick allows it for the
+/// Erase `disk` and install SwarmPlayOS on it, as root through pkexec (the stick allows it for the
 /// console's user without a password). `each` gets every line the installer prints; the result
 /// is how it ended.
 pub fn install(disk: &str, mut each: impl FnMut(InstallEvent)) -> InstallEvent {
@@ -408,7 +419,7 @@ mod tests {
         assert_eq!(disks.len(), 2);
         assert_eq!((disks[0].model.as_str(), disks[0].size(), disks[0].windows, disks[0].usb), ("Samsung SSD 970 EVO", "512 GB".to_string(), true, false));
         assert_eq!((disks[1].size(), disks[1].usb), ("2 TB".to_string(), true));
-        assert_eq!(parse_install_line("progress 35 Copying AzrakOS"), Some(InstallEvent::Progress(0.35, "Copying AzrakOS".into())));
+        assert_eq!(parse_install_line("progress 35 Copying SwarmPlayOS"), Some(InstallEvent::Progress(0.35, "Copying SwarmPlayOS".into())));
         assert_eq!(parse_install_line("done minimal-nvidia mok"), Some(InstallEvent::Done { tag: "minimal-nvidia".into(), mok: true, nvidia_later: false }));
         assert_eq!(parse_install_line("done minimal nvidia-later"), Some(InstallEvent::Done { tag: "minimal".into(), mok: false, nvidia_later: true }));
         assert_eq!(parse_install_line("done minimal"), Some(InstallEvent::Done { tag: "minimal".into(), mok: false, nvidia_later: false }));

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Native Linux Library regression/evidence test. Run AFTER building the release binary:
-//   node scripts/test-library.mjs [path/to/azrak] [--full-hd]
+//   node scripts/test-library.mjs [path/to/swarmplay] [--full-hd]
 // No builds, real profiles, real game files, HTTP clients or torrent actions are used.
 // All artwork and game metadata below are authored fixtures, not retail payloads.
 import assert from 'node:assert/strict';
@@ -89,8 +89,8 @@ async function test() {
   }
 
   const base = join(artifacts, 'profile');
-  const configDir = join(base, 'config/azrak');
-  const cacheDir = join(base, 'cache/azrak');
+  const configDir = join(base, 'config/swarmplay');
+  const cacheDir = join(base, 'cache/swarmplay');
   const configPath = join(configDir, 'config.json');
   const sourcePath = join(artifacts, 'catalog.json');
   const installRoot = join(base, 'generated-library');
@@ -288,7 +288,7 @@ async function test() {
     active = session;
     await waitLog(session, 'home screen shown');
     const { stdout } = await exec('xdotool', ['search', '--sync', '--onlyvisible', '--pid', String(child.pid),
-      '--name', '^Azrak Launcher$'], { timeout: 10_000, env });
+      '--name', '^SwarmPlay$'], { timeout: 10_000, env });
     session.window = stdout.trim().split('\n')[0];
     assert.match(session.window, /^\d+$/);
     await resize(width, height);

@@ -289,7 +289,7 @@ impl Archive {
 
 fn probe() -> Result<()> {
     use std::{io::Write, os::fd::{AsRawFd, FromRawFd}};
-    let fd = unsafe { libc::memfd_create(c"azrak-rar-probe".as_ptr(), libc::MFD_CLOEXEC) };
+    let fd = unsafe { libc::memfd_create(c"swarmplay-rar-probe".as_ptr(), libc::MFD_CLOEXEC) };
     ensure!(fd >= 0, "memfd: {}", std::io::Error::last_os_error());
     let mut file = unsafe { File::from_raw_fd(fd) };
     file.write_all(PROBE)?;

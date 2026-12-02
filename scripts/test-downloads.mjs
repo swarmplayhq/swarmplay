@@ -22,7 +22,7 @@ if (process.env.PS5_DOWNLOAD_TEST_ISOLATED !== '1') {
   process.exit(result.status ?? 1);
 }
 const artifacts = await mkdtemp(join(tmpdir(), 'ps5-download-ui-'));
-const config = join(artifacts, 'config/azrak');
+const config = join(artifacts, 'config/swarmplay');
 const store = join(config, 'transfers');
 const base = join(artifacts, 'downloads');
 const installRoot = join(artifacts, 'library');
@@ -32,7 +32,7 @@ await writeFile(join(config, 'config.json'), JSON.stringify({ sounds: false, gam
 const hash1 = 'a'.repeat(40), hash2 = 'b'.repeat(40), catalogHash = 'c'.repeat(40);
 const folder = join(base, `torrent-${hash1}`);
 await mkdir(folder, { recursive: true });
-await writeFile(join(folder, '.azrak-owned'), hash1);
+await writeFile(join(folder, '.swarmplay-owned'), hash1);
 const payload = join(folder, 'generated-ui-fixture.bin');
 await writeFile(payload, Buffer.alloc(128 * 1024, 42));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -41,7 +41,7 @@ const completed = join(base, `torrent-${catalogHash}`);
 const fixture = join(artifacts, 'generated-game');
 await mkdir(join(fixture, 'Game/sce_sys'), { recursive: true });
 await mkdir(completed, { recursive: true });
-await writeFile(join(completed, '.azrak-owned'), catalogHash);
+await writeFile(join(completed, '.swarmplay-owned'), catalogHash);
 await writeFile(join(fixture, 'Game/sce_sys/param.json'), JSON.stringify({ titleId: 'PPSA12345', contentVersion: '1.10',
   localizedParameters: { defaultLanguage: 'en-US', 'en-US': { titleName: 'Generated consent fixture' } } }));
 const gameBytes = Buffer.alloc(8 * 1024 * 1024, 42); // Non-executable pattern, never launched.
@@ -109,7 +109,7 @@ try {
     function done(error) { clearTimeout(timer); child.stderr.off('data', check); child.off('exit', exit); error ? reject(error) : resolve(); }
     child.stderr.on('data', check); child.once('exit', exit); check();
   });
-  const { stdout } = await exec('xdotool', ['search', '--sync', '--onlyvisible', '--name', '^Azrak Launcher$']);
+  const { stdout } = await exec('xdotool', ['search', '--sync', '--onlyvisible', '--name', '^SwarmPlay$']);
   await exec('xdotool', ['windowfocus', '--sync', stdout.trim().split('\n')[0]]);
   await key('ctrl+d');
   const page = await shot('transfers');

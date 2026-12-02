@@ -30,17 +30,17 @@ struct Source {
     cache: &'static str,
     env: &'static str,
     bundled: &'static [u8],
-    /// Published on SwarmPlay's own catalog branch, not upstream's.
-    own: bool,
+    /// Its topics carry their own page (FitGirl's site), not a RuTracker topic.
+    links: bool,
 }
 
 // The PC catalogs aren't built in: they arrive with the daily published catalog.
 const SOURCES: [Source; 5] = [
-    Source { platform: Platform::Ps5, url: SOURCE, file: "ps5-topics.json", cache: "catalog-rutracker.json", env: "AZRAK_CATALOG_PATH", bundled: BUNDLED, own: false },
-    Source { platform: Platform::Ps4, url: PS4_SOURCE, file: "ps4-topics.json", cache: "catalog-rutracker-ps4.json", env: "AZRAK_PS4_CATALOG_PATH", bundled: BUNDLED_PS4, own: false },
-    Source { platform: Platform::Pc, url: LINUX_SOURCE, file: "linux-topics.json", cache: "catalog-rutracker-linux.json", env: "AZRAK_LINUX_CATALOG_PATH", bundled: &[], own: false },
-    Source { platform: Platform::Pc, url: WINE_SOURCE, file: "wine-topics.json", cache: "catalog-rutracker-wine.json", env: "AZRAK_WINE_CATALOG_PATH", bundled: &[], own: false },
-    Source { platform: Platform::Pc, url: FITGIRL_SOURCE, file: "fitgirl-topics.json", cache: "catalog-fitgirl.json", env: "AZRAK_FITGIRL_CATALOG_PATH", bundled: &[], own: true },
+    Source { platform: Platform::Ps5, url: SOURCE, file: "ps5-topics.json", cache: "catalog-rutracker.json", env: "SWARMPLAY_CATALOG_PATH", bundled: BUNDLED, links: false },
+    Source { platform: Platform::Ps4, url: PS4_SOURCE, file: "ps4-topics.json", cache: "catalog-rutracker-ps4.json", env: "SWARMPLAY_PS4_CATALOG_PATH", bundled: BUNDLED_PS4, links: false },
+    Source { platform: Platform::Pc, url: LINUX_SOURCE, file: "linux-topics.json", cache: "catalog-rutracker-linux.json", env: "SWARMPLAY_LINUX_CATALOG_PATH", bundled: &[], links: false },
+    Source { platform: Platform::Pc, url: WINE_SOURCE, file: "wine-topics.json", cache: "catalog-rutracker-wine.json", env: "SWARMPLAY_WINE_CATALOG_PATH", bundled: &[], links: false },
+    Source { platform: Platform::Pc, url: FITGIRL_SOURCE, file: "fitgirl-topics.json", cache: "catalog-fitgirl.json", env: "SWARMPLAY_FITGIRL_CATALOG_PATH", bundled: &[], links: true },
 ];
 
 /// A PC release's Steam app (from the published catalog: scripts/rutracker-list/steam.mjs).
@@ -263,28 +263,18 @@ fn override_path(src: &Source) -> Option<PathBuf> {
 
 /// Where downloaded catalogs live (and where a hand-collected one can be put).
 fn data_path(src: &Source) -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| {
-        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp")).join(".local/share")
-    }).join(crate::util::APP_NAME).join("rutracker").join(src.file)
+    crate::util::data_dir().join("rutracker").join(src.file)
 }
 
-/// The catalog the daily workflow publishes (.github/workflows/catalog.yml): new releases and
-/// fresh seeder counts without a launcher update.
+/// The catalog SwarmPlay's daily workflow publishes (.github/workflows/catalog.yml) on its
+/// `catalog` branch: new releases and fresh seeder counts without a launcher update.
 fn remote_base() -> String {
-    std::env::var("AZRAK_CATALOG_URL").unwrap_or_else(|_| format!("https://raw.githubusercontent.com/{}/catalog/", crate::update::REPO))
+    std::env::var("SWARMPLAY_CATALOG_URL").unwrap_or_else(|_| format!("https://raw.githubusercontent.com/{}/catalog/", crate::update::REPO))
 }
 
-/// SwarmPlay's own catalog branch (FitGirl's repacks), beside upstream's.
-fn own_base() -> String {
-    std::env::var("SWARMPLAY_CATALOG_URL").unwrap_or_else(|_| format!("https://raw.githubusercontent.com/{}/catalog/", crate::update::UPDATE_REPO))
-}
-
-/// The published manifests: upstream's, and SwarmPlay's own (missing until its first publish,
-/// which never holds back upstream's).
-fn manifests() -> Result<(Value, Value), String> {
-    let upstream = crate::util::http_json(&format!("{}catalog.json", remote_base()))?;
-    let own = crate::util::http_json(&format!("{}catalog.json", own_base())).unwrap_or(Value::Null);
-    Ok((upstream, own))
+/// The published manifest: each catalog's checksum.
+fn manifest() -> Result<Value, String> {
+    crate::util::http_json(&format!("{}catalog.json", remote_base()))
 }
 
 /// Download published catalogs that differ from the local ones, into the data folder. A file is
@@ -292,11 +282,11 @@ fn manifests() -> Result<(Value, Value), String> {
 /// leaves the local catalog as it was. Returns how many catalogs changed.
 fn fetch_remote(progress: &dyn Fn(String)) -> Result<usize, String> {
     use sha2::{Digest, Sha256};
-    let (upstream, own) = manifests()?;
+    let manifest = manifest()?;
     let _ = atomic_write(&cache_dir().join("catalog-checked"), now_secs().to_string().as_bytes());
     let mut changed = 0;
     for src in SOURCES.iter().filter(|src| override_path(src).is_none()) {
-        let (manifest, base) = if src.own { (&own, own_base()) } else { (&upstream, remote_base()) };
+        let base = remote_base();
         let Some(sha) = manifest["files"][src.file]["sha256"].as_str() else { continue };
         let path = data_path(src);
         let local = std::fs::read(&path).ok().map(|bytes| format!("{:x}", Sha256::digest(&bytes)));
@@ -323,9 +313,8 @@ fn fetch_remote(progress: &dyn Fn(String)) -> Result<usize, String> {
 /// when it says so. A new catalog is then in the Library minutes after it's published.
 pub fn published_changed() -> Result<bool, String> {
     use sha2::{Digest, Sha256};
-    let (upstream, own) = manifests()?;
+    let manifest = manifest()?;
     Ok(SOURCES.iter().filter(|src| override_path(src).is_none()).any(|src| {
-        let manifest = if src.own { &own } else { &upstream };
         manifest["files"][src.file]["sha256"].as_str().is_some_and(|sha| {
             std::fs::read(data_path(src)).ok().map(|bytes| format!("{:x}", Sha256::digest(&bytes))).as_deref() != Some(sha)
         })
@@ -462,7 +451,7 @@ fn import_for(src: &Source, bytes: &[u8]) -> Result<CatalogFile, String> {
         games.push(Game {
             id, name, title, date: text(topic, "published_at"),
             // FitGirl's post, or RuTracker's topic.
-            link: Some(text(topic, "url")).filter(|u| u.starts_with("https://") && src.own).unwrap_or_else(|| format!("https://rutracker.net/forum/viewtopic.php?t={id}")),
+            link: Some(text(topic, "url")).filter(|u| u.starts_with("https://") && src.links).unwrap_or_else(|| format!("https://rutracker.net/forum/viewtopic.php?t={id}")),
             maker: text(topic, "maker"),
             cover: images.first().cloned().unwrap_or_default(), trailer: String::new(),
             genres: genre.split([',', '/', '|']).map(str::trim).filter(|genre| !genre.is_empty()).map(str::to_string).collect(),
@@ -550,7 +539,7 @@ mod tests {
         assert_eq!((g.seeders, g.size_gb), (Some(120), Some(26.0)));
         assert!(has_brazilian(g));
         assert_eq!(g.installed_bytes(), Some((64.3 * (1u64 << 30) as f64) as u64), "its page's Original Size: what it takes installed");
-        assert!(SOURCES[4].own && !SOURCES[3].own, "published on SwarmPlay's own branch");
+        assert!(SOURCES[4].links && !SOURCES[3].links, "FitGirl's topics link to its own pages");
     }
 
     #[test]

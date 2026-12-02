@@ -1,39 +1,39 @@
 ---
-name: azrak-fork
-description: Build, test, install, update and release SwarmPlay, the user's fork of Azrak Launcher (github.com/swarmplayhq/swarmplay, website swarmplayhq.github.io from github.com/swarmplayhq/swarmplayhq.github.io, a Rust/Slint game launcher) on their Bazzite machine. Use when asked to rebuild/reinstall Azrak, pull upstream changes into the fork, debug Azrak install/library problems, change the launcher's code, or publish a fork release.
+name: swarmplay
+description: Build, test, install and release SwarmPlay (github.com/swarmplayhq/swarmplay, website swarmplayhq.github.io from github.com/swarmplayhq/swarmplayhq.github.io), the user's Rust/Slint console-style game launcher, on their Bazzite machine. Use when asked to rebuild/reinstall SwarmPlay, debug its install/library problems, change the launcher's code, or publish a release.
 ---
 
-# SwarmPlay (fork of Azrak Launcher)
+# SwarmPlay
 
-The program and everything a person sees is **SwarmPlay** (binary `swarmplay`, icon `assets/swarmplay.svg`,
-menu entry `swarmplay.desktop`). The Cargo package, data folders (`util::APP_NAME = "azrak"`), file markers
-(`.azrak-owned`, `.azrak-game.json`), the game catalog (`update::REPO`) and AzrakOS keep upstream's names on
-purpose: installs keep working. Since 2026-12-02 SwarmPlay goes its own way: no more merges from
-upstream, so the code can be organized freely.
+SwarmPlay began as a fork of Azrak Launcher (MIT; its copyright stays in LICENSE). Since 2026-12-02
+it is its own project: no merges from upstream, and SwarmPlay's name everywhere: binary and Cargo
+package `swarmplay`, data folders `~/.config/swarmplay`, `~/.local/share/swarmplay`, `~/.cache/swarmplay`
+(the old `azrak` ones are moved on the first start, a link left at the old name: `util::move_legacy_dirs`),
+markers `.swarmplay-owned` / `.swarmplay-game.json` (the old `.azrak-…` names are still read, never
+written), `SWARMPLAY_*` environment variables, SwarmPlayOS, and the game catalog on this repo's
+`catalog` branch (`update::REPO`).
 
-- Source: `~/Projects/swarmplay` (`origin` = swarmplayhq/swarmplay, `upstream` = AzrakHQ/azrak-launcher).
+- Source: `~/Projects/swarmplay` (`origin` = swarmplayhq/swarmplay; the `upstream` remote, AzrakHQ/azrak-launcher, is history only).
 - Installed binary: `~/.local/bin/swarmplay` (previous one kept as `swarmplay.previous`). Menu entry: `~/.local/share/applications/swarmplay.desktop`.
-- User data: config `~/.config/azrak/config.json`, download jobs `~/.config/azrak/transfers/jobs.json`,
-  install records `~/.config/azrak/installs/jobs.json`, emulators `~/.local/share/azrak`, cache `~/.cache/azrak`.
+- User data: config `~/.config/swarmplay/config.json`, download jobs `~/.config/swarmplay/transfers/jobs.json`,
+  install records `~/.config/swarmplay/installs/jobs.json`, emulators `~/.local/share/swarmplay`, cache `~/.cache/swarmplay`.
 - Logs: the launcher logs to stderr, which lands in the user journal:
   `journalctl --user --since today --no-pager | grep 'swarmplay.desktop'`. Install failures are NOT logged there;
-  they are in the UI and in `~/.config/azrak/installs/jobs.json` (`error` field).
+  they are in the UI and in `~/.config/swarmplay/installs/jobs.json` (`error` field).
 
 ## Change workflow (the user's rule)
 
-Every fix or customization goes through a pull request into the fork's `main`:
+Every fix or customization goes through a pull request into `main`:
 
 1. `git checkout main && git pull --ff-only origin main && git checkout -b fix/<short-name>` (or `feat/<short-name>`).
 2. Make the change with tests; build and run the full suite (below). One topic per branch, one commit per logical change.
-3. `git push -u origin <branch>` and open the PR **on the fork**, always passing the repo explicitly, or `gh`
-   targets upstream: `gh pr create --repo swarmplayhq/swarmplay --base main --head <branch> ...`
+3. `git push -u origin <branch>` and open the PR, always passing the repo explicitly (`gh` may otherwise pick the
+   old upstream): `gh pr create --repo swarmplayhq/swarmplay --base main --head <branch> ...`
    (summary + test plan; end the body with the Claude Code attribution line).
 4. Merge with a merge commit, `gh pr merge <n> --repo swarmplayhq/swarmplay --merge`, then sync local `main`
    and install the build.
 
-Never push to `AzrakHQ/azrak-launcher` and never open a PR there unless the user asks for that specific change.
-The user has read-only access upstream. Fixes useful to everyone (like the symlink fix) can be offered upstream
-later, as their own branch made from `upstream/main` with only that commit.
+Never push to or open PRs on `AzrakHQ/azrak-launcher`.
 
 Git identity in this repo: `Matheus Martucci Rodrigues <88255921+m1theusr@users.noreply.github.com>` (repo-local config).
 
@@ -84,37 +84,25 @@ install -Dm755 ~/Projects/swarmplay/target/release/swarmplay ~/.local/bin/swarmp
 
 Rollback: `mv ~/.local/bin/swarmplay.previous ~/.local/bin/swarmplay`.
 
-## Update from upstream
-
-```bash
-cd ~/Projects/swarmplay
-git fetch upstream
-git checkout main && git merge upstream/main   # resolve conflicts keeping the fork's fixes (see below)
-```
-
-Then build, test, install, and `git push origin main`.
-Bump nothing in `Cargo.toml` by hand unless publishing a release; after a merge the version is upstream's.
-
 ## Self-update and releases
 
-`src/update.rs`: `UPDATE_REPO` points self-update at the fork (`AZRAK_UPDATE_REPO` env overrides);
-`REPO` stays upstream because the game catalog is published there. The fork has no releases unless
-we publish one, so self-update reports "no releases found" — harmless. To publish one, the version
-tag must be newer than the installed version (`v<Cargo version>`), Actions must be enabled on the fork,
-and `.github/workflows/release.yml` builds the `azrak-linux-x86_64.tar.gz` asset on release publish.
-Publishing is outward-facing: ask the user first.
+`src/update.rs`: `REPO` (swarmplayhq/swarmplay) is where self-update looks (`SWARMPLAY_UPDATE_REPO`
+overrides) and where the game catalog is read (`catalog` branch, built daily by
+`.github/workflows/catalog.yml`). `.github/workflows/release.yml` builds the
+`swarmplay-linux-x86_64.tar.gz` asset when a release is published (see the release-flow notes).
 
-## Fork changes to preserve when merging
+## Changes that must stay
 
 1. `system_resolved()` + its use in `Dir::absolute` (`src/installer.rs`): installs work when `$HOME` is under a system symlink.
-2. `UPDATE_REPO` in `src/update.rs`.
-3. `existing_pc_game()` in `src/library.rs`: PC games installed some other way (a top-level `start`/`start.sh`/… script)
+2. `existing_pc_game()` in `src/library.rs`: PC games installed some other way (a top-level `start`/`start.sh`/… script)
    show in the Library without writing a manifest into their folder.
+3. The legacy names (`LEGACY_*` in util.rs, downloads.rs, installer.rs, pcgame.rs, games.rs): folders and games
+   from before the rename keep working; the installer reserves both marker names.
 
 ## Screenshots (required for UI changes)
 
 Never call a UI change done without looking at it. `scripts/ui_matrix.py` runs the real launcher on a
-hidden X display with a throwaway home seeded from `~/.cache/azrak` and shoots 12 screens to
+hidden X display with a throwaway home seeded from `~/.cache/swarmplay` and shoots 12 screens to
 `dist/ui-matrix/<size>/` (check.sh runs it on the quick build; `SWARMPLAY_BIN` picks the binary,
 the release one by default). Run it in the box WITHOUT the host's Wayland variables, or winit opens
 the window on the user's real desktop instead of Xvfb:
@@ -146,7 +134,7 @@ Every visible text goes through the translation: `@tr("…")` in `ui/*.slint` an
 syntax) in Rust; plurals `tr!("{n} game" | "{n} games" % n)`; no format specs inside (`crate::i18n::num`,
 `::date`, `::clock` format values). Values saved in config stay English keys, shown through a `label()` with
 `tr!` literals. Not translated: game titles, paths, raw OS errors (after a translated label), logs, test texts.
-One catalog, `i18n/pt_BR/LC_MESSAGES/azrak.po`, built into the binary; English is the source text. Words follow
+One catalog, `i18n/pt_BR/LC_MESSAGES/swarmplay.po`, built into the binary; English is the source text. Words follow
 `i18n/GLOSSARY.md` (the console's Brazilian terms). After adding or changing texts, in the box (it has gettext,
 `xtr`, `slint-tr-extractor`):
 

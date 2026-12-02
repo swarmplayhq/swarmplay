@@ -1,7 +1,7 @@
 //! KytyPS5 auto-updater.
 //!
 //! KytyPS5 publishes prebuilt Linux builds on GitHub Releases. The launcher can manage its own
-//! copy under ~/.local/share/azrak/kyty:
+//! copy under ~/.local/share/swarmplay/kyty:
 //!
 //!   versions/<tag>/     one extracted release per folder
 //!   current -> versions/<tag>
@@ -44,11 +44,7 @@ pub struct State {
 }
 
 pub fn root() -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| crate::util::expand_home("~/.local/share"))
-        .join(crate::util::APP_NAME)
-        .join("kyty")
+    crate::util::data_dir().join("kyty")
 }
 
 /// Stable emulator path for the managed install (survives updates).

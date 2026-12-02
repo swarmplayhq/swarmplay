@@ -95,7 +95,7 @@ jeito. Tom: curto, direto, tratando por "você" (implícito: "Instale", não "In
 | Your image | Sua imagem |
 
 ## Nomes que não se traduzem
-SwarmPlay, KytyPS5, shadPS4, Wine, Proton, Steam, GNOME, KDE, AzrakOS, RuTracker, GitHub, os títulos dos jogos, os
+SwarmPlay, KytyPS5, shadPS4, Wine, Proton, Steam, GNOME, KDE, SwarmPlayOS, RuTracker, GitHub, os títulos dos jogos, os
 nomes de dispositivos, de unidades e de redes, caminhos de pastas e mensagens de erro vindas do sistema.
 
 ## Formatos

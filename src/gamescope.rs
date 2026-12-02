@@ -42,7 +42,7 @@ pub fn installed() -> bool {
 }
 
 /// Games can play in a Gamescope of their own here: it's installed, and SwarmPlay isn't already
-/// running inside one (AzrakOS, Steam's Game Mode: the screen is Gamescope's already).
+/// running inside one (SwarmPlayOS, Steam's Game Mode: the screen is Gamescope's already).
 pub fn usable() -> bool {
     use crate::overlay::Desktop;
     installed() && !matches!(crate::overlay::desktop(), Desktop::Gamescope | Desktop::SteamGameMode)

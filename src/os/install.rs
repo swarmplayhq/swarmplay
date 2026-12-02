@@ -1,4 +1,4 @@
-//! "Install AzrakOS on this PC", on the AzrakOS USB stick only: a welcome that offers to try or
+//! "Install SwarmPlayOS on this PC", on the SwarmPlayOS USB stick only: a welcome that offers to try or
 //! install, the disk to install on, a last check before it's erased, the progress, and the end.
 //! The work is the stick's installer (system::install); this is its screen, in the launcher's
 //! own design and driven by the controller like everything else.
@@ -10,7 +10,7 @@ use tr::tr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Phase {
-    /// "Welcome to AzrakOS": try it, or install it.
+    /// "Welcome to SwarmPlayOS": try it, or install it.
     #[default]
     Intro = 0,
     Pick = 1,
@@ -47,7 +47,7 @@ impl App {
         self.osi_push();
     }
 
-    /// Settings → Install AzrakOS on this PC: straight to choosing the disk.
+    /// Settings → Install SwarmPlayOS on this PC: straight to choosing the disk.
     pub fn os_install_open(&mut self) {
         audio::play(Sound::Select);
         self.push_overlay(Overlay::OsInstall, Z_OS_INSTALL, 0);
@@ -79,7 +79,7 @@ impl App {
     /// The buttons under each phase (Pick: after the disks).
     fn osi_buttons(&self) -> Vec<String> {
         match self.osi.phase {
-            Phase::Intro => vec![tr!("Install on this PC"), tr!("Try AzrakOS")],
+            Phase::Intro => vec![tr!("Install on this PC"), tr!("Try SwarmPlayOS")],
             Phase::Pick if self.osi_no_disk() => vec![tr!("Try again"), tr!("Back")],
             Phase::Pick => vec![tr!("Back")],
             Phase::Confirm => vec![tr!("Erase and install"), tr!("Back")],
@@ -134,7 +134,7 @@ impl App {
         }
     }
 
-    /// Leave for the launcher: on the stick, the launcher starts now that AzrakOS is tried.
+    /// Leave for the launcher: on the stick, the launcher starts now that SwarmPlayOS is tried.
     fn osi_leave(&mut self) {
         self.back();
         if let Some((first_run, stale)) = self.held_start.take() {
@@ -165,7 +165,7 @@ impl App {
         self.osi.tell_installed = false;
         self.note_setting(crate::settings::SId::InstallOs, &tr!("Installed: restart without the USB stick to start it"), 1);
         // Also on Home, which is where the player is after Later.
-        self.sticky_status = tr!("AzrakOS is installed: restart without the USB stick");
+        self.sticky_status = tr!("SwarmPlayOS is installed: restart without the USB stick");
         let (status, busy) = (self.status.clone(), self.status_busy);
         self.set_status(if busy { &status } else { "" }, busy);
     }
@@ -250,7 +250,7 @@ impl App {
             return self.osi_push();
         }
         audio::play(Sound::Start);
-        crate::log!("installing AzrakOS on {}", disk.path);
+        crate::log!("installing SwarmPlayOS on {}", disk.path);
         self.osi.phase = Phase::Installing;
         self.osi.progress = 0.0;
         self.osi.step = tr!("Getting ready");
@@ -267,7 +267,7 @@ impl App {
                 }));
             });
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
-                crate::log!("installing AzrakOS: {end:?}");
+                crate::log!("installing SwarmPlayOS: {end:?}");
                 app.osi.phase = if matches!(end, InstallEvent::Done { .. }) { Phase::Done } else { Phase::Failed };
                 app.osi.progress = 1.0;
                 app.osi.sel = 0;
@@ -292,13 +292,13 @@ impl App {
         // A small line under the note: how long it takes, or the installer's own words.
         let mut small = String::new();
         let (title, text, note): (String, String, String) = match s.phase {
-            Phase::Intro => (tr!("Welcome to AzrakOS"),
+            Phase::Intro => (tr!("Welcome to SwarmPlayOS"),
                 tr!("You're running it from the USB stick, and nothing on this PC has changed. Try it as long as you like, or install it so the PC starts straight into it."),
                 String::new()),
             Phase::Pick if self.osi_no_disk() => (tr!("No disk to install on"),
-                tr!("AzrakOS needs a disk of 40 GB or more (not the USB stick). Connect one, then try again."),
+                tr!("SwarmPlayOS needs a disk of 40 GB or more (not the USB stick). Connect one, then try again."),
                 String::new()),
-            Phase::Pick => (tr!("Where should AzrakOS go?"),
+            Phase::Pick => (tr!("Where should SwarmPlayOS go?"),
                 if s.loading { tr!("Looking at this PC's disks…") } else { tr!("Everything on the disk you choose is erased.") },
                 String::new()),
             Phase::Confirm => {
@@ -307,20 +307,20 @@ impl App {
                 text_warn = d.windows;
                 (tr!("Erase this disk?"),
                  if d.windows { tr!("Windows and everything on this disk will be deleted.") }
-                 else { tr!("AzrakOS replaces everything on this disk.") },
+                 else { tr!("SwarmPlayOS replaces everything on this disk.") },
                  tr!("This can't be undone."))
             }
             Phase::Installing => {
                 small = tr!("This takes a few minutes.");
-                (tr!("Installing AzrakOS"), s.step.clone(), tr!("Keep the PC on"))
+                (tr!("Installing SwarmPlayOS"), s.step.clone(), tr!("Keep the PC on"))
             }
             Phase::Done => {
                 let nvidia_later = match &s.end {
                     Some(InstallEvent::Done { mok: m, nvidia_later, .. }) => { mok = *m; *nvidia_later }
                     _ => false,
                 };
-                (tr!("AzrakOS is installed"),
-                 tr!("Remove the USB stick, then restart: the PC starts straight into AzrakOS."),
+                (tr!("SwarmPlayOS is installed"),
+                 tr!("Remove the USB stick, then restart: the PC starts straight into SwarmPlayOS."),
                  // With the key screen, its panel says what the driver needs instead.
                  if nvidia_later && !mok { tr!("This PC has an NVIDIA graphics card: its driver downloads by itself the first time the PC is online, then asks for a restart.") }
                  else { String::new() })
@@ -332,8 +332,8 @@ impl App {
                     small = tr!("Details: {e}", e);
                 }
                 (tr!("Installation didn't finish"),
-                 tr!("Something went wrong while copying AzrakOS to the disk."),
-                 tr!("Try again, or keep trying AzrakOS from the USB stick."))
+                 tr!("Something went wrong while copying SwarmPlayOS to the disk."),
+                 tr!("Try again, or keep trying SwarmPlayOS from the USB stick."))
             }
         };
         ui.st().set_osi_phase(s.phase as i32);

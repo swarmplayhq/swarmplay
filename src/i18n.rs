@@ -1,6 +1,6 @@
 //! Languages: English (the source text) and Brazilian Portuguese.
 //!
-//! One translation file per language, `i18n/<lang>/LC_MESSAGES/azrak.po`, serves both sides:
+//! One translation file per language, `i18n/<lang>/LC_MESSAGES/swarmplay.po`, serves both sides:
 //! the `.slint` files' `@tr(…)` (bundled by build.rs, switched with
 //! `slint::select_bundled_translation`) and Rust's `tr!(…)` (the `tr` crate, reading the same file,
 //! embedded here). English needs no file: it is the text in the code.
