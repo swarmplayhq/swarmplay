@@ -8,6 +8,9 @@ with a throwaway home folder seeded from your cache (no network wait, nothing pe
     scripts/ui_matrix.py 1280x720 3440x1440   # just these
     scripts/ui_matrix.py --lang pt_BR 1920x1080   # in another language (src/i18n.rs)
     scripts/ui_matrix.py --onboard 1920x1080      # the first-run setup, every page
+    UI_MATRIX_VIDEO=1 scripts/ui_matrix.py 1920x1080   # also a video of the run (run.mp4) and the
+                                                       # launcher's frame times in launcher.log
+    UI_MATRIX_STEPS=00-boot,01-home scripts/ui_matrix.py 1920x1080   # just these steps
 
 Writes dist/ui-matrix/<size>/<screen>.png and a contact sheet per size; another language's go to
 dist/ui-matrix/<lang>/.
@@ -212,6 +215,9 @@ exit 0
            "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"
+    video = bool(os.environ.get("UI_MATRIX_VIDEO"))
+    if video:
+        env["SWARMPLAY_FRAME_STATS"] = "1"
     # Software rendering (no GPU on the virtual display) takes every core it's given: two
     # threads are plenty for screenshots, and leave the desktop alone.
     env["LP_NUM_THREADS"] = "2"
@@ -243,7 +249,18 @@ exit 0
             raise SystemExit(f"the launcher showed no window (exit code {app.poll()})")
         time.sleep(2)
         win = ids[-1]
+        # Stills can't show motion: the whole run as a video (30 fps; frames to look at with
+        # `ffmpeg -ss <s> -i run.mp4 -frames 1 x.png`).
+        if video:
+            rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30", "-video_size", f"{w}x{h}",
+                                    "-i", disp, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-threads", "2",
+                                    "-pix_fmt", "yuv420p", str(d / "run.mp4")], env=env, stdin=subprocess.PIPE)
+            procs.append(rec)
+        # UI_MATRIX_STEPS=00-boot,01-home,12-power: only these steps (to look at one screen quickly).
+        only = set(filter(None, os.environ.get("UI_MATRIX_STEPS", "").split(",")))
         for name, keys in (ONBOARD_STEPS if onboard else STEPS):
+            if only and name not in only:
+                continue
             for k in keys:
                 if k.startswith("sleep:"):
                     time.sleep(float(k[6:]))
@@ -267,6 +284,10 @@ exit 0
         run(["montage", *pngs, "-tile", "3x", "-geometry", "960x+6+6", "-background", "#333", str(out / f"sheet-{size}.png")])
         print("done", size, flush=True)
     finally:
+        # The video ends cleanly ('q'), or it can't be played.
+        for p in procs:
+            if p.args[0] == "ffmpeg" and p.poll() is None:
+                p.communicate(b"q", timeout=10)
         # The launcher doesn't always leave on SIGTERM once its display is gone; one left behind
         # holds ~1 GB, and runs add up until the desktop freezes. Asked, then made to.
         for p in reversed(procs):

@@ -58,6 +58,7 @@ mod media;
 mod trailer;
 mod config;
 mod display;
+mod frame_stats;
 mod download_ui;
 mod setup_ui;
 mod downloads;
@@ -220,6 +221,7 @@ fn main() {
         eprintln!("could not set the app id: {e}");
     }
     ui.st().set_app_version(env!("CARGO_PKG_VERSION").into());
+    frame_stats::watch(&ui);
     app::run(ui, mons, target, windowed);
 }
 

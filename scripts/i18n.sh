@@ -2,7 +2,7 @@
 # The translations (src/i18n.rs). Run it in the azrak-dev distrobox (it has gettext, xtr and
 # slint-tr-extractor; see .claude/skills/azrak-fork/SKILL.md).
 #
-#   scripts/i18n.sh extract   # the texts in ui/*.slint (@tr) and src/ (tr!) → i18n/azrak.pot, then
+#   scripts/i18n.sh extract   # the texts in ui/*.slint and ui/screens/*.slint (@tr) and src/ (tr!) → i18n/azrak.pot, then
 #                             # each i18n/<lang>/LC_MESSAGES/azrak.po updated: new texts come in
 #                             # empty, gone ones are marked obsolete (#~), translations are kept
 #   scripts/i18n.sh check     # fails when a text has no translation, or a translation's {…} don't
@@ -15,7 +15,7 @@ trap 'rm -rf "$work"' EXIT
 
 pot() {
     # No default context: the build doesn't use one either (build.rs), so "Back" is one text.
-    "$bin/slint-tr-extractor" --no-default-translation-context -o "$work/ui.pot" ui/*.slint
+    "$bin/slint-tr-extractor" --no-default-translation-context -o "$work/ui.pot" ui/*.slint ui/screens/*.slint
     "$bin/xtr" --add-location file -o "$work/rust.pot" src/main.rs
     msgcat --use-first --sort-by-file "$work/ui.pot" "$work/rust.pot" -o "$1"
 }
