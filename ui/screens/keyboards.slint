@@ -1,0 +1,267 @@
+import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
+import { Intro, Motion } from "../intro.slint";
+import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
+import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
+import { LibraryFilter, LibrarySortPicker } from "../library.slint";
+import { OnboardPage } from "../onboard.slint";
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+
+export component SearchKeyboard inherits Rectangle {
+    property <length> key: (64px * S.k);
+    property <length> gap: (8px * S.k);
+    property <length> keys-width: root.key * 10 + root.gap * 9;
+    TouchArea { clicked => { AppState.click(Zone.search-keys, -1); } }
+    Rectangle {
+        y: parent.height - self.height;
+        height: panel.preferred-height;
+        background: @linear-gradient(180deg, #151926f5 0%, #090b12fc 100%);
+        drop-shadow-blur: (48px * S.k);
+        drop-shadow-color: #000000cc;
+        Rectangle { y: 0; height: 1px; background: Theme.line; }
+        TouchArea {}
+        panel := VerticalLayout {
+            padding-top: (22px * S.k);
+            padding-bottom: (20px * S.k);
+            spacing: (10px * S.k);
+            // What's typed, and what it finds.
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: root.keys-width;
+                    height: (58px * S.k);
+                    border-radius: (29px * S.k);
+                    background: #ffffff1f;
+                    border-width: (3px * S.k);
+                    border-color: #f5f7fb;
+                    HorizontalLayout {
+                        padding-left: (22px * S.k);
+                        padding-right: (24px * S.k);
+                        spacing: (14px * S.k);
+                        Image { source: AppState.sk-name ? Icons.user : Icons.search; colorize: Theme.text2; width: (24px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            if AppState.sk-text != "": Text {
+                                text: AppState.sk-text;
+                                font-size: (24px * S.k);
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            // The caret: letters go in here.
+                            Rectangle { width: (2px * S.k); height: (28px * S.k); y: (parent.height - self.height) / 2; background: Theme.accent; }
+                            if AppState.sk-text == "": Text {
+                                text: "  " + (AppState.sk-name ? @tr("Your name") : @tr("A name, initials (tlou) or a genre"));
+                                font-size: (22px * S.k);
+                                color: Theme.text3;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Text {
+                            text: AppState.sk-count;
+                            font-size: (18px * S.k);
+                            color: AppState.sk-count-warn ? Theme.warn : Theme.text2;
+                            vertical-alignment: center;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
+            }
+            // Recent searches, or the best matches to open straight away.
+            if AppState.sk-suggestions.length > 0: VerticalLayout {
+                spacing: (6px * S.k);
+                HorizontalLayout {
+                    alignment: center;
+                    Text { width: root.keys-width; text: AppState.sk-suggestions-label; font-size: (15px * S.k); font-weight: 600; color: Theme.text3; }
+                }
+                HorizontalLayout {
+                    spacing: root.gap;
+                    alignment: center;
+                    for k[c] in AppState.sk-suggestions: KeyboardKey {
+                        k: k;
+                        unit: root.key;
+                        gap: root.gap;
+                        height: (56px * S.k);
+                        two-lines: true;
+                        clicked => { AppState.click(Zone.search-keys, c); }
+                    }
+                }
+            }
+            Rectangle { height: (2px * S.k); }
+            VerticalLayout {
+                spacing: root.gap;
+                for row[r] in [AppState.sk-row1, AppState.sk-row2, AppState.sk-row3, AppState.sk-row4, AppState.sk-actions]: HorizontalLayout {
+                    spacing: root.gap;
+                    alignment: center;
+                    for k[c] in row: KeyboardKey {
+                        k: k;
+                        unit: root.key;
+                        gap: root.gap;
+                        height: r == 4 ? (56px * S.k) : (52px * S.k);
+                        clicked => { AppState.click(Zone.search-keys, (r + 1) * 100 + c); }
+                    }
+                }
+            }
+            // The buttons that do the same without moving there.
+            HorizontalLayout {
+                alignment: center;
+                spacing: (22px * S.k);
+                padding-top: (6px * S.k);
+                for h in AppState.pad-hints
+                    ? [{ key: "□", what: @tr("Delete") }, { key: "△", what: @tr("Space") }, { key: "R2", what: AppState.sk-name ? @tr("Done") : @tr("Show results") }, { key: "○", what: @tr("Close") }]
+                    : [{ key: "Enter", what: !AppState.sk-enter-done ? @tr("Press the key") : AppState.sk-name ? @tr("Done") : @tr("Show results") }, { key: "Esc", what: @tr("Close") }]: HorizontalLayout {
+                    spacing: (8px * S.k);
+                    KeyCap { text: h.key; round: AppState.pad-hints && h.key.character-count == 1; }
+                    Text { text: h.what; font-size: (17px * S.k); color: Theme.hint; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+export component WifiJoinScreen inherits Rectangle {
+    property <float> t: animation-tick() / 1ms / 1000;
+    property <length> key: (74px * S.k);
+    property <length> gap: (10px * S.k);
+    background: #03050cd9;
+    TouchArea { clicked => { AppState.click(Zone.wifi-join, -1); } }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                border-radius: (26px * S.k);
+                background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
+                border-width: 1px;
+                border-color: Theme.line;
+                drop-shadow-blur: (60px * S.k);
+                drop-shadow-color: #000000aa;
+                TouchArea {}
+                VerticalLayout {
+                    padding: (40px * S.k);
+                    spacing: 0;
+                    // The network.
+                    HorizontalLayout {
+                        spacing: (18px * S.k);
+                        Rectangle {
+                            width: (58px * S.k);
+                            height: self.width;
+                            border-radius: (16px * S.k);
+                            background: Theme.accent.with-alpha(0.16);
+                            Image { source: Icons.wifi; colorize: #8fb6ff; width: (30px * S.k); height: self.width; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: (4px * S.k);
+                            Text { text: @tr("Join {}", AppState.wj-ssid); font-size: (30px * S.k); font-weight: 700; color: Theme.text; overflow: elide; }
+                            HorizontalLayout {
+                                spacing: (6px * S.k);
+                                alignment: start;
+                                Image { source: Icons.lock; colorize: Theme.hint; width: (16px * S.k); height: self.width; y: (2px * S.k); }
+                                Text { text: AppState.wj-sub; font-size: (18px * S.k); color: Theme.hint; }
+                            }
+                        }
+                    }
+                    Rectangle { height: (28px * S.k); }
+                    // The password.
+                    Rectangle {
+                        height: (68px * S.k);
+                        border-radius: (16px * S.k);
+                        background: #050913;
+                        border-width: AppState.wj-error != "" ? (2px * S.k) : 1px;
+                        border-color: AppState.wj-error != "" ? Theme.danger : #3d8bff88;
+                        drop-shadow-blur: (18px * S.k);
+                        drop-shadow-color: AppState.wj-error != "" ? #ff5a6a33 : #3d8bff33;
+                        HorizontalLayout {
+                            padding-left: (22px * S.k);
+                            padding-right: (22px * S.k);
+                            spacing: (4px * S.k);
+                            alignment: start;
+                            // Before the placeholder, after what's typed.
+                            if !AppState.wj-busy && AppState.wj-field == "": Rectangle {
+                                width: (2px * S.k);
+                                height: (30px * S.k);
+                                y: (19px * S.k);
+                                background: #8fb6ff;
+                                opacity: mod(root.t, 1.0) < 0.55 ? 1 : 0;
+                            }
+                            if AppState.wj-field == "": Text {
+                                text: @tr("Password");
+                                font-size: (22px * S.k);
+                                color: Theme.text3;
+                                vertical-alignment: center;
+                            }
+                            if AppState.wj-field != "": Text {
+                                text: AppState.wj-field;
+                                font-size: (24px * S.k);
+                                letter-spacing: AppState.wj-show ? 0 : (5px * S.k);
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            // The caret, blinking while it waits for the next key.
+                            if !AppState.wj-busy && AppState.wj-field != "": Rectangle {
+                                width: (2px * S.k);
+                                height: (30px * S.k);
+                                y: (19px * S.k);
+                                background: #8fb6ff;
+                                opacity: mod(root.t, 1.0) < 0.55 ? 1 : 0;
+                            }
+                        }
+                    }
+                    Rectangle { height: (14px * S.k); }
+                    // What's happening: connecting, a wrong password, or how to type.
+                    HorizontalLayout {
+                        height: (24px * S.k);
+                        spacing: (10px * S.k);
+                        if AppState.wj-busy: Image { source: Icons.spinner; width: (20px * S.k); height: self.width; y: (2px * S.k); transform-rotation: root.t * 400deg; }
+                        Text {
+                            text: AppState.wj-busy ? @tr("Connecting to {}…", AppState.wj-ssid) : AppState.wj-error != "" ? AppState.wj-error : AppState.wj-note != "" ? AppState.wj-note
+                                : AppState.pad-hints ? @tr("Choose the letters below") : @tr("Type with your keyboard, or choose the letters below");
+                            font-size: (17px * S.k);
+                            color: AppState.wj-busy ? Theme.text2 : AppState.wj-error != "" ? Theme.danger : AppState.wj-note != "" ? Theme.warn : Theme.text2;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Rectangle { height: (22px * S.k); }
+                    // The keyboard.
+                    VerticalLayout {
+                        spacing: root.gap;
+                        opacity: AppState.wj-busy ? 0.4 : 1;
+                        animate opacity { duration: 200ms; }
+                        for row[r] in [AppState.wj-row0, AppState.wj-row1, AppState.wj-row2, AppState.wj-row3, AppState.wj-row4]: HorizontalLayout {
+                            spacing: root.gap;
+                            alignment: center;
+                            for k[c] in row: KeyboardKey {
+                                k: k;
+                                unit: root.key;
+                                gap: root.gap;
+                                height: r == 4 ? (62px * S.k) : (58px * S.k);
+                                clicked => { AppState.click(Zone.wifi-join, r * 100 + c); }
+                            }
+                        }
+                    }
+                    Rectangle { height: (24px * S.k); }
+                    // The buttons that do the same without moving there. None of them does
+                    // anything while connecting (it can't be cancelled), so they fade out.
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: (22px * S.k);
+                        opacity: AppState.wj-busy ? 0 : 1;
+                        animate opacity { duration: 200ms; }
+                        for h in AppState.pad-hints
+                            ? [{ key: "□", what: @tr("Delete") }, { key: "△", what: @tr("Space") }, { key: "L1", what: @tr("Shift") }, { key: "R1", what: @tr("Symbols") }, { key: "R2", what: @tr("Join") }, { key: "○", what: @tr("Cancel") }]
+                            : [{ key: "Enter", what: AppState.wj-enter-joins ? @tr("Join") : @tr("Press the key") }, { key: "Tab", what: AppState.wj-show ? @tr("Hide password") : @tr("Show password") }, { key: "Esc", what: @tr("Cancel") }]: HorizontalLayout {
+                            spacing: (8px * S.k);
+                            KeyCap { text: h.key; round: AppState.pad-hints && h.key.character-count == 1; }
+                            Text { text: h.what; font-size: (17px * S.k); color: Theme.hint; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

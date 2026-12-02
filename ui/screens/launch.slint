@@ -1,0 +1,284 @@
+import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
+import { Intro, Motion } from "../intro.slint";
+import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
+import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
+import { LibraryFilter, LibrarySortPicker } from "../library.slint";
+import { OnboardPage } from "../onboard.slint";
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+
+export component LaunchSplash inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    opacity: entered ? 1 : 0;
+    animate opacity { duration: 320ms; easing: ease-out-quad; }
+    background: #000000;
+    Image {
+        source: AppState.launch-bg;
+        width: AppState.win-w;
+        height: AppState.win-h;
+        image-fit: cover;
+        opacity: 0.45;
+    }
+    Rectangle { background: @radial-gradient(circle, #00000033 0%, #000000d9 75%); }
+    VerticalLayout {
+        alignment: center;
+        spacing: 0;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: (220px * S.k);
+                height: (220px * S.k);
+                border-radius: (28px * S.k);
+                clip: true;
+                background: Theme.panel;
+                Image { source: AppState.launch-icon; width: parent.width; height: parent.height; image-fit: cover; }
+            }
+        }
+        Rectangle { height: (34px * S.k); }
+        Text { text: AppState.launch-name; font-size: (44px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+        Rectangle { height: (10px * S.k); }
+        Text { text: AppState.launch-sub; font-size: (20px * S.k); color: Theme.text2; horizontal-alignment: center; }
+        Rectangle { height: (36px * S.k); }
+        HorizontalLayout {
+            alignment: center;
+            Image {
+                source: Icons.spinner;
+                width: (44px * S.k);
+                height: (44px * S.k);
+                transform-rotation: animation-tick() / 1ms * 0.4deg;
+            }
+        }
+        Rectangle { height: (40px * S.k); }
+        if !AppState.launch-keyboard: Text { text: AppState.launch-controller; font-size: (18px * S.k); color: Theme.ok; horizontal-alignment: center; }
+        if AppState.launch-keyboard: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                border-radius: (18px * S.k);
+                background: #0b1124e6;
+                border-width: 1px;
+                border-color: Theme.line;
+                VerticalLayout {
+                    padding-left: (28px * S.k);
+                    padding-right: (28px * S.k);
+                    padding-top: (20px * S.k);
+                    padding-bottom: (20px * S.k);
+                    spacing: (14px * S.k);
+                    Text { text: @tr("No controller connected: you'll play with the keyboard."); font-size: (18px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                    Text { text: @tr("Games play best with a controller. Connect one before starting a game."); font-size: (16px * S.k); color: Theme.text2; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        alignment: center;
+                        height: (30px * S.k);
+                        spacing: (8px * S.k);
+                        for k in (AppState.launch-ps4
+                                ? [{ key: "N", what: "✕" }, { key: "C", what: "△" }, { key: "V", what: "□" }, { key: "B", what: "○" },
+                                   { key: "W A S D", what: @tr("Move") }, { key: @tr("Arrows"), what: @tr("D-pad") }, { key: "Enter", what: @tr("Options") }]
+                                : [{ key: "J", what: "✕" }, { key: "I", what: "△" }, { key: "K", what: "□" }, { key: "L", what: "○" },
+                                   { key: "W A S D", what: @tr("Move") }, { key: @tr("Arrows"), what: @tr("D-pad") }, { key: "Enter", what: @tr("Options") }]): HorizontalLayout {
+                            spacing: (6px * S.k);
+                            padding-right: (10px * S.k);
+                            KeyCap { text: k.key; }
+                            Text { text: k.what; font-size: (16px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component TrailerPlayer inherits Rectangle {
+    background: #000000;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: AppState.trailer-frame;
+        image-fit: contain;
+    }
+    TouchArea {
+        clicked => { AppState.trailer-action("toggle"); }
+        moved => { AppState.trailer-action("controls"); }
+    }
+    if AppState.trailer-loading: Text {
+        text: @tr("Loading trailer…");
+        font-size: (22px * S.k);
+        color: Theme.text2;
+    }
+    if AppState.trailer-paused && !AppState.trailer-loading: Rectangle {
+        width: (96px * S.k);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #00000099;
+        border-width: 1px;
+        border-color: #ffffff33;
+        Image { source: Icons.play; colorize: Theme.text; width: (40px * S.k); height: self.width; }
+    }
+    // Top: what's playing.
+    Rectangle {
+        y: 0;
+        height: (150px * S.k);
+        opacity: AppState.trailer-controls ? 1 : 0;
+        animate opacity { duration: 300ms; easing: ease-out-quad; }
+        background: @linear-gradient(180deg, #000000cc 0%, #00000000 100%);
+        BackButton {
+            x: (48px * S.k);
+            y: (36px * S.k);
+            pad: AppState.pad-hints;
+            clicked => { AppState.trailer-action("close"); }
+        }
+        VerticalLayout {
+            x: (48px * S.k);
+            y: (84px * S.k);
+            spacing: (2px * S.k);
+            Text { text: @tr("Trailer"); font-size: (17px * S.k); font-weight: 500; color: Theme.hint; }
+            Text { text: AppState.trailer-title; font-size: (26px * S.k); font-weight: 600; color: Theme.text; }
+        }
+    }
+    // Bottom: progress and what the buttons do.
+    Rectangle {
+        y: parent.height - self.height;
+        height: (150px * S.k);
+        opacity: AppState.trailer-controls ? 1 : 0;
+        animate opacity { duration: 300ms; easing: ease-out-quad; }
+        background: @linear-gradient(0deg, #000000cc 0%, #00000000 100%);
+        Rectangle {
+            x: (48px * S.k);
+            y: (62px * S.k);
+            width: parent.width - (96px * S.k);
+            height: (6px * S.k);
+            border-radius: (3px * S.k);
+            background: #ffffff33;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(AppState.trailer-progress, 0, 1);
+                height: parent.height;
+                border-radius: parent.border-radius;
+                background: Theme.accent.brighter(0.3);
+            }
+            TouchArea {
+                y: -(12px * S.k);
+                height: parent.height + (24px * S.k);
+                mouse-cursor: pointer;
+                clicked => { AppState.trailer-action("seek:" + (self.mouse-x / self.width)); }
+            }
+        }
+        Text {
+            x: (48px * S.k);
+            y: (86px * S.k);
+            text: AppState.trailer-time;
+            font-size: (17px * S.k);
+            color: Theme.text2;
+        }
+        HorizontalLayout {
+            width: self.preferred-width;
+            height: (30px * S.k);
+            x: parent.width - self.width - (48px * S.k);
+            y: (82px * S.k);
+            spacing: (10px * S.k);
+            KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; }
+            Text { text: AppState.trailer-paused ? @tr("Trailer" => "Play") : @tr("Trailer" => "Pause"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+            Rectangle { width: (14px * S.k); }
+            KeyCap { text: "◂ ▸"; }
+            Text { text: "10 s"; font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+            Rectangle { width: (14px * S.k); }
+            KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; }
+            Text { text: @tr("Close"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+        }
+    }
+}
+
+export component ControlsScreen inherits Rectangle {
+    property <bool> entered: false;
+    init => { self.entered = true; }
+    opacity: self.entered && AppState.closing != 10 ? 1 : 0;
+    animate opacity { duration: 220ms; easing: ease-out-quad; }
+    background: #03050ccc;
+    TouchArea { clicked => { AppState.click(Zone.controls, -1); } }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+        alignment: center;
+    Rectangle {
+        border-radius: (22px * S.k);
+        background: @linear-gradient(180deg, #111a33 0%, #0a1024 100%);
+        border-width: 1px;
+        border-color: Theme.line;
+        TouchArea {}
+        VerticalLayout {
+            padding-left: (48px * S.k);
+            padding-right: (48px * S.k);
+            padding-top: (40px * S.k);
+            padding-bottom: (40px * S.k);
+            spacing: (10px * S.k);
+            Text { text: @tr("Keyboard controls in games"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
+            Text { text: AppState.launch-controller; font-size: (17px * S.k); color: AppState.launch-keyboard ? Theme.text3 : Theme.ok; }
+            Rectangle { height: (6px * S.k); }
+            // PS5 and PS4 games use different emulators, with different keys.
+            HorizontalLayout {
+                alignment: start;
+                spacing: (8px * S.k);
+                for tab[i] in [@tr("PS5 games · KytyPS5"), @tr("PS4 games · shadPS4")]: Rectangle {
+                    property <bool> on: (i == 1) == AppState.controls-ps4;
+                    width: tl.preferred-width + (28px * S.k);
+                    height: (36px * S.k);
+                    border-radius: (18px * S.k);
+                    background: on ? #ffffff : #ffffff14;
+                    tl := Text { text: tab; font-size: (16px * S.k); font-weight: 600; color: on ? #0a0d18 : Theme.text2; }
+                    TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.controls, i); } }
+                }
+                Text { text: "  " + @tr("◂ ▸ to switch"); font-size: (15px * S.k); color: Theme.text3; vertical-alignment: center; }
+            }
+            Rectangle { height: (6px * S.k); }
+            if AppState.controls-ps4: HorizontalLayout {
+                spacing: (56px * S.k);
+                for column in [
+                    [{ what: @tr("✕  Cross"), keys: @tr("N  (or keypad 2)") }, { what: @tr("○  Circle"), keys: @tr("B  (or keypad 6)") }, { what: @tr("□  Square"), keys: @tr("V  (or keypad 4)") },
+                     { what: @tr("△  Triangle"), keys: @tr("C  (or keypad 8)") }, { what: @tr("D-pad"), keys: @tr("Arrow keys") }, { what: @tr("Options"), keys: "Enter" }],
+                    [{ what: @tr("Left stick"), keys: "W  A  S  D" }, { what: @tr("Right stick"), keys: "I  J  K  L" }, { what: "L1  /  R1", keys: "Q  /  U" },
+                     { what: "L2  /  R2", keys: "E  /  O" }, { what: "L3  /  R3", keys: "X  /  M" }, { what: @tr("Touchpad"), keys: @tr("Space") }],
+                ]: VerticalLayout {
+                    spacing: (12px * S.k);
+                    for row in column: HorizontalLayout {
+                        height: (30px * S.k);
+                        spacing: (16px * S.k);
+                        Text { text: row.what; width: (150px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        KeyCap { text: row.keys; }
+                    }
+                }
+            }
+            if !AppState.controls-ps4: HorizontalLayout {
+                spacing: (56px * S.k);
+                for column in [
+                    [{ what: @tr("✕  Cross"), keys: "J" }, { what: @tr("○  Circle"), keys: "L" }, { what: @tr("□  Square"), keys: "K" }, { what: @tr("△  Triangle"), keys: "I" },
+                     { what: @tr("D-pad"), keys: @tr("Arrow keys") }, { what: @tr("Options"), keys: "Enter" }],
+                    [{ what: @tr("Left stick"), keys: "W  A  S  D" }, { what: @tr("Right stick"), keys: "T  F  G  H" }, { what: "L1  /  R1", keys: "Q  /  E" },
+                     { what: "L2  /  R2", keys: "Z  /  C" }, { what: "L3  /  R3", keys: @tr("Left Shift  /  Left Ctrl") }, { what: @tr("Touchpad"), keys: "Backspace  /  Tab" }],
+                ]: VerticalLayout {
+                    spacing: (12px * S.k);
+                    for row in column: HorizontalLayout {
+                        height: (30px * S.k);
+                        spacing: (16px * S.k);
+                        Text { text: row.what; width: (150px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        KeyCap { text: row.keys; }
+                    }
+                }
+            }
+            Rectangle { height: (10px * S.k); }
+            Text { text: AppState.controls-ps4 ? @tr("shadPS4 keeps its key layout in its own settings file; these are its defaults.") : @tr("F7 turns the mouse into the right stick (press it again to release the mouse)."); font-size: (16px * S.k); color: Theme.text3; }
+            Text {
+                text: @tr("Games play best with a controller: DualSense, DualShock 4, Xbox and most others work\nover USB or Bluetooth with no setup. Connect it before starting a game.");
+                font-size: (16px * S.k);
+                color: Theme.text3;
+            }
+            Rectangle { height: (6px * S.k); }
+            HorizontalLayout {
+                alignment: start;
+                BackButton { pad: AppState.pad-hints; clicked => { AppState.click(Zone.controls, -1); } }
+            }
+        }
+    }
+        }
+    }
+}

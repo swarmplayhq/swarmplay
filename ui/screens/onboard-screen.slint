@@ -1,0 +1,53 @@
+import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
+import { Intro, Motion } from "../intro.slint";
+import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
+import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
+import { LibraryFilter, LibrarySortPicker } from "../library.slint";
+import { OnboardPage } from "../onboard.slint";
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+
+export component OnboardScreen inherits Rectangle {
+    property <float> t: animation-tick() / 1ms / 1000;
+    property <bool> came: false;
+    init => { self.came = true; }
+    opacity: came ? 1 : 0;
+    transform-scale: came ? 1 : 1.04;
+    animate opacity { duration: 600ms; easing: ease-out-quad; }
+    animate transform-scale { duration: 600ms; easing: ease-out-expo; }
+    background: #05070f;
+    TouchArea {}
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 6 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(90deg, #05070fd9 0%, #05070f99 55%, #05070f59 100%); }
+    if AppState.wallpaper-kind != 6: Particles { running: AppState.onboard-open; opacity: 0.8; }
+    Rectangle {
+        x: AppState.win-w * (0.30 + 0.06 * sin(root.t * 9deg)) - self.width / 2;
+        y: AppState.win-h * (0.35 + 0.05 * cos(root.t * 7deg)) - self.height / 2;
+        width: (1100px * S.k);
+        height: self.width;
+        background: @radial-gradient(circle, Theme.accent.with-alpha(0.16) 0%, Theme.accent.with-alpha(0) 65%);
+    }
+    Rectangle {
+        x: AppState.win-w * (0.70 + 0.05 * cos(root.t * 8deg)) - self.width / 2;
+        y: AppState.win-h * (0.62 + 0.06 * sin(root.t * 6deg)) - self.height / 2;
+        width: (1000px * S.k);
+        height: self.width;
+        background: @radial-gradient(circle, #8b5cf62e 0%, #8b5cf600 65%);
+    }
+    OnboardPage {
+        data: AppState.onboard;
+        page: AppState.onboard-page;
+        dir: AppState.onboard-dir;
+        zone: AppState.zone;
+        idx: AppState.idx;
+        pad-hints: AppState.pad-hints;
+        user-initial: AppState.user-initial;
+        user-color: AppState.user-color;
+        user-picture: AppState.user-picture;
+        user-has-picture: AppState.user-has-picture;
+        click(z, i) => { AppState.click(z, i); }
+        hover(z, i) => { AppState.hover(z, i); }
+    }
+}

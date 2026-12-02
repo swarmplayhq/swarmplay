@@ -1,0 +1,254 @@
+import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
+import { Intro, Motion } from "../intro.slint";
+import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
+import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
+import { LibraryFilter, LibrarySortPicker } from "../library.slint";
+import { OnboardPage } from "../onboard.slint";
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+import { HeroView, Wallpaper } from "../parts.slint";
+
+export component ControlCenter inherits Rectangle {
+    property <bool> entered: false;
+    property <int> o: AppState.running.active ? 2 : 0;
+    init => { entered = true; }
+    // Out the way it came in when Back closes it.
+    property <bool> on: entered && AppState.closing != 16;
+    background: on ? #03050cb3 : #03050c00;
+    animate background { duration: 200ms; }
+    TouchArea { clicked => { AppState.click(Zone.control-center, -1); } }
+    cc-panel := Rectangle {
+        height: (400px * S.k);
+        y: on ? AppState.win-h - self.height : AppState.win-h;
+        animate y { duration: 320ms; easing: ease-out-expo; }
+        background: #101628f5;
+        border-width: 1px;
+        border-color: Theme.line;
+        TouchArea {}
+        // Top row: the running game, then the downloads.
+        HorizontalLayout {
+            x: (96px * S.k);
+            y: (36px * S.k);
+            height: (170px * S.k);
+            spacing: (20px * S.k);
+            alignment: start;
+            if AppState.running.active: Rectangle {
+                width: (560px * S.k);
+                border-radius: (20px * S.k);
+                background: #1c2440;
+                VerticalLayout {
+                    padding: (22px * S.k);
+                    spacing: (6px * S.k);
+                    Text { text: @tr("NOW PLAYING · {}", AppState.running.time); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
+                    Text { text: AppState.running.name; font-size: (26px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                    Rectangle { vertical-stretch: 1; }
+                    HorizontalLayout {
+                        spacing: (12px * S.k);
+                        alignment: start;
+                        for b[i] in [{ label: @tr("Back to game"), danger: false }, { label: @tr("Close game"), danger: true }]: Rectangle {
+                            property <bool> f: AppState.zone == Zone.control-center && AppState.idx == i;
+                            width: cc-btn-label.preferred-width + (40px * S.k);
+                            height: (48px * S.k);
+                            border-radius: self.height / 2;
+                            background: f ? (b.danger ? Theme.danger : #ffffff) : b.danger ? #ff5a6a2e : #ffffff24;
+                            drop-shadow-blur: f ? (24px * S.k) : 0;
+                            drop-shadow-color: Theme.glow;
+                            animate background { duration: Theme.fast; }
+                            cc-btn-label := Text { text: b.label; font-size: (19px * S.k); font-weight: 600; color: f && !b.danger ? #0a0d18 : #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, i); } }
+                        }
+                    }
+                }
+            }
+            dl-card := Rectangle {
+                property <bool> f: AppState.zone == Zone.control-center && AppState.idx == o;
+                width: (480px * S.k);
+                FocusRing { w: parent.width; h: parent.height; on: dl-card.f; radius: (20px * S.k); }
+                // Over the ring, as cover art is elsewhere: the ring's halo fills its shape.
+                Rectangle { border-radius: (20px * S.k); background: #1c2440; }
+                VerticalLayout {
+                    padding: (22px * S.k);
+                    spacing: (8px * S.k);
+                    Text { text: @tr("DOWNLOADS"); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
+                    Text {
+                        text: AppState.cc-dl-title;
+                        font-size: (24px * S.k);
+                        font-weight: 600;
+                        color: AppState.cc-dl-kind == 3 ? Theme.warn : Theme.text;
+                        overflow: elide;
+                    }
+                    if AppState.cc-dl-frac >= 0: Rectangle {
+                        height: (5px * S.k); border-radius: (3px * S.k); background: #ffffff22;
+                        Rectangle { x: 0; width: parent.width * clamp(AppState.cc-dl-frac, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #4d94ff; animate width { duration: 900ms; } }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    Text { text: AppState.cc-dl-sub; font-size: (17px * S.k); color: Theme.hint; overflow: elide; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, o); } }
+            }
+            // Notifications: how many are new, the newest; opens the list.
+            nt-card := Rectangle {
+                property <bool> f: AppState.zone == Zone.control-center && AppState.idx == o + 1;
+                width: (400px * S.k);
+                FocusRing { w: parent.width; h: parent.height; on: nt-card.f; radius: (20px * S.k); }
+                Rectangle { border-radius: (20px * S.k); background: #1c2440; }
+                VerticalLayout {
+                    padding: (22px * S.k);
+                    spacing: (8px * S.k);
+                    HorizontalLayout {
+                        spacing: (10px * S.k);
+                        alignment: start;
+                        Text { text: @tr("NOTIFICATIONS"); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
+                        if AppState.notif-count > 0: Rectangle {
+                            width: max(self.height, nc.preferred-width + (14px * S.k)); height: (22px * S.k);
+                            border-radius: self.height / 2;
+                            background: Theme.accent;
+                            nc := Text { text: AppState.notif-count; font-size: (13px * S.k); font-weight: 700; color: #ffffff; }
+                        }
+                    }
+                    Text { text: AppState.notif-last; font-size: (22px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                    Rectangle { vertical-stretch: 1; }
+                    Text { text: @tr("Open notifications"); font-size: (17px * S.k); color: Theme.hint; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, o + 1); } }
+            }
+        }
+        // Bottom row: quick ways around.
+        HorizontalLayout {
+            x: (96px * S.k);
+            y: (232px * S.k);
+            height: (128px * S.k);
+            spacing: (18px * S.k);
+            alignment: start;
+            for t[i] in [{ label: @tr("Store"), icon: "grid" }, { label: @tr("Media"), icon: "gallery" }, { label: @tr("Settings"), icon: "gear" }, { label: @tr("Controls"), icon: "info" },
+                         { label: AppState.on-os ? @tr("Power") : @tr("Quit"), icon: "power" }]: Rectangle {
+                property <bool> f: AppState.zone == Zone.control-center && AppState.idx == o + 2 + i;
+                width: (128px * S.k);
+                border-radius: (20px * S.k);
+                background: f ? #ffffff : #ffffff14;
+                transform-scale: f ? 1.05 : 1.0;
+                animate background { duration: Theme.fast; }
+                animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                drop-shadow-blur: f ? (24px * S.k) : 0;
+                drop-shadow-color: Theme.glow;
+                Image { source: Icons.get(t.icon); colorize: f ? #0a0d18 : Theme.text; width: (34px * S.k); height: (34px * S.k); y: (30px * S.k); }
+                Text { text: t.label; y: (80px * S.k); width: parent.width; horizontal-alignment: center; font-size: (17px * S.k); font-weight: 500; color: f ? #0a0d18 : Theme.text; }
+                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, o + 2 + i); } }
+            }
+        }
+        Text {
+            x: parent.width - self.width - (96px * S.k);
+            y: (40px * S.k);
+            text: AppState.clock;
+            font-size: (34px * S.k);
+            font-weight: 600;
+            color: Theme.text;
+        }
+    }
+}
+
+export component NotificationsList inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 17;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
+    animate opacity { duration: 260ms; easing: ease-out-quad; }
+    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
+    TouchArea {}
+    HorizontalLayout {
+        x: (96px * S.k); y: (40px * S.k); height: (64px * S.k);
+        spacing: (18px * S.k); alignment: start;
+        Image { source: Icons.bell; colorize: Theme.text; width: (34px * S.k); height: self.width; y: (15px * S.k); }
+        Text { text: @tr("Notifications"); font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+    }
+    if AppState.notes.length == 0: VerticalLayout {
+        y: (AppState.win-h - self.height) / 2; width: AppState.win-w; height: self.preferred-height;
+        spacing: (12px * S.k);
+        HorizontalLayout { alignment: center;
+            Rectangle { width: (96px * S.k); height: self.width; border-radius: self.width / 2; background: #ffffff12;
+                Image { source: Icons.bell; colorize: Theme.text2; width: (44px * S.k); height: self.width; } } }
+        Text { text: @tr("No notifications"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+        Text { text: @tr("Downloads, games ready to play and updates show up here."); font-size: (19px * S.k); color: Theme.text2; horizontal-alignment: center; }
+    }
+    if AppState.notes.length > 0: Flickable {
+        property <length> w: min((1080px * S.k), AppState.win-w - (192px * S.k));
+        x: (AppState.win-w - self.w) / 2 - (4px * S.k);
+        y: (130px * S.k);
+        width: self.w + (8px * S.k);
+        height: AppState.win-h - self.y - (90px * S.k);
+        // The chosen row in view.
+        content-y: -max(0px, min(AppState.idx * (82px * S.k) - self.height / 2, list-n.preferred-height - self.height));
+        animate content-y { duration: 260ms; easing: ease-out-quart; }
+        interactive: false;
+        list-n := VerticalLayout {
+            width: parent.width;
+            padding: (4px * S.k);
+            spacing: 0;
+            for n[i] in AppState.notes: VerticalLayout {
+                property <bool> f: AppState.zone == Zone.notes && AppState.idx == i;
+                property <bool> shown: false;
+                init => { self.shown = true; }
+                opacity: self.shown ? 1 : 0;
+                animate opacity { duration: 240ms; delay: min(i, 10) * 25ms; easing: ease-out-quad; }
+                if n.group != "": Text {
+                    text: n.group == "TODAY" ? @tr("Today") : @tr("Earlier");
+                    height: (44px * S.k); vertical-alignment: bottom;
+                    font-size: (17px * S.k); font-weight: 600; color: Theme.hint;
+                }
+                Rectangle {
+                    height: (78px * S.k);
+                    border-radius: (14px * S.k);
+                    background: f ? #ffffff1c : ta-n.has-hover ? #ffffff0d : transparent;
+                    border-width: (3px * S.k);
+                    border-color: f ? #f5f7fb : #f5f7fb00;
+                    animate background, border-color { duration: 160ms; }
+                    if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
+                    HorizontalLayout {
+                        padding-left: (22px * S.k); padding-right: (22px * S.k);
+                        spacing: (18px * S.k);
+                        Rectangle {
+                            width: (44px * S.k); height: self.width; y: (17px * S.k);
+                            border-radius: self.width / 2;
+                            background: (n.kind == 1 ? Theme.ok : n.kind == 2 ? Theme.warn : n.kind == 3 ? Theme.danger : Theme.accent).with-alpha(0.22);
+                            Image { source: Icons.get(n.icon); colorize: n.kind == 1 ? Theme.ok : n.kind == 2 ? Theme.warn : n.kind == 3 ? Theme.danger : Theme.accent.brighter(0.3); width: (22px * S.k); height: self.width; }
+                        }
+                        VerticalLayout {
+                            alignment: center; spacing: (2px * S.k); horizontal-stretch: 1;
+                            Text { text: n.title; font-size: (20px * S.k); font-weight: n.unread ? 700 : 500; color: Theme.text; overflow: elide; }
+                            if n.body != "": Text { text: n.body; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
+                        }
+                        Text { text: n.age; font-size: (15px * S.k); color: Theme.text3; vertical-alignment: center; }
+                        if n.unread: Rectangle { width: (10px * S.k); height: self.width; y: (34px * S.k); border-radius: self.width / 2; background: Theme.accent; }
+                    }
+                    ta-n := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.notes, i); } }
+                }
+            }
+            // Clear all, at the end.
+            Rectangle {
+                property <bool> f: AppState.zone == Zone.notes && AppState.idx == AppState.notes.length;
+                height: (64px * S.k);
+                border-radius: (14px * S.k);
+                background: f ? #ff5a6a33 : ta-c.has-hover ? #ffffff0d : transparent;
+                border-width: (3px * S.k);
+                border-color: f ? #ff8a9a : #ff8a9a00;
+                animate background, border-color { duration: 160ms; }
+                Text { x: (22px * S.k); text: @tr("Clear all"); font-size: (19px * S.k); font-weight: 500; color: #ff8a9a; vertical-alignment: center; }
+                ta-c := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.notes, AppState.notes.length); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        x: AppState.win-w - self.width - (96px * S.k); y: AppState.win-h - (60px * S.k);
+        width: self.preferred-width; height: (26px * S.k);
+        spacing: (22px * S.k);
+        for h in AppState.pad-hints ? [{ k: "✕", l: @tr("Open") }, { k: "□", l: @tr("Delete") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Open") }, { k: "T", l: @tr("Delete") }, { k: "Esc", l: @tr("Back") }]: HorizontalLayout {
+            spacing: (8px * S.k);
+            KeyCap { text: h.k; round: AppState.pad-hints; }
+            Text { text: h.l; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+    }
+}
