@@ -6,7 +6,7 @@
 // text, misalignment and things that move between states).
 //
 // Usage: node scripts/ui-shots.mjs [--sizes 1280x720,1920x1080] [--art] [--approve] [binary]
-//   --art      use this PC's image cache (~/.cache/azrak, read only) so screens have key art
+//   --art      use this PC's image cache (~/.cache/swarmplay, read only) so screens have key art
 //   --approve  make these screenshots the approved ones (target/ui-golden)
 // Output: target/ui-shots/<size>/<screen>.png, target/ui-shots/sheets/<screen>.png, and a
 // diff image beside each screenshot that changed. Exit 1 when a screen changed.
@@ -27,11 +27,11 @@ const binary = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !=
 const sizes = (option('--sizes') || '1280x720,1366x768,1600x900,1737x1047,1920x1080,2560x1440')
   .split(',').map(s => s.split('x').map(Number));
 
-if (process.env.AZRAK_UI_SHOTS_ISOLATED !== '1') {
+if (process.env.SWARMPLAY_UI_SHOTS_ISOLATED !== '1') {
   const [w, h] = sizes.reduce(([a, b], [c, d]) => [Math.max(a, c), Math.max(b, d)], [0, 0]);
   const result = spawnSync('unshare', ['--user', '--map-root-user', '--net', 'xvfb-run', '-a',
     '-s', `-screen 0 ${w}x${h}x24`, process.execPath, script, ...args], {
-    stdio: 'inherit', timeout: 30 * 60_000, env: { ...process.env, AZRAK_UI_SHOTS_ISOLATED: '1', REAL_HOME: homedir() },
+    stdio: 'inherit', timeout: 30 * 60_000, env: { ...process.env, SWARMPLAY_UI_SHOTS_ISOLATED: '1', REAL_HOME: homedir() },
   });
   process.exit(result.status ?? 1);
 }
@@ -46,11 +46,11 @@ const run = (cmd, a) => spawnSync(cmd, a, { encoding: 'utf8' });
 /// A fresh profile: one installed game, and downloads in the states the page shows.
 function makeProfile() {
   rmSync(profile, { recursive: true, force: true });
-  const cfg = join(profile, 'config/azrak'), cache = join(profile, 'cache/azrak'), store = join(cfg, 'transfers');
+  const cfg = join(profile, 'config/swarmplay'), cache = join(profile, 'cache/swarmplay'), store = join(cfg, 'transfers');
   const games = join(profile, 'games'), base = join(profile, 'downloads');
   for (const d of [store, cache, join(profile, 'data'), games, base]) mkdirSync(d, { recursive: true });
   chmodSync(store, 0o700);
-  const realCache = join(process.env.REAL_HOME || homedir(), '.cache/azrak');
+  const realCache = join(process.env.REAL_HOME || homedir(), '.cache/swarmplay');
   const art = flag('--art') && existsSync(realCache);
   if (art) {
     for (const f of readdirSync(realCache)) {
@@ -59,8 +59,8 @@ function makeProfile() {
     }
     symlinkSync(join(realCache, 'img'), join(cache, 'img'));
     // The published catalogs those caches came from (else the cache is set aside for the bundled list).
-    const realLists = join(process.env.REAL_HOME || homedir(), '.local/share/azrak/rutracker');
-    if (existsSync(realLists)) cpSync(realLists, join(profile, 'data/azrak/rutracker'), { recursive: true });
+    const realLists = join(process.env.REAL_HOME || homedir(), '.local/share/swarmplay/rutracker');
+    if (existsSync(realLists)) cpSync(realLists, join(profile, 'data/swarmplay/rutracker'), { recursive: true });
   }
   // Fairy Tail 2's title, so Home has its key art when the cache has it.
   mkdirSync(join(games, 'Game/sce_sys'), { recursive: true });
@@ -71,7 +71,7 @@ function makeProfile() {
   const job = (n, name, state, done, total, extra = {}) => {
     const key = String(n).repeat(40), folder = join(base, `torrent-${key}`);
     mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, '.azrak-owned'), key);
+    writeFileSync(join(folder, '.swarmplay-owned'), key);
     // Byte counts are whole numbers (a fraction makes the launcher refuse the whole list).
     return { key, topic: topics[n - 1], name, magnet: `magnet:?xt=urn:btih:${key}`, folder, state,
       done: Math.round(done), total: Math.round(total),
@@ -128,11 +128,11 @@ async function shoot([w, h]) {
     process.exit(1);
   }
   // Found within 20 s, or the run stops (keys must never go to some other window).
-  const found = spawnSync('xdotool', ['search', '--sync', '--onlyvisible', '--name', '^Azrak Launcher$'], { encoding: 'utf8', timeout: 20_000 });
+  const found = spawnSync('xdotool', ['search', '--sync', '--onlyvisible', '--name', '^SwarmPlay$'], { encoding: 'utf8', timeout: 20_000 });
   const win = (found.stdout || '').trim().split('\n')[0];
   if (!win) {
     child.kill();
-    console.error(`${w}x${h}: no window titled "Azrak Launcher" appeared`);
+    console.error(`${w}x${h}: no window titled "SwarmPlay" appeared`);
     process.exit(1);
   }
   run('xdotool', ['windowfocus', '--sync', win]);

@@ -237,7 +237,8 @@ pub fn download_bases(cfg: &crate::config::Config) -> Vec<PathBuf> {
     let mounts = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
     let tops = cfg.storage.iter().map(|f| util::expand_home(f))
         .chain(crate::folder_pick::mounted(&mounts).into_iter().map(|(root, _)| root));
-    let mut bases = vec![util::expand_home(&cfg.download_dir), util::expand_home("~/Downloads/Azrak")];
+    // The default folder, and the one it had before SwarmPlay's own name (downloads there are found).
+    let mut bases = vec![util::expand_home(&cfg.download_dir), util::expand_home("~/Downloads/SwarmPlay"), util::expand_home("~/Downloads/Azrak")];
     for top in tops {
         bases.push(PathBuf::from(under(&top.to_string_lossy()).0));
         bases.push(top);
@@ -282,7 +283,7 @@ impl App {
     pub fn storage_places(&self) -> Vec<Place> {
         let cfg = self.cfg.lock().unwrap().clone();
         let mut pairs = vec![(cfg.download_dir.clone(), cfg.install_dir.clone(), None)];
-        pairs.push(("~/Downloads/Azrak".into(), "~/Games/Azrak".into(), None));
+        pairs.push(("~/Downloads/SwarmPlay".into(), "~/Games/SwarmPlay".into(), None));
         pairs.extend(cfg.storage.iter().map(|f| { let (d, i) = under(f); (d, i, Some(f.clone())) }));
         let mut places: Vec<Place> = Vec::new();
         for (download, install, added) in pairs {
@@ -580,7 +581,7 @@ mod tests {
     #[test]
     fn folders_follow_a_drive_mounted_somewhere_else() {
         let mut cfg = Config { storage: vec!["/run/media/me/games".into()], install_dir: "/run/media/me/games/SwarmPlay/Games".into(),
-            download_dir: "~/Downloads/Azrak".into(), game_dirs: vec!["~/Games/Azrak".into(), "/run/media/me/games/SwarmPlay/Games".into()], ..Default::default() };
+            download_dir: "~/Downloads/SwarmPlay".into(), game_dirs: vec!["~/Games/SwarmPlay".into(), "/run/media/me/games/SwarmPlay/Games".into()], ..Default::default() };
         let now = [drive("/run/media/me/games", "u1")];
         assert!(follow_drives(&mut cfg, &now, |_| true), "the drive is remembered");
         assert_eq!(cfg.drives, vec![KnownDrive { uuid: "u1".into(), mount: "/run/media/me/games".into() }]);
@@ -589,8 +590,8 @@ mod tests {
         assert!(follow_drives(&mut cfg, &now, |_| false));
         assert_eq!(cfg.storage, vec!["/run/media/system/games".to_string()]);
         assert_eq!(cfg.install_dir, "/run/media/system/games/SwarmPlay/Games");
-        assert_eq!(cfg.game_dirs, vec!["~/Games/Azrak".to_string(), "/run/media/system/games/SwarmPlay/Games".into()]);
-        assert_eq!(cfg.download_dir, "~/Downloads/Azrak");
+        assert_eq!(cfg.game_dirs, vec!["~/Games/SwarmPlay".to_string(), "/run/media/system/games/SwarmPlay/Games".into()]);
+        assert_eq!(cfg.download_dir, "~/Downloads/SwarmPlay");
         assert_eq!(cfg.drives[0].mount, "/run/media/system/games");
         assert!(!follow_drives(&mut cfg, &now, |_| true), "nothing more to do");
     }

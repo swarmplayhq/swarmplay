@@ -456,7 +456,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "azrak"
+name = "swarmplay"
 version = "1.45.0"
 dependencies = [
  "anyhow",

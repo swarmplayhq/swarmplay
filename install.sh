@@ -112,7 +112,7 @@ Exec=$BIN_DIR/$APP
 Icon=$APP
 Terminal=false
 Categories=Game;
-Keywords=swarmplay;azrak;ps5;ps4;playstation;kyty;shadps4;emulator;games;
+Keywords=swarmplay;ps5;ps4;playstation;kyty;shadps4;emulator;games;
 StartupWMClass=$APP
 EOF
 ok "Binary      $BIN_DIR/$APP"

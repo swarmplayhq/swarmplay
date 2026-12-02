@@ -90,7 +90,7 @@ pub enum Overlay {
     Sort = 8,
     Trailer = 9,
     Controls = 10,
-    /// Install AzrakOS from the USB stick (os/install.rs).
+    /// Install SwarmPlayOS from the USB stick (os/install.rs).
     OsInstall = 11,
     /// The password for a Wi-Fi network (os/wifi_join.rs).
     WifiJoin = 12,
@@ -425,7 +425,7 @@ pub struct App {
     /// A note on the running game's pill in the top bar (Resume couldn't switch to it), and
     /// when: it gives the clock its place back after a few seconds.
     pub running_note: (String, f64),
-    /// A line for the Home screen's status that stays until the launcher restarts (AzrakOS was
+    /// A line for the Home screen's status that stays until the launcher restarts (SwarmPlayOS was
     /// installed: restart without the USB stick), shown whenever nothing else is.
     pub sticky_status: String,
     /// The game whose trailer is playing (`game_key`), for a note if it fails partway.
@@ -514,11 +514,11 @@ pub struct App {
     net_checking: bool,
     net_watch: slint::Timer,
     net_retry: NetRetry,
-    /// Settings → SYSTEM on AzrakOS.
+    /// Settings → SYSTEM on SwarmPlayOS.
     pub sys: crate::os::system_ui::SysUi,
     pub osi: crate::os::install::OsInstall,
-    /// On the AzrakOS USB stick the launcher's own start (first run?, catalog stale?) waits for
-    /// "Try AzrakOS" (os/install.rs).
+    /// On the SwarmPlayOS USB stick the launcher's own start (first run?, catalog stale?) waits for
+    /// "Try SwarmPlayOS" (os/install.rs).
     pub held_start: Option<(bool, bool)>,
     pub wj: crate::os::wifi_join::WifiJoin,
     pub sk: crate::search_keys::SearchKeys,
@@ -671,7 +671,7 @@ fn is_quit_key(text: &str, ctrl: bool) -> bool {
     ctrl && matches!(text, "q" | "Q" | "w" | "W")
 }
 
-/// Whether a key or button may close the launcher. On AzrakOS the launcher is the whole screen:
+/// Whether a key or button may close the launcher. On SwarmPlayOS the launcher is the whole screen:
 /// closing it leaves a black TV with no way back, so nothing in it may (Settings has Restart and
 /// Shut down instead). A signal from the system still ends it (see `watch_exit_signals`).
 fn may_quit(on_os: bool) -> bool {
@@ -679,10 +679,10 @@ fn may_quit(on_os: bool) -> bool {
 }
 
 /// Close the launcher, saying `why` in the log so a closed launcher is never a mystery.
-/// Returns false (and logs that) on AzrakOS, where it stays open.
+/// Returns false (and logs that) on SwarmPlayOS, where it stays open.
 pub fn quit(why: &str) -> bool {
     if !may_quit(crate::os::system::on_os()) {
-        crate::log!("not quitting ({why}): on AzrakOS the launcher is the whole screen");
+        crate::log!("not quitting ({why}): on SwarmPlayOS the launcher is the whole screen");
         return false;
     }
     crate::log!("quitting: {why}");
@@ -1018,7 +1018,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(move |app| {
         app.intro_begin();
-        // From the AzrakOS USB stick: first the choice to try AzrakOS or install it. The launcher
+        // From the SwarmPlayOS USB stick: first the choice to try SwarmPlayOS or install it. The launcher
         // sets itself up (catalog, artwork, emulators) only when it's tried.
         if crate::os::system::on_usb() {
             app.held_start = Some((first_run, stale));
@@ -1044,18 +1044,18 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     let tick = slint::Timer::default();
     tick.start(slint::TimerMode::Repeated, Duration::from_secs(1), || with_app(|app| app.tick()));
     with_app(|app| app.tick());
-    // Under Gamescope (AzrakOS) the launcher's window is only shown once it's tagged.
+    // Under Gamescope (SwarmPlayOS) the launcher's window is only shown once it's tagged.
     for ms in [300, 1000, 3000] {
         slint::Timer::single_shot(Duration::from_millis(ms), || { std::thread::spawn(crate::sessions::claim_screen); });
     }
 
-    // The window's close button (or Alt+F4) quits like Ctrl+Q, so never on AzrakOS.
+    // The window's close button (or Alt+F4) quits like Ctrl+Q, so never on SwarmPlayOS.
     ui.window().on_close_requested(|| {
         if quit("window closed") { slint::CloseRequestResponse::HideWindow } else { slint::CloseRequestResponse::KeepWindowShown }
     });
     ui.show().expect("could not open window");
-    // AzrakOS's session waits for this line to know something is on screen, whichever screen comes
-    // first (its watchdog starts the launcher again otherwise; docs/AZRAKOS.md).
+    // SwarmPlayOS's session waits for this line to know something is on screen, whichever screen comes
+    // first (its watchdog starts the launcher again otherwise; docs/SWARMPLAYOS.md).
     crate::log!("window shown");
     crate::display::place_window(&ui, target_monitor.as_ref(), windowed);
     slint::run_event_loop().expect("event loop failed");
@@ -1119,8 +1119,8 @@ impl App {
             self.check_published();
         }
         // New releases are published daily; a launcher left open for days still picks them up.
-        // AZRAK_CATALOG_INTERVAL (seconds): for testing reloads while something is open.
-        let every = std::env::var("AZRAK_CATALOG_INTERVAL").ok().and_then(|s| s.parse::<f64>().ok()).filter(|s| *s >= 1.0)
+        // SWARMPLAY_CATALOG_INTERVAL (seconds): for testing reloads while something is open.
+        let every = std::env::var("SWARMPLAY_CATALOG_INTERVAL").ok().and_then(|s| s.parse::<f64>().ok()).filter(|s| *s >= 1.0)
             .unwrap_or(3600.0);
         self.catalog_timer.start(slint::TimerMode::Repeated, Duration::from_secs_f64(every),
             || with_app(|app| app.check_published()));
@@ -1587,7 +1587,7 @@ impl App {
 
     // ------------------------------------------------------------------ background jobs
 
-    /// Downloads that failed because the network wasn't up yet (on AzrakOS the launcher
+    /// Downloads that failed because the network wasn't up yet (on SwarmPlayOS the launcher
     /// starts with the PC, often before the network) are retried as soon as it is, instead of
     /// waiting hours for the next scheduled check.
     pub fn net_watch_start(&mut self) {
@@ -2437,7 +2437,7 @@ impl App {
             return false;
         }
         if is_quit_key(text, ctrl) {
-            // Not on AzrakOS (see `quit`): there a Ctrl held a moment too long while typing
+            // Not on SwarmPlayOS (see `quit`): there a Ctrl held a moment too long while typing
             // "w" would leave a black TV.
             quit(&format!("Ctrl+{} pressed", text.to_uppercase()));
             return true;
@@ -4340,7 +4340,7 @@ mod quit_tests {
     }
 
     #[test]
-    fn nothing_quits_on_azrakos() {
+    fn nothing_quits_on_swarmplayos() {
         assert!(!may_quit(true));
         assert!(may_quit(false));
     }

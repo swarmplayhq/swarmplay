@@ -4,10 +4,10 @@
 
 **Website: [swarmplayhq.github.io](https://swarmplayhq.github.io)**
 
-SwarmPlay is a fork of [Azrak Launcher](https://github.com/AzrakHQ/azrak-launcher) (MIT), with fixes
-for Fedora Atomic/Bazzite, PS5 PFS (`.ffpfsc`) images and a console-style redesign. The game
-catalog still comes from Azrak Launcher. Its settings and data stay in the same folders
-(`~/.config/azrak`, `~/.local/share/azrak`, `~/.cache/azrak`), so switching keeps everything.
+SwarmPlay started from [Azrak Launcher](https://github.com/AzrakHQ/azrak-launcher) (MIT) and is now
+its own project, with its own game catalog. Coming from Azrak Launcher? Its settings and data
+(`~/.config/azrak`, `~/.local/share/azrak`, `~/.cache/azrak`) move to SwarmPlay's folders on the first
+start, so switching keeps everything.
 
 A console-style home screen for Linux. Browse PS5, PS4 and PC games with their official artwork, download
 and install them, and play them with the [KytyPS5](https://github.com/KytyPS5/KytyPS5) (PS5) and
@@ -71,20 +71,11 @@ sudo apt install xdotool mpv libarchive13
 
 To uninstall: `./install.sh --uninstall` in that folder
 
-## Or turn a spare PC into a console
+## Coming: turn a spare PC into a console
 
-**AzrakOS** makes a PC start straight into the launcher, like a console: no desktop, set up
-with a controller, and the launcher, its emulators and the system keep themselves up to date.
-It's built in [AzrakHQ/azrak-os](https://github.com/AzrakHQ/azrak-os).
-
-1. Download [AzrakOS](https://github.com/AzrakHQ/azrak-os/releases/latest/download/azrak-os-x86_64.iso)
-   (1.8 GB) and put it on a USB stick of 4 GB or more with [balenaEtcher](https://etcher.balena.io).
-2. Start the PC from the USB stick (press F12, F11, F8 or Esc while it starts). AzrakOS starts
-   from the stick, and nothing on the PC changes.
-3. Choose **Try AzrakOS**, or **Install on this PC**: pick the disk (it's erased), and restart.
-
-What the PC needs, and help with the install, is in
-[AzrakOS's README](https://github.com/AzrakHQ/azrak-os#readme).
+**SwarmPlayOS** will make a PC start straight into SwarmPlay, like a console: no desktop, set up
+with a controller, and the launcher, its emulators and the system keeping themselves up to date. It's
+being built on Bazzite; until it's out, install SwarmPlay on your Linux desktop as above.
 
 ## Getting started
 
@@ -179,11 +170,11 @@ try the next one.
 
 - **A game closes right away:** check its tag, then **Options → View emulator log**.
 - **Resume or Stop doesn't work:** install `xdotool`.
-- **Wrong screen:** change **Settings → Display**. For a window, run `azrak --windowed`.
-- **Too big or too small:** run `AZRAK_SCALE=1.15 azrak` (bigger number, bigger UI).
+- **Wrong screen:** change **Settings → Display**. For a window, run `swarmplay --windowed`.
+- **Too big or too small:** run `SWARMPLAY_SCALE=1.15 swarmplay` (bigger number, bigger UI).
 - **A new KytyPS5 broke a game:** **Settings → Roll back to previous KytyPS5**.
 
-Still stuck? [Open an issue](https://github.com/AzrakHQ/azrak-launcher/issues).
+Still stuck? [Open an issue](https://github.com/swarmplayhq/swarmplay/issues).
 Developers: see the [developer guide](docs/DEVELOPMENT.md).
 
 ## License
@@ -192,7 +183,7 @@ Developers: see the [developer guide](docs/DEVELOPMENT.md).
 
 ---
 
-Azrak Launcher is an unofficial fan project, not affiliated with or endorsed by Sony Interactive
+SwarmPlay is an unofficial fan project, not affiliated with or endorsed by Sony Interactive
 Entertainment. "PlayStation" and "PS5" are trademarks of Sony Interactive Entertainment. Game
 artwork and information belong to their owners. Use only games you own.
 

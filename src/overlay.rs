@@ -8,7 +8,7 @@
 //!   game, while a window the size of the screen, raised and given the focus, shows it live behind
 //!   the panel (src/overlay_ui.rs sizes it).
 //! - KDE Plasma: a small KWin script, loaded through KWin's D-Bus for each step.
-//! - AzrakOS (its own Gamescope): Gamescope's overlay window property.
+//! - SwarmPlayOS (its own Gamescope): Gamescope's overlay window property.
 //! - Steam's Game Mode: Steam owns the PS button and has its own overlay; ours stays off.
 //! - X11 sessions: the window manager honours "keep above" and window activation.
 //!
@@ -28,7 +28,7 @@ pub const MAIN_TITLE: &str = "SwarmPlay";
 pub enum Desktop {
     Gnome,
     Kde,
-    /// AzrakOS: Gamescope without Steam.
+    /// SwarmPlayOS: Gamescope without Steam.
     Gamescope,
     /// Steam's Game Mode (Bazzite-Deck, SteamOS): Steam runs the overlay.
     SteamGameMode,
@@ -186,7 +186,7 @@ pub fn install_gnome_helper() -> Result<(), String> {
 
 /// Run a few lines of KWin script once: load, run, unload.
 fn kwin(body: &str) -> bool {
-    let Some(cache) = dirs_home().map(|h| h.join(".cache/azrak")) else { return false };
+    let Some(cache) = dirs_home().map(|h| h.join(".cache/swarmplay")) else { return false };
     let _ = std::fs::create_dir_all(&cache);
     let path = cache.join("swarmplay-kwin.js");
     if std::fs::write(&path, body).is_err() { return false; }
@@ -379,7 +379,7 @@ mod tests {
     fn tells_the_desktops_apart() {
         assert_eq!(detect(env(&[("XDG_CURRENT_DESKTOP", "GNOME"), ("WAYLAND_DISPLAY", "wayland-0")])), Desktop::Gnome);
         assert_eq!(detect(env(&[("XDG_CURRENT_DESKTOP", "KDE"), ("WAYLAND_DISPLAY", "wayland-0")])), Desktop::Kde);
-        assert_eq!(detect(env(&[("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0")])), Desktop::Gamescope, "AzrakOS");
+        assert_eq!(detect(env(&[("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0")])), Desktop::Gamescope, "SwarmPlayOS");
         assert_eq!(detect(env(&[("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"), ("SteamGamepadUI", "1")])), Desktop::SteamGameMode);
         assert_eq!(detect(env(&[("DISPLAY", ":0"), ("XDG_CURRENT_DESKTOP", "XFCE")])), Desktop::X11);
         assert_eq!(detect(env(&[("WAYLAND_DISPLAY", "wayland-1"), ("XDG_CURRENT_DESKTOP", "sway")])), Desktop::Other);

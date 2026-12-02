@@ -161,10 +161,10 @@ export component BootScreen inherits Rectangle {
             }
         }
         Rectangle { height: (24px * S.k); }
-        Text { text: AppState.boot-stick ? "AZRAKOS" : "SWARMPLAY"; font-size: (19px * S.k); font-weight: 600; letter-spacing: (3px * S.k); color: Theme.text2; horizontal-alignment: center; }
+        Text { text: AppState.boot-stick ? "SWARMPLAYOS" : "SWARMPLAY"; font-size: (19px * S.k); font-weight: 600; letter-spacing: (3px * S.k); color: Theme.text2; horizontal-alignment: center; }
         Rectangle { height: (18px * S.k); }
         if AppState.boot-first: Text {
-            text: AppState.boot-stick ? @tr("Getting AzrakOS ready") : @tr("Welcome");
+            text: AppState.boot-stick ? @tr("Getting SwarmPlayOS ready") : @tr("Welcome");
             font-size: (64px * S.k);
             font-weight: 700;
             color: Theme.text;

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The translations (src/i18n.rs). Run it in the azrak-dev distrobox (it has gettext, xtr and
-# slint-tr-extractor; see .claude/skills/azrak-fork/SKILL.md).
+# slint-tr-extractor; see .claude/skills/swarmplay/SKILL.md).
 #
-#   scripts/i18n.sh extract   # the texts in ui/*.slint and ui/screens/*.slint (@tr) and src/ (tr!) → i18n/azrak.pot, then
-#                             # each i18n/<lang>/LC_MESSAGES/azrak.po updated: new texts come in
+#   scripts/i18n.sh extract   # the texts in ui/*.slint and ui/screens/*.slint (@tr) and src/ (tr!) → i18n/swarmplay.pot, then
+#                             # each i18n/<lang>/LC_MESSAGES/swarmplay.po updated: new texts come in
 #                             # empty, gone ones are marked obsolete (#~), translations are kept
 #   scripts/i18n.sh check     # fails when a text has no translation, or a translation's {…} don't
 #                             # match its English (scripts/check.sh runs it)
@@ -22,19 +22,19 @@ pot() {
 
 case "${1:-}" in
 extract)
-    pot i18n/azrak.pot
-    for po in i18n/*/LC_MESSAGES/azrak.po; do
+    pot i18n/swarmplay.pot
+    for po in i18n/*/LC_MESSAGES/swarmplay.po; do
         # No fuzzy guesses: a near-match in another text's words would ship as its translation.
-        msgmerge --quiet --update --backup=none --no-fuzzy-matching --no-wrap "$po" i18n/azrak.pot
+        msgmerge --quiet --update --backup=none --no-fuzzy-matching --no-wrap "$po" i18n/swarmplay.pot
         echo "$po: $(msgattrib --untranslated --no-obsolete "$po" | grep '^msgid "' | grep -vc '^msgid ""$' || true) to translate"
     done
     ;;
 check)
-    pot "$work/azrak.pot"
+    pot "$work/swarmplay.pot"
     status=0
-    for po in i18n/*/LC_MESSAGES/azrak.po; do
+    for po in i18n/*/LC_MESSAGES/swarmplay.po; do
         msgfmt --check-format --check-header -o /dev/null "$po" || status=1
-        msgmerge --quiet --no-fuzzy-matching -o "$work/merged.po" "$po" "$work/azrak.pot"
+        msgmerge --quiet --no-fuzzy-matching -o "$work/merged.po" "$po" "$work/swarmplay.pot"
         # The header is the only empty msgid; anything else empty is a text with no translation.
         missing=$(msgattrib --untranslated --no-obsolete "$work/merged.po" | grep '^msgid "' | grep -vc '^msgid ""$' || true)
         if [ "$missing" != 0 ]; then

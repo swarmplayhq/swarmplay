@@ -1,5 +1,5 @@
 //! The PC's battery, for laptops: the top bar shows how much is left (next to the clock), amber
-//! at 20% and red at 10%, so a game doesn't just stop when it runs out. On AzrakOS the launcher
+//! at 20% and red at 10%, so a game doesn't just stop when it runs out. On SwarmPlayOS the launcher
 //! is the whole screen, so this is the only place it shows; elsewhere too, it's handy in full
 //! screen. PCs without a battery show nothing.
 
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn reads_laptop_batteries() {
-        let root = std::env::temp_dir().join(format!("azrak-battery-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("swarmplay-battery-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         // No battery (a desktop): nothing to show.
         supply(&root, "AC", &[("type", "Mains"), ("online", "0")]);
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn reads_controller_batteries_but_not_mice() {
-        let root = std::env::temp_dir().join(format!("azrak-pad-battery-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("swarmplay-pad-battery-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         supply(&root, "BAT0", &[("type", "Battery"), ("capacity", "40")]);
         supply(&root, "hidpp_battery_0", &[("type", "Battery"), ("scope", "Device"), ("capacity", "90")]);

@@ -36,7 +36,7 @@ fn main() {
     // the window uses. (tr's own .po reader ignores in-memory content in rspolib 0.1.2.)
     for lang in ["pt_BR"] {
         use rspolib::SaveAsMOFile;
-        let po = format!("i18n/{lang}/LC_MESSAGES/azrak.po");
+        let po = format!("i18n/{lang}/LC_MESSAGES/swarmplay.po");
         let mut file = rspolib::pofile(po.as_str()).unwrap_or_else(|e| panic!("{po}: {e}"));
         // "nplurals=2; plural=(n > 1);" → "nplurals=2;plural=(n > 1);": tr 0.1.11 doesn't trim the
         // parts, so " plural" wouldn't be found and every language would get English's plurals.

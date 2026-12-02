@@ -1,4 +1,4 @@
-//! Azrak Launcher self-update from its own GitHub releases.
+//! SwarmPlay self-update from its own GitHub releases.
 //!
 //! The launcher checks at start and every 6 hours. A newer release is downloaded in the
 //! background, verified (SHA-256 from GitHub), test-run, and swapped in place of the running
@@ -12,12 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-/// Upstream: where the game catalog is published.
-pub const REPO: &str = "AzrakHQ/azrak-launcher";
-/// Where this build updates itself from: SwarmPlay's own repo, so an upstream release never replaces it
-/// (copies from before the move asked m1theusr/azrak-launcher; GitHub redirects that here).
-/// `AZRAK_UPDATE_REPO` overrides it.
-pub const UPDATE_REPO: &str = "swarmplayhq/swarmplay";
+/// SwarmPlay's repo: its releases (self-update) and its game catalog (the `catalog` branch).
+/// `SWARMPLAY_UPDATE_REPO` overrides where updates come from.
+pub const REPO: &str = "swarmplayhq/swarmplay";
 const ASSET: &str = "swarmplay-linux-x86_64.tar.gz";
 /// How often a running SwarmPlay asks for a new version (GitHub allows 60 asks an hour).
 const CHECK_INTERVAL: f64 = 30.0 * 60.0;
@@ -30,9 +27,9 @@ pub struct Release {
     pub sha256: String,
 }
 
-/// Version of the running binary. `AZRAK_PRETEND_VERSION` exists for testing updates.
+/// Version of the running binary. `SWARMPLAY_PRETEND_VERSION` exists for testing updates.
 /// The menu icon install.sh puts in place.
-/// The menu icon's name (the data folders keep upstream's "azrak": see util::APP_NAME).
+/// The menu icon's name (the same as util::APP_NAME, the data folders').
 pub const ICON_NAME: &str = "swarmplay";
 pub const ICON: &[u8] = include_bytes!("../assets/swarmplay.svg");
 
@@ -63,7 +60,7 @@ pub fn refresh_menu_icon() {
 }
 
 pub fn current_version() -> String {
-    std::env::var("AZRAK_PRETEND_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_string())
+    std::env::var("SWARMPLAY_PRETEND_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_string())
 }
 
 fn parse(v: &str) -> Vec<u64> {
@@ -75,7 +72,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
 }
 
 pub fn latest_release() -> Result<Release, String> {
-    let repo = std::env::var("AZRAK_UPDATE_REPO").unwrap_or_else(|_| UPDATE_REPO.to_string());
+    let repo = std::env::var("SWARMPLAY_UPDATE_REPO").unwrap_or_else(|_| REPO.to_string());
     match release_from_api(&repo) {
         // GitHub's API answers 60 asks an hour from one address (a shared network, the emulators'
         // checks and the catalog's count too); its release page isn't limited that way.
@@ -152,7 +149,7 @@ pub fn replaceable_exe() -> Result<PathBuf, String> {
 pub fn install(rel: &Release, exe: &Path, progress: &dyn Fn(String, f32)) -> Result<(), String> {
     let dir = exe.parent().ok_or_else(|| tr::tr!("no install folder"))?;
     // Work next to the binary so the final rename stays on one filesystem.
-    let work = dir.join(".azrak-update");
+    let work = dir.join(".swarmplay-update");
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let cleanup = || {
@@ -179,7 +176,7 @@ pub fn install(rel: &Release, exe: &Path, progress: &dyn Fn(String, f32)) -> Res
         return Err(tr::tr!("could not unpack the update"));
     }
     // The new binary must run here and report the expected version.
-    let out = Command::new(&new_bin).arg("--version").env_remove("AZRAK_PRETEND_VERSION").output();
+    let out = Command::new(&new_bin).arg("--version").env_remove("SWARMPLAY_PRETEND_VERSION").output();
     let reported = out.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     if !reported.ends_with(&rel.version) {
         cleanup();
@@ -187,8 +184,8 @@ pub fn install(rel: &Release, exe: &Path, progress: &dyn Fn(String, f32)) -> Res
     }
     let _ = std::fs::set_permissions(&new_bin, std::fs::Permissions::from_mode(0o755));
     // Keep the old binary for a manual rollback, then swap atomically.
-    let _ = std::fs::copy(exe, dir.join("azrak.previous"));
-    let staged = dir.join(".azrak.new");
+    let _ = std::fs::copy(exe, dir.join("swarmplay.previous"));
+    let staged = dir.join(".swarmplay.new");
     std::fs::rename(&new_bin, &staged).map_err(|e| e.to_string())?;
     let r = std::fs::rename(&staged, exe).map_err(|e| e.to_string());
     cleanup();
@@ -434,7 +431,7 @@ impl App {
             return;
         }
         let Ok(exe) = std::env::current_exe() else { return };
-        // current_exe() of a replaced binary reads "…/azrak (deleted)": use the path itself.
+        // current_exe() of a replaced binary reads "…/swarmplay (deleted)": use the path itself.
         let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)"));
         // Drop --monitor: after a display change the saved setting must win.
         let mut args: Vec<String> = Vec::new();
@@ -453,7 +450,7 @@ impl App {
         self.downloads.shutdown();
         use std::os::unix::process::CommandExt;
         let mut command = Command::new(&exe);
-        command.args(&args).env_remove("AZRAK_PRETEND_VERSION").env_remove(RESUME_ENV);
+        command.args(&args).env_remove("SWARMPLAY_PRETEND_VERSION").env_remove(RESUME_ENV);
         if !going.is_empty() { command.env(RESUME_ENV, going.join(",")); }
         let err = command.exec();
         let (seed, vpn, upload, bases) = { let c = self.cfg.lock().unwrap(); (c.seed_after_download, c.download_vpn(), c.upload_limit_mb, crate::storage::download_bases(&c)) };
@@ -479,7 +476,7 @@ mod tests {
     #[test]
     #[ignore]
     fn the_release_page_gives_a_whole_release() {
-        let r = release_from_page(UPDATE_REPO).unwrap();
+        let r = release_from_page(REPO).unwrap();
         assert!(is_newer(&r.version, "1.0.0") && r.sha256.len() == 64 && r.url.ends_with(ASSET), "{r:?}");
         let latest = latest_release().unwrap();
         assert_eq!(latest.version, r.version);

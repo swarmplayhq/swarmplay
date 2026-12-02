@@ -112,7 +112,8 @@ pub fn sweep_moves(dirs: &[PathBuf]) {
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(dir) else { continue };
         for e in entries.flatten() {
-            let leftover = e.file_name().to_string_lossy().starts_with(MOVING) && e.file_type().is_ok_and(|t| t.is_dir());
+            let name = e.file_name().to_string_lossy().into_owned();
+            let leftover = (name.starts_with(MOVING) || name.starts_with(LEGACY_MOVING)) && e.file_type().is_ok_and(|t| t.is_dir());
             if !leftover { continue; }
             let path = e.path();
             crate::log!("deleting {}, left by a move that didn't finish", path.display());
@@ -123,7 +124,9 @@ pub fn sweep_moves(dirs: &[PathBuf]) {
 }
 
 /// The hidden name a game has while it's copied to another drive.
-const MOVING: &str = ".azrak-moving-";
+const MOVING: &str = ".swarmplay-moving-";
+/// A move left unfinished by a launcher from before SwarmPlay's own name.
+const LEGACY_MOVING: &str = ".azrak-moving-";
 
 /// Copy `from` (a folder) to `to` (made here, not there before): files with their permissions and
 /// times, links as links (never followed), nothing else (sockets, devices). `done` counts the bytes
@@ -563,14 +566,14 @@ mod tests {
     #[test]
     fn a_move_never_lands_on_a_folder_already_there_and_its_leftovers_go() {
         let temp = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(temp.path().join(".azrak-moving-Game/data")).unwrap();
+        std::fs::create_dir_all(temp.path().join(".swarmplay-moving-Game/data")).unwrap();
         std::fs::create_dir_all(temp.path().join("Game")).unwrap();
-        assert!(rename_noreplace(&temp.path().join(".azrak-moving-Game"), &temp.path().join("Game")).is_err(), "an empty folder of that name stays");
-        assert!(temp.path().join(".azrak-moving-Game/data").is_dir());
+        assert!(rename_noreplace(&temp.path().join(".swarmplay-moving-Game"), &temp.path().join("Game")).is_err(), "an empty folder of that name stays");
+        assert!(temp.path().join(".swarmplay-moving-Game/data").is_dir());
         std::fs::create_dir_all(temp.path().join("Keep")).unwrap();
         sweep_moves(&[temp.path().to_path_buf()]);
-        for _ in 0..100 { if !temp.path().join(".azrak-moving-Game").exists() { break; } std::thread::sleep(std::time::Duration::from_millis(20)); }
-        assert!(!temp.path().join(".azrak-moving-Game").exists());
+        for _ in 0..100 { if !temp.path().join(".swarmplay-moving-Game").exists() { break; } std::thread::sleep(std::time::Duration::from_millis(20)); }
+        assert!(!temp.path().join(".swarmplay-moving-Game").exists());
         assert!(temp.path().join("Keep").is_dir() && temp.path().join("Game").is_dir(), "nothing else");
     }
 

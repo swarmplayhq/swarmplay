@@ -384,12 +384,12 @@ mod tests {
         assert!(image.read_image_at(&mut buf, 0).is_err());
     }
 
-    /// A real release: `AZRAK_PFS_SAMPLE=/path/to/game.ffpfsc cargo test --release -- --ignored real_pfs_image`.
+    /// A real release: `SWARMPLAY_PFS_SAMPLE=/path/to/game.ffpfsc cargo test --release -- --ignored real_pfs_image`.
     /// Lists the game and unpacks every file in it.
     #[test]
     #[ignore]
     fn real_pfs_image() {
-        let path = std::env::var("AZRAK_PFS_SAMPLE").expect("AZRAK_PFS_SAMPLE");
+        let path = std::env::var("SWARMPLAY_PFS_SAMPLE").expect("SWARMPLAY_PFS_SAMPLE");
         let volume = crate::exfat::Volume::open_image(exfat_inside(File::open(path).unwrap()).unwrap()).unwrap();
         let nodes = volume.list(&|| Ok(())).unwrap();
         let param = nodes.iter().find(|n| n.path.ends_with("sce_sys/param.json")).expect("sce_sys/param.json");

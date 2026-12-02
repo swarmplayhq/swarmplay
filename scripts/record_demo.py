@@ -54,7 +54,7 @@ class Session:
         self.binary = work / "bin" / "swarmplay"  # copied: keeps the demo away from real installs
         self.binary.parent.mkdir(parents=True)
         shutil.copy2(binary, self.binary)
-        cfg = self.home / ".config" / "azrak"
+        cfg = self.home / ".config" / "swarmplay"
         cfg.mkdir(parents=True)
         # The first-launch scene shows KytyPS5 downloading; shadPS4 would join it, so it stays off.
         (cfg / "config.json").write_text(json.dumps({"game_dirs": ["~/Games/PS5"], "sounds": False, "shad_auto_update": False}))
@@ -267,7 +267,7 @@ def scene_tour(s: Session, out: Path, has_game: bool):
         s.key("Down", gap=0.42)
     time.sleep(2.4)
     s.key("Escape", gap=1.2)
-    s.cap("Azrak Launcher", "Works with a keyboard, a mouse or a controller. Install it with one command; see the README.")
+    s.cap("SwarmPlay", "Works with a keyboard, a mouse or a controller. Install it with one command; see the README.")
     time.sleep(4.5)
     return s.stop()
 
@@ -454,17 +454,17 @@ def main():
     if args.game and not (args.game / "sce_sys" / "param.json").is_file():
         sys.exit(f"not a game folder: {args.game}")
 
-    work = Path(tempfile.mkdtemp(prefix="azrak-demo-"))
+    work = Path(tempfile.mkdtemp(prefix="swarmplay-demo-"))
     log("work folder:", work)
     s = Session(args.binary, args.game, work)
     if args.loop_only:
         try:
-            real = Path.home() / ".cache/azrak"
-            shutil.copytree(real, s.home / ".cache/azrak", ignore=shutil.ignore_patterns(*CACHE_SKIP))
+            real = Path.home() / ".cache/swarmplay"
+            shutil.copytree(real, s.home / ".cache/swarmplay", ignore=shutil.ignore_patterns(*CACHE_SKIP))
             fake = work / "kyty_emulator"                     # never start a real game
             fake.write_text("#!/bin/sh\nexit 0\n")
             fake.chmod(0o755)
-            cfg = s.home / ".config/azrak/config.json"
+            cfg = s.home / ".config/swarmplay/config.json"
             c = json.loads(cfg.read_text())
             c.update({"emulator": str(fake), "kyty_auto_update": False, "app_auto_update": False, "shad_auto_update": False})
             cfg.write_text(json.dumps(c))
@@ -489,7 +489,7 @@ def main():
         ev1, m1 = s.events, s.marks
         # The demo can't run real games on a virtual display: swap in a stand-in "emulator"
         # that just waits, so Play / Playing / Stop can be shown.
-        emu = s.home / ".local/share/azrak/kyty/current/kyty_emulator"
+        emu = s.home / ".local/share/swarmplay/kyty/current/kyty_emulator"
         if emu.exists():
             emu.unlink()
             emu.write_text('#!/bin/bash\nexec -a "$0" sleep 3600\n')

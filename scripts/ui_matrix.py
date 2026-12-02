@@ -152,7 +152,7 @@ def seed_media(work: Path, home: Path):
     clip.write_bytes(b"\x1aE\xdf\xa3")
     os.utime(clip, (time.time() - 3600,) * 2)
     stamp = int(clip.stat().st_mtime)
-    still = home / ".cache/azrak/media-stills" / (hashlib.sha1(f"{clip}#{stamp}".encode()).hexdigest() + ".png")
+    still = home / ".cache/swarmplay/media-stills" / (hashlib.sha1(f"{clip}#{stamp}".encode()).hexdigest() + ".png")
     still.parent.mkdir(parents=True, exist_ok=True)
     run(["convert", "-size", "1280x720", "gradient:#b4521d-#100804", "-gravity", "center", "-pointsize", "80",
          "-fill", "#ffffff40", "-annotate", "0", "RECORDING", str(still)])
@@ -164,7 +164,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     disp = f":{90 + n}"
     work = Path(tempfile.mkdtemp(prefix="ps5-ui-"))
     home = work / "home"
-    (home / ".config/azrak").mkdir(parents=True)
+    (home / ".config/swarmplay").mkdir(parents=True)
     seed_cache(home)
     install_game(home / "Games", game)
     # A stand-in emulator: screenshots must never start a real game. It exits at once, unless the
@@ -180,14 +180,14 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     layers = home / ".local/share/vulkan/implicit_layer.d"
     layers.mkdir(parents=True)
     (layers / "MangoHud.x86_64.json").write_text("{}")
-    (home / ".config/azrak/config.json").write_text(json.dumps(
+    (home / ".config/swarmplay/config.json").write_text(json.dumps(
         {"game_dirs": ["~/Games"], "sounds": False, **NO_UPDATES, "emulator": str(fake), "seed_after_download": False,
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
     # The stand-in game played a few times by the one playing (their page's games and hours).
     if not game:
-        (home / ".config/azrak/playtime-profiles.json").write_text(json.dumps(
+        (home / ".config/swarmplay/playtime-profiles.json").write_text(json.dumps(
             {"p0": {STAND_IN_ID: {"total": 5 * 3600 + 1200, "count": 7, "last": time.time() - 86400}}}))
     # No browsers or players may pop up; pretend to be an old version so the update notification shows.
     stubs = work / "stubs"
@@ -210,7 +210,7 @@ exit 0
     # desktop (an X11 one: no GNOME helper, no session bus).
     (work / "run").mkdir(mode=0o700)
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}",
-           "AZRAK_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
+           "SWARMPLAY_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
            "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
@@ -241,7 +241,7 @@ exit 0
         ids = []
         for _ in range(30):
             ids = (run(["xdotool", "search", "--pid", str(app.pid)], env=env, capture_output=True, text=True).stdout.split()
-                   or run(["xdotool", "search", "--class", "swarmplay|azrak"], env=env, capture_output=True, text=True).stdout.split())
+                   or run(["xdotool", "search", "--class", "swarmplay"], env=env, capture_output=True, text=True).stdout.split())
             if ids or app.poll() is not None:
                 break
             time.sleep(1)

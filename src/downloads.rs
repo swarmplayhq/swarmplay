@@ -94,7 +94,24 @@ fn cached_metadata(key: &str) -> Option<Vec<u8>> {
     crate::log!("file list of {key} from the metadata cache");
     Some(bytes)
 }
-pub const MARKER: &str = ".azrak-owned";
+pub const MARKER: &str = ".swarmplay-owned";
+/// Folders made before SwarmPlay had a name of its own carry this marker: still read, never written.
+pub const LEGACY_MARKER: &str = ".azrak-owned";
+
+/// Either name of the ownership marker.
+pub fn is_marker(name: &str) -> bool {
+    name == MARKER || name == LEGACY_MARKER
+}
+
+/// A folder's marker: SwarmPlay's own name, else the one from before (when only that is there).
+fn marker_in(folder: &Path) -> PathBuf {
+    let new = folder.join(MARKER);
+    if std::fs::symlink_metadata(&new).is_err() && std::fs::symlink_metadata(folder.join(LEGACY_MARKER)).is_ok() {
+        folder.join(LEGACY_MARKER)
+    } else {
+        new
+    }
+}
 
 /// Why a lookup stopped, for the Download & install panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -576,11 +593,12 @@ fn check_owned(folder: &Path, key: &str) -> Result<()> {
     let metadata = std::fs::symlink_metadata(folder)?;
     ensure!(metadata.is_dir() && !metadata.file_type().is_symlink(), "Transfer folder is not a regular directory");
     ensure!(metadata.uid() == unsafe { libc::geteuid() }, tr!("Transfer folder belongs to another user"));
-    let marker = std::fs::symlink_metadata(folder.join(MARKER)).context("Missing ownership marker")?;
+    let marker_path = marker_in(folder);
+    let marker = std::fs::symlink_metadata(&marker_path).context("Missing ownership marker")?;
     ensure!(marker.is_file() && !marker.file_type().is_symlink() && marker.nlink() == 1
         && marker.uid() == unsafe { libc::geteuid() } && marker.len() == key.len() as u64,
         "Unsafe ownership marker");
-    ensure!(std::fs::read_to_string(folder.join(MARKER)).ok().as_deref() == Some(key),
+    ensure!(std::fs::read_to_string(&marker_path).ok().as_deref() == Some(key),
         tr!("Refusing to overwrite an existing folder not owned by this transfer"));
     Ok(())
 }
@@ -595,10 +613,11 @@ fn same_folder(a: &Path, b: &Path) -> bool {
 fn remove_unused(folder: &Path, key: &str) {
     let only_marker = std::fs::read_dir(folder).is_ok_and(|entries| {
         let names: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.file_name()).collect();
-        names.len() == 1 && names[0] == MARKER
+        names.len() == 1 && is_marker(&names[0].to_string_lossy())
     });
-    if only_marker && std::fs::read_to_string(folder.join(MARKER)).ok().as_deref() == Some(key) {
-        let _ = std::fs::remove_file(folder.join(MARKER));
+    let marker = marker_in(folder);
+    if only_marker && std::fs::read_to_string(&marker).ok().as_deref() == Some(key) {
+        let _ = std::fs::remove_file(&marker);
         let _ = std::fs::remove_dir(folder);
     }
 }
@@ -609,7 +628,7 @@ fn check_names(relative: &Path) -> Result<()> {
     for component in relative.components() {
         let Component::Normal(component) = component else { bail!("Unsafe torrent file path"); };
         let name = component.to_string_lossy();
-        ensure!(!name.contains(['\0', '\\']) && name != MARKER && !name.chars().any(char::is_control), "Unsafe torrent filename");
+        ensure!(!name.contains(['\0', '\\']) && !is_marker(&name) && !name.chars().any(char::is_control), "Unsafe torrent filename");
     }
     Ok(())
 }
@@ -2275,11 +2294,11 @@ mod tests {
     /// network namespace whose "VPN" (dummy0) can't reach the local seed:
     ///   unshare -rn sh -c 'ip link set lo up; ip link add dummy0 type dummy;
     ///     ip addr add 10.9.9.1/24 dev dummy0; ip link set dummy0 up;
-    ///     AZRAK_NETNS_TEST=1 target/release/deps/azrak-* --ignored vpn_binding'
+    ///     SWARMPLAY_NETNS_TEST=1 target/release/deps/swarmplay-* --ignored vpn_binding'
     #[test]
     #[ignore]
     fn vpn_binding_keeps_traffic_off_every_other_route() {
-        if std::env::var_os("AZRAK_NETNS_TEST").is_none() { return; }
+        if std::env::var_os("SWARMPLAY_NETNS_TEST").is_none() { return; }
         fn dummy(_: &str) -> Option<String> { Some("dummy0".into()) }
         fn loopback(_: &str) -> Option<String> { Some("lo".into()) }
         runtime().block_on(async {
@@ -2517,6 +2536,19 @@ mod tests {
         // The folder itself chosen, or the one holding it.
         assert_eq!(find_moved(key, &[named.clone()]), Some(named.canonicalize().unwrap()));
         assert_eq!(find_moved(key, &[temp.path().into()]), Some(named.canonicalize().unwrap()));
+    }
+
+    #[test]
+    fn a_download_from_before_the_rename_is_still_its_own_by_the_old_marker() {
+        let temp = tempfile::tempdir().unwrap();
+        let key = "4123456789abcdef0123456789abcdef01234567";
+        let named = temp.path().join(format!("torrent-{key}"));
+        std::fs::create_dir(&named).unwrap();
+        std::fs::write(named.join(LEGACY_MARKER), key).unwrap();
+        assert!(check_owned(&named, key).is_ok());
+        std::fs::write(named.join(LEGACY_MARKER), "someone else").unwrap();
+        assert!(check_owned(&named, key).is_err(), "the old marker must name it too");
+        assert!(check_names(Path::new(LEGACY_MARKER)).is_err() && check_names(Path::new(MARKER)).is_err(), "no torrent may bring either");
     }
 
     #[test]

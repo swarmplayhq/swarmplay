@@ -3,7 +3,7 @@
 //!
 //! Sony's public PlayStation App catalog API returns the same assets the PS5 shows: square
 //! tile icon (MASTER), game hub background, transparent title logo, portrait cover,
-//! screenshots, trailer, star rating. Cached in ~/.cache/azrak/psn.json (v1 format).
+//! screenshots, trailer, star rating. Cached in ~/.cache/swarmplay/psn.json (v1 format).
 //!
 //! In Portuguese, games from the American region come from the Brazilian store (descriptions and
 //! genres in Portuguese where Sony has them, anything missing taken from the English entry),

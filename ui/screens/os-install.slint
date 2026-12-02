@@ -64,7 +64,7 @@ export component OsInstallScreen inherits Rectangle {
             Image { source: Icons.app; width: (104px * S.k); height: self.width; image-fit: contain; }
         }
         Rectangle { height: (20px * S.k); }
-        Text { text: "AZRAKOS"; font-size: (18px * S.k); font-weight: 600; letter-spacing: (4px * S.k); color: Theme.text2; horizontal-alignment: center; }
+        Text { text: "SWARMPLAYOS"; font-size: (18px * S.k); font-weight: 600; letter-spacing: (4px * S.k); color: Theme.text2; horizontal-alignment: center; }
         Rectangle { height: (14px * S.k); }
         Text { text: AppState.osi-title; font-size: (52px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center; }
         if AppState.osi-sub != "": Rectangle { height: (8px * S.k); }
@@ -246,7 +246,7 @@ export component OsInstallScreen inherits Rectangle {
                     }
                     Rectangle { height: (4px * S.k); }
                     Text {
-                        text: @tr("This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; the PC asks again later.");
+                        text: @tr("This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still starts; the PC asks again later.");
                         width: (620px * S.k);
                         font-size: (16px * S.k);
                         color: Theme.text3;

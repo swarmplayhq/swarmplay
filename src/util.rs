@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const APP_NAME: &str = "azrak";
+pub const APP_NAME: &str = "swarmplay";
+/// The folders' name before SwarmPlay went its own way (Azrak Launcher's): moved on the first start,
+/// a link left behind (see `move_legacy_dirs`).
+const LEGACY_NAME: &str = "azrak";
 pub const USER_AGENT: &str =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36";
 
@@ -36,16 +39,79 @@ pub fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
-pub fn config_dir() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join(APP_NAME)
+fn config_base() -> PathBuf { std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")) }
+fn data_base() -> PathBuf { std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".local").join("share")) }
+fn cache_base() -> PathBuf { std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".cache")) }
+
+pub fn config_dir() -> PathBuf { in_base(config_base()) }
+pub fn data_dir() -> PathBuf { in_base(data_base()) }
+pub fn cache_dir() -> PathBuf { in_base(cache_base()) }
+
+/// SwarmPlay's folder in `base`; the old one while it couldn't be moved (and has not been).
+fn in_base(base: PathBuf) -> PathBuf {
+    let new = base.join(APP_NAME);
+    let old = base.join(LEGACY_NAME);
+    if !new.exists() && old.is_dir() && !is_link(&old) { old } else { new }
 }
 
-pub fn data_dir() -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".local").join("share")).join(APP_NAME)
+fn is_link(p: &Path) -> bool {
+    std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink())
 }
 
-pub fn cache_dir() -> PathBuf {
-    std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".cache")).join(APP_NAME)
+/// First start after SwarmPlay went its own way: ~/.config/swarmplay, ~/.local/share/swarmplay and
+/// ~/.cache/swarmplay become …/swarmplay. A link stays at the old name, so paths saved before (an
+/// emulator's settings, a Wine prefix) still lead there; the settings' own copies of those paths
+/// are rewritten. Nothing is moved if a SwarmPlay folder is already there.
+pub fn move_legacy_dirs() {
+    let mut moved = Vec::new();
+    for base in [config_base(), data_base(), cache_base()] {
+        match move_legacy_dir(&base) {
+            Ok(true) => moved.push((base.join(LEGACY_NAME), base.join(APP_NAME))),
+            Ok(false) => {}
+            Err(e) => eprintln!("could not move {}: {e}", base.join(LEGACY_NAME).display()),
+        }
+    }
+    // Every moved folder's old path, wherever the settings (or a moved folder's own lists) name it.
+    let mut places: Vec<PathBuf> = moved.iter().map(|(_, new)| new.clone()).collect();
+    places.push(config_dir());
+    places.dedup();
+    for (old, new) in &moved {
+        for place in &places {
+            rewrite_paths(place, old, new);
+        }
+    }
+}
+
+/// True when it moved.
+fn move_legacy_dir(base: &Path) -> std::io::Result<bool> {
+    let (old, new) = (base.join(LEGACY_NAME), base.join(APP_NAME));
+    if new.exists() || !old.is_dir() || is_link(&old) {
+        return Ok(false);
+    }
+    std::fs::rename(&old, &new)?;
+    std::os::unix::fs::symlink(APP_NAME, &old)?;
+    Ok(true)
+}
+
+/// The JSON files right under `dir` and a level down (settings, download and install lists) with
+/// `from/…` written as `to/…`.
+fn rewrite_paths(dir: &Path, from: &Path, to: &Path) {
+    let (from, to) = (format!("{}/", from.display()), format!("{}/", to.display()));
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = entry.path();
+        if p.is_dir() && !is_link(&p) {
+            files.extend(std::fs::read_dir(&p).into_iter().flatten().flatten().map(|e| e.path()));
+        } else {
+            files.push(p);
+        }
+    }
+    for p in files.into_iter().filter(|p| p.extension().is_some_and(|e| e == "json")) {
+        let Ok(text) = std::fs::read_to_string(&p) else { continue };
+        if text.contains(&from) {
+            let _ = atomic_write(&p, text.replace(&from, &to).as_bytes());
+        }
+    }
 }
 
 /// What a folder is renamed to while it's deleted in the background (games, downloads): hidden,
@@ -54,7 +120,9 @@ pub fn deleting_name(key: &str) -> String {
     format!("{DELETING}{key}-{}", now_nanos())
 }
 fn now_nanos() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()) }
-const DELETING: &str = ".azrak-deleting-";
+const DELETING: &str = ".swarmplay-deleting-";
+/// Background deletes a launcher from before SwarmPlay's own name left unfinished.
+const LEGACY_DELETING: &str = ".azrak-deleting-";
 
 /// The background deletes still going (one folder per line), so the next start finishes them
 /// wherever they are.
@@ -84,7 +152,7 @@ pub fn delete_in_background(doomed: PathBuf, remove: impl FnOnce() -> anyhow::Re
 }
 
 /// Finish deletes the launcher closed in the middle of, in the background: the ones noted, and
-/// any left right inside `dirs`. Only this user's own hidden `.azrak-deleting-` folders; links
+/// any left right inside `dirs`. Only this user's own hidden `.swarmplay-deleting-` folders (or `.azrak-deleting-`, from before); links
 /// in them are removed, never followed.
 pub fn finish_deletes(dirs: Vec<PathBuf>) {
     use std::os::unix::fs::MetadataExt;
@@ -98,7 +166,7 @@ pub fn finish_deletes(dirs: Vec<PathBuf>) {
         found.dedup();
         for path in found {
             let earlier = path.file_name().and_then(|name| name.to_string_lossy().rsplit('-').next()?.parse::<u128>().ok()).is_none_or(|at| at < started);
-            let ours = earlier && path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(DELETING))
+            let ours = earlier && path.file_name().is_some_and(|name| { let n = name.to_string_lossy(); n.starts_with(DELETING) || n.starts_with(LEGACY_DELETING) })
                 && std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir() && m.uid() == unsafe { libc::geteuid() });
             if ours {
                 if let Err(error) = std::fs::remove_dir_all(&path) { crate::log!("deleting {} failed: {error}", path.display()); continue; }
@@ -380,6 +448,45 @@ pub fn civil_from_days(z: i64) -> (i32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_old_azrak_folder_becomes_swarmplays_with_a_link_left_and_its_lists_rewritten() {
+        let base = tempfile::tempdir().unwrap();
+        let old = base.path().join("azrak");
+        std::fs::create_dir_all(old.join("transfers")).unwrap();
+        let saved = format!("{{\"folder\": \"{}/kyty/bin\"}}", old.display());
+        std::fs::write(old.join("config.json"), &saved).unwrap();
+        std::fs::write(old.join("transfers/jobs.json"), &saved).unwrap();
+        assert!(move_legacy_dir(base.path()).unwrap());
+        let new = base.path().join("swarmplay");
+        rewrite_paths(&new, &old, &new);
+        assert!(new.is_dir() && is_link(&old), "moved, a link at the old name");
+        assert_eq!(std::fs::read_link(&old).unwrap(), std::path::PathBuf::from("swarmplay"));
+        let want = format!("{{\"folder\": \"{}/kyty/bin\"}}", new.display());
+        assert_eq!(std::fs::read_to_string(new.join("config.json")).unwrap(), want);
+        assert_eq!(std::fs::read_to_string(new.join("transfers/jobs.json")).unwrap(), want);
+        // A second start: nothing to do.
+        assert!(!move_legacy_dir(base.path()).unwrap());
+        assert!(new.is_dir());
+    }
+
+    #[test]
+    fn nothing_moves_when_a_swarmplay_folder_is_already_there() {
+        let base = tempfile::tempdir().unwrap();
+        std::fs::create_dir(base.path().join("azrak")).unwrap();
+        std::fs::create_dir(base.path().join("swarmplay")).unwrap();
+        assert!(!move_legacy_dir(base.path()).unwrap());
+        assert!(base.path().join("azrak").is_dir() && !is_link(&base.path().join("azrak")));
+        assert_eq!(in_base(base.path().into()), base.path().join("swarmplay"));
+    }
+
+    #[test]
+    fn the_old_folder_is_used_while_it_could_not_be_moved() {
+        let base = tempfile::tempdir().unwrap();
+        assert_eq!(in_base(base.path().into()), base.path().join("swarmplay"), "a new install");
+        std::fs::create_dir(base.path().join("azrak")).unwrap();
+        assert_eq!(in_base(base.path().into()), base.path().join("azrak"));
+    }
     #[test]
     fn dates_roundtrip() {
         let d = days_from_civil(2026, 9, 29);
