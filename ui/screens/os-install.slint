@@ -1,13 +1,6 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component OsInstallScreen inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
@@ -117,7 +110,7 @@ export component OsInstallScreen inherits Rectangle {
                     border-color: f ? Theme.ring : #ffffff17;
                     drop-shadow-blur: f ? (24px * S.k) : 0;
                     drop-shadow-color: Theme.glow;
-                    animate background, border-color { duration: Theme.fast; }
+                    animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                     HorizontalLayout {
                         padding-left: (24px * S.k);
                         padding-right: (24px * S.k);
@@ -160,7 +153,7 @@ export component OsInstallScreen inherits Rectangle {
                     width: parent.width * max(0.02, AppState.osi-progress);
                     border-radius: (4px * S.k);
                     background: @linear-gradient(90deg, #2f6dff 0%, #6ea8ff 60%, #b4d0ff 100%);
-                    animate width { duration: 600ms; easing: ease-out-quart; }
+                    animate width { duration: Motion.page; easing: Motion.standard; }
                     drop-shadow-blur: (12px * S.k);
                     drop-shadow-color: #3d8bff99;
                 }
@@ -282,8 +275,8 @@ export component OsInstallScreen inherits Rectangle {
                 drop-shadow-blur: f ? (26px * S.k) + (6px * S.k) * sin(root.t * 150deg) : 0;
                 drop-shadow-color: danger ? #ff5a6a88 : #8cb9ffaa;
                 transform-scale: f ? 1.0 : 0.97;
-                animate background { duration: 200ms; }
-                animate transform-scale { duration: 300ms; easing: ease-out-back; }
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                 bl := HorizontalLayout {
                     alignment: center;
                     spacing: (12px * S.k);

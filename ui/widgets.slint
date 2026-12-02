@@ -1,4 +1,4 @@
-import { S, Theme, Icons, ChipData, ActionData, WjKey } from "theme.slint";
+import { Motion, S, Theme, Icons, ChipData, ActionData, WjKey } from "theme.slint";
 
 // White focus ring with a soft blue halo, drawn around its parent.
 export component FocusRing inherits Rectangle {
@@ -18,7 +18,7 @@ export component FocusRing inherits Rectangle {
     opacity: self.on ? 1 : 0;
     drop-shadow-blur: self.on && self.glow ? (28px * S.k) : 0;
     drop-shadow-color: Theme.glow;
-    animate opacity { duration: Theme.fast; }
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
 }
 
 // Five stars filled to `score` (e.g. 3.74 → three full stars and most of the fourth).
@@ -72,7 +72,7 @@ export component KeyboardKey inherits Rectangle {
     drop-shadow-blur: k.focused ? (22px * S.k) : 0;
     drop-shadow-color: k.accent ? #0a6cffaa : #8cb9ff99;
     transform-scale: k.focused ? 1.06 : 1.0;
-    animate background, transform-scale { duration: 120ms; }
+    animate background, transform-scale { duration: Motion.micro; easing: Motion.standard; }
     HorizontalLayout {
         alignment: center;
         spacing: (8px * S.k);
@@ -117,7 +117,7 @@ export component BackButton inherits Rectangle {
     height: (48px * S.k);
     border-radius: (12px * S.k);
     background: ta.has-hover ? #ffffff16 : transparent;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.micro; easing: Motion.standard; }
     row := HorizontalLayout {
         padding-left: (6px * S.k);
         padding-right: (8px * S.k);
@@ -132,7 +132,7 @@ export component BackButton inherits Rectangle {
         Text {
             text: root.pad ? "○" : "Esc"; font-size: (15px * S.k); color: root.pad ? #ff8f9c : Theme.text3;
             vertical-alignment: center; opacity: root.pad || ta.has-hover ? 1 : 0;
-            animate opacity { duration: 120ms; }
+            animate opacity { duration: Motion.micro; easing: Motion.standard; }
         }
     }
     ta := TouchArea {
@@ -194,8 +194,8 @@ export component Btn inherits Rectangle {
     width: !open ? h : max(data.primary ? (240px * S.k) : (0px * S.k), row.preferred-width);
     clip: true;
     transform-scale: focused ? 1.05 : 1.0;
-    animate width { duration: 300ms; easing: ease-out-expo; }
-    animate transform-scale { duration: 220ms; easing: ease-out-back; }
+    animate width { duration: Motion.medium; easing: Motion.glide; }
+    animate transform-scale { duration: Motion.base; easing: Motion.pop; }
     border-radius: h / 2;
     background: focused ? (data.danger ? Theme.danger : #ffffff)
         : data.primary && !dim ? #ffffffeb : data.danger ? #ff5a6a2e : data.primary ? #ffffff38 : #ffffff24;
@@ -203,7 +203,7 @@ export component Btn inherits Rectangle {
     border-color: data.danger && !focused ? #ff5a6a5a : #ffffff1a;
     drop-shadow-blur: focused ? (28px * S.k) : 0;
     drop-shadow-color: focused ? #8cb9ffaa : transparent;
-    animate background, drop-shadow-blur { duration: Theme.fast; }
+    animate background, drop-shadow-blur { duration: Motion.short; easing: Motion.standard; }
     row := HorizontalLayout {
         alignment: center;
         padding-left: !open ? 0 : data.round ? (22px * S.k) : (36px * S.k);
@@ -280,7 +280,7 @@ export component Switch inherits Rectangle {
     height: (32px * S.k);
     border-radius: (16px * S.k);
     background: on ? Theme.accent : #ffffff33;
-    animate background { duration: Theme.fast; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     Rectangle {
         x: on ? (30px * S.k) : (4px * S.k);
         y: (4px * S.k);
@@ -288,7 +288,7 @@ export component Switch inherits Rectangle {
         height: (24px * S.k);
         border-radius: (12px * S.k);
         background: #ffffff;
-        animate x { duration: Theme.move; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate x { duration: Motion.base; easing: Motion.standard; }
     }
 }
 
@@ -327,7 +327,7 @@ export component Cover inherits Rectangle {
         height: parent.height;
         image-fit: root.fits ? cover : contain;
         opacity: root.loaded ? 1 : 0;
-        animate opacity { duration: 250ms; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
     }
 }
 
@@ -387,7 +387,7 @@ export component AvatarCircle inherits Rectangle {
     border-radius: size / 2;
     clip: true;
     background: @linear-gradient(135deg, tint.brighter(0.35) 0%, tint.darker(0.45) 100%);
-    animate background { duration: 260ms; }
+    animate background { duration: Motion.base; easing: Motion.standard; }
     if !has-picture: Text { text: root.initial; font-size: root.size * 0.43; font-weight: 600; color: #ffffff; }
     if has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: cover; }
     if ring: Rectangle { border-radius: parent.border-radius; border-width: max(2px, root.size * 0.03); border-color: #f5f7fb; }

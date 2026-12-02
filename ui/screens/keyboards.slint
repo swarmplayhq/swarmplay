@@ -1,13 +1,6 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap, KeyboardKey } from "../widgets.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component SearchKeyboard inherits Rectangle {
     property <length> key: (64px * S.k);
@@ -231,7 +224,7 @@ export component WifiJoinScreen inherits Rectangle {
                     VerticalLayout {
                         spacing: root.gap;
                         opacity: AppState.wj-busy ? 0.4 : 1;
-                        animate opacity { duration: 200ms; }
+                        animate opacity { duration: Motion.short; easing: Motion.standard; }
                         for row[r] in [AppState.wj-row0, AppState.wj-row1, AppState.wj-row2, AppState.wj-row3, AppState.wj-row4]: HorizontalLayout {
                             spacing: root.gap;
                             alignment: center;
@@ -251,7 +244,7 @@ export component WifiJoinScreen inherits Rectangle {
                         alignment: center;
                         spacing: (22px * S.k);
                         opacity: AppState.wj-busy ? 0 : 1;
-                        animate opacity { duration: 200ms; }
+                        animate opacity { duration: Motion.short; easing: Motion.standard; }
                         for h in AppState.pad-hints
                             ? [{ key: "□", what: @tr("Delete") }, { key: "△", what: @tr("Space") }, { key: "L1", what: @tr("Shift") }, { key: "R1", what: @tr("Symbols") }, { key: "R2", what: @tr("Join") }, { key: "○", what: @tr("Cancel") }]
                             : [{ key: "Enter", what: AppState.wj-enter-joins ? @tr("Join") : @tr("Press the key") }, { key: "Tab", what: AppState.wj-show ? @tr("Hide password") : @tr("Show password") }, { key: "Esc", what: @tr("Cancel") }]: HorizontalLayout {

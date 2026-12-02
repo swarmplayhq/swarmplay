@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component GamesScreen inherits Rectangle {
     property <bool> entered: false;
@@ -15,8 +9,8 @@ export component GamesScreen inherits Rectangle {
     property <bool> on: entered && AppState.closing != 21;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
     TouchArea {}
@@ -51,7 +45,7 @@ export component GamesScreen inherits Rectangle {
         width: parent.w + (8px * S.k);
         height: AppState.win-h - self.y - (90px * S.k);
         content-y: -max(0px, min(AppState.idx * (100px * S.k) - self.height / 2, list-g.preferred-height - self.height));
-        animate content-y { duration: 260ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.base; easing: Motion.standard; }
         interactive: false;
         list-g := VerticalLayout {
             width: parent.width;
@@ -62,13 +56,13 @@ export component GamesScreen inherits Rectangle {
                 property <bool> shown: false;
                 init => { self.shown = true; }
                 opacity: self.shown ? 1 : 0;
-                animate opacity { duration: 220ms; delay: min(i, 10) * 20ms; easing: ease-out-quad; }
+                animate opacity { duration: Motion.base; delay: min(i, 10) * 20ms; easing: Motion.standard; }
                 height: (96px * S.k);
                 border-radius: (14px * S.k);
                 background: f ? #ffffff1c : r.picked ? Theme.accent.with-alpha(0.12) : ta-g.has-hover ? #ffffff0d : transparent;
                 border-width: (3px * S.k);
                 border-color: f ? #f5f7fb : #f5f7fb00;
-                animate background, border-color { duration: 160ms; }
+                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                 if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                 HorizontalLayout {
                     padding-left: (18px * S.k); padding-right: (24px * S.k);
@@ -87,7 +81,7 @@ export component GamesScreen inherits Rectangle {
                         border-radius: (12px * S.k);
                         clip: true;
                         background: #ffffff14;
-                        Image { source: r.image; width: parent.width; height: parent.height; image-fit: cover; opacity: r.loaded ? 1 : 0; animate opacity { duration: 240ms; } }
+                        Image { source: r.image; width: parent.width; height: parent.height; image-fit: cover; opacity: r.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
                     }
                     VerticalLayout {
                         alignment: center; spacing: (4px * S.k); horizontal-stretch: 1;
@@ -101,7 +95,7 @@ export component GamesScreen inherits Rectangle {
                                 x: 0; width: parent.width * clamp(r.bar, 0, 1); height: parent.height;
                                 border-radius: parent.border-radius;
                                 background: Theme.accent;
-                                animate width { duration: 900ms; }
+                                animate width { duration: Motion.slow; easing: Motion.standard; }
                             }
                         }
                     }

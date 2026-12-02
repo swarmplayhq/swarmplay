@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { FocusRing, KeyCap, BackButton } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component MediaScreen inherits Rectangle {
     property <bool> entered: false;
@@ -15,8 +9,8 @@ export component MediaScreen inherits Rectangle {
     property <bool> on: entered && AppState.closing != 25;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ebb 0%, #04060ee6 45%, #04060ef5 100%); }
     TouchArea {}
@@ -42,7 +36,7 @@ export component MediaScreen inherits Rectangle {
             width: mtl.preferred-width + (36px * S.k);
             border-radius: self.height / 2;
             background: cur ? #f2f5fb : ta-mt.has-hover ? #ffffff24 : #ffffff12;
-            animate background { duration: 180ms; }
+            animate background { duration: Motion.short; easing: Motion.standard; }
             mtl := Text { text: t; font-size: (17px * S.k); font-weight: 600; color: cur ? #0a0f22 : Theme.text2; vertical-alignment: center; horizontal-alignment: center; }
             ta-mt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.media, -2 - i); } }
         }
@@ -83,7 +77,7 @@ export component MediaScreen inherits Rectangle {
         content-height: (floor((AppState.media-tiles.length + 4) / 5) * (root.th + root.gap)) + (24px * S.k);
         // Only as far as needed to show the selected row whole.
         content-y: -max(0px, min(floor(AppState.idx / 5) * (root.th + root.gap) - (self.height - root.th - 2 * root.gap), self.content-height - self.height));
-        animate content-y { duration: 280ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
         for t[i] in AppState.media-tiles: Rectangle {
             property <bool> f: AppState.zone == Zone.media && AppState.idx == i;
             property <bool> shown: false;
@@ -93,14 +87,14 @@ export component MediaScreen inherits Rectangle {
             width: root.tw;
             height: root.th;
             opacity: self.shown ? 1 : 0;
-            animate opacity { duration: 240ms; delay: min(i, 15) * 16ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.base; delay: min(i, 15) * 16ms; easing: Motion.standard; }
             mcover := Rectangle {
                 border-radius: (12px * S.k);
                 clip: true;
                 background: #ffffff12;
                 transform-scale: f ? 1.04 : 1.0;
-                animate transform-scale { duration: 320ms; easing: ease-out-back; }
-                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: 260ms; } }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
                 if !t.loaded: Image { source: t.video ? Icons.film : Icons.gallery; colorize: Theme.hint; width: (40px * S.k); height: self.width; }
                 // A recording: the clip mark and its length, bottom right.
                 if t.video: Rectangle {
@@ -153,7 +147,7 @@ export component ViewerScreen inherits Rectangle {
     // Out the way it came in when Back closes it.
     property <bool> on: entered && AppState.closing != 3;
     opacity: on ? 1 : 0;
-    animate opacity { duration: 200ms; easing: ease-out-quad; }
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
     background: #000000;
     TouchArea { clicked => { AppState.click(Zone.shots, -1); } }
     Image {
@@ -162,7 +156,7 @@ export component ViewerScreen inherits Rectangle {
         source: AppState.viewer-image;
         image-fit: contain;
         transform-scale: on ? 1 : 1.03;
-        animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+        animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     }
     Rectangle { height: (150px * S.k); y: 0; background: @linear-gradient(180deg, #000000b3 0%, #00000000 100%); }
     Rectangle { height: (230px * S.k); y: AppState.win-h - self.height; background: @linear-gradient(0deg, #000000d9 0%, #00000000 100%); }
@@ -188,7 +182,7 @@ export component ViewerScreen inherits Rectangle {
         border-radius: self.width / 2;
         background: ta-vplay.has-hover ? #ffffff40 : #00000080;
         border-width: (2px * S.k); border-color: #ffffffb3;
-        animate background { duration: 120ms; }
+        animate background { duration: Motion.micro; easing: Motion.standard; }
         Image { source: Icons.play; colorize: #ffffff; width: (52px * S.k); height: self.width; x: (36px * S.k); }
         ta-vplay := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.shots, -2); } }
     }
@@ -213,7 +207,7 @@ export component ViewerScreen inherits Rectangle {
         border-radius: self.width / 2;
         background: ta-arrow.has-hover ? #ffffff33 : #00000066;
         border-width: 1px; border-color: #ffffff26;
-        animate background { duration: 120ms; }
+        animate background { duration: Motion.micro; easing: Motion.standard; }
         Image { source: d < 0 ? Icons.chevl : Icons.chevr; colorize: Theme.text; width: (32px * S.k); height: self.width; }
         ta-arrow := TouchArea { mouse-cursor: pointer; clicked => { AppState.viewer-step(d); } }
     }
@@ -227,7 +221,7 @@ export component ViewerScreen inherits Rectangle {
         clip: false;
         Rectangle {
             x: AppState.win-w / 2 - strip.tw / 2 - AppState.viewer-index * (strip.tw + strip.gap);
-            animate x { duration: 320ms; easing: ease-out-quart; }
+            animate x { duration: Motion.medium; easing: Motion.standard; }
             for s[i] in AppState.viewer-strip: Rectangle {
                 property <bool> cur: i == AppState.viewer-index;
                 x: i * (strip.tw + strip.gap);
@@ -235,7 +229,7 @@ export component ViewerScreen inherits Rectangle {
                 width: strip.tw;
                 height: strip.th;
                 opacity: cur ? 1 : 0.55;
-                animate opacity { duration: 200ms; }
+                animate opacity { duration: Motion.short; easing: Motion.standard; }
                 FocusRing { w: parent.width; h: parent.height; on: parent.cur; radius: (10px * S.k); glow: false; }
                 Rectangle {
                     border-radius: (10px * S.k);

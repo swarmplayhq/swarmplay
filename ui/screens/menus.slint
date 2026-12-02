@@ -1,25 +1,19 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone, StorageColors } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component FiltersPanel inherits Rectangle {
     property <bool> entered: false;
     init => { entered = true; }
     property <bool> on: entered && AppState.closing != 23;
     background: on ? #03050ca6 : #03050c00;
-    animate background { duration: 220ms; }
+    animate background { duration: Motion.base; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.filters, -1); } }
     Rectangle {
         width: (520px * S.k);
         x: root.on ? AppState.win-w - self.width : AppState.win-w;
-        animate x { duration: 340ms; easing: ease-out-expo; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
         background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
         border-width: 1px;
         border-color: Theme.line;
@@ -39,7 +33,7 @@ export component FiltersPanel inherits Rectangle {
                 background: f ? #ffffff1c : ta-fr.has-hover ? #ffffff0d : transparent;
                 border-width: (3px * S.k);
                 border-color: f ? #f5f7fb : #f5f7fb00;
-                animate background, border-color { duration: 160ms; }
+                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                 HorizontalLayout {
                     padding-left: (20px * S.k); padding-right: (16px * S.k);
                     spacing: (12px * S.k);
@@ -72,7 +66,7 @@ export component OptionsMenu inherits Rectangle {
     // Out the way it came in when Back closes it.
     property <bool> on: entered && AppState.closing != 5;
     background: on ? #03050c66 : #03050c00;
-    animate background { duration: 200ms; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.menu, -1); } }
     menu-card := Rectangle {
         property <bool> anchored: AppState.menu-anchor == 1;
@@ -85,8 +79,8 @@ export component OptionsMenu inherits Rectangle {
             : AppState.menu-anchor == 2 ? AppState.win-h - self.height - (72px * S.k)
             : (AppState.win-h - self.height) / 2) + (on ? 0 : (16px * S.k));
         opacity: on ? 1 : 0;
-        animate opacity { duration: 180ms; easing: ease-out-quad; }
-        animate y { duration: 300ms; easing: ease-out-expo; }
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+        animate y { duration: Motion.medium; easing: Motion.glide; }
         border-radius: (18px * S.k);
         background: #1a1e2bfa;
         border-width: 1px;
@@ -103,7 +97,7 @@ export component OptionsMenu inherits Rectangle {
             border-radius: (10px * S.k);
             background: #f5f7fb;
             opacity: AppState.zone == Zone.menu ? 1 : 0;
-            animate y { duration: 190ms; easing: ease-out-quart; }
+            animate y { duration: Motion.short; easing: Motion.standard; }
         }
         menu-col := VerticalLayout {
             padding: (12px * S.k);
@@ -118,19 +112,19 @@ export component OptionsMenu inherits Rectangle {
                 border-radius: (10px * S.k);
                 property <bool> f: AppState.zone == Zone.menu && AppState.idx == i;
                 background: !f && ta-m.has-hover ? #ffffff14 : transparent;
-                animate background { duration: 100ms; }
+                animate background { duration: Motion.micro; easing: Motion.standard; }
                 // They come in one after another.
                 property <bool> shown: false;
                 init => { self.shown = true; }
                 opacity: self.shown ? 1 : 0;
-                animate opacity { duration: 220ms; delay: i * 22ms; easing: ease-out-quad; }
+                animate opacity { duration: Motion.base; delay: i * 22ms; easing: Motion.standard; }
                 // Long labels (a game's file names) stay inside the menu.
                 Text {
                     x: (16px * S.k) + (parent.shown ? 0 : (14px * S.k)); width: parent.width - (32px * S.k);
                     text: m.label; font-size: (20px * S.k);
                     color: f ? #0a0d18 : Theme.text;
-                    animate color { duration: 150ms; }
-                    animate x { duration: 300ms; delay: i * 22ms; easing: ease-out-expo; }
+                    animate color { duration: Motion.short; easing: Motion.standard; }
+                    animate x { duration: Motion.medium; delay: i * 22ms; easing: Motion.glide; }
                     vertical-alignment: center; overflow: elide;
                 }
                 ta-m := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.menu, i); } }
@@ -144,7 +138,7 @@ export component PowerCard inherits Rectangle {
     property <bool> entered: false;
     init => { entered = true; }
     background: entered ? #03050cd9 : #03050c00;
-    animate background { duration: 200ms; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.power, -1); } }
     VerticalLayout {
         alignment: center;
@@ -160,8 +154,8 @@ export component PowerCard inherits Rectangle {
                 drop-shadow-color: #000000aa;
                 opacity: root.entered ? 1 : 0;
                 transform-scale: root.entered ? 1.0 : 0.94;
-                animate opacity { duration: 180ms; easing: ease-out-quad; }
-                animate transform-scale { duration: 320ms; easing: ease-out-back; }
+                animate opacity { duration: Motion.short; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                 TouchArea {}
                 VerticalLayout {
                     padding: (44px * S.k);
@@ -194,8 +188,8 @@ export component PowerCard inherits Rectangle {
                             drop-shadow-blur: f ? (26px * S.k) : 0;
                             drop-shadow-color: #8cb9ffaa;
                             transform-scale: f ? 1.0 : 0.98;
-                            animate background { duration: 200ms; }
-                            animate transform-scale { duration: 300ms; easing: ease-out-back; }
+                            animate background { duration: Motion.short; easing: Motion.standard; }
+                            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                             HorizontalLayout {
                                 alignment: center;
                                 spacing: (12px * S.k);
@@ -220,8 +214,8 @@ export component PowerCard inherits Rectangle {
                             drop-shadow-blur: f ? (26px * S.k) : 0;
                             drop-shadow-color: danger ? #ff5a6a88 : #8cb9ffaa;
                             transform-scale: f ? 1.0 : 0.97;
-                            animate background { duration: 200ms; }
-                            animate transform-scale { duration: 300ms; easing: ease-out-back; }
+                            animate background { duration: Motion.short; easing: Motion.standard; }
+                            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                             pl := HorizontalLayout {
                                 alignment: center;
                                 spacing: (12px * S.k);
@@ -250,8 +244,8 @@ export component FolderPicker inherits Rectangle {
     property <bool> on: entered && AppState.closing != 18;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
     TouchArea {}
@@ -288,7 +282,7 @@ export component FolderPicker inherits Rectangle {
         width: parent.w + (8px * S.k);
         height: AppState.win-h - self.y - (90px * S.k);
         content-y: -max(0px, min(AppState.idx * (82px * S.k) - self.height / 2, list-p.preferred-height - self.height));
-        animate content-y { duration: 260ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.base; easing: Motion.standard; }
         interactive: false;
         list-p := VerticalLayout {
             width: parent.width;
@@ -299,13 +293,13 @@ export component FolderPicker inherits Rectangle {
                 property <bool> shown: false;
                 init => { self.shown = true; }
                 opacity: self.shown ? 1 : 0;
-                animate opacity { duration: 220ms; delay: min(i, 10) * 20ms; easing: ease-out-quad; }
+                animate opacity { duration: Motion.base; delay: min(i, 10) * 20ms; easing: Motion.standard; }
                 height: (78px * S.k);
                 border-radius: (14px * S.k);
                 background: f ? #ffffff1c : ta-p.has-hover ? #ffffff0d : transparent;
                 border-width: (3px * S.k);
                 border-color: f ? #f5f7fb : #f5f7fb00;
-                animate background, border-color { duration: 160ms; }
+                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                 if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                 HorizontalLayout {
                     padding-left: (22px * S.k); padding-right: (22px * S.k);

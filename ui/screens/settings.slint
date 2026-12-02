@@ -1,13 +1,8 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone, StorageColors } from "../theme.slint";
+import { Switch } from "../widgets.slint";
+import { AboutSlint } from "std-widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component SettingsScreen inherits Rectangle {
     property <bool> entered: false;
@@ -17,8 +12,8 @@ export component SettingsScreen inherits Rectangle {
     property <bool> on: entered && AppState.closing != 2;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     // The theme's wallpaper (Deep blue for the game's art), dimmed for reading.
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
@@ -33,8 +28,8 @@ export component SettingsScreen inherits Rectangle {
         alignment: start;
         opacity: AppState.settings-root ? 1 : 0;
         visible: self.opacity > 0.01;
-        animate opacity { duration: 220ms; easing: ease-out-quad; }
-        animate x { duration: 420ms; easing: ease-out-expo; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
         Image { source: Icons.gear; colorize: Theme.text; width: (36px * S.k); height: self.width; y: (14px * S.k); }
         Text { text: @tr("Settings"); font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
     }
@@ -45,8 +40,8 @@ export component SettingsScreen inherits Rectangle {
         alignment: start;
         opacity: AppState.settings-root ? 0 : 1;
         visible: self.opacity > 0.01;
-        animate opacity { duration: 220ms; easing: ease-out-quad; }
-        animate x { duration: 420ms; easing: ease-out-expo; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
         Rectangle {
             width: (52px * S.k); height: self.width; y: (6px * S.k);
             border-radius: self.width / 2;
@@ -70,9 +65,9 @@ export component SettingsScreen inherits Rectangle {
         height: AppState.win-h - (140px * S.k) - (90px * S.k);
         opacity: self.shown ? 1 : 0;
         visible: self.opacity > 0.01;
-        animate x { duration: 440ms; easing: ease-out-expo; }
-        animate y { duration: 420ms; easing: ease-out-expo; }
-        animate opacity { duration: 240ms; easing: ease-out-quad; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
+        animate y { duration: Motion.long; easing: Motion.glide; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
         // One outline that glides to the row chosen (a section, or Quit under them).
         Rectangle {
             property <int> n: AppState.settings-sections.length;
@@ -87,8 +82,8 @@ export component SettingsScreen inherits Rectangle {
             border-width: (3px * S.k);
             border-color: self.danger ? #ff8a9a : #f5f7fb;
             opacity: AppState.zone == Zone.settings-nav && AppState.settings-root ? 1 : 0;
-            animate y, height { duration: 200ms; easing: ease-out-quart; }
-            animate background, border-color { duration: 160ms; }
+            animate y, height { duration: Motion.short; easing: Motion.standard; }
+            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
         }
         VerticalLayout {
             alignment: start;
@@ -98,12 +93,12 @@ export component SettingsScreen inherits Rectangle {
                 height: (74px * S.k);
                 border-radius: (14px * S.k);
                 background: !f && ta-root.has-hover ? #ffffff0d : transparent;
-                animate background { duration: 120ms; }
+                animate background { duration: Motion.micro; easing: Motion.standard; }
                 // The list comes in one row after another.
                 property <bool> shown: false;
                 init => { self.shown = true; }
                 opacity: self.shown ? 1 : 0;
-                animate opacity { duration: 260ms; delay: i * 28ms; easing: ease-out-quad; }
+                animate opacity { duration: Motion.base; delay: i * 28ms; easing: Motion.standard; }
                 if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                 HorizontalLayout {
                     padding-left: (26px * S.k); padding-right: (26px * S.k);
@@ -156,8 +151,8 @@ export component SettingsScreen inherits Rectangle {
         opacity: self.shown ? 1 : 0;
         visible: self.opacity > 0.01;
         x: self.shown ? 0 : (90px * S.k);
-        animate opacity { duration: 260ms; easing: ease-out-quad; }
-        animate x { duration: 440ms; easing: ease-out-expo; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
         // The sections' outline glides to the one chosen.
         Rectangle {
             x: (96px * S.k) - (4px * S.k);
@@ -168,8 +163,8 @@ export component SettingsScreen inherits Rectangle {
             border-width: (3px * S.k);
             border-color: #f5f7fb;
             opacity: AppState.zone == Zone.settings-nav && !AppState.settings-root ? 1 : 0;
-            animate y { duration: 190ms; easing: ease-out-quart; }
-            animate opacity { duration: 140ms; }
+            animate y { duration: Motion.short; easing: Motion.standard; }
+            animate opacity { duration: Motion.micro; easing: Motion.standard; }
         }
         VerticalLayout {
             x: (96px * S.k) - (4px * S.k); y: (140px * S.k);
@@ -182,7 +177,7 @@ export component SettingsScreen inherits Rectangle {
                 height: (56px * S.k);
                 border-radius: (12px * S.k);
                 background: !f && chosen ? #ffffff12 : !f && ta-sec.has-hover ? #ffffff0a : transparent;
-                animate background { duration: 120ms; }
+                animate background { duration: Motion.micro; easing: Motion.standard; }
                 HorizontalLayout {
                     padding-left: (18px * S.k); padding-right: (14px * S.k);
                     spacing: (14px * S.k);
@@ -240,7 +235,7 @@ export component SettingsScreen inherits Rectangle {
                             // Always outlined, in a colour that fades in: no snap from row to row.
                             border-width: (3px * S.k);
                             border-color: !f ? #f5f7fb00 : s.danger ? Theme.danger : #f5f7fb;
-                            animate background, border-color { duration: 170ms; easing: ease-out-quad; }
+                            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                             ta-row := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
                             words := VerticalLayout {
@@ -304,7 +299,7 @@ export component SettingsScreen inherits Rectangle {
                                         x: 0; width: parent.width * clamp(s.bar, 0, 1); height: parent.height;
                                         border-radius: parent.border-radius;
                                         background: Theme.accent.brighter(0.2);
-                                        animate width { duration: 160ms; easing: ease-out-quad; }
+                                        animate width { duration: Motion.short; easing: Motion.standard; }
                                     }
                                 }
                                 if s.kind == 3: Image { y: (parent.height - self.height) / 2; source: Icons.chevl; colorize: f ? Theme.text : Theme.text3; width: (22px * S.k); height: (22px * S.k); }
@@ -355,7 +350,7 @@ export component SettingsScreen inherits Rectangle {
                             background: f ? #ffffff1c : ta-drive.has-hover ? #ffffff0d : transparent;
                             border-width: (3px * S.k);
                             border-color: f ? #f5f7fb : #f5f7fb00;
-                            animate background, border-color { duration: 170ms; easing: ease-out-quad; }
+                            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             ta-drive := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
                             drive-v := VerticalLayout {
                                 padding-left: (24px * S.k); padding-right: (24px * S.k);
@@ -377,7 +372,7 @@ export component SettingsScreen inherits Rectangle {
                                         for v[k] in s.segs: Rectangle {
                                             width: bar-bg.width * clamp(v, 0, 1);
                                             background: StorageColors.parts[k];
-                                            animate width { duration: 520ms; easing: ease-out-quart; }
+                                            animate width { duration: Motion.page; easing: Motion.standard; }
                                         }
                                     }
                                 }
@@ -395,7 +390,7 @@ export component SettingsScreen inherits Rectangle {
                             background: f ? #ffffff1c : ta-part.has-hover ? #ffffff0d : transparent;
                             border-width: (3px * S.k);
                             border-color: f ? #f5f7fb : #f5f7fb00;
-                            animate background, border-color { duration: 170ms; easing: ease-out-quad; }
+                            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             if !f: Rectangle { x: (64px * S.k); y: parent.height - 1px; width: parent.width - (84px * S.k); height: 1px; background: #ffffff10; }
                             ta-part := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
                             HorizontalLayout {

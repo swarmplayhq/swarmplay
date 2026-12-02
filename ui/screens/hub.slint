@@ -1,13 +1,6 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { FocusRing, Chip, Btn, Kicker, Shimmer } from "../widgets.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component HubScreen inherits Rectangle {
     background: Theme.bg;
@@ -18,8 +11,8 @@ export component HubScreen inherits Rectangle {
     opacity: shown ? 1 : 0;
     // From Home's cards it rises from below, as the page scrolling on.
     y: shown || !AppState.hub-scrolled ? 0 : AppState.win-h * 0.4;
-    animate opacity { duration: AppState.hub-leaving ? 200ms : 300ms; easing: ease-out-quad; }
-    animate y { duration: AppState.hub-leaving ? 260ms : 560ms; easing: ease-out-expo; }
+    animate opacity { duration: AppState.hub-leaving ? Motion.short : Motion.medium; easing: Motion.standard; }
+    animate y { duration: AppState.hub-leaving ? Motion.base : Motion.page; easing: Motion.glide; }
     Image {
         source: AppState.bg-show-b ? AppState.bg-b : AppState.bg-a;
         width: AppState.win-w;
@@ -52,7 +45,7 @@ export component HubScreen inherits Rectangle {
         hub-col := VerticalLayout {
             x: parent.gutter;
             y: AppState.hub-y;
-            animate y { duration: AppState.hub-glide; easing: ease-out-quart; }
+            animate y { duration: AppState.hub-glide; easing: Motion.standard; }
             width: AppState.hub-text-w;
             height: self.preferred-height;
             padding-top: (130px * S.k);
@@ -168,7 +161,7 @@ export component HubScreen inherits Rectangle {
                             background: v.current ? #ffffff1c : #ffffff0d;
                             border-width: f ? (3px * S.k) : v.current ? (2px * S.k) : 1px;
                             border-color: f ? Theme.text : v.current ? Theme.accent : Theme.line;
-                            animate background, border-color { duration: 140ms; }
+                            animate background, border-color { duration: Motion.micro; easing: Motion.standard; }
                             VerticalLayout {
                                 padding: (16px * S.k);
                                 spacing: (5px * S.k);
@@ -263,7 +256,7 @@ export component HubScreen inherits Rectangle {
                         height: parent.height;
                         interactive: false;
                         content-x: AppState.shots-x;
-                        animate content-x { duration: 340ms; easing: ease-out-quart; }
+                        animate content-x { duration: Motion.long; easing: Motion.standard; }
                         content-width: AppState.hub.shots.length * (424px * S.k) + (72px * S.k);
                         for s[i] in AppState.hub.shots: Rectangle {
                             x: (30px * S.k) + i * (424px * S.k);
@@ -282,7 +275,7 @@ export component HubScreen inherits Rectangle {
                                     height: parent.height;
                                     image-fit: cover;
                                     opacity: s.loaded ? 1 : 0;
-                                    animate opacity { duration: 250ms; }
+                                    animate opacity { duration: Motion.base; easing: Motion.standard; }
                                 }
                             }
                             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.shots, i); } }

@@ -1,6 +1,5 @@
-import { S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile, ActionData } from "theme.slint";
-import { ScrollView } from "std-widgets.slint";
-import { BackButton, Btn, FocusRing } from "widgets.slint";
+import { Motion, S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile } from "theme.slint";
+import { BackButton, Btn } from "widgets.slint";
 
 component TransferButton inherits Rectangle {
     in property <string> label;
@@ -44,7 +43,7 @@ export component Capsule inherits Rectangle {
         border-radius: root.border-radius;
         background: root.lit ? #2a3550a6 : root.has-glass ? root.tint : transparent;
         border-width: 1px; border-color: #ffffff2e;
-        animate background { duration: 120ms; }
+        animate background { duration: Motion.micro; easing: Motion.standard; }
     }
     Rectangle { x: parent.height / 2; y: 1px; width: parent.width - parent.height; height: 1px; background: #ffffff47; }
 }
@@ -311,7 +310,7 @@ export component DownloadsPage inherits Rectangle {
             content-height: (root.data[root.data.length - 1].row-y + 140) * 1px * S.k;
             // The chosen row in view, a third of the way down when there's more to see.
             content-y: -max(0px, min((root.s.row-y * 1px * S.k) - self.height / 3, self.content-height - self.height));
-            animate content-y { duration: 260ms; easing: ease-out-quart; }
+            animate content-y { duration: Motion.base; easing: Motion.standard; }
             for t[i] in root.data: Rectangle {
                 property <bool> chosen: root.sel == i;
                 property <bool> f: chosen && root.focus-btn < 0;
@@ -325,7 +324,7 @@ export component DownloadsPage inherits Rectangle {
                     border-radius: (16px * S.k);
                     background: f ? #ffffff1f : chosen ? #ffffff10 : ta-row.has-hover ? #ffffff0a : transparent;
                     border-width: f ? (3px * S.k) : 0; border-color: #f5f7fb;
-                    animate background { duration: 160ms; }
+                    animate background { duration: Motion.short; easing: Motion.standard; }
                 }
                 Rectangle {
                     x: (12px * S.k); y: (12px * S.k); width: (72px * S.k); height: self.width;
@@ -524,7 +523,7 @@ component Destination inherits VerticalLayout {
     }
     Rectangle {
         height: (4px * S.k); border-radius: (2px * S.k); background: #ffffff1a; clip: true;
-        Rectangle { x: 0; width: parent.width * min(1.0, root.frac); background: root.bad ? Theme.danger : #4d94ff; animate width { duration: 300ms; } }
+        Rectangle { x: 0; width: parent.width * min(1.0, root.frac); background: root.bad ? Theme.danger : #4d94ff; animate width { duration: Motion.medium; easing: Motion.standard; } }
     }
     Text { text: root.line; font-size: (15px * S.t); color: root.bad ? Theme.danger : Theme.hint; wrap: word-wrap; }
 }
@@ -585,15 +584,15 @@ export component DownloadPanel inherits Rectangle {
         }
     }
     background: entered ? #03050c80 : #03050c00;
-    animate background { duration: 260ms; }
+    animate background { duration: Motion.base; easing: Motion.standard; }
     TouchArea { clicked => { root.cancel(); } }
 
     Rectangle {
         property <length> panel-width: min(root.width, (920px * S.k));
         x: root.width - self.panel-width + (root.entered ? 0 : (120px * S.k));
         opacity: root.entered ? 1 : 0;
-        animate x { duration: 420ms; easing: ease-out-expo; }
-        animate opacity { duration: 220ms; easing: ease-out-quad; }
+        animate x { duration: Motion.long; easing: Motion.glide; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
         width: self.panel-width;
         background: root.has-glass ? transparent : #0c111ee6;
         clip: true;
@@ -674,7 +673,7 @@ export component DownloadPanel inherits Rectangle {
                     visible: root.state == 1 && root.files-open;
                     y: 1px; height: parent.height - 1px;
                     content-height: root.files.length * root.row-h;
-                    animate content-y { duration: 160ms; easing: ease-out-quad; }
+                    animate content-y { duration: Motion.short; easing: Motion.standard; }
                     for f[i] in root.files: Rectangle {
                         y: i * root.row-h + (3px * S.k); height: root.row-h - (6px * S.k);
                         border-radius: (10px * S.k);

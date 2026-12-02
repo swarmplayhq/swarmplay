@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { S, Theme, Icons, Zone } from "../theme.slint";
+import { Motion } from "../intro.slint";
+import { KeyCap, Particles, AvatarCircle } from "../widgets.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component BootScreen inherits Rectangle {
     property <bool> shown: AppState.overlay == 6;
@@ -15,9 +9,9 @@ export component BootScreen inherits Rectangle {
     property <float> t: shown ? animation-tick() / 1ms / 1000 : 0;
     opacity: shown ? 1 : 0;
     visible: self.opacity > 0.01;
-    animate opacity { duration: 600ms; easing: ease-in-out-quad; }
+    animate opacity { duration: Motion.page; easing: ease-in-out-quad; }
     transform-scale: shown ? 1.0 : 1.04;
-    animate transform-scale { duration: 700ms; easing: ease-in-quad; }
+    animate transform-scale { duration: Motion.slow; easing: Motion.exit; }
     background: #05070f;
     TouchArea { clicked => { AppState.click(Zone.row, -2); } }
 
@@ -68,12 +62,12 @@ export component BootScreen inherits Rectangle {
                     Rectangle {
                         width: f ? (190px * S.k) : (150px * S.k);
                         height: self.width;
-                        animate width { duration: 260ms; easing: ease-out-back; }
+                        animate width { duration: Motion.base; easing: Motion.pop; }
                         border-radius: self.width / 2;
                         background: f ? #ffffff2e : #ffffff17;
                         border-width: f ? (4px * S.k) : 0;
                         border-color: #f5f7fb;
-                        animate background { duration: 200ms; }
+                        animate background { duration: Motion.short; easing: Motion.standard; }
                         Text { text: "+"; font-size: parent.width * 0.42; font-weight: 300; color: Theme.text; }
                         TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profiles, 0); } }
                     }
@@ -97,21 +91,21 @@ export component BootScreen inherits Rectangle {
                         colorize: Theme.text;
                         width: (34px * S.k); height: self.width;
                         opacity: f ? 1 : 0;
-                        animate opacity { duration: 200ms; }
+                        animate opacity { duration: Motion.short; easing: Motion.standard; }
                     }
                 }
                 HorizontalLayout {
                     alignment: center;
                     AvatarCircle {
                         size: f ? (220px * S.k) : (160px * S.k);
-                        animate size { duration: 260ms; easing: ease-out-back; }
+                        animate size { duration: Motion.base; easing: Motion.pop; }
                         initial: pr.initial;
                         tint: pr.tint;
                         picture: pr.picture;
                         has-picture: pr.has-picture;
                         ring: f;
                         opacity: f ? 1 : 0.7;
-                        animate opacity { duration: 200ms; }
+                        animate opacity { duration: Motion.short; easing: Motion.standard; }
                         drop-shadow-blur: f ? (40px * S.k) : 0;
                         drop-shadow-color: #ffffff55;
                         TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profiles, i + 1); } }
@@ -131,7 +125,7 @@ export component BootScreen inherits Rectangle {
                     width: (320px * S.k); height: (4px * S.k);
                     border-radius: self.height / 2;
                     background: #ffffff1f;
-                    Rectangle { x: 0; width: parent.width * AppState.boot-progress; height: parent.height; border-radius: parent.border-radius; background: Theme.accent.brighter(0.2); animate width { duration: 400ms; } }
+                    Rectangle { x: 0; width: parent.width * AppState.boot-progress; height: parent.height; border-radius: parent.border-radius; background: Theme.accent.brighter(0.2); animate width { duration: Motion.long; easing: Motion.standard; } }
                 }
             }
             Text { text: AppState.boot-progress < 1 ? @tr("Getting ready…") : ""; font-size: (18px * S.t); color: Theme.text2; horizontal-alignment: center; }
@@ -213,7 +207,7 @@ export component BootScreen inherits Rectangle {
                             y: (2px * S.k);
                             border-radius: self.width / 2;
                             background: st.state == 2 ? Theme.ok.with-alpha(0.18) : st.state == 3 ? Theme.danger.with-alpha(0.18) : #ffffff10;
-                            animate background { duration: 300ms; }
+                            animate background { duration: Motion.medium; easing: Motion.standard; }
                             if st.state == 2: Image { source: Icons.check; colorize: Theme.ok; width: (16px * S.k); height: self.width; }
                             if st.state == 3: Image { source: Icons.alert; colorize: Theme.danger; width: (16px * S.k); height: self.width; }
                             if st.state == 1: Image {
@@ -265,7 +259,7 @@ export component BootScreen inherits Rectangle {
                     width: parent.width * AppState.boot-progress;
                     border-radius: (3px * S.k);
                     background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent.brighter(0.5) 60%, Theme.accent.brighter(1.0) 100%);
-                    animate width { duration: 400ms; easing: ease-out-quart; }
+                    animate width { duration: Motion.long; easing: Motion.standard; }
                     drop-shadow-blur: (12px * S.k);
                     drop-shadow-color: Theme.glow;
                 }
@@ -304,8 +298,8 @@ export component BootScreen inherits Rectangle {
                 drop-shadow-blur: AppState.boot-ready ? (30px * S.k) + (10px * S.k) * sin(root.t * 150deg) : 0;
                 drop-shadow-color: #8cb9ffaa;
                 transform-scale: AppState.boot-ready ? 1.0 : 0.96;
-                animate background { duration: 300ms; }
-                animate transform-scale { duration: 500ms; easing: ease-out-back; }
+                animate background { duration: Motion.medium; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.page; easing: Motion.pop; }
                 prompt := HorizontalLayout {
                     alignment: center;
                     spacing: (12px * S.k);

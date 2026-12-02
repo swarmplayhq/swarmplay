@@ -1,22 +1,16 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone, HeroData } from "../theme.slint";
+import { FocusRing, Btn, Badge } from "../widgets.slint";
+import { HeroView } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component HomeScreen inherits Rectangle {
     opacity: AppState.view == 0 ? 1 : 0;
     visible: self.opacity > 0;
     x: AppState.view == 0 ? 0 : -(40px * S.k);
     y: -AppState.home-lift;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate x { duration: 420ms; easing: ease-out-expo; }
-    animate y { duration: 460ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate x { duration: Motion.long; easing: Motion.glide; }
+    animate y { duration: Motion.long; easing: Motion.glide; }
 
     // The wheel scrolls Home like a page (down to the cards, then into the Hub). Under
     // everything: the tile row's own wheel and the buttons come first.
@@ -40,7 +34,7 @@ export component HomeScreen inherits Rectangle {
         height: (236px * S.k);
         // Scrolled off under the tabs while Home is scrolled down.
         opacity: AppState.home-lift > 0 ? 0 : 1;
-        animate opacity { duration: 220ms; easing: ease-out-quad; }
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
         for t[i] in AppState.tiles: Rectangle {
             x: i < AppState.sel ? root.x0 - (AppState.sel - i) * (root.small + root.gap) - root.gap
                 : i == AppState.sel ? root.x0 : root.x0 + root.big + root.label-w + (i - AppState.sel - 1) * (root.small + root.gap);
@@ -49,10 +43,10 @@ export component HomeScreen inherits Rectangle {
             height: self.width;
             opacity: i < AppState.sel ? 0 : 1;
             visible: self.x < AppState.win-w + (40px * S.k) && i >= AppState.sel - 2;
-            animate x { duration: 360ms; easing: ease-out-expo; }
+            animate x { duration: Motion.long; easing: Motion.glide; }
             // The one chosen grows with a little spring.
-            animate width { duration: 320ms; easing: ease-out-back; }
-            animate opacity { duration: 220ms; easing: ease-out-quad; }
+            animate width { duration: Motion.medium; easing: Motion.pop; }
+            animate opacity { duration: Motion.base; easing: Motion.standard; }
             // Home coming in: the chosen game slides in from the right, the rest after it
             // one by one, further.
             property <float> come: i == AppState.sel ? AppState.hin(360, 620) : AppState.hin(420 + max(0, i - AppState.sel - 1) * 55, 650);
@@ -74,7 +68,7 @@ export component HomeScreen inherits Rectangle {
                 // Its middle stays just inside the cover's corner; most of it shows.
                 x: parent.width - self.width * (chosen || spinning ? 0.6 : 0.5);
                 y: -self.height * (chosen || spinning ? 0.4 : 0.3);
-                animate x, y, width { duration: 520ms; easing: cubic-bezier(0.32, 1.32, 0.56, 1); }
+                animate x, y, width { duration: Motion.page; easing: Motion.spring; }
                 border-radius: self.width / 2;
                 background: @radial-gradient(circle, #1a2233 0%, #1a2233 14%, #c3ccd9 15%, #8995a8 32%, #d9e0ea 50%, #9aa6b8 72%, #e4e9f0 90%, #7d8a9e 100%);
                 border-width: 1px;
@@ -133,7 +127,7 @@ export component HomeScreen inherits Rectangle {
                     height: parent.height;
                     image-fit: cover;
                     opacity: t.loaded ? 1 : 0;
-                    animate opacity { duration: 250ms; }
+                    animate opacity { duration: Motion.base; easing: Motion.standard; }
                 }
                 if t.special: Image {
                     source: Icons.grid;
@@ -157,7 +151,7 @@ export component HomeScreen inherits Rectangle {
                         width: parent.width * clamp(t.progress, 0, 1);
                         border-radius: parent.border-radius;
                         background: @linear-gradient(90deg, Theme.accent 0%, #8fd3ff 100%);
-                        animate width { duration: 900ms; easing: ease-out-quad; }
+                        animate width { duration: Motion.slow; easing: Motion.standard; }
                     }
                 }
             }
@@ -188,8 +182,8 @@ export component HomeScreen inherits Rectangle {
             height: root.big;
             width: min((560px * S.k), max(row-name-t.preferred-width, row-sub-t.preferred-width));
             opacity: front ? 1 : 0;
-            animate opacity { duration: front ? 280ms : 120ms; easing: ease-out-quad; }
-            animate x { duration: front ? 360ms : 120ms; easing: ease-out-expo; }
+            animate opacity { duration: front ? Motion.medium : Motion.micro; easing: Motion.standard; }
+            animate x { duration: front ? Motion.long : Motion.micro; easing: Motion.glide; }
             Rectangle {
             x: -(1 - AppState.hin(520, 520)) * (24px * S.k);
             opacity: AppState.hin(520, 520);
@@ -290,20 +284,20 @@ export component HomeScreen inherits Rectangle {
             y: floor(i / 3) * (parent.ch + parent.gap) - (f ? (8px * S.k) : 0);
             width: parent.cw;
             height: parent.ch;
-            animate y { duration: 260ms; easing: ease-out-expo; }
+            animate y { duration: Motion.base; easing: Motion.glide; }
             // They come in one after another when the Welcome is chosen.
             property <bool> shown: false;
             init => { self.shown = true; }
             opacity: self.shown ? 1 : 0;
             transform-scale: !self.shown ? 0.94 : ta-w.pressed ? 0.97 : 1;
-            animate opacity { duration: 360ms; delay: i * 45ms; easing: ease-out-quad; }
-            animate transform-scale { duration: 480ms; delay: ta-w.has-hover ? 0ms : i * 45ms; easing: ease-out-expo; }
+            animate opacity { duration: Motion.long; delay: i * 45ms; easing: Motion.standard; }
+            animate transform-scale { duration: Motion.page; delay: ta-w.has-hover ? 0ms : i * 45ms; easing: Motion.glide; }
             Rectangle {
                 border-radius: (22px * S.k);
                 background: widget.f ? #ffffff2b : ta-w.has-hover ? #ffffff1a : #0a0f1d8c;
                 border-width: 1px;
                 border-color: widget.f ? #ffffff00 : #ffffff1f;
-                animate background { duration: 200ms; }
+                animate background { duration: Motion.short; easing: Motion.standard; }
             }
             FocusRing { w: parent.width; h: parent.height; on: widget.f; radius: (22px * S.k); glow: false; }
             VerticalLayout {
@@ -338,7 +332,7 @@ export component HomeScreen inherits Rectangle {
                         height: (6px * S.k);
                         border-radius: (3px * S.k);
                         background: widget.tone == Theme.text ? Theme.accent : widget.tone;
-                        animate width { duration: 400ms; }
+                        animate width { duration: Motion.long; easing: Motion.standard; }
                     }
                 }
             }
@@ -358,8 +352,8 @@ export component HomeScreen inherits Rectangle {
             y: f ? -(14px * S.k) : ta-peek.has-hover ? -(6px * S.k) : 0;
             // Pressed in, then the Hub rises from it (and it rises with Home).
             transform-scale: ta-peek.pressed ? 0.97 : AppState.hub-open && AppState.hub-scrolled && f ? 1.03 : 1;
-            animate y { duration: 260ms; easing: ease-out-expo; }
-            animate transform-scale { duration: 220ms; easing: ease-out-quad; }
+            animate y { duration: Motion.base; easing: Motion.glide; }
+            animate transform-scale { duration: Motion.base; easing: Motion.standard; }
             // Home coming in: the cards rise one after another.
             // Another game chosen: they wait a beat and rise in, one after another.
             Rectangle {
@@ -373,7 +367,7 @@ export component HomeScreen inherits Rectangle {
                 background: peek-card.f ? #ffffff26 : ta-peek.has-hover ? #ffffff1f : #ffffff12;
                 border-width: 1px;
                 border-color: peek-card.f ? #ffffff00 : #ffffff1f;
-                animate background { duration: 200ms; }
+                animate background { duration: Motion.short; easing: Motion.standard; }
             }
             // Trailers & screenshots: its first screenshot behind the words.
             if i == 2: Rectangle {

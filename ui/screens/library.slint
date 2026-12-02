@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { FocusRing, Badge, KeyCap, Shimmer, Cover } from "../widgets.slint";
+import { LibraryFilter } from "../library.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component LibraryScreen inherits Rectangle {
     // The search field's width (the window anchors the Sort picker beside it), and its focus.
@@ -19,8 +13,8 @@ export component LibraryScreen inherits Rectangle {
     opacity: AppState.view == 1 ? 1 : 0;
     visible: self.opacity > 0;
     x: AppState.view == 1 ? 0 : (40px * S.k);
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate x { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate x { duration: Motion.long; easing: Motion.glide; }
 
     // Grid (virtualized: only rows near the viewport exist).
     // Scrolling is driven from Rust (wheel, touchpad, keyboard, controller) so each input
@@ -40,7 +34,7 @@ export component LibraryScreen inherits Rectangle {
         Rectangle {
         y: AppState.grid-y;
         height: AppState.grid-h;
-        animate y { duration: AppState.grid-glide; easing: ease-out-quart; }
+        animate y { duration: AppState.grid-glide; easing: Motion.standard; }
         for r in AppState.grid-rows: Rectangle {
             y: r.index * AppState.row-h + (26px * S.k);
             height: AppState.row-h;
@@ -53,7 +47,7 @@ export component LibraryScreen inherits Rectangle {
                     y: 0;
                     height: AppState.card-w * 1.5;   // official covers are 2:3
                     transform-scale: ta-card.pressed ? 0.97 : f ? 1.05 : ta-card.has-hover ? 1.025 : 1.0;
-                    animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                    animate transform-scale { duration: Motion.base; easing: Motion.pop; }
                     FocusRing { w: parent.width; h: parent.height; on: f; radius: (14px * S.k); }
                     Rectangle {
                         border-radius: (14px * S.k);
@@ -210,7 +204,7 @@ export component LibraryScreen inherits Rectangle {
         property <int> drow: floor(AppState.zone == Zone.discover ? AppState.idx / 100 : 0);
         content-height: (470px * S.k) + AppState.discover-rows.length * (300px * S.k);
         content-y: -max(0px, min(drow == 0 ? 0px : (430px * S.k) + (drow - 1) * (300px * S.k) - (160px * S.k), self.content-height - self.height));
-        animate content-y { duration: 320ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
         // The featured game: its art, name, facts and one button.
         Rectangle {
             x: (96px * S.k); y: 0;
@@ -218,7 +212,7 @@ export component LibraryScreen inherits Rectangle {
             border-radius: (24px * S.k);
             clip: true;
             background: #0c1838;
-            Image { source: AppState.discover-hero.image; width: parent.width; height: parent.height; image-fit: cover; opacity: AppState.discover-hero.loaded ? 1 : 0; animate opacity { duration: 300ms; } }
+            Image { source: AppState.discover-hero.image; width: parent.width; height: parent.height; image-fit: cover; opacity: AppState.discover-hero.loaded ? 1 : 0; animate opacity { duration: Motion.medium; easing: Motion.standard; } }
             Rectangle { background: @linear-gradient(90deg, #050a1cf0 0%, #050a1c99 45%, #050a1c00 80%); }
             VerticalLayout {
                 x: (48px * S.k); y: (36px * S.k);
@@ -239,7 +233,7 @@ export component LibraryScreen inherits Rectangle {
                         background: f ? #ffffff : #ffffff26;
                         drop-shadow-blur: f ? (24px * S.k) : 0;
                         drop-shadow-color: #8cb9ffaa;
-                        animate background { duration: 180ms; }
+                        animate background { duration: Motion.short; easing: Motion.standard; }
                         hb := Text { text: @tr("View in the Game Hub"); font-size: (19px * S.k); font-weight: 700; color: parent.f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
                         TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, 0); } }
                     }
@@ -263,7 +257,7 @@ export component LibraryScreen inherits Rectangle {
                 for t[c] in row.tiles: Rectangle {
                     property <bool> f: c == drow-r.fcol && AppState.overlay == 0;
                     x: c * (drow-r.tw + drow-r.gap) - drow-r.shift;
-                    animate x { duration: 280ms; easing: ease-out-quart; }
+                    animate x { duration: Motion.medium; easing: Motion.standard; }
                     y: (8px * S.k);
                     width: drow-r.tw; height: (180px * S.k);
                     Rectangle {
@@ -271,7 +265,7 @@ export component LibraryScreen inherits Rectangle {
                         border-radius: (14px * S.k);
                         clip: true;
                         background: #ffffff12;
-                        Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: 260ms; } }
+                        Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
                         if t.badge != "": Rectangle {
                             x: (8px * S.k); y: (8px * S.k);
                             width: dbt.preferred-width + (14px * S.k); height: (24px * S.k);
@@ -311,7 +305,7 @@ export component LibraryScreen inherits Rectangle {
                 background: AppState.zone == Zone.search && AppState.idx == 0 ? #ffffff1f : ta-search.has-hover ? #ffffff17 : #ffffff0f;
                 border-width: AppState.zone == Zone.search && AppState.idx == 0 ? (3px * S.k) : 0;
                 border-color: #f5f7fb;
-                animate background { duration: 120ms; }
+                animate background { duration: Motion.micro; easing: Motion.standard; }
                 Image { x: (24px * S.k); source: Icons.search; colorize: Theme.text2; width: (24px * S.k); height: (24px * S.k); }
                 search-input := TextInput {
                     x: (62px * S.k);
@@ -466,7 +460,7 @@ export component LibraryScreen inherits Rectangle {
             width: sdt.preferred-width + (40px * S.k);
             border-radius: self.height / 2;
             background: cur ? #f2f5fb : ta-dt.has-hover ? #ffffff24 : #ffffff12;
-            animate background { duration: 180ms; }
+            animate background { duration: Motion.short; easing: Motion.standard; }
             sdt := Text { text: t; font-size: (18px * S.k); font-weight: 600; color: cur ? #0a0f22 : Theme.text2; vertical-alignment: center; horizontal-alignment: center; }
             ta-dt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, -2 - i); } }
         }

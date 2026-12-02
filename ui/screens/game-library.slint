@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component GameLibraryScreen inherits Rectangle {
     property <bool> entered: false;
@@ -15,8 +9,8 @@ export component GameLibraryScreen inherits Rectangle {
     property <bool> on: entered && AppState.closing != 22;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ebb 0%, #04060ee0 45%, #04060ef2 100%); }
     TouchArea {}
@@ -42,7 +36,7 @@ export component GameLibraryScreen inherits Rectangle {
             width: ltl.preferred-width + (36px * S.k);
             border-radius: self.height / 2;
             background: cur ? #f2f5fb : ta-lt.has-hover ? #ffffff24 : #ffffff12;
-            animate background { duration: 180ms; }
+            animate background { duration: Motion.short; easing: Motion.standard; }
             ltl := Text { text: t; font-size: (17px * S.k); font-weight: 600; color: cur ? #0a0f22 : Theme.text2; vertical-alignment: center; horizontal-alignment: center; }
             ta-lt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.library, -2 - i); } }
         }
@@ -66,7 +60,7 @@ export component GameLibraryScreen inherits Rectangle {
         content-height: (floor((AppState.lib-tiles.length + 5) / 6) * (root.th + root.gap)) + (24px * S.k);
         // Only as far as needed to show the selected row whole.
         content-y: -max(0px, min(floor(AppState.idx / 6) * (root.th + root.gap) - (self.height - root.th - 2 * root.gap), self.content-height - self.height));
-        animate content-y { duration: 280ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
         for t[i] in AppState.lib-tiles: Rectangle {
             property <bool> f: AppState.zone == Zone.library && AppState.idx == i;
             property <bool> shown: false;
@@ -76,7 +70,7 @@ export component GameLibraryScreen inherits Rectangle {
             width: root.tw;
             height: root.th;
             opacity: self.shown ? 1 : 0;
-            animate opacity { duration: 240ms; delay: min(i, 12) * 18ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.base; delay: min(i, 12) * 18ms; easing: Motion.standard; }
             lcover := Rectangle {
                 x: 0; y: 0;
                 width: root.tw; height: root.tw;
@@ -84,8 +78,8 @@ export component GameLibraryScreen inherits Rectangle {
                 clip: true;
                 background: #ffffff12;
                 transform-scale: f ? 1.04 : 1.0;
-                animate transform-scale { duration: 320ms; easing: ease-out-back; }
-                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: 260ms; } }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
                 if t.badge != "": Rectangle {
                     x: (10px * S.k); y: (10px * S.k);
                     width: lbt.preferred-width + (16px * S.k); height: (26px * S.k);
@@ -98,7 +92,7 @@ export component GameLibraryScreen inherits Rectangle {
                     width: parent.width - (20px * S.k); height: (5px * S.k);
                     border-radius: (3px * S.k);
                     background: #ffffff40;
-                    Rectangle { x: 0; width: parent.width * clamp(t.bar, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #ffffff; animate width { duration: 900ms; } }
+                    Rectangle { x: 0; width: parent.width * clamp(t.bar, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #ffffff; animate width { duration: Motion.slow; easing: Motion.standard; } }
                 }
             }
             // The focus halo, as on Home.

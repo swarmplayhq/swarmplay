@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap, BackButton, AvatarCircle } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component ProfilePage inherits Rectangle {
     property <bool> entered: false;
@@ -15,13 +9,13 @@ export component ProfilePage inherits Rectangle {
     property <bool> on: entered && AppState.closing != 27;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     background: @linear-gradient(180deg, #0a0f1f 0%, #05070f 100%);
     TouchArea {}
     // The cover: your wallpaper, lower while editing (the rows need the room).
     property <length> cover-h: AppState.prof-edit ? AppState.win-h * 0.27 : AppState.win-h * 0.40;
-    animate cover-h { duration: 420ms; easing: ease-out-expo; }
+    animate cover-h { duration: Motion.long; easing: Motion.glide; }
     Rectangle {
         x: 0; y: 0; width: parent.width; height: root.cover-h;
         clip: true;
@@ -44,7 +38,7 @@ export component ProfilePage inherits Rectangle {
     }
     // Your avatar, large, over the cover's edge.
     property <length> av: AppState.prof-edit ? (150px * S.k) : (200px * S.k);
-    animate av { duration: 420ms; easing: ease-out-expo; }
+    animate av { duration: Motion.long; easing: Motion.glide; }
     Rectangle {
         x: (96px * S.k) - (8px * S.k); y: root.cover-h - root.av * 0.62 - (8px * S.k);
         width: root.av + (16px * S.k); height: self.width;
@@ -87,8 +81,8 @@ export component ProfilePage inherits Rectangle {
             border-width: 1px;
             border-color: f ? transparent : #ffffff1c;
             transform-scale: f ? 1.05 : 1.0;
-            animate background { duration: 160ms; }
-            animate transform-scale { duration: 280ms; easing: ease-out-back; }
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
             pp-pbl := Text { text: b; font-size: (18px * S.k); font-weight: 600; color: f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
             pp-ta-pbt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
         }
@@ -109,7 +103,7 @@ export component ProfilePage inherits Rectangle {
             border-width: 1px;
             border-color: #ffffff12;
             opacity: self.shown ? 1 : 0;
-            animate opacity { duration: 300ms; delay: i * 50ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.medium; delay: i * 50ms; easing: Motion.standard; }
             pp-stc := VerticalLayout {
                 padding-left: (22px * S.k); padding-right: (22px * S.k);
                 alignment: center;
@@ -143,7 +137,7 @@ export component ProfilePage inherits Rectangle {
         content-width: AppState.prof-games.length * (root.tw + root.gap) + (24px * S.k);
         // As far as needed to show the selected cover whole.
         content-x: -max(0px, min(self.fi * (root.tw + root.gap) - (self.width - root.tw - 2 * root.gap), self.content-width - self.width));
-        animate content-x { duration: 300ms; easing: ease-out-quart; }
+        animate content-x { duration: Motion.medium; easing: Motion.standard; }
         for t[i] in AppState.prof-games: Rectangle {
             property <bool> f: AppState.zone == Zone.profile-page && !AppState.prof-edit && AppState.idx == 100 + i;
             property <bool> shown: false;
@@ -152,15 +146,15 @@ export component ProfilePage inherits Rectangle {
             y: (12px * S.k);
             width: root.tw; height: root.tw + (70px * S.k);
             opacity: self.shown ? 1 : 0;
-            animate opacity { duration: 260ms; delay: min(i, 10) * 30ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.base; delay: min(i, 10) * 30ms; easing: Motion.standard; }
             pp-pcov := Rectangle {
                 x: 0; y: 0; width: root.tw; height: root.tw;
                 border-radius: (18px * S.k);
                 clip: true;
                 background: #ffffff12;
                 transform-scale: f ? 1.05 : 1.0;
-                animate transform-scale { duration: 320ms; easing: ease-out-back; }
-                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: 260ms; } }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
                 Rectangle {
                     x: (10px * S.k); y: (10px * S.k);
                     width: pp-ptb.preferred-width + (14px * S.k); height: (24px * S.k);
@@ -190,7 +184,7 @@ export component ProfilePage inherits Rectangle {
         property <length> rh: (74px * S.k);
         content-height: AppState.prof-rows.length * self.rh;
         content-y: -max(0px, min(AppState.idx * self.rh - (self.height - 2 * self.rh), self.content-height - self.height));
-        animate content-y { duration: 280ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.medium; easing: Motion.standard; }
         for r[i] in AppState.prof-rows: Rectangle {
             property <bool> f: AppState.zone == Zone.profile-page && AppState.idx == i;
             property <bool> cycle: r.kind == 3;
@@ -200,9 +194,9 @@ export component ProfilePage inherits Rectangle {
             height: parent.rh - (8px * S.k);
             border-radius: (16px * S.k);
             background: f ? #f2f5fb : pp-ta-pr.has-hover ? #ffffff14 : #ffffff0a;
-            animate background { duration: 160ms; }
+            animate background { duration: Motion.short; easing: Motion.standard; }
             opacity: self.shown ? 1 : 0;
-            animate opacity { duration: 240ms; delay: i * 35ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.base; delay: i * 35ms; easing: Motion.standard; }
             pp-ta-pr := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
             VerticalLayout {
                 x: (24px * S.k);
@@ -256,7 +250,7 @@ export component ProfileCard inherits Rectangle {
     init => { entered = true; }
     property <bool> on: entered && AppState.closing != 24;
     background: on ? #03050c8c : #03050c00;
-    animate background { duration: 200ms; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.profile-card, -1); } }
     Rectangle {
         x: AppState.win-w - self.width - (96px * S.k);
@@ -271,8 +265,8 @@ export component ProfileCard inherits Rectangle {
         drop-shadow-color: #000000aa;
         opacity: root.on ? 1 : 0;
         transform-scale: root.on ? 1.0 : 0.96;
-        animate opacity { duration: 180ms; easing: ease-out-quad; }
-        animate transform-scale { duration: 320ms; easing: ease-out-back; }
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+        animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
         TouchArea {}
         pcl := VerticalLayout {
             padding: (28px * S.k);
@@ -308,7 +302,7 @@ export component ProfileCard inherits Rectangle {
                 height: (58px * S.k);
                 border-radius: (14px * S.k);
                 background: f ? #ffffff : ta-pi.has-hover ? #ffffff14 : transparent;
-                animate background { duration: 160ms; }
+                animate background { duration: Motion.short; easing: Motion.standard; }
                 Text { x: (18px * S.k); text: it; font-size: (18px * S.k); font-weight: 600; color: f ? #0a0f22 : Theme.text; vertical-alignment: center; height: parent.height; }
                 ta-pi := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-card, i); } }
             }
@@ -320,7 +314,7 @@ export component AvatarPicker inherits Rectangle {
     property <bool> came: false;
     init => { self.came = true; }
     opacity: came ? 1 : 0;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
     background: #05070f;
     TouchArea {}
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 6 : AppState.wallpaper-kind; image: AppState.wallpaper-image; opacity: 0.55; }
@@ -338,7 +332,7 @@ export component AvatarPicker inherits Rectangle {
         // The highlighted row stays in view: the grid slides up under it.
         Rectangle {
         y: -max(0, floor(AppState.idx / 7) - 1) * (196px * S.k);
-        animate y { duration: 260ms; easing: ease-out-quad; }
+        animate y { duration: Motion.base; easing: Motion.standard; }
         for c[i] in AppState.avatar-choices: Rectangle {
             property <bool> f: AppState.zone == Zone.avatar && AppState.idx == i;
             property <bool> shown: false;
@@ -347,7 +341,7 @@ export component AvatarPicker inherits Rectangle {
             y: floor(i / 7) * (196px * S.k) + (8px * S.k);
             width: (150px * S.k); height: (180px * S.k);
             opacity: shown ? 1 : 0;
-            animate opacity { duration: 240ms; delay: min(i, 20) * 25ms; }
+            animate opacity { duration: Motion.base; delay: min(i, 20) * 25ms; easing: Motion.standard; }
             av-c := AvatarCircle {
                 x: (7px * S.k); y: (4px * S.k);
                 size: (136px * S.k);
@@ -357,7 +351,7 @@ export component AvatarPicker inherits Rectangle {
                 has-picture: c.has-image;
                 ring: f;
                 transform-scale: f ? 1.08 : 1;
-                animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
                 drop-shadow-blur: f ? (28px * S.k) : 0;
                 drop-shadow-color: Theme.glow;
             }

@@ -1,13 +1,6 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap } from "../widgets.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component RemoteCard inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
@@ -15,7 +8,7 @@ export component RemoteCard inherits Rectangle {
     property <bool> full: AppState.remote-digits.length == 4 && AppState.remote-digits[0] >= 0 && AppState.remote-digits[1] >= 0 && AppState.remote-digits[2] >= 0 && AppState.remote-digits[3] >= 0;
     init => { entered = true; }
     background: entered ? #03050cd9 : #03050c00;
-    animate background { duration: 200ms; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.remote, -1); } }
     VerticalLayout {
         alignment: center;
@@ -31,8 +24,8 @@ export component RemoteCard inherits Rectangle {
                 drop-shadow-color: #000000aa;
                 opacity: root.entered ? 1 : 0;
                 transform-scale: root.entered ? 1.0 : 0.94;
-                animate opacity { duration: 180ms; easing: ease-out-quad; }
-                animate transform-scale { duration: 320ms; easing: ease-out-back; }
+                animate opacity { duration: Motion.short; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                 TouchArea {}
                 VerticalLayout {
                     padding: (44px * S.k);
@@ -69,8 +62,8 @@ export component RemoteCard inherits Rectangle {
                             drop-shadow-blur: f ? (26px * S.k) : 0;
                             drop-shadow-color: #8cb9ffaa;
                             transform-scale: f ? 1.06 : 1.0;
-                            animate background, border-color { duration: 180ms; }
-                            animate transform-scale { duration: 300ms; easing: ease-out-back; }
+                            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                             if f: Text { y: (6px * S.k); text: "▲"; font-size: (12px * S.k); color: Theme.text2; horizontal-alignment: center; width: parent.width; }
                             Text {
                                 text: d >= 0 ? d : "";
@@ -131,7 +124,7 @@ export component RemoteCard inherits Rectangle {
                         if AppState.remote-mode == 1: HorizontalLayout {
                             spacing: (10px * S.k);
                             opacity: root.full ? 1 : 0.55;
-                            animate opacity { duration: 180ms; }
+                            animate opacity { duration: Motion.short; easing: Motion.standard; }
                             KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; fg: AppState.pad-hints ? #8fb6ff : #ffffff; }
                             Text { text: root.full ? @tr("Pair") : @tr("Next"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
                             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.remote, 10); } }

@@ -1,19 +1,12 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { KeyCap, BackButton } from "../widgets.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component LaunchSplash inherits Rectangle {
     property <bool> entered: false;
     init => { entered = true; }
     opacity: entered ? 1 : 0;
-    animate opacity { duration: 320ms; easing: ease-out-quad; }
+    animate opacity { duration: Motion.medium; easing: Motion.standard; }
     background: #000000;
     Image {
         source: AppState.launch-bg;
@@ -120,7 +113,7 @@ export component TrailerPlayer inherits Rectangle {
         y: 0;
         height: (150px * S.k);
         opacity: AppState.trailer-controls ? 1 : 0;
-        animate opacity { duration: 300ms; easing: ease-out-quad; }
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
         background: @linear-gradient(180deg, #000000cc 0%, #00000000 100%);
         BackButton {
             x: (48px * S.k);
@@ -141,7 +134,7 @@ export component TrailerPlayer inherits Rectangle {
         y: parent.height - self.height;
         height: (150px * S.k);
         opacity: AppState.trailer-controls ? 1 : 0;
-        animate opacity { duration: 300ms; easing: ease-out-quad; }
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
         background: @linear-gradient(0deg, #000000cc 0%, #00000000 100%);
         Rectangle {
             x: (48px * S.k);
@@ -193,7 +186,7 @@ export component ControlsScreen inherits Rectangle {
     property <bool> entered: false;
     init => { self.entered = true; }
     opacity: self.entered && AppState.closing != 10 ? 1 : 0;
-    animate opacity { duration: 220ms; easing: ease-out-quad; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
     background: #03050ccc;
     TouchArea { clicked => { AppState.click(Zone.controls, -1); } }
     VerticalLayout {

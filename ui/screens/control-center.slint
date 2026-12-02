@@ -1,13 +1,7 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
-import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { FocusRing, KeyCap } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component ControlCenter inherits Rectangle {
     property <bool> entered: false;
@@ -16,12 +10,12 @@ export component ControlCenter inherits Rectangle {
     // Out the way it came in when Back closes it.
     property <bool> on: entered && AppState.closing != 16;
     background: on ? #03050cb3 : #03050c00;
-    animate background { duration: 200ms; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.control-center, -1); } }
     cc-panel := Rectangle {
         height: (400px * S.k);
         y: on ? AppState.win-h - self.height : AppState.win-h;
-        animate y { duration: 320ms; easing: ease-out-expo; }
+        animate y { duration: Motion.medium; easing: Motion.glide; }
         background: #101628f5;
         border-width: 1px;
         border-color: Theme.line;
@@ -54,7 +48,7 @@ export component ControlCenter inherits Rectangle {
                             background: f ? (b.danger ? Theme.danger : #ffffff) : b.danger ? #ff5a6a2e : #ffffff24;
                             drop-shadow-blur: f ? (24px * S.k) : 0;
                             drop-shadow-color: Theme.glow;
-                            animate background { duration: Theme.fast; }
+                            animate background { duration: Motion.short; easing: Motion.standard; }
                             cc-btn-label := Text { text: b.label; font-size: (19px * S.k); font-weight: 600; color: f && !b.danger ? #0a0d18 : #ffffff; vertical-alignment: center; horizontal-alignment: center; }
                             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, i); } }
                         }
@@ -80,7 +74,7 @@ export component ControlCenter inherits Rectangle {
                     }
                     if AppState.cc-dl-frac >= 0: Rectangle {
                         height: (5px * S.k); border-radius: (3px * S.k); background: #ffffff22;
-                        Rectangle { x: 0; width: parent.width * clamp(AppState.cc-dl-frac, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #4d94ff; animate width { duration: 900ms; } }
+                        Rectangle { x: 0; width: parent.width * clamp(AppState.cc-dl-frac, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #4d94ff; animate width { duration: Motion.slow; easing: Motion.standard; } }
                     }
                     Rectangle { vertical-stretch: 1; }
                     Text { text: AppState.cc-dl-sub; font-size: (17px * S.k); color: Theme.hint; overflow: elide; }
@@ -128,8 +122,8 @@ export component ControlCenter inherits Rectangle {
                 border-radius: (20px * S.k);
                 background: f ? #ffffff : #ffffff14;
                 transform-scale: f ? 1.05 : 1.0;
-                animate background { duration: Theme.fast; }
-                animate transform-scale { duration: 220ms; easing: ease-out-back; }
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
                 drop-shadow-blur: f ? (24px * S.k) : 0;
                 drop-shadow-color: Theme.glow;
                 Image { source: Icons.get(t.icon); colorize: f ? #0a0d18 : Theme.text; width: (34px * S.k); height: (34px * S.k); y: (30px * S.k); }
@@ -154,8 +148,8 @@ export component NotificationsList inherits Rectangle {
     property <bool> on: entered && AppState.closing != 17;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
-    animate opacity { duration: 260ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 420ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
     TouchArea {}
@@ -182,7 +176,7 @@ export component NotificationsList inherits Rectangle {
         height: AppState.win-h - self.y - (90px * S.k);
         // The chosen row in view.
         content-y: -max(0px, min(AppState.idx * (82px * S.k) - self.height / 2, list-n.preferred-height - self.height));
-        animate content-y { duration: 260ms; easing: ease-out-quart; }
+        animate content-y { duration: Motion.base; easing: Motion.standard; }
         interactive: false;
         list-n := VerticalLayout {
             width: parent.width;
@@ -193,7 +187,7 @@ export component NotificationsList inherits Rectangle {
                 property <bool> shown: false;
                 init => { self.shown = true; }
                 opacity: self.shown ? 1 : 0;
-                animate opacity { duration: 240ms; delay: min(i, 10) * 25ms; easing: ease-out-quad; }
+                animate opacity { duration: Motion.base; delay: min(i, 10) * 25ms; easing: Motion.standard; }
                 if n.group != "": Text {
                     text: n.group == "TODAY" ? @tr("Today") : @tr("Earlier");
                     height: (44px * S.k); vertical-alignment: bottom;
@@ -205,7 +199,7 @@ export component NotificationsList inherits Rectangle {
                     background: f ? #ffffff1c : ta-n.has-hover ? #ffffff0d : transparent;
                     border-width: (3px * S.k);
                     border-color: f ? #f5f7fb : #f5f7fb00;
-                    animate background, border-color { duration: 160ms; }
+                    animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                     if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                     HorizontalLayout {
                         padding-left: (22px * S.k); padding-right: (22px * S.k);
@@ -235,7 +229,7 @@ export component NotificationsList inherits Rectangle {
                 background: f ? #ff5a6a33 : ta-c.has-hover ? #ffffff0d : transparent;
                 border-width: (3px * S.k);
                 border-color: f ? #ff8a9a : #ff8a9a00;
-                animate background, border-color { duration: 160ms; }
+                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                 Text { x: (22px * S.k); text: @tr("Clear all"); font-size: (19px * S.k); font-weight: 500; color: #ff8a9a; vertical-alignment: center; }
                 ta-c := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.notes, AppState.notes.length); } }
             }

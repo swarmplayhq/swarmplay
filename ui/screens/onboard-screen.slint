@@ -1,13 +1,8 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "../theme.slint";
-import { Intro, Motion } from "../intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "../widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "../downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "../library.slint";
+import { Motion, S, Theme } from "../theme.slint";
+import { Particles } from "../widgets.slint";
 import { OnboardPage } from "../onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
+import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
-import { HeroView, Wallpaper } from "../parts.slint";
 
 export component OnboardScreen inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
@@ -15,8 +10,8 @@ export component OnboardScreen inherits Rectangle {
     init => { self.came = true; }
     opacity: came ? 1 : 0;
     transform-scale: came ? 1 : 1.04;
-    animate opacity { duration: 600ms; easing: ease-out-quad; }
-    animate transform-scale { duration: 600ms; easing: ease-out-expo; }
+    animate opacity { duration: Motion.page; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.page; easing: Motion.glide; }
     background: #05070f;
     TouchArea {}
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 6 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }

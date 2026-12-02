@@ -18,8 +18,8 @@ export component HeroView inherits Rectangle {
     y: base-y + (front ? (1 - swap) * (40px * S.k) : (18px * S.k));
     opacity: front ? swap : 0;
     visible: self.opacity > 0.01;
-    animate y { duration: front ? 0ms : 160ms; easing: ease-out-expo; }
-    animate opacity { duration: front ? 0ms : 140ms; easing: ease-out-quad; }
+    animate y { duration: front ? 0ms : Motion.short; easing: Motion.glide; }
+    animate opacity { duration: front ? 0ms : Motion.micro; easing: Motion.standard; }
     Rectangle {
     y: (1 - root.rise) * (30px * S.k);
     opacity: root.rise;

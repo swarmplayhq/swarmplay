@@ -1,14 +1,10 @@
-import { S, Theme, Icons, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, ChipData, ActionData, TileData, HeroData, CardData, CardRow, GenreChip, Fact, FactRow, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, StorageColors, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
-import { Intro, Motion } from "intro.slint";
-import { FocusRing, Chip, Btn, Kicker, Badge, Switch, KeyCap, KeyboardKey, BackButton, Shimmer, Cover, Particles, AvatarCircle } from "widgets.slint";
-import { DownloadsPage, DownloadConsent, DownloadPanel, Capsule } from "downloads.slint";
-import { LibraryFilter, LibrarySortPicker } from "library.slint";
-import { OnboardPage } from "onboard.slint";
-import { AboutSlint, Palette } from "std-widgets.slint";
-import { HeroView, Wallpaper } from "parts.slint";
-
-export { S, Theme, Zone }
-export { AppState } from "state.slint";
+import { Motion, S, Theme, Icons, Zone } from "theme.slint";
+import { Intro } from "intro.slint";
+import { KeyCap, BackButton } from "widgets.slint";
+import { DownloadsPage, DownloadConsent, DownloadPanel } from "downloads.slint";
+import { LibrarySortPicker } from "library.slint";
+import { Palette } from "std-widgets.slint";
+import { Wallpaper } from "parts.slint";
 import { AppState } from "state.slint";
 import { HomeScreen } from "screens/home.slint";
 import { LibraryScreen } from "screens/library.slint";
@@ -27,6 +23,9 @@ import { OnboardScreen } from "screens/onboard-screen.slint";
 import { OsInstallScreen } from "screens/os-install.slint";
 import { SearchKeyboard, WifiJoinScreen } from "screens/keyboards.slint";
 import { RemoteCard } from "screens/remote.slint";
+
+export { S, Theme, Zone, Motion }
+export { AppState } from "state.slint";
 export { OverlayWindow } from "overlay.slint";
 
 export component AppWindow inherits Window {
@@ -70,8 +69,8 @@ export component AppWindow inherits Window {
             opacity: AppState.bg-show-b ? 0 : 1;
             // The incoming backdrop settles from a slight zoom while it fades in.
             transform-scale: AppState.bg-show-b ? 1.06 : AppState.bg-drift ? 1.05 : 1.0;
-            animate opacity { duration: 520ms; easing: ease-out-quad; }
-            animate transform-scale { duration: AppState.bg-show-b ? 0ms : AppState.bg-drift ? 24000ms : 1600ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.page; easing: Motion.standard; }
+            animate transform-scale { duration: AppState.bg-show-b ? 0ms : AppState.bg-drift ? Motion.slow : Motion.slow; easing: Motion.standard; }
         }
         Image {
             source: AppState.bg-b;
@@ -80,8 +79,8 @@ export component AppWindow inherits Window {
             image-fit: cover;
             opacity: AppState.bg-show-b ? 1 : 0;
             transform-scale: AppState.bg-show-b ? (AppState.bg-drift ? 1.05 : 1.0) : 1.06;
-            animate opacity { duration: 520ms; easing: ease-out-quad; }
-            animate transform-scale { duration: AppState.bg-show-b ? (AppState.bg-drift ? 24000ms : 1600ms) : 0ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.page; easing: Motion.standard; }
+            animate transform-scale { duration: AppState.bg-show-b ? (AppState.bg-drift ? Motion.slow : Motion.slow) : 0ms; easing: Motion.standard; }
         }
         // The theme's wallpaper on Welcome (a game's tile always shows the game's art).
         Wallpaper {
@@ -89,7 +88,7 @@ export component AppWindow inherits Window {
             image: AppState.wallpaper-image;
             opacity: AppState.wallpaper-kind > 0 && AppState.view == 0 && AppState.home-welcome && AppState.overlay == 0 ? 1 : 0;
             visible: self.opacity > 0;
-            animate opacity { duration: 420ms; easing: ease-out-quad; }
+            animate opacity { duration: Motion.long; easing: Motion.standard; }
         }
         Rectangle { background: @linear-gradient(90deg, #04060ef0 0%, #04060eb8 30%, #04060e2e 62%, #04060e00 80%); }
         Rectangle { background: @linear-gradient(0deg, #04060ef5 0%, #04060e59 38%, #04060e00 60%); }
@@ -97,7 +96,7 @@ export component AppWindow inherits Window {
         Rectangle {
             background: #04060e;
             opacity: AppState.bg-dim ? 0.84 : 0;
-            animate opacity { duration: 300ms; }
+            animate opacity { duration: Motion.medium; easing: Motion.standard; }
         }
         // Home coming in: the game's art lights up from black.
         if AppState.home-in < 1600: Rectangle { background: #000000; opacity: 1 - AppState.hin(100, 1400); }
@@ -117,7 +116,7 @@ export component AppWindow inherits Window {
         if AppState.status != "" && AppState.view == 0 && AppState.overlay == 0: Rectangle {
             x: (76px * S.k);
             y: root.height - self.height - (30px * S.k) - (AppState.home-peek.length > 0 ? (96px * S.k) : 0) - AppState.home-lift;
-            animate y { duration: 460ms; easing: ease-out-expo; }
+            animate y { duration: Motion.long; easing: Motion.glide; }
             width: status-row.preferred-width;
             height: (50px * S.k);
             border-radius: (25px * S.k);
@@ -142,7 +141,7 @@ export component AppWindow inherits Window {
             x: root.width - self.width - (76px * S.k);
             // Over the Game Hub's cards on Home.
             y: root.height - self.height - (30px * S.k) - (AppState.view == 0 && AppState.overlay == 0 && AppState.home-peek.length > 0 ? (96px * S.k) + AppState.home-lift : 0);
-            animate y { duration: 460ms; easing: ease-out-expo; }
+            animate y { duration: Motion.long; easing: Motion.glide; }
             width: hints.preferred-width;
             height: (50px * S.k);
             border-radius: (25px * S.k);
@@ -193,7 +192,7 @@ export component AppWindow inherits Window {
             height: (124px * S.k);
             background: @linear-gradient(180deg, #04060ef7 0%, #04060ed9 55%, #04060e00 100%);
             opacity: AppState.hub-y < -1px ? 1 : 0;
-            animate opacity { duration: 180ms; }
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
         }
         if AppState.overlay == 1: BackButton {
             x: (96px * S.k);
@@ -221,8 +220,8 @@ export component AppWindow inherits Window {
             init => { self.entered = true; }
             opacity: self.entered && AppState.closing != 7 ? 1 : 0;
             y: self.entered && AppState.closing != 7 ? 0 : (28px * S.k);
-            animate opacity { duration: 240ms; easing: ease-out-quad; }
-            animate y { duration: 420ms; easing: ease-out-expo; }
+            animate opacity { duration: Motion.base; easing: Motion.standard; }
+            animate y { duration: Motion.long; easing: Motion.glide; }
             data: AppState.downloads; sel: AppState.download-sel; focus-btn: AppState.download-focus-btn; pad: AppState.pad-hints;
             tabs: AppState.download-tabs; filter: AppState.download-filter; shelf-x: AppState.download-shelf-x;
             down: AppState.download-down; up: AppState.download-up; vpn: AppState.download-vpn; vpn-kind: AppState.download-vpn-kind;
@@ -357,9 +356,9 @@ export component AppWindow inherits Window {
             y: (108px * S.k) + i * (94px * S.k);
             opacity: self.came ? 1 : 0;
             transform-scale: i == 0 ? 1 : 0.96;
-            animate x { duration: 420ms; easing: ease-out-expo; }
-            animate y, transform-scale { duration: 260ms; easing: ease-out-quart; }
-            animate opacity { duration: 240ms; easing: ease-out-quad; }
+            animate x { duration: Motion.long; easing: Motion.glide; }
+            animate y, transform-scale { duration: Motion.base; easing: Motion.standard; }
+            animate opacity { duration: Motion.base; easing: Motion.standard; }
             border-radius: (18px * S.k);
             background: ta-toast.has-hover ? #252a3a : #1a1e2b;
             border-width: 1px;
@@ -388,7 +387,7 @@ export component AppWindow inherits Window {
                 border-radius: parent.border-radius;
                 background: #0a0d16;
                 opacity: i == 0 ? 0 : 0.42;
-                animate opacity { duration: 260ms; easing: ease-out-quart; }
+                animate opacity { duration: Motion.base; easing: Motion.standard; }
             }
             ta-toast := TouchArea { mouse-cursor: pointer; clicked => { AppState.toast-click(t.id); } }
         }
