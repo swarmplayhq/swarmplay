@@ -9,10 +9,18 @@ use tr::tr;
 
 /// Written into the OS image (built in github.com/swarmplayhq/swarmplay-os).
 pub const MARKER: &str = "/usr/lib/swarmplay-os/release";
+/// What an image built under Azrak Launcher's name writes instead: still recognised.
+const LEGACY_MARKER: &str = "/usr/lib/azrak-os/release";
+
+/// An environment flag under SwarmPlay's name, or the one images from before the rename set.
+fn flag(name: &str) -> bool {
+    let legacy = name.replacen("SWARMPLAY_", "AZRAK_", 1);
+    [name, legacy.as_str()].iter().any(|n| std::env::var_os(n).is_some_and(|v| v == "1"))
+}
 
 /// Running on SwarmPlayOS (or pretending to, for screenshots: `SWARMPLAY_OS=1`).
 pub fn on_os() -> bool {
-    std::env::var_os("SWARMPLAY_OS").is_some_and(|v| v == "1") || Path::new(MARKER).exists()
+    flag("SWARMPLAY_OS") || Path::new(MARKER).exists() || Path::new(LEGACY_MARKER).exists()
 }
 
 /// Run a system tool and wait at most `seconds` (some wait forever for missing hardware, e.g.
@@ -223,6 +231,9 @@ pub fn set_output(name: &str) -> Result<(), String> {
 fn installer() -> (String, bool) {
     match std::env::var("SWARMPLAY_INSTALLER") {
         Ok(p) if !p.is_empty() => (p, true),
+        // A stick built under Azrak Launcher's name has it at the old path.
+        _ if !Path::new("/usr/libexec/swarmplay-os/install").exists() && Path::new("/usr/libexec/azrak-os/install").exists() =>
+            ("/usr/libexec/azrak-os/install".into(), false),
         _ => ("/usr/libexec/swarmplay-os/install".into(), false),
     }
 }
@@ -230,7 +241,7 @@ fn installer() -> (String, bool) {
 /// Running from the SwarmPlayOS USB stick, so "Install SwarmPlayOS on this PC" is offered (or pretending
 /// to, for screenshots: `SWARMPLAY_USB=1`).
 pub fn on_usb() -> bool {
-    if std::env::var_os("SWARMPLAY_USB").is_some_and(|v| v == "1") {
+    if flag("SWARMPLAY_USB") {
         return true;
     }
     on_os() && Path::new(&installer().0).exists()

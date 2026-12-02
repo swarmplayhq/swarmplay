@@ -283,6 +283,11 @@ impl App {
     pub fn storage_places(&self) -> Vec<Place> {
         let cfg = self.cfg.lock().unwrap().clone();
         let mut pairs = vec![(cfg.download_dir.clone(), cfg.install_dir.clone(), None)];
+        // The home drive's place: the folders a SwarmPlay from before its own name made, while they
+        // hold something, else SwarmPlay's (one place per drive: the first one wins).
+        if util::expand_home("~/Games/Azrak").is_dir() || util::expand_home("~/Downloads/Azrak").is_dir() {
+            pairs.push(("~/Downloads/Azrak".into(), "~/Games/Azrak".into(), None));
+        }
         pairs.push(("~/Downloads/SwarmPlay".into(), "~/Games/SwarmPlay".into(), None));
         pairs.extend(cfg.storage.iter().map(|f| { let (d, i) = under(f); (d, i, Some(f.clone())) }));
         let mut places: Vec<Place> = Vec::new();

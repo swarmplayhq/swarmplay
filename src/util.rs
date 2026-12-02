@@ -51,7 +51,8 @@ pub fn cache_dir() -> PathBuf { in_base(cache_base()) }
 fn in_base(base: PathBuf) -> PathBuf {
     let new = base.join(APP_NAME);
     let old = base.join(LEGACY_NAME);
-    if !new.exists() && old.is_dir() && !is_link(&old) { old } else { new }
+    // `is_dir` follows a link: an old folder someone linked to another drive counts too.
+    if !new.exists() && old.is_dir() { old } else { new }
 }
 
 fn is_link(p: &Path) -> bool {
@@ -73,8 +74,9 @@ pub fn move_legacy_dirs() {
     }
     // Every moved folder's old path, wherever the settings (or a moved folder's own lists) name it.
     let mut places: Vec<PathBuf> = moved.iter().map(|(_, new)| new.clone()).collect();
-    places.push(config_dir());
-    places.dedup();
+    if !places.contains(&config_dir()) {
+        places.push(config_dir());
+    }
     for (old, new) in &moved {
         for place in &places {
             rewrite_paths(place, old, new);
@@ -82,14 +84,18 @@ pub fn move_legacy_dirs() {
     }
 }
 
-/// True when it moved.
+/// True when it moved. An old folder that is itself a link (to another drive) moves as the link.
+/// Once moved it counts as moved, even if the link back can't be made: the settings' paths are
+/// rewritten either way.
 fn move_legacy_dir(base: &Path) -> std::io::Result<bool> {
     let (old, new) = (base.join(LEGACY_NAME), base.join(APP_NAME));
-    if new.exists() || !old.is_dir() || is_link(&old) {
+    if new.exists() || !old.is_dir() {
         return Ok(false);
     }
     std::fs::rename(&old, &new)?;
-    std::os::unix::fs::symlink(APP_NAME, &old)?;
+    if let Err(e) = std::os::unix::fs::symlink(APP_NAME, &old) {
+        eprintln!("moved {} to {}, but no link was left at the old name: {e}", old.display(), new.display());
+    }
     Ok(true)
 }
 
@@ -468,6 +474,18 @@ mod tests {
         // A second start: nothing to do.
         assert!(!move_legacy_dir(base.path()).unwrap());
         assert!(new.is_dir());
+    }
+
+    #[test]
+    fn an_old_folder_linked_to_another_drive_moves_as_the_link() {
+        let base = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        std::fs::write(elsewhere.path().join("jobs.json"), "[]").unwrap();
+        std::os::unix::fs::symlink(elsewhere.path(), base.path().join("azrak")).unwrap();
+        assert_eq!(in_base(base.path().into()), base.path().join("azrak"), "used before it moves");
+        assert!(move_legacy_dir(base.path()).unwrap());
+        assert_eq!(std::fs::read_link(base.path().join("swarmplay")).unwrap(), elsewhere.path());
+        assert!(base.path().join("swarmplay/jobs.json").is_file() && base.path().join("azrak/jobs.json").is_file());
     }
 
     #[test]

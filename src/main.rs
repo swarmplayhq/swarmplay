@@ -131,8 +131,6 @@ fn raise_open_files() -> Option<(u64, u64)> {
 
 fn main() {
     raise_open_files();
-    // Before anything reads its settings: the folders still named after Azrak Launcher become SwarmPlay's.
-    util::move_legacy_dirs();
     // `--supports FEATURE`: exit 0 when this launcher has it, so SwarmPlayOS can tell (older releases
     // reject the option). gamescope: it tags its window, so Gamescope shows it; os-install: the
     // USB stick's install screens (the stick's build checks the launcher it bundles has them).
@@ -193,6 +191,10 @@ fn main() {
             }
         }
     }
+    // A real start (not `--version`, which an older SwarmPlay runs to check an update while it's
+    // still open), before anything reads the settings: the folders still named after Azrak
+    // Launcher become SwarmPlay's.
+    util::move_legacy_dirs();
     // First: a signal that ends the launcher is logged (see app.rs).
     app::watch_exit_signals();
     if force_sync {

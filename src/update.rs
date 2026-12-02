@@ -185,6 +185,8 @@ pub fn install(rel: &Release, exe: &Path, progress: &dyn Fn(String, f32)) -> Res
     let _ = std::fs::set_permissions(&new_bin, std::fs::Permissions::from_mode(0o755));
     // Keep the old binary for a manual rollback, then swap atomically.
     let _ = std::fs::copy(exe, dir.join("swarmplay.previous"));
+    // The copy updates kept under the old name, before SwarmPlay's own.
+    let _ = std::fs::remove_file(dir.join("azrak.previous"));
     let staged = dir.join(".swarmplay.new");
     std::fs::rename(&new_bin, &staged).map_err(|e| e.to_string())?;
     let r = std::fs::rename(&staged, exe).map_err(|e| e.to_string());

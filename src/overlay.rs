@@ -186,7 +186,7 @@ pub fn install_gnome_helper() -> Result<(), String> {
 
 /// Run a few lines of KWin script once: load, run, unload.
 fn kwin(body: &str) -> bool {
-    let Some(cache) = dirs_home().map(|h| h.join(".cache/swarmplay")) else { return false };
+    let cache = crate::util::cache_dir();
     let _ = std::fs::create_dir_all(&cache);
     let path = cache.join("swarmplay-kwin.js");
     if std::fs::write(&path, body).is_err() { return false; }
