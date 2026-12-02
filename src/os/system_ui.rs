@@ -1,4 +1,4 @@
-//! Settings → SYSTEM, on AzrakOS only: internet, controllers and headsets, sound output,
+//! Settings → SYSTEM, on SwarmPlayOS only: internet, controllers and headsets, sound output,
 //! system updates, restart and shut down. Slow tools run off the UI thread; Settings shows what
 //! they last reported and refreshes every few seconds while it's open.
 
@@ -78,9 +78,9 @@ impl App {
         let busy = |id: SId| s.busy.as_ref().filter(|(b, _)| *b == id).map(|(_, t)| t.clone());
         let mut rows = vec![(SId::Header, row(0, "SYSTEM"))];
         if system::on_usb() {
-            let mut r = row(4, &tr!("Install AzrakOS on this PC"));
+            let mut r = row(4, &tr!("Install SwarmPlayOS on this PC"));
             (r.value, r.value_kind) = (tr!("Start").into(), 3);
-            r.hint = tr!("You're running AzrakOS from the USB stick · installing erases the disk you choose").into();
+            r.hint = tr!("You're running SwarmPlayOS from the USB stick · installing erases the disk you choose").into();
             rows.push((SId::InstallOs, r));
         }
 

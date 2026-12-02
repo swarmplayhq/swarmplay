@@ -17,7 +17,11 @@ use std::{
 };
 
 const OWNED: &str = crate::downloads::MARKER;
-const STAGE_MARKER: &str = ".azrak-install-stage";
+/// A download folder made before SwarmPlay had a name of its own is marked with this.
+const LEGACY_OWNED: &str = crate::downloads::LEGACY_MARKER;
+const STAGE_MARKER: &str = ".swarmplay-install-stage";
+/// Reserved as well: no archive may bring a marker of the old name either.
+const LEGACY_STAGE_MARKER: &str = ".azrak-install-stage";
 /// Files in one game. Big PC repacks carry a Wine build and a game of 100k+ files; each entry costs a
 /// few hundred bytes while the archive is checked, so a million stays well within memory.
 const MAX_ENTRIES: usize = 1_000_000;
@@ -114,7 +118,7 @@ impl Manager {
             let cancel = Arc::new(AtomicBool::new(false));
             let flag = cancel.clone();
             let core = self.core.clone();
-            let join = thread::Builder::new().name("azrak-installer".into()).spawn(move || {
+            let join = thread::Builder::new().name("swarmplay-installer".into()).spawn(move || {
                 while let Ok(req) = rx.recv() {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         install(&req, &flag, &|state, done, total| {
@@ -517,7 +521,7 @@ fn normal_path(raw: &str) -> Result<String> {
         ensure!(p != "..", tr!("Archive path traversal is forbidden"));
         if p.is_empty() || p == "." { continue; }
         component(p.as_bytes())?;
-        ensure!(p != OWNED && p != STAGE_MARKER, "Archive uses a reserved ownership marker");
+        ensure!(![OWNED, LEGACY_OWNED, STAGE_MARKER, LEGACY_STAGE_MARKER].contains(&p), "Archive uses a reserved ownership marker");
         parts.push(p);
     }
     ensure!(!parts.is_empty() && parts.len() <= MAX_DEPTH, "Empty or excessively nested archive path");
@@ -577,7 +581,9 @@ impl Source {
     fn inspect(req: &Request, cancel: &AtomicBool) -> Result<Self> {
         let dir = Dir::absolute(&req.source, false).with_context(|| tr!("Open owned torrent folder"))?;
         ensure!(dir.0.metadata()?.uid() == unsafe { libc::geteuid() }, tr!("Torrent folder belongs to another user"));
-        let marker = bounded_read(dir.read(OWNED).with_context(|| tr!("Source must be a launcher-owned torrent folder"))?, 128)?;
+        // The marker of SwarmPlay's own name, else (a folder from before) the old one.
+        let owned = if dir.metadata(OWNED).is_err() && dir.metadata(LEGACY_OWNED).is_ok() { LEGACY_OWNED } else { OWNED };
+        let marker = bounded_read(dir.read(owned).with_context(|| tr!("Source must be a launcher-owned torrent folder"))?, 128)?;
         ensure!(marker == req.key.as_bytes(), tr!("Torrent ownership marker does not match installation key"));
         let mut source = Self { dir, plan: Plan::default(), stamps: BTreeMap::new(), skip: req.skip.clone() };
         let root = Dir(source.dir.0.try_clone()?);
@@ -587,7 +593,7 @@ impl Source {
     fn walk(&mut self, dir: &Dir, prefix: &str, cancel: &AtomicBool) -> Result<()> {
         for name in dir.names()? {
             check_cancel(cancel)?;
-            if prefix.is_empty() && name == OWNED { continue; }
+            if prefix.is_empty() && (name == OWNED || name == LEGACY_OWNED) { continue; }
             let path = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
             let normalized = normal_path(&path)?;
             ensure!(normalized == path, tr!("Ambiguous source filename (backslash separators are archive-only)"));
@@ -932,7 +938,7 @@ struct Stage { destination: Dir, dir: Dir, name: String, token: String }
 impl Stage {
     fn new(destination: Dir, key: &str) -> Result<Self> {
         let n = UNIQUE.fetch_add(1, Ordering::Relaxed);
-        let name = format!(".azrak-install-{}-{}-{n}", &key[..12], std::process::id());
+        let name = format!(".swarmplay-install-{}-{}-{n}", &key[..12], std::process::id());
         let cname = component(name.as_bytes())?;
         let r = unsafe { libc::mkdirat(destination.0.as_raw_fd(), cname.as_ptr(), 0o700) };
         ensure!(r == 0, "Create exclusive staging directory: {}", std::io::Error::last_os_error());
@@ -1821,7 +1827,7 @@ mod tests {
     }
     fn clean(req: &Request) {
         if req.destination.exists() {
-            assert!(!fs::read_dir(&req.destination).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(".azrak-install")));
+            assert!(!fs::read_dir(&req.destination).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(".swarmplay-install")));
         }
         assert_eq!(fs::read(req.source.join(OWNED)).unwrap(), KEY.as_bytes());
     }
@@ -2170,7 +2176,7 @@ mod tests {
             ("data/noarch/game/Celeste", &elf_program(), 0o755), ("data/noarch/gameinfo", b"Celeste\n1.4\n", 0o644),
             ("data/noarch/support/postinst.sh", b"#!/bin/sh\n", 0o755)]);
         // A script that would leave a trace if it ever ran.
-        let mut installer = b"#!/bin/sh\ntouch /tmp/azrak-gog-script-ran\nexit 0\n".to_vec();
+        let mut installer = b"#!/bin/sh\ntouch /tmp/swarmplay-gog-script-ran\nexit 0\n".to_vec();
         installer.resize(4096, b'#'); installer.extend(&data);
         fs::write(req.source.join("gog_celeste_1.4.sh"), &installer).unwrap();
         let p = run(&req, &AtomicBool::new(false), &|_,_,_| {}).unwrap();
@@ -2178,7 +2184,7 @@ mod tests {
         let m = manifest(&p);
         assert_eq!((m.launch.as_str(), m.kind, m.topic), ("start.sh", crate::pcgame::Kind::Script, 1));
         assert!(executable(&p.join("start.sh")) && executable(&p.join("game/Celeste")));
-        assert!(!Path::new("/tmp/azrak-gog-script-ran").exists());
+        assert!(!Path::new("/tmp/swarmplay-gog-script-ran").exists());
         assert_eq!(fs::read(req.source.join("gog_celeste_1.4.sh")).unwrap(), installer, "the download is kept as it was");
         clean(&req);
     }
@@ -2305,7 +2311,7 @@ mod tests {
     /// programs, then `rar` as the last `arcsz` bytes.
     fn ysi(rar: &[u8]) -> Vec<u8> {
         let mut out = format!("#!/usr/bin/env sh\n# YAD Simple Installer script, version 040726r\napp=\"Some Game\"\narcsz={}\nexport arcsz\n\
-            touch /tmp/azrak-ysi-script-ran\nexit 0\n", rar.len()).into_bytes();
+            touch /tmp/swarmplay-ysi-script-ran\nexit 0\n", rar.len()).into_bytes();
         out.resize(300 * 1024, 0x7f); // yad, pv and unrar for two processors, and a picture
         out.extend_from_slice(rar);
         out
@@ -2323,7 +2329,7 @@ mod tests {
         assert!(p.file_name().unwrap().to_str().unwrap().starts_with("Some-Game-"), "{}", p.display());
         assert_eq!(fs::read(p.join("game.x86_64")).unwrap(), program);
         assert!(executable(&p.join("game.x86_64")) && executable(&p.join("run.sh")));
-        assert!(!Path::new("/tmp/azrak-ysi-script-ran").exists());
+        assert!(!Path::new("/tmp/swarmplay-ysi-script-ran").exists());
         assert_eq!(fs::read(req.source.join("some_game_v1.0.run")).unwrap(), installer, "the download is kept as it was");
         clean(&req);
 
@@ -2355,7 +2361,7 @@ mod tests {
         assert_eq!((m.launch.as_str(), m.kind), ("start", crate::pcgame::Kind::Script));
         assert_eq!(fs::read(p.join("start")).unwrap(), script);
         assert!(executable(&p.join("game/dosbox")));
-        assert!(!Path::new("/tmp/azrak-ysi-script-ran").exists());
+        assert!(!Path::new("/tmp/swarmplay-ysi-script-ran").exists());
         clean(&req);
     }
 
@@ -2550,7 +2556,7 @@ mod tests {
     }
 
     /// End to end with a real PS4 PKG and the extractor (not in the repo):
-    /// AZRAK_PKG_EXTRACTOR=…/AppRun PKG_FIXTURE=…/game.pkg PKG_TITLE_ID=CUSA… cargo test -- --ignored pkg_release
+    /// SWARMPLAY_PKG_EXTRACTOR=…/AppRun PKG_FIXTURE=…/game.pkg PKG_TITLE_ID=CUSA… cargo test -- --ignored pkg_release
     /// A real download holding several PS4 games, installed in place (`BUNDLE` the download's
     /// folder, `BUNDLE_DEST` an empty folder on a drive with room, `BUNDLE_IDS` its title IDs).
     #[test]

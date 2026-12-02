@@ -265,7 +265,7 @@ impl App {
 
     /// Show row item `i`'s background, with its cover standing in until it has downloaded.
     pub fn show_row_background(&mut self, i: usize, force: bool) {
-        // No installed games: the plain Azrak backdrop. One game's key art there reads as an ad,
+        // No installed games: the plain backdrop. One game's key art there reads as an ad,
         // or as a game you already own.
         let (bg, cover) = if self.row.is_empty() { (None, None) } else { (self.hero_bg_url(i), self.row_cover_req(i)) };
         self.want_background_or(bg, force, cover);
@@ -907,7 +907,7 @@ impl App {
             return false;
         }
         let (w, h) = (s.width as f32 / sf, s.height as f32 / sf);
-        let user = std::env::var("AZRAK_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
+        let user = std::env::var("SWARMPLAY_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0);
         let k = ((w / 1920.0).min(h / 1080.0) * user).clamp(0.3, 4.0);
         if (k - self.scale).abs() < 0.001 {
             return false;

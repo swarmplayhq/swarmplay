@@ -151,7 +151,7 @@ async function main(args) {
   const attach = option('--attach', null);
   let browser, chrome;
   if (attach) browser = await chromium.connectOverCDP(`http://127.0.0.1:${Number(attach)}`);
-  else ({ browser, chrome } = await (await import('./browser.mjs')).startChrome(resolve(homedir(), '.cache/azrak/rutracker-list-browser')));
+  else ({ browser, chrome } = await (await import('./browser.mjs')).startChrome(resolve(homedir(), '.cache/swarmplay/rutracker-list-browser')));
   const context = browser.contexts()[0];
   const page = context.pages().find(p => p.url().startsWith('https://rutracker.net/')) || await context.newPage();
   const save = async () => {

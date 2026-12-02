@@ -6,7 +6,7 @@ with PC games installed and the Library on "Installed" (no catalog or downloads 
 
 Writes <out>/1920x1080/<screen>.png. Runs the release build (SWARMPLAY_BIN overrides it).
 Needs what ui_matrix.py needs: Xvfb, xfwm4, xdotool, ImageMagick, plus your PC catalogs
-(~/.local/share/azrak/rutracker, which the launcher downloads) for the games' art.
+(~/.local/share/swarmplay/rutracker, which the launcher downloads) for the games' art.
 """
 
 import json
@@ -42,8 +42,8 @@ STEPS = [
 def seed_cache(home: Path) -> None:
     """Your cache, plus the PC catalogs the launcher reads from its data folder."""
     ui_fixture.seed_cache(home)
-    src = Path.home() / ".local/share/azrak/rutracker"
-    dst = home / ".local/share/azrak/rutracker"
+    src = Path.home() / ".local/share/swarmplay/rutracker"
+    dst = home / ".local/share/swarmplay/rutracker"
     dst.mkdir(parents=True, exist_ok=True)
     for name in ("linux-topics.json", "wine-topics.json"):
         if (src / name).exists():
@@ -62,7 +62,7 @@ def install_games(games: Path, _game) -> None:
 
 def library_on_installed(home: Path) -> None:
     """Runs once ui_matrix has written the config: the Library opens on the installed games."""
-    path = home / ".config/azrak/config.json"
+    path = home / ".config/swarmplay/config.json"
     config = json.loads(path.read_text())
     config["library_status"] = "Installed"
     path.write_text(json.dumps(config))

@@ -2,7 +2,7 @@
 """Automated UI audit: finds selected/highlighted elements that are cut off by their container.
 
 How it works:
-  * The launcher runs without artwork (AZRAK_NO_ART=1) under a real window manager on
+  * The launcher runs without artwork (SWARMPLAY_NO_ART=1) under a real window manager on
     hidden X displays, so the only bright-white shapes on screen are interface elements:
     selected buttons, selected chips, menu items, the Start button.
   * The script walks the selection through every screen (Home, Library, Game Hub, menu,
@@ -134,20 +134,20 @@ def audit(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     disp = f":{70 + n}"
     work = Path(tempfile.mkdtemp(prefix="ps5-audit-"))
     home = work / "home"
-    (home / ".config/azrak").mkdir(parents=True)
+    (home / ".config/swarmplay").mkdir(parents=True)
     seed_cache(home)
     install_game(home / "Games", game)
     fake = work / "kyty_emulator"                     # never start a real game
     fake.write_text("#!/bin/sh\nexit 0\n")
     fake.chmod(0o755)
-    (home / ".config/azrak/config.json").write_text(json.dumps(
+    (home / ".config/swarmplay/config.json").write_text(json.dumps(
         {"game_dirs": ["~/Games"], "sounds": False, **NO_UPDATES, "emulator": str(fake), "language": lang or "en"}))
     stubs = work / "stubs"
     stubs.mkdir()
     for tool in ("xdg-open", "mpv", "vlc", "firefox"):
         (stubs / tool).write_text("#!/bin/sh\nexit 0\n")
         (stubs / tool).chmod(0o755)
-    env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "AZRAK_NO_ART": "1",
+    env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "SWARMPLAY_NO_ART": "1",
            "PATH": f"{stubs}:{os.environ['PATH']}"}
     # Software rendering (no GPU on the virtual display) takes every core it's given: two
     # threads are plenty for screenshots, and leave the desktop alone.

@@ -34,7 +34,7 @@ pub enum Step {
 }
 
 /// The pages a setup goes through. A controller already there needs no Controller page, nor
-/// does a desktop that's online need Internet; AzrakOS always has both (it pairs and joins
+/// does a desktop that's online need Internet; SwarmPlayOS always has both (it pairs and joins
 /// Wi-Fi itself). Opened from Settings, there's nothing to press first.
 pub fn steps(on_os: bool, online: bool, has_pad: bool, first_run: bool) -> Vec<Step> {
     use Step::*;
@@ -569,10 +569,10 @@ mod tests {
     }
 
     #[test]
-    fn azrakos_offline_asks_for_both() {
+    fn swarmplayos_offline_asks_for_both() {
         let s = steps(true, false, false, true);
         assert_eq!(s[..4], [Press, Language, Controller, Internet]);
-        // The same on AzrakOS with them: it pairs and joins Wi-Fi itself.
+        // The same on SwarmPlayOS with them: it pairs and joins Wi-Fi itself.
         assert_eq!(steps(true, true, true, true)[..4], [Press, Language, Controller, Internet]);
         // A desktop without them asks for each.
         assert_eq!(steps(false, false, false, true)[..4], [Press, Language, Controller, Internet]);

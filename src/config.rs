@@ -1,4 +1,4 @@
-//! User settings, stored in ~/.config/azrak/config.json (same format as v1).
+//! User settings, stored in ~/.config/swarmplay/config.json (same format as v1).
 
 use crate::util::{atomic_write, config_dir, expand_home};
 use serde::{Deserialize, Serialize};
@@ -37,7 +37,7 @@ pub struct Config {
     pub kyty_auto_update: bool,
     /// Install shadPS4 in the background and keep it on the latest official release.
     pub shad_auto_update: bool,
-    /// Install new Azrak Launcher releases automatically (applied on the next start).
+    /// Install new SwarmPlay releases automatically (applied on the next start).
     pub app_auto_update: bool,
     /// Download (and seed) only through a VPN; stop when it isn't connected.
     pub vpn_only: bool,
@@ -146,9 +146,9 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             emulator: String::new(),
-            game_dirs: vec!["~/Games/Azrak".into()],
-            download_dir: "~/Downloads/Azrak".into(),
-            install_dir: "~/Games/Azrak".into(),
+            game_dirs: vec!["~/Games/SwarmPlay".into()],
+            download_dir: "~/Downloads/SwarmPlay".into(),
+            install_dir: "~/Games/SwarmPlay".into(),
             seed_after_download: true,
             upload_limit_mb: crate::downloads::UPLOAD_DEFAULT_MB,
             library_compact: false,
@@ -477,9 +477,9 @@ mod tests {
     #[test]
     fn a_game_folder_written_two_ways_is_kept_once() {
         let home = expand_home("~").to_string_lossy().into_owned();
-        let mut cfg = Config { game_dirs: vec!["~/Games/Azrak".into(), format!("{home}/Games/Azrak/"), "".into(), "/mnt/ssd/Games".into()], ..Default::default() };
+        let mut cfg = Config { game_dirs: vec!["~/Games/SwarmPlay".into(), format!("{home}/Games/SwarmPlay/"), "".into(), "/mnt/ssd/Games".into()], ..Default::default() };
         cfg.dedup_game_dirs();
-        assert_eq!(cfg.game_dirs, vec!["~/Games/Azrak".to_string(), "/mnt/ssd/Games".into()]);
+        assert_eq!(cfg.game_dirs, vec!["~/Games/SwarmPlay".to_string(), "/mnt/ssd/Games".into()]);
     }
 
     #[test]

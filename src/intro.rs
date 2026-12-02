@@ -1,7 +1,7 @@
 //! The start-up animation, as a console's power-on: black, SwarmPlay's dot logo coming together
 //! with a chime, the swarm dissolving, then the start screen's light, words and profiles coming in
 //! one after another (ui/intro.slint, the boot screen in ui/app.slint). It plays once per start of
-//! the launcher, over whatever comes first (the start screen, the setup, AzrakOS's welcome), and
+//! the launcher, over whatever comes first (the start screen, the setup, SwarmPlayOS's welcome), and
 //! the catalog and pictures load behind it meanwhile. Any button skips the logo.
 //! `SWARMPLAY_NO_INTRO=1` leaves it out. The Home's own entrance after the start screen is here too.
 

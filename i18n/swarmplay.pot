@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-02 21:56+0000\n"
+"POT-Creation-Date: 2026-12-02 22:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2282,25 +2282,6 @@ msgid "A game is running: close it first, then install"
 msgstr ""
 
 #: src/os/install.rs
-msgid "AzrakOS is installed"
-msgstr ""
-
-#. Also on Home, which is where the player is after Later.
-#: src/os/install.rs
-msgid "AzrakOS is installed: restart without the USB stick"
-msgstr ""
-
-#: src/os/install.rs
-msgid ""
-"AzrakOS needs a disk of 40 GB or more (not the USB stick). Connect one, then "
-"try again."
-msgstr ""
-
-#: src/os/install.rs
-msgid "AzrakOS replaces everything on this disk."
-msgstr ""
-
-#: src/os/install.rs
 msgid "Couldn't list the disks: {e}"
 msgstr ""
 
@@ -2346,7 +2327,7 @@ msgid "Installed: restart without the USB stick to start it"
 msgstr ""
 
 #: src/os/install.rs
-msgid "Installing AzrakOS"
+msgid "Installing SwarmPlayOS"
 msgstr ""
 
 #: src/os/install.rs
@@ -2367,11 +2348,30 @@ msgstr ""
 
 #: src/os/install.rs
 msgid ""
-"Remove the USB stick, then restart: the PC starts straight into AzrakOS."
+"Remove the USB stick, then restart: the PC starts straight into SwarmPlayOS."
 msgstr ""
 
 #: src/os/install.rs
-msgid "Something went wrong while copying AzrakOS to the disk."
+msgid "Something went wrong while copying SwarmPlayOS to the disk."
+msgstr ""
+
+#: src/os/install.rs
+msgid "SwarmPlayOS is installed"
+msgstr ""
+
+#. Also on Home, which is where the player is after Later.
+#: src/os/install.rs
+msgid "SwarmPlayOS is installed: restart without the USB stick"
+msgstr ""
+
+#: src/os/install.rs
+msgid ""
+"SwarmPlayOS needs a disk of 40 GB or more (not the USB stick). Connect one, "
+"then try again."
+msgstr ""
+
+#: src/os/install.rs
+msgid "SwarmPlayOS replaces everything on this disk."
 msgstr ""
 
 #. With the key screen, its panel says what the driver needs instead.
@@ -2390,7 +2390,7 @@ msgid "This takes a few minutes."
 msgstr ""
 
 #: src/os/install.rs
-msgid "Try AzrakOS"
+msgid "Try SwarmPlayOS"
 msgstr ""
 
 #: src/os/install.rs
@@ -2398,15 +2398,15 @@ msgid "Try again"
 msgstr ""
 
 #: src/os/install.rs
-msgid "Try again, or keep trying AzrakOS from the USB stick."
+msgid "Try again, or keep trying SwarmPlayOS from the USB stick."
 msgstr ""
 
 #: src/os/install.rs
-msgid "Welcome to AzrakOS"
+msgid "Welcome to SwarmPlayOS"
 msgstr ""
 
 #: src/os/install.rs
-msgid "Where should AzrakOS go?"
+msgid "Where should SwarmPlayOS go?"
 msgstr ""
 
 #: src/os/install.rs
@@ -2426,10 +2426,6 @@ msgstr ""
 
 #: src/os/power.rs
 msgid "A game is running: close it first, so its progress is saved"
-msgstr ""
-
-#: src/os/power.rs
-msgid "AzrakOS {} is downloaded. The PC restarts into it and comes back here."
 msgstr ""
 
 #: src/os/power.rs
@@ -2495,6 +2491,11 @@ msgstr ""
 #: src/os/power.rs
 msgid ""
 "SwarmPlay {} is installed: it closes and opens again in the new version."
+msgstr ""
+
+#: src/os/power.rs
+msgid ""
+"SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here."
 msgstr ""
 
 #: src/os/power.rs
@@ -2600,7 +2601,7 @@ msgid "Good"
 msgstr ""
 
 #: src/os/system_ui.rs
-msgid "Install AzrakOS on this PC"
+msgid "Install SwarmPlayOS on this PC"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2704,8 +2705,8 @@ msgstr ""
 
 #: src/os/system_ui.rs
 msgid ""
-"You're running AzrakOS from the USB stick · installing erases the disk you "
-"choose"
+"You're running SwarmPlayOS from the USB stick · installing erases the disk "
+"you choose"
 msgstr ""
 
 #: src/os/system_ui.rs src/overlay_ui.rs
@@ -6064,7 +6065,7 @@ msgid "Getting ready…"
 msgstr ""
 
 #: ui/screens/boot.slint:167
-msgid "Getting AzrakOS ready"
+msgid "Getting SwarmPlayOS ready"
 msgstr ""
 
 #: ui/screens/boot.slint:167
@@ -6540,8 +6541,8 @@ msgstr ""
 
 #: ui/screens/os-install.slint:249
 msgid ""
-"This lets NVIDIA's graphics driver start. Skipped it? AzrakOS still starts; "
-"the PC asks again later."
+"This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still "
+"starts; the PC asks again later."
 msgstr ""
 
 #: ui/screens/profile.slint:37

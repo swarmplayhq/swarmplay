@@ -14,7 +14,7 @@ export global AppState {
     in property <string> clock;
     // The Game Hub's sections peeking under Home (title, a line about it); none: not shown.
     in property <[Fact]> home-peek;
-    // On AzrakOS (the launcher is the whole system): Power shuts down instead of quitting.
+    // On SwarmPlayOS (the launcher is the whole system): Power shuts down instead of quitting.
     in property <bool> on-os;
     // A laptop's battery (src/battery.rs): shown next to the clock when the PC has one.
     in property <bool> battery-shown;
@@ -247,7 +247,7 @@ export global AppState {
     // PS4 games run on shadPS4, whose keyboard layout differs from KytyPS5's.
     in property <bool> launch-ps4;
     in property <bool> controls-ps4;
-    // Install AzrakOS from the USB stick (os/install.rs). Phase: 0 welcome, 1 disk, 2 last check,
+    // Install SwarmPlayOS from the USB stick (os/install.rs). Phase: 0 welcome, 1 disk, 2 last check,
     // 3 installing, 4 done, 5 failed. Buttons are numbered from osi-button-base (after the disks).
     in property <int> osi-phase;
     in property <string> osi-title;
@@ -390,7 +390,7 @@ export global AppState {
     callback toast-click(int);
 
     in property <bool> boot-first;
-    // Started with "Try AzrakOS" on the USB stick, right after "Welcome to AzrakOS": this screen
+    // Started with "Try SwarmPlayOS" on the USB stick, right after "Welcome to SwarmPlayOS": this screen
     // carries on from it instead of welcoming again.
     in property <bool> boot-stick;
     in property <bool> boot-ready;

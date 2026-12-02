@@ -147,7 +147,7 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<LocalGame> {
                 continue;
             }
             if let Ok(rd) = std::fs::read_dir(&c) {
-                let game = |p: &Path| p.join("sce_sys").is_dir() || p.join(crate::pcgame::MANIFEST).is_file();
+                let game = |p: &Path| p.join("sce_sys").is_dir() || crate::pcgame::has_manifest(p);
                 for gc in rd.flatten().map(|e| e.path()).filter(|p| game(p)) {
                     if let Some(g) = read_param(&gc) {
                         push(g);

@@ -1,4 +1,4 @@
-//! Azrak Launcher: a fast, native console-style game launcher for Linux.
+//! SwarmPlay: a fast, native console-style game launcher for Linux.
 
 mod app;
 mod audio;
@@ -131,10 +131,10 @@ fn raise_open_files() -> Option<(u64, u64)> {
 
 fn main() {
     raise_open_files();
-    // `--supports FEATURE`: exit 0 when this launcher has it, so AzrakOS can tell (older releases
+    // `--supports FEATURE`: exit 0 when this launcher has it, so SwarmPlayOS can tell (older releases
     // reject the option). gamescope: it tags its window, so Gamescope shows it; os-install: the
     // USB stick's install screens (the stick's build checks the launcher it bundles has them).
-    // See docs/AZRAKOS.md.
+    // See docs/SWARMPLAYOS.md.
     if std::env::args().nth(1).as_deref() == Some("--supports") {
         let known = ["gamescope", "system-settings", "os-install"];
         std::process::exit(if std::env::args().nth(2).is_some_and(|f| known.contains(&f.as_str())) { 0 } else { 1 });
@@ -162,7 +162,7 @@ fn main() {
                     eprintln!("--catalog requires a JSON file path");
                     std::process::exit(2);
                 };
-                std::env::set_var("AZRAK_CATALOG_PATH", path);
+                std::env::set_var("SWARMPLAY_CATALOG_PATH", path);
             }
             "--sync" => force_sync = true,
             // From Sunshine, when a device chooses SwarmPlay: the one running comes up (a second
@@ -191,6 +191,10 @@ fn main() {
             }
         }
     }
+    // A real start (not `--version`, which an older SwarmPlay runs to check an update while it's
+    // still open), before anything reads the settings: the folders still named after Azrak
+    // Launcher become SwarmPlay's.
+    util::move_legacy_dirs();
     // First: a signal that ends the launcher is logged (see app.rs).
     app::watch_exit_signals();
     if force_sync {
