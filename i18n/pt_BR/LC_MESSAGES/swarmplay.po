@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-03 00:52+0000\n"
+"POT-Creation-Date: 2026-12-03 09:45+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -3601,26 +3601,46 @@ msgstr[0] "{n} jogo jogado"
 msgstr[1] "{n} jogos jogados"
 
 #: src/profile_page.rs
+msgid "Earned"
+msgstr "Conquistado"
+
+#: src/profile_page.rs
 msgid "Games played"
 msgstr "Jogos jogados"
 
 #: src/profile_page.rs
-msgid "Hours played"
-msgstr "Horas jogadas"
+msgid "Hidden trophy"
+msgstr "Troféu oculto"
 
 #: src/profile_page.rs
-msgid "Installed here"
-msgstr "Instalados aqui"
+msgid "Keep playing to find it"
+msgstr "Continue jogando para encontrá-lo"
 
 #: src/profile_page.rs
-msgid "Times played"
-msgstr "Vezes jogadas"
+msgid "Play time"
+msgstr "Tempo de jogo"
+
+#: src/profile_page.rs
+msgid "Trophy {}"
+msgstr "Troféu {}"
 
 #: src/profile_page.rs
 msgid "{n} player on this PC"
 msgid_plural "{n} players on this PC"
 msgstr[0] "{n} jogador neste PC"
 msgstr[1] "{n} jogadores neste PC"
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} h"
+msgstr "{} h"
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} min"
+msgstr "{} min"
+
+#: src/profile_page.rs
+msgid "{} of {} trophies"
+msgstr "{} de {} troféus"
 
 #: src/profiles.rs
 msgid "Player {}"
@@ -5251,14 +5271,6 @@ msgstr[0] "{n} segundo"
 msgstr[1] "{n} segundos"
 
 #: src/toast.rs
-msgid "{} h"
-msgstr "{} h"
-
-#: src/toast.rs
-msgid "{} min"
-msgstr "{} min"
-
-#: src/toast.rs
 msgid "{} · no one is sharing it right now"
 msgstr "{} · ninguém está compartilhando agora"
 
@@ -5625,8 +5637,8 @@ msgstr[1] "{n} compartilhando"
 
 #: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
 #: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
-#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
+#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:559
+#: ui/screens/profile.slint:562 ui/screens/settings.slint:455
 #: ui/screens/settings.slint:464
 msgid "Select"
 msgstr "Selecionar"
@@ -5637,7 +5649,7 @@ msgstr "Central de controle"
 
 #: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
 #: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
-#: ui/screens/launch.slint:240 ui/screens/profile.slint:239
+#: ui/screens/launch.slint:240 ui/screens/profile.slint:561
 msgid "Options"
 msgstr "Opções"
 
@@ -5653,9 +5665,9 @@ msgstr "Trailer"
 #: ui/onboard.slint:259 ui/onboard.slint:260
 #: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
 #: ui/screens/media.slint:135 ui/screens/media.slint:194
-#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
-#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
-#: ui/screens/settings.slint:462
+#: ui/screens/menus.slint:350 ui/screens/profile.slint:558
+#: ui/screens/profile.slint:560 ui/screens/profile.slint:562
+#: ui/screens/settings.slint:458 ui/screens/settings.slint:465
 msgid "Back"
 msgstr "Voltar"
 
@@ -6395,7 +6407,7 @@ msgid "View"
 msgstr "Ver"
 
 #: ui/screens/menus.slint:53 ui/screens/menus.slint:54
-#: ui/screens/profile.slint:238
+#: ui/screens/profile.slint:559
 msgid "Change"
 msgstr "Alterar"
 
@@ -6431,23 +6443,35 @@ msgstr "Digite a senha "
 msgid "This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still starts; the PC asks again later."
 msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O SwarmPlayOS inicia mesmo assim; o PC pergunta de novo depois."
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:53 ui/screens/profile.slint:433
+msgid "Trophies"
+msgstr "Troféus"
+
+#: ui/screens/profile.slint:213
 msgid "Edit profile"
 msgstr "Editar perfil"
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:213
 msgid "Profile"
 msgstr "Perfil"
 
-#: ui/screens/profile.slint:122
-msgid "Games you've played"
-msgstr "Jogos que você jogou"
+#: ui/screens/profile.slint:312
+msgid "Recently played"
+msgstr "Jogados recentemente"
 
-#: ui/screens/profile.slint:127
+#: ui/screens/profile.slint:317
 msgid "Nothing played yet · the games you play show here, with your hours"
 msgstr "Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
 
-#: ui/screens/profile.slint:326
+#: ui/screens/profile.slint:374
+msgid "Captures"
+msgstr "Capturas"
+
+#: ui/screens/profile.slint:379
+msgid "No captures yet · your screenshots and video clips show here"
+msgstr "Nenhuma captura ainda · suas capturas de tela e vídeos aparecem aqui"
+
+#: ui/screens/profile.slint:648
 msgid "Choose an avatar"
 msgstr "Escolha um avatar"
 
@@ -6495,7 +6519,7 @@ msgstr "Retomar"
 msgid "Stop"
 msgstr "Parar"
 
-#: ui/state.slint:250
+#: ui/state.slint:251
 msgid "Starting with KytyPS5…"
 msgstr "Iniciando com o KytyPS5…"
 
@@ -6510,6 +6534,18 @@ msgstr "NOVO"
 #: ui/widgets.slint:269
 msgid "● PLAYING"
 msgstr "● JOGANDO"
+
+#~ msgid "Hours played"
+#~ msgstr "Horas jogadas"
+
+#~ msgid "Installed here"
+#~ msgstr "Instalados aqui"
+
+#~ msgid "Times played"
+#~ msgstr "Vezes jogadas"
+
+#~ msgid "Games you've played"
+#~ msgstr "Jogos que você jogou"
 
 #~ msgid "Already installed"
 #~ msgstr "Já instalado"

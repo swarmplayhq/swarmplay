@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-03 00:53+0000\n"
+"POT-Creation-Date: 2026-12-03 09:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3719,19 +3719,27 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/profile_page.rs
+msgid "Earned"
+msgstr ""
+
+#: src/profile_page.rs
 msgid "Games played"
 msgstr ""
 
 #: src/profile_page.rs
-msgid "Hours played"
+msgid "Hidden trophy"
 msgstr ""
 
 #: src/profile_page.rs
-msgid "Installed here"
+msgid "Keep playing to find it"
 msgstr ""
 
 #: src/profile_page.rs
-msgid "Times played"
+msgid "Play time"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Trophy {}"
 msgstr ""
 
 #: src/profile_page.rs
@@ -3739,6 +3747,18 @@ msgid "{n} player on this PC"
 msgid_plural "{n} players on this PC"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} h"
+msgstr ""
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} min"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "{} of {} trophies"
+msgstr ""
 
 #: src/profiles.rs
 msgid "Player {}"
@@ -5434,14 +5454,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/toast.rs
-msgid "{} h"
-msgstr ""
-
-#: src/toast.rs
-msgid "{} min"
-msgstr ""
-
-#: src/toast.rs
 msgid "{} · no one is sharing it right now"
 msgstr ""
 
@@ -5811,8 +5823,8 @@ msgstr[1] ""
 
 #: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
 #: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
-#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
+#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:559
+#: ui/screens/profile.slint:562 ui/screens/settings.slint:455
 #: ui/screens/settings.slint:464
 msgid "Select"
 msgstr ""
@@ -5823,7 +5835,7 @@ msgstr ""
 
 #: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
 #: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
-#: ui/screens/launch.slint:240 ui/screens/profile.slint:239
+#: ui/screens/launch.slint:240 ui/screens/profile.slint:561
 msgid "Options"
 msgstr ""
 
@@ -5839,9 +5851,9 @@ msgstr ""
 #: ui/onboard.slint:259 ui/onboard.slint:260
 #: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
 #: ui/screens/media.slint:135 ui/screens/media.slint:194
-#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
-#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
-#: ui/screens/settings.slint:462
+#: ui/screens/menus.slint:350 ui/screens/profile.slint:558
+#: ui/screens/profile.slint:560 ui/screens/profile.slint:562
+#: ui/screens/settings.slint:458 ui/screens/settings.slint:465
 msgid "Back"
 msgstr ""
 
@@ -6605,7 +6617,7 @@ msgid "View"
 msgstr ""
 
 #: ui/screens/menus.slint:53 ui/screens/menus.slint:54
-#: ui/screens/profile.slint:238
+#: ui/screens/profile.slint:559
 msgid "Change"
 msgstr ""
 
@@ -6645,23 +6657,35 @@ msgid ""
 "starts; the PC asks again later."
 msgstr ""
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:53 ui/screens/profile.slint:433
+msgid "Trophies"
+msgstr ""
+
+#: ui/screens/profile.slint:213
 msgid "Edit profile"
 msgstr ""
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:213
 msgid "Profile"
 msgstr ""
 
-#: ui/screens/profile.slint:122
-msgid "Games you've played"
+#: ui/screens/profile.slint:312
+msgid "Recently played"
 msgstr ""
 
-#: ui/screens/profile.slint:127
+#: ui/screens/profile.slint:317
 msgid "Nothing played yet · the games you play show here, with your hours"
 msgstr ""
 
-#: ui/screens/profile.slint:326
+#: ui/screens/profile.slint:374
+msgid "Captures"
+msgstr ""
+
+#: ui/screens/profile.slint:379
+msgid "No captures yet · your screenshots and video clips show here"
+msgstr ""
+
+#: ui/screens/profile.slint:648
 msgid "Choose an avatar"
 msgstr ""
 
@@ -6709,7 +6733,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: ui/state.slint:250
+#: ui/state.slint:251
 msgid "Starting with KytyPS5…"
 msgstr ""
 
