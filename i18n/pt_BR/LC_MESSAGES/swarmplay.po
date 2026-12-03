@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-02 22:29+0000\n"
+"POT-Creation-Date: 2026-12-02 23:47+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -838,7 +838,7 @@ msgstr "Pausado"
 msgid "Paused until your VPN connects"
 msgstr "Pausado até sua VPN conectar"
 
-#: src/download_ui.rs src/game_library.rs
+#: src/download_ui.rs src/game_library.rs src/present.rs
 msgid "Paused · {}%"
 msgstr "Pausado · {}%"
 
@@ -1318,7 +1318,7 @@ msgstr "Unidade de {}"
 msgid "{} · choose a drive"
 msgstr "{} · escolha uma unidade"
 
-#: src/game_library.rs
+#: src/game_library.rs src/present.rs
 msgid "Downloading · {}%"
 msgstr "Baixando · {}%"
 
@@ -3147,6 +3147,10 @@ msgid "Date unknown"
 msgstr "Data desconhecida"
 
 #: src/present.rs
+msgid "Desktop"
+msgstr "Área de trabalho"
+
+#: src/present.rs
 msgid "Downloading {}%"
 msgstr "Baixando {}%"
 
@@ -3225,6 +3229,10 @@ msgstr "Lista atualizada em {updated}"
 #: src/present.rs
 msgid "Loading catalog…"
 msgstr "Carregando o catálogo…"
+
+#: src/present.rs
+msgid "MEDIA"
+msgstr "MÍDIA"
 
 #: src/present.rs
 msgid "METACRITIC"
@@ -3307,6 +3315,14 @@ msgid "Open Game Library"
 msgstr "Abrir a Biblioteca de jogos"
 
 #: src/present.rs
+msgid "Open the Store"
+msgstr "Abrir a Loja"
+
+#: src/present.rs
+msgid "Open the gallery"
+msgstr "Abrir a galeria"
+
+#: src/present.rs
 msgid "Others on Linux: {}"
 msgstr "Outras pessoas no Linux: {}"
 
@@ -3352,6 +3368,10 @@ msgid "Release {position} of {count}"
 msgstr "Versão {position} de {count}"
 
 #: src/present.rs
+msgid "SCREENSHOT"
+msgstr "CAPTURA DE TELA"
+
+#: src/present.rs
 msgid "SHARING IT (SEEDERS)"
 msgstr "COMPARTILHANDO (SEEDERS)"
 
@@ -3370,6 +3390,14 @@ msgstr "INICIA COM"
 #: src/present.rs
 msgid "STEAM"
 msgstr "STEAM"
+
+#: src/present.rs
+msgid "STORE"
+msgstr "LOJA"
+
+#: src/present.rs
+msgid "Screenshot"
+msgstr "Captura de tela"
 
 #: src/present.rs
 msgid "Single player"
@@ -3404,6 +3432,22 @@ msgid "VERSION"
 msgstr "VERSÃO"
 
 #: src/present.rs
+msgid "VIDEO CLIP"
+msgstr "CLIPE DE VÍDEO"
+
+#: src/present.rs
+msgid "Video clip"
+msgstr "Clipe de vídeo"
+
+#: src/present.rs
+msgid "Waiting to download"
+msgstr "Aguardando para baixar"
+
+#: src/present.rs
+msgid "What's new in the catalog and what's shared the most: download, install and play."
+msgstr "As novidades do catálogo e os mais compartilhados: baixe, instale e jogue."
+
+#: src/present.rs
 msgid "Windows only on Steam"
 msgstr "Só Windows na Steam"
 
@@ -3424,6 +3468,14 @@ msgid "Your result on this PC: {}"
 msgstr "Seu resultado neste PC: {}"
 
 #: src/present.rs
+msgid "Your screenshots and recordings show here: in a game, Create (or Share) takes one."
+msgstr "Suas capturas de tela e gravações aparecem aqui: num jogo, Criar (ou Share) faz uma."
+
+#: src/present.rs
+msgid "Your screenshots and recordings, newest first."
+msgstr "Suas capturas de tela e gravações, das mais novas às mais antigas."
+
+#: src/present.rs
 msgid "newest version"
 msgstr "versão mais nova"
 
@@ -3440,6 +3492,12 @@ msgid "{0} of {n} game"
 msgid_plural "{0} of {n} games"
 msgstr[0] "{0} de {n} jogo"
 msgstr[1] "{0} de {n} jogos"
+
+#: src/present.rs
+msgid "{n} capture"
+msgid_plural "{n} captures"
+msgstr[0] "{n} captura"
+msgstr[1] "{n} capturas"
 
 #: src/present.rs
 msgid "{n} game in the Store"
@@ -3476,6 +3534,12 @@ msgid "{n} screenshot · trailer"
 msgid_plural "{n} screenshots · trailer"
 msgstr[0] "{n} captura de tela · trailer"
 msgstr[1] "{n} capturas de tela · trailer"
+
+#: src/present.rs
+msgid "{n} video clip"
+msgid_plural "{n} video clips"
+msgstr[0] "{n} clipe de vídeo"
+msgstr[1] "{n} clipes de vídeo"
 
 #: src/present.rs
 msgid "{observed} · not live"
@@ -5541,7 +5605,7 @@ msgstr[1] "{n} compartilhando"
 
 #: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
 #: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:139 ui/screens/profile.slint:238
+#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
 #: ui/screens/profile.slint:240 ui/screens/settings.slint:455
 #: ui/screens/settings.slint:464
 msgid "Select"
@@ -5849,43 +5913,51 @@ msgstr "Galeria de mídia"
 msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
 msgstr "✕ Selecionar   ○ Voltar ao jogo   Segure Criar: captura de tela"
 
-#: ui/screens/boot.slint:33
+#: ui/screens/boot.slint:61
+msgid "Press the button on your controller"
+msgstr "Pressione o botão do seu controle"
+
+#: ui/screens/boot.slint:66
+msgid "Or Enter on the keyboard"
+msgstr "Ou Enter no teclado"
+
+#: ui/screens/boot.slint:78
 msgid "Welcome back to SwarmPlay"
 msgstr "Boas-vindas de volta ao SwarmPlay"
 
-#: ui/screens/boot.slint:41
+#: ui/screens/boot.slint:86
 msgid "Who's using this controller?"
 msgstr "Quem está usando este controle?"
 
-#: ui/screens/boot.slint:75
+#: ui/screens/boot.slint:120
 msgid "Add user"
 msgstr "Adicionar usuário"
 
-#: ui/screens/boot.slint:131
+#: ui/screens/boot.slint:176
 msgid "Getting ready…"
 msgstr "Preparando…"
 
-#: ui/screens/boot.slint:167
+#: ui/screens/boot.slint:212
 msgid "Getting SwarmPlayOS ready"
 msgstr "Preparando o SwarmPlayOS"
 
-#: ui/screens/boot.slint:167
+#: ui/screens/boot.slint:212
 msgid "Welcome"
 msgstr "Boas-vindas"
 
-#: ui/screens/boot.slint:174
+#: ui/screens/boot.slint:219
 msgid "Setting up SwarmPlay"
 msgstr "Configurando o SwarmPlay"
 
-#: ui/screens/boot.slint:181
+#: ui/screens/boot.slint:226
 msgid "You can install it later from Settings."
 msgstr "Você pode instalar depois em Configurações."
 
-#: ui/screens/boot.slint:308
+#: ui/screens/boot.slint:353
 msgid "Skip and continue"
 msgstr "Pular e continuar"
 
-#: ui/screens/boot.slint:308
+#: ui/screens/boot.slint:353
 msgid "Start"
 msgstr "Iniciar"
 
@@ -5905,11 +5977,11 @@ msgstr "Abrir notificações"
 msgid "Controls"
 msgstr "Controles"
 
-#: ui/screens/control-center.slint:118
+#: ui/screens/control-center.slint:118 ui/screens/topbar.slint:15
 msgid "Media"
 msgstr "Mídia"
 
-#: ui/screens/control-center.slint:118 ui/screens/topbar.slint:15
+#: ui/screens/control-center.slint:118
 msgid "Store"
 msgstr "Loja"
 
@@ -5976,7 +6048,7 @@ msgstr "Soltar"
 msgid "Pick"
 msgstr "Selecionar"
 
-#: ui/screens/home.slint:237
+#: ui/screens/home.slint:244
 msgid "Already have games on this PC? Add the folder they're in."
 msgstr "Já tem jogos neste PC? Adicione a pasta onde eles estão."
 
@@ -6391,15 +6463,15 @@ msgstr "Remover"
 msgid "Games"
 msgstr "Jogos"
 
-#: ui/screens/topbar.slint:70
+#: ui/screens/topbar.slint:71
 msgid "Resume"
 msgstr "Retomar"
 
-#: ui/screens/topbar.slint:70
+#: ui/screens/topbar.slint:71
 msgid "Stop"
 msgstr "Parar"
 
-#: ui/state.slint:243
+#: ui/state.slint:245
 msgid "Starting with KytyPS5…"
 msgstr "Iniciando com o KytyPS5…"
 

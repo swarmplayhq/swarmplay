@@ -60,10 +60,10 @@ impl App {
         }
     }
 
-    /// L1/R1 anywhere on Home or the Store: Home ← Discover ↔ Browse.
+    /// L1/R1: on Home, Games ↔ Media (as its top left); in the Store, Home ← Discover ↔ Browse.
     pub fn store_tab_key(&mut self, next: bool) {
         match (self.view, self.store_tab, next) {
-            (0, _, true) => { self.store_tab = 0; self.ui().st().set_store_tab(0); self.switch_view(1, true); }
+            (0, _, _) => self.switch_home_tab(if next { 1 } else { 0 }, true),
             (1, 0, true) => self.store_switch(1),
             (1, 1, false) => self.store_switch(0),
             (1, 0, false) => self.switch_view(0, true),
@@ -137,7 +137,7 @@ impl App {
         match a {
             Act::Left if col > 0 => self.move_focus(Z_DISCOVER, to(row, col - 1)),
             Act::Right if col + 1 < len(row) => self.move_focus(Z_DISCOVER, to(row, col + 1)),
-            Act::Up if row == 0 => self.move_focus(Z_TABS, 1),
+            Act::Up if row == 0 => self.move_focus(Z_TABS, 0),
             Act::Up => self.move_focus(Z_DISCOVER, to(row - 1, col.min(len(row - 1).saturating_sub(1)))),
             Act::Down if row + 1 < rows => self.move_focus(Z_DISCOVER, to(row + 1, col.min(len(row + 1).saturating_sub(1)))),
             Act::Confirm => self.discover_open(row, col),

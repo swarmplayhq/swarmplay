@@ -245,6 +245,10 @@ export struct TileData {
     // how far its install is (0..1, below 0: not installing).
     disc: bool,
     progress: float,
+    // A special tile's icon (Icons.get: "bag" the Store, "gallery" the Media gallery; "" the
+    // Game Library's grid), and a capture that's a recording (a ▶ on it).
+    icon: string,
+    video: bool,
 }
 
 // One of the Welcome tile's widgets: an icon, what it is, the figure that matters and a line

@@ -144,6 +144,8 @@ impl App {
             self.back();
         }
         self.boot_start(false);
+        // Switching user goes straight to who's playing, as a console's does.
+        self.boot_press(false);
     }
 
     /// Settings → Remove this user: pressed twice (the first says so), then whoever is first plays

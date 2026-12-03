@@ -32,6 +32,10 @@ impl App {
         if self.overlay == Overlay::ControlCenter {
             return self.back_soft();
         }
+        // Guide answers the start screen's "Press the button".
+        if self.boot.active && !self.boot.first && !self.boot.pressed && !self.in_setup() {
+            return self.boot_press(true);
+        }
         if self.boot.active || BUSY.contains(&self.overlay) || self.in_setup() {
             return;
         }

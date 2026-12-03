@@ -34,8 +34,9 @@ SIZES = ["1280x720", "1366x768", "1920x1080", "1920x1200", "2560x1440", "3440x14
 # (screen name, keys to press before the shot)
 STEPS = [
     ("00a-intro", []),                                     # the start-up animation: the dot logo
-    ("00-boot", ["sleep:3.5"]),                            # the start screen (held: SWARMPLAY_BOOT_HOLD_MS)
-    ("01-home", ["Return", "sleep:4"]),                   # who's playing: the one highlighted, then Home
+    ("00-boot", ["sleep:3.5"]),                            # the start screen: "Press the button"
+    ("00b-profiles", ["Return", "sleep:1.5"]),             # who's playing (held: SWARMPLAY_BOOT_HOLD_MS)
+    ("01-home", ["Return", "sleep:4"]),                   # the one highlighted chosen: Home
     ("01b-welcome", ["Left", "Down", "sleep:0.8"]),         # the Welcome tile's widgets
     # The run pretends to be an old version: the update island comes first in the top bar, open
     # while chosen. Then Search, round, focused.
@@ -45,8 +46,9 @@ STEPS = [
     ("01e-profile-card", ["Return", "sleep:0.6"]),
     ("01f-profile-page", ["Return", "sleep:1.2"]),           # the card's Profile: your page, your games
     ("01g-profile-edit", ["Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
-    # The first game after the Welcome (the row ends with the Game Library tile, never pressed).
-    ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Down", "Home", "Right", "sleep:0.4"]),
+    # The installed game: the last before the Game Library tile (never pressed), however many
+    # downloads come before it on the row.
+    ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "Left", "sleep:0.4"]),
     ("02b-home-peek", ["Down", "Down", "sleep:0.8"]),  # Home scrolled to the Hub's cards
     ("03-hub", ["Return", "sleep:1.5"]),   # the Compatibility card opens the Hub (never Play)
     ("03b-hub-up-to-home", ["Up", "sleep:1"]),              # Up from the Hub's top: back to the cards
@@ -54,7 +56,9 @@ STEPS = [
     ("04a-gallery", ["Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
     ("04b-hub-details", ["Down", "Return", "sleep:0.8"]),
-    ("05-library", ["Escape", "Escape", "Up", "Up", "Right", "Return", "sleep:1.5"]),
+    # The Store: the row's first tile, as on a console.
+    # (Waits after each Escape: the Hub ignores keys while it goes, and a key then could press Play.)
+    ("05-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "Home", "sleep:0.8", "Return", "sleep:1.5"]),
     ("06-library-down", ["Down", "Down", "Down", "sleep:1"]),
     ("07-search", ["slash", "r", "e", "s", "i", "sleep:1"]),
     ("08-menu", ["Escape", "Escape", "sleep:0.5", "Escape", "sleep:0.8", "o", "sleep:0.6"]),
@@ -85,11 +89,15 @@ STEPS = [
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Return", "sleep:0.7"]),
     ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.7", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
+    # Home's Media tab, as a console's top left: the gallery first, then the latest captures
+    # (Up from anywhere on Home reaches the tabs).
+    ("12c-media-home", ["Escape", "sleep:0.6", "Escape", "sleep:0.6", "Up", "Up", "Up", "Up", "Right", "Return", "sleep:1.5"]),
+    ("12d-media-capture", ["Right", "sleep:1.2"]),
     # The in-game overlay, over a stand-in game: Play, then the overlay as a keyboard shortcut opens
     # it, then a screenshot (the panel goes, a notification shows over the game).
     ("13-to-play", ["run:touch $HOME/.play", "Escape", "sleep:0.4", "Escape", "sleep:0.4", "Up", "Up", "Left", "Return", "sleep:0.6",
-                    "Down", "Home", "Right", "sleep:0.6", "Down", "sleep:0.4"]),
-    ("13a-in-game", ["Return", "sleep:0.6", "Down", "sleep:0.4", "Return", "sleep:5"]),   # Your games → the game → Play
+                    "End", "Left", "sleep:0.6", "Down", "sleep:0.4"]),
+    ("13a-in-game", ["Return", "sleep:5"]),   # Play (focused on the installed game's hero)
     ("13b-overlay", ["run:{bin} --overlay", "sleep:1.2"]),
     # FPS, pressed twice: Detailed (keys to the panel's own window, then to the launcher's again).
     ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
