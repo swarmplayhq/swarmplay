@@ -1,143 +1,307 @@
 import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { FocusRing, KeyCap } from "../widgets.slint";
+import { KeyCap } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
+// One card on the Control Center's strip: rises in after the ones before it, drops away when it
+// closes, grows a little when chosen (the ring that marks it glides over from the last).
+component CcCard inherits Rectangle {
+    in property <bool> on;
+    // Its place on the strip: how long it waits before rising.
+    in property <int> order;
+    in property <bool> f;
+    in property <image> icon;
+    in property <color> icon-color: Theme.text2;
+    in property <string> kicker;
+    in property <string> title;
+    in property <color> title-color: Theme.text;
+    in property <string> sub;
+    // A bar under it (0–1), none when below 0; thicker while it's being changed.
+    in property <float> frac: -1;
+    in property <bool> bar-big;
+    in property <color> bar-color: Theme.accent.brighter(0.2);
+    in property <int> badge;
+    callback clicked;
+    body := Rectangle {
+        y: root.on ? 0px : (56px * S.k);
+        opacity: root.on ? 1 : 0;
+        animate y { duration: root.on ? Motion.page : Motion.base; delay: root.on ? root.order * Motion.step * 1.5 : 0ms; easing: root.on ? Motion.glide : Motion.exit; }
+        animate opacity { duration: root.on ? Motion.medium : Motion.short; delay: root.on ? root.order * Motion.step * 1.5 : 0ms; easing: Motion.standard; }
+        transform-scale: root.f ? 1.04 : 1;
+        animate transform-scale { duration: Motion.page; easing: Motion.spring; }
+        border-radius: (20px * S.k);
+        background: root.f ? #2a3456 : ta.has-hover ? #222b4a : #1a2240;
+        animate background { duration: Motion.short; easing: Motion.standard; }
+        VerticalLayout {
+            padding: (22px * S.k);
+            spacing: (6px * S.k);
+            HorizontalLayout {
+                spacing: (10px * S.k);
+                alignment: start;
+                Image { source: root.icon; colorize: root.icon-color; width: (20px * S.k); height: self.width; y: (1px * S.k); }
+                Text { text: root.kicker; font-size: (14px * S.k); font-weight: 600; letter-spacing: (1.4px * S.k); color: Theme.text2; overflow: elide; horizontal-stretch: 1; }
+                if root.badge > 0: Rectangle {
+                    width: max(self.height, badge-t.preferred-width + (14px * S.k)); height: (22px * S.k);
+                    border-radius: self.height / 2;
+                    background: Theme.accent;
+                    badge-t := Text { text: root.badge > 99 ? "99+" : root.badge; font-size: (13px * S.k); font-weight: 700; color: #ffffff; }
+                }
+            }
+            Rectangle { height: (6px * S.k); }
+            Text { text: root.title; font-size: (24px * S.k); font-weight: 600; color: root.title-color; overflow: elide; }
+            Text { text: root.sub; font-size: (16px * S.k); color: Theme.hint; overflow: elide; }
+            Rectangle { vertical-stretch: 1; }
+            if root.frac >= 0: Rectangle {
+                height: root.bar-big ? (10px * S.k) : (6px * S.k);
+                animate height { duration: Motion.short; easing: Motion.standard; }
+                border-radius: self.height / 2;
+                background: #ffffff1f;
+                Rectangle {
+                    x: 0; width: parent.width * clamp(root.frac, 0, 1);
+                    border-radius: parent.border-radius;
+                    background: root.bar-color;
+                    animate width { duration: Motion.base; easing: Motion.standard; }
+                }
+            }
+        }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    }
+}
+
+// Guide's panel (src/control_center.rs), as a console's: the strip of cards, then the round
+// buttons. Focus order: the game's two buttons (when one runs), Notifications, Downloads, Sound,
+// the controller's battery (when it says), Network | Home, Store, Media, Settings, Controls, Power.
 export component ControlCenter inherits Rectangle {
     property <bool> entered: false;
-    property <int> o: AppState.running.active ? 2 : 0;
     init => { entered = true; }
     // Out the way it came in when Back closes it.
     property <bool> on: entered && AppState.closing != 16;
-    background: on ? #03050cb3 : #03050c00;
-    animate background { duration: Motion.short; easing: Motion.standard; }
+    property <bool> game: AppState.running.active;
+    property <bool> pad: AppState.cc-pad != "";
+    property <int> o: game ? 2 : 0;
+    property <int> n-cards: pad ? 5 : 4;
+    property <int> top: o + n-cards;
+    property <bool> here: AppState.zone == Zone.control-center;
+    // Which card is chosen (-1: none, or the game's buttons), which round button.
+    property <int> card: here && AppState.idx >= o && AppState.idx < top ? AppState.idx - o : -1;
+    property <int> button: here && AppState.idx >= top ? AppState.idx - top : -1;
+    // The strip's measures (design px × S.k): the game's card, then the others.
+    property <length> x0: (96px * S.k);
+    property <length> gw: (470px * S.k);
+    property <length> cw: (236px * S.k);
+    property <length> sp: (18px * S.k);
+    property <length> cards-x: x0 + (game ? gw + sp : 0px);
+    property <length> bcol: (122px * S.k);
+    background: on ? #03050c99 : #03050c00;
+    animate background { duration: Motion.medium; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.control-center, -1); } }
+    // Darker towards the bottom, under the panel.
+    Rectangle {
+        y: parent.height - (720px * S.k);
+        height: (720px * S.k);
+        background: @linear-gradient(180deg, #03050c00 0%, #03050ce6 100%);
+        opacity: root.on ? 1 : 0;
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    }
     cc-panel := Rectangle {
-        height: (400px * S.k);
-        y: on ? AppState.win-h - self.height : AppState.win-h;
-        animate y { duration: Motion.medium; easing: Motion.glide; }
-        background: #101628f5;
+        height: (480px * S.k);
+        y: on ? AppState.win-h - self.height : AppState.win-h - self.height + (40px * S.k);
+        animate y { duration: Motion.page; easing: Motion.glide; }
+        background: #0d1222f2;
+        opacity: on ? 1 : 0;
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
         border-width: 1px;
         border-color: Theme.line;
+        drop-shadow-blur: (40px * S.k);
+        drop-shadow-color: #00000099;
         TouchArea {}
-        // Top row: the running game, then the downloads.
-        HorizontalLayout {
-            x: (96px * S.k);
-            y: (36px * S.k);
-            height: (170px * S.k);
-            spacing: (20px * S.k);
-            alignment: start;
-            if AppState.running.active: Rectangle {
-                width: (560px * S.k);
+
+        // The clock, top right.
+        Text {
+            x: parent.width - self.width - (96px * S.k);
+            y: (22px * S.k);
+            text: AppState.clock;
+            font-size: (30px * S.k);
+            font-weight: 600;
+            color: Theme.text;
+        }
+
+        // ---- The strip of cards.
+        property <length> cards-y: (78px * S.k);
+        property <length> cards-h: (200px * S.k);
+        if root.game: Rectangle {
+            x: root.x0; y: parent.cards-y; width: root.gw; height: parent.cards-h;
+            game-body := Rectangle {
+                y: root.on ? 0px : (56px * S.k);
+                opacity: root.on ? 1 : 0;
+                animate y { duration: root.on ? Motion.page : Motion.base; easing: root.on ? Motion.glide : Motion.exit; }
+                animate opacity { duration: root.on ? Motion.medium : Motion.short; easing: Motion.standard; }
                 border-radius: (20px * S.k);
-                background: #1c2440;
+                background: @linear-gradient(135deg, #24305a 0%, #1a2240 100%);
                 VerticalLayout {
                     padding: (22px * S.k);
                     spacing: (6px * S.k);
-                    Text { text: @tr("NOW PLAYING · {}", AppState.running.time); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
-                    Text { text: AppState.running.name; font-size: (26px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                    HorizontalLayout {
+                        spacing: (10px * S.k);
+                        alignment: start;
+                        Image { source: Icons.gamepad; colorize: Theme.text2; width: (20px * S.k); height: self.width; y: (1px * S.k); }
+                        Text { text: @tr("NOW PLAYING · {}", AppState.running.time); font-size: (14px * S.k); font-weight: 600; letter-spacing: (1.4px * S.k); color: Theme.text2; overflow: elide; }
+                    }
+                    Rectangle { height: (6px * S.k); }
+                    Text { text: AppState.running.name; font-size: (28px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
                     Rectangle { vertical-stretch: 1; }
                     HorizontalLayout {
                         spacing: (12px * S.k);
                         alignment: start;
                         for b[i] in [{ label: @tr("Back to game"), danger: false }, { label: @tr("Close game"), danger: true }]: Rectangle {
-                            property <bool> f: AppState.zone == Zone.control-center && AppState.idx == i;
+                            property <bool> f: root.here && AppState.idx == i;
                             width: cc-btn-label.preferred-width + (40px * S.k);
-                            height: (48px * S.k);
+                            height: (52px * S.k);
                             border-radius: self.height / 2;
-                            background: f ? (b.danger ? Theme.danger : #ffffff) : b.danger ? #ff5a6a2e : #ffffff24;
+                            background: f ? (b.danger ? Theme.danger : #f5f7fb) : ta-b.has-hover ? #ffffff2e : b.danger ? #ff5a6a2e : #ffffff1a;
+                            animate background { duration: Motion.short; easing: Motion.standard; }
+                            transform-scale: f ? 1.05 : 1;
+                            animate transform-scale { duration: Motion.base; easing: Motion.spring; }
                             drop-shadow-blur: f ? (24px * S.k) : 0;
                             drop-shadow-color: Theme.glow;
-                            animate background { duration: Motion.short; easing: Motion.standard; }
-                            cc-btn-label := Text { text: b.label; font-size: (19px * S.k); font-weight: 600; color: f && !b.danger ? #0a0d18 : #ffffff; vertical-alignment: center; horizontal-alignment: center; }
-                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, i); } }
+                            cc-btn-label := Text { text: b.label; font-size: (18px * S.k); font-weight: 600; color: f && !b.danger ? #0a0d18 : #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+                            ta-b := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, i); } }
                         }
                     }
                 }
-            }
-            dl-card := Rectangle {
-                property <bool> f: AppState.zone == Zone.control-center && AppState.idx == o;
-                width: (480px * S.k);
-                FocusRing { w: parent.width; h: parent.height; on: dl-card.f; radius: (20px * S.k); }
-                // Over the ring, as cover art is elsewhere: the ring's halo fills its shape.
-                Rectangle { border-radius: (20px * S.k); background: #1c2440; }
-                VerticalLayout {
-                    padding: (22px * S.k);
-                    spacing: (8px * S.k);
-                    Text { text: @tr("DOWNLOADS"); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
-                    Text {
-                        text: AppState.cc-dl-title;
-                        font-size: (24px * S.k);
-                        font-weight: 600;
-                        color: AppState.cc-dl-kind == 3 ? Theme.warn : Theme.text;
-                        overflow: elide;
-                    }
-                    if AppState.cc-dl-frac >= 0: Rectangle {
-                        height: (5px * S.k); border-radius: (3px * S.k); background: #ffffff22;
-                        Rectangle { x: 0; width: parent.width * clamp(AppState.cc-dl-frac, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #4d94ff; animate width { duration: Motion.slow; easing: Motion.standard; } }
-                    }
-                    Rectangle { vertical-stretch: 1; }
-                    Text { text: AppState.cc-dl-sub; font-size: (17px * S.k); color: Theme.hint; overflow: elide; }
-                }
-                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, o); } }
-            }
-            // Notifications: how many are new, the newest; opens the list.
-            nt-card := Rectangle {
-                property <bool> f: AppState.zone == Zone.control-center && AppState.idx == o + 1;
-                width: (400px * S.k);
-                FocusRing { w: parent.width; h: parent.height; on: nt-card.f; radius: (20px * S.k); }
-                Rectangle { border-radius: (20px * S.k); background: #1c2440; }
-                VerticalLayout {
-                    padding: (22px * S.k);
-                    spacing: (8px * S.k);
-                    HorizontalLayout {
-                        spacing: (10px * S.k);
-                        alignment: start;
-                        Text { text: @tr("NOTIFICATIONS"); font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text2; }
-                        if AppState.notif-count > 0: Rectangle {
-                            width: max(self.height, nc.preferred-width + (14px * S.k)); height: (22px * S.k);
-                            border-radius: self.height / 2;
-                            background: Theme.accent;
-                            nc := Text { text: AppState.notif-count; font-size: (13px * S.k); font-weight: 700; color: #ffffff; }
-                        }
-                    }
-                    Text { text: AppState.notif-last; font-size: (22px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                    Rectangle { vertical-stretch: 1; }
-                    Text { text: @tr("Open notifications"); font-size: (17px * S.k); color: Theme.hint; }
-                }
-                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, o + 1); } }
             }
         }
-        // Bottom row: quick ways around.
-        HorizontalLayout {
-            x: (96px * S.k);
-            y: (232px * S.k);
-            height: (128px * S.k);
-            spacing: (18px * S.k);
-            alignment: start;
-            for t[i] in [{ label: @tr("Store"), icon: "grid" }, { label: @tr("Media"), icon: "gallery" }, { label: @tr("Settings"), icon: "gear" }, { label: @tr("Controls"), icon: "info" },
-                         { label: AppState.on-os ? @tr("Power") : @tr("Quit"), icon: "power" }]: Rectangle {
-                property <bool> f: AppState.zone == Zone.control-center && AppState.idx == o + 2 + i;
-                width: (128px * S.k);
-                border-radius: (20px * S.k);
-                background: f ? #ffffff : #ffffff14;
-                transform-scale: f ? 1.05 : 1.0;
+        // The ring on the chosen card, gliding from one to the next.
+        Rectangle {
+            x: root.cards-x + max(root.card, 0) * (root.cw + root.sp) - (5px * S.k);
+            y: parent.cards-y - (5px * S.k);
+            width: root.cw + (10px * S.k);
+            height: parent.cards-h + (10px * S.k);
+            animate x { duration: Motion.long; easing: Motion.glide; }
+            border-radius: (25px * S.k);
+            border-width: (4px * S.k);
+            border-color: Theme.ring;
+            drop-shadow-blur: (28px * S.k);
+            drop-shadow-color: Theme.glow;
+            opacity: root.on && root.card >= 0 ? 1 : 0;
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
+            transform-scale: 1.04;
+        }
+        CcCard {
+            x: root.cards-x; y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o; f: root.card == 0;
+            icon: Icons.bell; kicker: @tr("NOTIFICATIONS"); badge: AppState.notif-count;
+            title: AppState.notif-last; sub: @tr("Open notifications");
+            clicked => { AppState.click(Zone.control-center, root.o); }
+        }
+        CcCard {
+            x: root.cards-x + (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + 1; f: root.card == 1;
+            icon: Icons.download; kicker: @tr("DOWNLOADS");
+            title: AppState.cc-dl-title; title-color: AppState.cc-dl-kind == 3 ? Theme.warn : Theme.text;
+            sub: AppState.cc-dl-sub; frac: AppState.cc-dl-frac; bar-color: #4d94ff;
+            clicked => { AppState.click(Zone.control-center, root.o + 1); }
+        }
+        CcCard {
+            x: root.cards-x + 2 * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + 2; f: root.card == 2;
+            icon: Icons.sound; kicker: @tr("SOUND");
+            title: AppState.cc-vol-edit ? "◂  " + AppState.cc-volume + "  ▸" : AppState.cc-volume;
+            sub: AppState.cc-vol-edit ? @tr("Turn it up or down") : @tr("Volume");
+            frac: AppState.cc-vol-level; bar-big: AppState.cc-vol-edit;
+            clicked => { AppState.click(Zone.control-center, root.o + 2); }
+        }
+        if root.pad: CcCard {
+            x: root.cards-x + 3 * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + 3; f: root.card == 3;
+            icon: Icons.gamepad; kicker: @tr("CONTROLLER");
+            title: AppState.cc-pad; sub: AppState.cc-pad-charging ? @tr("Charging") : @tr("Battery");
+            frac: AppState.cc-pad-level;
+            bar-color: AppState.cc-pad-level <= 0.15 && !AppState.cc-pad-charging ? Theme.danger : Theme.ok;
+            clicked => { AppState.click(Zone.control-center, root.o + 3); }
+        }
+        CcCard {
+            x: root.cards-x + (root.n-cards - 1) * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + root.n-cards - 1; f: root.card == root.n-cards - 1;
+            icon: Icons.wifi; icon-color: AppState.cc-net-on ? Theme.text2 : Theme.warn; kicker: @tr("NETWORK");
+            title: AppState.cc-net-title; title-color: AppState.cc-net-on ? Theme.text : Theme.warn; sub: AppState.cc-net-sub;
+            clicked => { AppState.click(Zone.control-center, root.o + root.n-cards - 1); }
+        }
+
+        // ---- The round buttons; the white disc glides to the chosen one.
+        property <length> row-y: (316px * S.k);
+        property <length> disc: (76px * S.k);
+        Rectangle {
+            x: root.x0 + max(root.button, 0) * root.bcol + (root.bcol - parent.disc) / 2;
+            y: parent.row-y;
+            width: parent.disc; height: self.width;
+            border-radius: self.width / 2;
+            background: #f5f7fb;
+            drop-shadow-blur: (26px * S.k);
+            drop-shadow-color: Theme.glow;
+            animate x { duration: Motion.long; easing: Motion.glide; }
+            opacity: root.on && root.button >= 0 ? 1 : 0;
+            transform-scale: root.button >= 0 ? 1.06 : 0.8;
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
+            animate transform-scale { duration: Motion.page; easing: Motion.spring; }
+        }
+        for b[j] in [
+            { label: @tr("Home"), icon: "app" },
+            { label: @tr("Store"), icon: "bag" },
+            { label: @tr("Media"), icon: "gallery" },
+            { label: @tr("Settings"), icon: "gear" },
+            { label: @tr("Controls"), icon: "info" },
+            { label: AppState.on-os ? @tr("Power") : @tr("Quit"), icon: "power" },
+        ]: Rectangle {
+            property <bool> f: root.button == j;
+            property <int> order: root.top + j;
+            x: root.x0 + j * root.bcol;
+            y: parent.row-y + (root.on ? 0px : (48px * S.k));
+            width: root.bcol;
+            height: (130px * S.k);
+            opacity: root.on ? 1 : 0;
+            animate y { duration: root.on ? Motion.page : Motion.base; delay: root.on ? self.order * Motion.step * 1.5 : 0ms; easing: root.on ? Motion.glide : Motion.exit; }
+            animate opacity { duration: root.on ? Motion.medium : Motion.short; delay: root.on ? self.order * Motion.step * 1.5 : 0ms; easing: Motion.standard; }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 0;
+                width: (76px * S.k); height: self.width;
+                border-radius: self.width / 2;
+                background: f ? #f5f7fb00 : ta-r.has-hover ? #ffffff2e : #ffffff17;
                 animate background { duration: Motion.short; easing: Motion.standard; }
-                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
-                drop-shadow-blur: f ? (24px * S.k) : 0;
-                drop-shadow-color: Theme.glow;
-                Image { source: Icons.get(t.icon); colorize: f ? #0a0d18 : Theme.text; width: (34px * S.k); height: (34px * S.k); y: (30px * S.k); }
-                Text { text: t.label; y: (80px * S.k); width: parent.width; horizontal-alignment: center; font-size: (17px * S.k); font-weight: 500; color: f ? #0a0d18 : Theme.text; }
-                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, o + 2 + i); } }
+                Image {
+                    source: b.icon == "app" ? Icons.app : Icons.get(b.icon);
+                    colorize: f ? #0a0d18 : Theme.text;
+                    animate colorize { duration: Motion.short; easing: Motion.standard; }
+                    width: (32px * S.k); height: self.width;
+                }
+                ta-r := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.control-center, root.top + j); } }
+            }
+            Text {
+                y: (88px * S.k);
+                width: parent.width;
+                text: b.label;
+                font-size: (16px * S.k);
+                font-weight: f ? 600 : 500;
+                color: f ? Theme.text : Theme.text2;
+                horizontal-alignment: center;
+                overflow: elide;
             }
         }
-        Text {
-            x: parent.width - self.width - (96px * S.k);
-            y: (40px * S.k);
-            text: AppState.clock;
-            font-size: (34px * S.k);
-            font-weight: 600;
-            color: Theme.text;
+
+        // What the buttons do.
+        HorizontalLayout {
+            x: parent.width - self.width - (96px * S.k); y: parent.height - (58px * S.k);
+            width: self.preferred-width; height: (26px * S.k);
+            spacing: (22px * S.k);
+            for h in AppState.cc-vol-edit
+                ? (AppState.pad-hints ? [{ k: "◂ ▸", l: @tr("Volume") }, { k: "✕", l: @tr("Done") }] : [{ k: "← →", l: @tr("Volume") }, { k: "Enter", l: @tr("Done") }])
+                : (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }, { k: "PS", l: @tr("Hold for Home") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }, { k: "F1", l: @tr("Hold for Home") }])
+                : HorizontalLayout {
+                spacing: (8px * S.k);
+                KeyCap { text: h.k; round: AppState.pad-hints && h.k.character-count <= 1; }
+                Text { text: h.l; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
+            }
         }
     }
 }
@@ -170,14 +334,37 @@ export component NotificationsList inherits Rectangle {
     }
     if AppState.notes.length > 0: Flickable {
         property <length> w: min((1080px * S.k), AppState.win-w - (192px * S.k));
+        property <bool> here: AppState.zone == Zone.notes;
+        property <bool> on-clear: AppState.idx >= AppState.notes.length;
+        // Where the chosen row starts, and how tall it is (Clear all, after the last row, is shorter).
+        property <length> ring-y: (4px * S.k) + (self.on-clear ? AppState.notes[AppState.notes.length - 1].y + 82 : AppState.notes[AppState.idx].y) * 1px * S.k;
+        property <length> ring-h: (self.on-clear ? 64px : 78px) * S.k;
         x: (AppState.win-w - self.w) / 2 - (4px * S.k);
         y: (130px * S.k);
         width: self.w + (8px * S.k);
         height: AppState.win-h - self.y - (90px * S.k);
         // The chosen row in view.
-        content-y: -max(0px, min(AppState.idx * (82px * S.k) - self.height / 2, list-n.preferred-height - self.height));
-        animate content-y { duration: Motion.base; easing: Motion.standard; }
+        content-y: -max(0px, min(self.ring-y - self.height / 2, list-n.preferred-height - self.height));
+        animate content-y { duration: Motion.long; easing: Motion.glide; }
         interactive: false;
+        // The highlight: one outline gliding from row to row (not each row lighting up in place).
+        Rectangle {
+            x: (4px * S.k);
+            y: parent.ring-y;
+            width: parent.width - (8px * S.k);
+            height: parent.ring-h;
+            animate y { duration: Motion.long; easing: Motion.glide; }
+            animate height { duration: Motion.base; easing: Motion.standard; }
+            border-radius: (14px * S.k);
+            background: parent.on-clear ? #ff5a6a33 : #ffffff1c;
+            border-width: (3px * S.k);
+            border-color: parent.on-clear ? #ff8a9a : #f5f7fb;
+            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+            opacity: parent.here ? 1 : 0;
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
+            drop-shadow-blur: (20px * S.k);
+            drop-shadow-color: parent.on-clear ? #ff5a6a44 : Theme.glow.with-alpha(0.35);
+        }
         list-n := VerticalLayout {
             width: parent.width;
             padding: (4px * S.k);
@@ -187,49 +374,58 @@ export component NotificationsList inherits Rectangle {
                 property <bool> shown: false;
                 init => { self.shown = true; }
                 opacity: self.shown ? 1 : 0;
-                animate opacity { duration: Motion.base; delay: min(i, 10) * 25ms; easing: Motion.standard; }
-                if n.group != "": Text {
-                    text: n.group == "TODAY" ? @tr("Today") : @tr("Earlier");
-                    height: (44px * S.k); vertical-alignment: bottom;
-                    font-size: (17px * S.k); font-weight: 600; color: Theme.hint;
-                }
-                Rectangle {
-                    height: (78px * S.k);
-                    border-radius: (14px * S.k);
-                    background: f ? #ffffff1c : ta-n.has-hover ? #ffffff0d : transparent;
-                    border-width: (3px * S.k);
-                    border-color: f ? #f5f7fb : #f5f7fb00;
-                    animate background, border-color { duration: Motion.short; easing: Motion.standard; }
-                    if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
-                    HorizontalLayout {
-                        padding-left: (22px * S.k); padding-right: (22px * S.k);
-                        spacing: (18px * S.k);
-                        Rectangle {
-                            width: (44px * S.k); height: self.width; y: (17px * S.k);
-                            border-radius: self.width / 2;
-                            background: (n.kind == 1 ? Theme.ok : n.kind == 2 ? Theme.warn : n.kind == 3 ? Theme.danger : Theme.accent).with-alpha(0.22);
-                            Image { source: Icons.get(n.icon); colorize: n.kind == 1 ? Theme.ok : n.kind == 2 ? Theme.warn : n.kind == 3 ? Theme.danger : Theme.accent.brighter(0.3); width: (22px * S.k); height: self.width; }
-                        }
-                        VerticalLayout {
-                            alignment: center; spacing: (2px * S.k); horizontal-stretch: 1;
-                            Text { text: n.title; font-size: (20px * S.k); font-weight: n.unread ? 700 : 500; color: Theme.text; overflow: elide; }
-                            if n.body != "": Text { text: n.body; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
-                        }
-                        Text { text: n.age; font-size: (15px * S.k); color: Theme.text3; vertical-alignment: center; }
-                        if n.unread: Rectangle { width: (10px * S.k); height: self.width; y: (34px * S.k); border-radius: self.width / 2; background: Theme.accent; }
+                animate opacity { duration: Motion.base; delay: min(i, 10) * Motion.step; easing: Motion.standard; }
+                // A group's heading: Today, then Earlier (src/toast.rs NOTE_HEAD tall).
+                if n.group != "": HorizontalLayout {
+                    height: (52px * S.k);
+                    padding-left: (22px * S.k);
+                    spacing: (12px * S.k);
+                    Text {
+                        text: n.group == "TODAY" ? @tr("Today") : @tr("Earlier");
+                        vertical-alignment: center;
+                        font-size: (18px * S.k); font-weight: 600; color: Theme.text2;
                     }
-                    ta-n := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.notes, i); } }
+                    Rectangle { vertical-stretch: 0; horizontal-stretch: 1;
+                        Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: #ffffff14; } }
+                }
+                // The row (NOTE_ROW tall with the gap under it).
+                Rectangle {
+                    height: (82px * S.k);
+                    Rectangle {
+                        height: (78px * S.k);
+                        y: 0;
+                        border-radius: (14px * S.k);
+                        background: !f && ta-n.has-hover ? #ffffff0d : transparent;
+                        animate background { duration: Motion.short; easing: Motion.standard; }
+                        transform-scale: f ? 1.0 : 0.99;
+                        animate transform-scale { duration: Motion.base; easing: Motion.standard; }
+                        HorizontalLayout {
+                            padding-left: (22px * S.k); padding-right: (22px * S.k);
+                            spacing: (18px * S.k);
+                            Rectangle {
+                                width: (44px * S.k); height: self.width; y: (17px * S.k);
+                                border-radius: self.width / 2;
+                                background: (n.kind == 1 ? Theme.ok : n.kind == 2 ? Theme.warn : n.kind == 3 ? Theme.danger : Theme.accent).with-alpha(0.22);
+                                Image { source: Icons.get(n.icon); colorize: n.kind == 1 ? Theme.ok : n.kind == 2 ? Theme.warn : n.kind == 3 ? Theme.danger : Theme.accent.brighter(0.3); width: (22px * S.k); height: self.width; }
+                            }
+                            VerticalLayout {
+                                alignment: center; spacing: (2px * S.k); horizontal-stretch: 1;
+                                Text { text: n.title; font-size: (20px * S.k); font-weight: n.unread ? 700 : 500; color: Theme.text; overflow: elide; }
+                                if n.body != "": Text { text: n.body; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
+                            }
+                            Text { text: n.age; font-size: (15px * S.k); color: Theme.text3; vertical-alignment: center; }
+                            if n.unread: Rectangle { width: (10px * S.k); height: self.width; y: (34px * S.k); border-radius: self.width / 2; background: Theme.accent; }
+                        }
+                        ta-n := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.notes, i); } }
+                    }
                 }
             }
             // Clear all, at the end.
             Rectangle {
-                property <bool> f: AppState.zone == Zone.notes && AppState.idx == AppState.notes.length;
                 height: (64px * S.k);
                 border-radius: (14px * S.k);
-                background: f ? #ff5a6a33 : ta-c.has-hover ? #ffffff0d : transparent;
-                border-width: (3px * S.k);
-                border-color: f ? #ff8a9a : #ff8a9a00;
-                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                background: !(AppState.zone == Zone.notes && AppState.idx == AppState.notes.length) && ta-c.has-hover ? #ffffff0d : transparent;
+                animate background { duration: Motion.short; easing: Motion.standard; }
                 Text { x: (22px * S.k); text: @tr("Clear all"); font-size: (19px * S.k); font-weight: 500; color: #ff8a9a; vertical-alignment: center; }
                 ta-c := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.notes, AppState.notes.length); } }
             }

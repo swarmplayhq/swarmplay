@@ -74,6 +74,7 @@ impl App {
                     app.sound = state;
                     if app.overlay == Overlay::Settings && app.edit_index < 0 { app.refresh_settings(); }
                     if app.ov_open { app.ov_push(); }
+                    if app.overlay == Overlay::ControlCenter { app.cc_push(); }
                 }
             }));
         });

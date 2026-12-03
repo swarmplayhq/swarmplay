@@ -983,6 +983,13 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         remove_armed: None,
         needs_setup: false,
         popups: Vec::new(),
+        toast_model: Rc::new(VecModel::default()),
+        popups_leaving: Vec::new(),
+        cc_vol_edit: false,
+        cc_pad: None,
+        cc_net: None,
+        f1_held: None,
+        f1_seq: 0,
         watch_at: 0.0,
         pads_seen: Vec::new(),
         pad_low_told: false,
@@ -1225,6 +1232,7 @@ pub fn user_initial(name: &str) -> String {
 
 fn wire_callbacks(ui: &AppWindow) {
     ui.st().on_key(|text, ctrl, alt, repeat| with_app_ret(|app| app.on_key(&text, ctrl, alt, repeat)));
+    ui.st().on_key_up(|text| with_app(move |app| if text == SharedString::from(Key::F1) { app.f1_up() }));
     ui.st().on_click(|zone, idx| with_app(move |app| app.on_click(zone, idx)));
     ui.st().set_on_os(crate::os::system::on_os());
     ui.st().on_hover(|zone, idx| with_app(move |app| app.on_hover(zone, idx)));
@@ -2403,7 +2411,7 @@ impl App {
         // Home. Share: in a game the Create menu, held a screenshot; else the Media gallery.
         match p {
             Pad::Ps => return self.ov_ps(false),
-            Pad::PsHold => return self.ov_home(),
+            Pad::PsHold => return self.hold_home(),
             Pad::Share if self.ov_open || self.in_game() => return self.ov_create(),
             Pad::ShareHold if self.ov_open || self.in_game() => return self.ov_capture(),
             Pad::Share if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
@@ -2548,8 +2556,9 @@ impl App {
             self.open_downloads(None);
             return true;
         }
+        // F1, as Guide: tapped, the Control Center (as it's let go); held, Home.
         if k(Key::F1) {
-            self.toggle_control_center();
+            if !repeat { self.f1_down(); }
             return true;
         }
         if ctrl || alt {

@@ -86,10 +86,18 @@ STEPS = [
     ("10c-language-back", ["Left", "sleep:0.8", "Escape", "sleep:0.6"]),
     ("11-toasts", ["Escape", "sleep:0.5", "Home", "Down", "Right", "Right", "Right", "Return", "sleep:0.4",
                    "Up", "Right", "Right", "Down", "Return", "sleep:0.8"]),
-    ("12-power", ["Escape", "Escape", "F1", "sleep:0.7", "Down", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
+    # The Control Center (F1 tapped): the strip of cards, the round buttons; then its Sound card
+    # chosen, and the round buttons' white disc glided to Settings.
+    ("11b-control-center", ["Escape", "Escape", "sleep:0.6", "F1", "sleep:1.4"]),
+    ("11c-cc-sound", ["Right", "Right", "sleep:0.8"]),
+    ("11d-cc-buttons", ["Down", "Right", "Right", "Right", "sleep:0.8"]),
+    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Return", "sleep:0.7"]),
-    ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.7", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
+    ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Return", "sleep:0.9"]),  # Control Center → the list
+    ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
+    # F1 held: Home, from the list.
+    ("12b3-f1-held-home", ["hold:F1:1.0", "sleep:1"]),
     # Home's Media tab, as a console's top left: the gallery first, then the latest captures
     # (Up from anywhere on Home reaches the tabs).
     ("12c-media-home", ["Escape", "sleep:0.6", "Escape", "sleep:0.6", "Up", "Up", "Up", "Up", "Right", "Return", "sleep:1.5"]),
@@ -286,6 +294,14 @@ exit 0
                     time.sleep(0.25)
                     continue
                 run(["xdotool", "windowfocus", win], env=env)
+                # A key held ("hold:F1:1.0": down, a second, up).
+                if k.startswith("hold:"):
+                    _, key, secs = k.split(":")
+                    run(["xdotool", "keydown", "--window", win, key], env=env)
+                    time.sleep(float(secs))
+                    run(["xdotool", "keyup", "--window", win, key], env=env)
+                    time.sleep(0.25)
+                    continue
                 run(["xdotool", "key", "--window", win, k], env=env)
                 time.sleep(0.25)
             time.sleep(0.7)
