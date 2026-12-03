@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-03 00:52+0000\n"
+"POT-Creation-Date: 2026-12-03 10:01+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -531,6 +531,27 @@ msgstr "Imediato (sem limite)"
 msgid "Mailbox (low latency)"
 msgstr "Mailbox (baixa latência)"
 
+#: src/control_center.rs
+msgid "Cable"
+msgstr "Cabo"
+
+#: src/control_center.rs src/settings.rs
+msgid "Checking…"
+msgstr "Verificando…"
+
+#: src/control_center.rs src/overlay_ui.rs src/settings.rs src/sound.rs
+msgid "Muted"
+msgstr "Sem som"
+
+#: src/control_center.rs
+msgid "Not available"
+msgstr "Indisponível"
+
+#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/settings.rs
+#: src/storage.rs
+msgid "Not connected"
+msgstr "Não conectado"
+
 #: src/control_center.rs src/settings.rs
 msgid "Quit SwarmPlay"
 msgstr "Sair do SwarmPlay"
@@ -545,8 +566,16 @@ msgid "Restart SwarmPlay"
 msgstr "Reiniciar o SwarmPlay"
 
 #: src/control_center.rs
+msgid "Set up Internet"
+msgstr "Configurar a Internet"
+
+#: src/control_center.rs
 msgid "Turn off"
 msgstr "Desligar"
+
+#: src/control_center.rs
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
 
 #: src/download_ui.rs
 msgid " · {} more"
@@ -2148,10 +2177,6 @@ msgstr "Jogos novos e downloads vão para cá · dá para adicionar mais lugares
 msgid "New games go to"
 msgstr "Jogos novos vão para"
 
-#: src/onboard.rs src/os/system_ui.rs src/settings.rs src/storage.rs
-msgid "Not connected"
-msgstr "Não conectado"
-
 #: src/onboard.rs
 msgid "Notifications and updates"
 msgstr "Notificações e atualizações"
@@ -2756,10 +2781,6 @@ msgstr "Saia e entre de novo na sessão uma vez para terminar de configurar a so
 #: src/overlay_ui.rs
 msgid "Log out and in to finish"
 msgstr "Saia e entre na sessão para terminar"
-
-#: src/overlay_ui.rs src/settings.rs src/sound.rs
-msgid "Muted"
-msgstr "Sem som"
 
 #: src/overlay_ui.rs
 msgid "Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)"
@@ -4192,10 +4213,6 @@ msgid "Check for new releases"
 msgstr "Procurar lançamentos novos"
 
 #: src/settings.rs
-msgid "Checking…"
-msgstr "Verificando…"
-
-#: src/settings.rs
 msgid "Checks by itself every 6 hours · the list is updated daily, with seeder counts from that day"
 msgstr "Verifica sozinho a cada 6 horas · a lista é atualizada todo dia, com a contagem de seeders daquele dia"
 
@@ -4906,10 +4923,6 @@ msgstr "Sons do sistema"
 #: src/sound.rs
 msgid "The whole system's · ◂ ▸ change it"
 msgstr "O do sistema todo · ◂ ▸ mudam"
-
-#: src/sound.rs
-msgid "Volume"
-msgstr "Volume"
 
 #: src/storage.rs
 msgid "A folder of your own instead of the drive chosen in Storage"
@@ -5623,47 +5636,47 @@ msgid_plural "{n} sharing"
 msgstr[0] "{n} compartilhando"
 msgstr[1] "{n} compartilhando"
 
-#: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
-#: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
-#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
-#: ui/screens/settings.slint:464
+#: ui/app.slint:170 ui/app.slint:173 ui/app.slint:174 ui/app.slint:177
+#: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
+#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:237
+#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
+#: ui/screens/settings.slint:460
 msgid "Select"
 msgstr "Selecionar"
 
-#: ui/app.slint:169 ui/app.slint:170
+#: ui/app.slint:173 ui/app.slint:174
 msgid "Control Center"
 msgstr "Central de controle"
 
-#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:177 ui/app.slint:178
 #: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
 #: ui/screens/launch.slint:240 ui/screens/profile.slint:239
 msgid "Options"
 msgstr "Opções"
 
-#: ui/app.slint:169 ui/app.slint:170 ui/screens/library.slint:376
+#: ui/app.slint:173 ui/app.slint:174 ui/screens/library.slint:376
 msgid "Search"
 msgstr "Pesquisar"
 
-#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:177 ui/app.slint:178
 msgid "Trailer"
 msgstr "Trailer"
 
-#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:176 ui/app.slint:177
+#: ui/app.slint:177 ui/app.slint:178 ui/app.slint:180 ui/app.slint:181
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
-#: ui/screens/media.slint:135 ui/screens/media.slint:194
-#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
-#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
-#: ui/screens/settings.slint:462
+#: ui/screens/control-center.slint:299 ui/screens/game-library.slint:116
+#: ui/screens/games.slint:114 ui/screens/media.slint:136
+#: ui/screens/media.slint:195 ui/screens/os-install.slint:312
+#: ui/screens/profile.slint:238 ui/screens/profile.slint:240
+#: ui/screens/settings.slint:458 ui/screens/settings.slint:465
 msgid "Back"
 msgstr "Voltar"
 
-#: ui/app.slint:397
+#: ui/app.slint:407
 msgid "Click to open"
 msgstr "Clique para abrir"
 
-#: ui/app.slint:397
+#: ui/app.slint:407
 msgid "PS  to see it"
 msgstr "PS  para ver"
 
@@ -5753,8 +5766,8 @@ msgid "Look up metadata"
 msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/keyboards.slint:107
-#: ui/screens/menus.slint:53
+#: ui/downloads.slint:520 ui/screens/control-center.slint:298
+#: ui/screens/keyboards.slint:108 ui/screens/menus.slint:54
 msgid "Done"
 msgstr "OK"
 
@@ -5829,11 +5842,11 @@ msgstr "Avançar"
 msgid "PLAYING"
 msgstr "JOGANDO"
 
-#: ui/overlay.slint:126 ui/screens/control-center.slint:43
+#: ui/overlay.slint:126 ui/screens/control-center.slint:156
 msgid "Back to game"
 msgstr "Voltar ao jogo"
 
-#: ui/overlay.slint:127 ui/screens/control-center.slint:43
+#: ui/overlay.slint:127 ui/screens/control-center.slint:156
 msgid "Close game"
 msgstr "Fechar jogo"
 
@@ -5845,7 +5858,7 @@ msgstr "Pressione de novo para fechar"
 msgid "ACTIVITY"
 msgstr "ATIVIDADE"
 
-#: ui/overlay.slint:145 ui/screens/control-center.slint:67
+#: ui/overlay.slint:145 ui/screens/control-center.slint:200
 msgid "DOWNLOADS"
 msgstr "DOWNLOADS"
 
@@ -5857,11 +5870,11 @@ msgstr "CRIAR"
 msgid "Capture and record"
 msgstr "Capturar e gravar"
 
-#: ui/overlay.slint:198
+#: ui/overlay.slint:198 ui/screens/control-center.slint:249
 msgid "Home"
 msgstr "Início"
 
-#: ui/overlay.slint:199 ui/screens/control-center.slint:160
+#: ui/overlay.slint:199 ui/screens/control-center.slint:324
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -5877,11 +5890,11 @@ msgstr "Mic. ligado"
 msgid "No mic"
 msgstr "Sem mic."
 
-#: ui/overlay.slint:203 ui/screens/control-center.slint:118
+#: ui/overlay.slint:203 ui/screens/control-center.slint:252
 msgid "Settings"
 msgstr "Configurações"
 
-#: ui/overlay.slint:204 ui/screens/control-center.slint:119
+#: ui/overlay.slint:204 ui/screens/control-center.slint:254
 msgid "Power"
 msgstr "Energia"
 
@@ -5981,61 +5994,93 @@ msgstr "Pular e continuar"
 msgid "Start"
 msgstr "Iniciar"
 
-#: ui/screens/control-center.slint:37
+#: ui/screens/control-center.slint:148
 msgid "NOW PLAYING · {}"
 msgstr "JOGANDO AGORA · {}"
 
-#: ui/screens/control-center.slint:96
+#: ui/screens/control-center.slint:193
 msgid "NOTIFICATIONS"
 msgstr "NOTIFICAÇÕES"
 
-#: ui/screens/control-center.slint:106
+#: ui/screens/control-center.slint:194
 msgid "Open notifications"
 msgstr "Abrir notificações"
 
-#: ui/screens/control-center.slint:118
-msgid "Controls"
-msgstr "Controles"
+#: ui/screens/control-center.slint:208
+msgid "SOUND"
+msgstr "SOM"
 
-#: ui/screens/control-center.slint:118 ui/screens/topbar.slint:15
-msgid "Media"
-msgstr "Mídia"
+#: ui/screens/control-center.slint:210
+msgid "Turn it up or down"
+msgstr "Aumente ou diminua"
 
-#: ui/screens/control-center.slint:118
+#: ui/screens/control-center.slint:210 ui/screens/control-center.slint:298
+msgid "Volume"
+msgstr "Volume"
+
+#: ui/screens/control-center.slint:217
+msgid "CONTROLLER"
+msgstr "CONTROLE"
+
+#: ui/screens/control-center.slint:218
+msgid "Battery"
+msgstr "Bateria"
+
+#: ui/screens/control-center.slint:218
+msgid "Charging"
+msgstr "Carregando"
+
+#: ui/screens/control-center.slint:226
+msgid "NETWORK"
+msgstr "REDE"
+
+#: ui/screens/control-center.slint:250
 msgid "Store"
 msgstr "Loja"
 
-#: ui/screens/control-center.slint:119
+#: ui/screens/control-center.slint:251 ui/screens/topbar.slint:15
+msgid "Media"
+msgstr "Mídia"
+
+#: ui/screens/control-center.slint:253
+msgid "Controls"
+msgstr "Controles"
+
+#: ui/screens/control-center.slint:254
 msgid "Quit"
 msgstr "Sair"
 
-#: ui/screens/control-center.slint:168
+#: ui/screens/control-center.slint:299
+msgid "Hold for Home"
+msgstr "Segure para o Início"
+
+#: ui/screens/control-center.slint:332
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: ui/screens/control-center.slint:169
+#: ui/screens/control-center.slint:333
 msgid "Downloads, games ready to play and updates show up here."
 msgstr "Downloads, jogos prontos para jogar e atualizações aparecem aqui."
 
-#: ui/screens/control-center.slint:192
+#: ui/screens/control-center.slint:384
 msgid "Earlier"
 msgstr "Anteriores"
 
-#: ui/screens/control-center.slint:192
+#: ui/screens/control-center.slint:384
 msgid "Today"
 msgstr "Hoje"
 
-#: ui/screens/control-center.slint:233
+#: ui/screens/control-center.slint:429
 msgid "Clear all"
 msgstr "Limpar tudo"
 
-#: ui/screens/control-center.slint:242 ui/screens/games.slint:113
+#: ui/screens/control-center.slint:438 ui/screens/games.slint:113
 #: ui/screens/keyboards.slint:107 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr "Apagar"
 
-#: ui/screens/control-center.slint:242 ui/screens/menus.slint:350
+#: ui/screens/control-center.slint:438 ui/screens/menus.slint:350
 #: ui/screens/settings.slint:464
 msgid "Open"
 msgstr "Abrir"
