@@ -382,9 +382,11 @@ export global AppState {
     in property <[LibTile]> prof-games;
     in property <[SettingData]> prof-rows;
     in property <string> prof-people;
-    // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured game and rows.
+    // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured games (the carousel,
+    // the one showing) and rows.
     in property <int> store-tab;
-    in property <DiscoverHero> discover-hero;
+    in property <[DiscoverHero]> discover-heroes;
+    in property <int> discover-slide;
     in property <[DiscoverRow]> discover-rows;
     // Browse's Sort and filter (src/store.rs): its lines, what's chosen in words, the count.
     in property <[FilterRow]> filter-rows;
@@ -393,6 +395,12 @@ export global AppState {
     in property <int> lib-tab;
     in property <[string]> lib-tabs;
     in property <[LibTile]> lib-tiles;
+    // The Game Library's Sort and filter (src/game_library.rs): its lines, what's chosen, the count.
+    in property <[FilterRow]> lib-filter-rows;
+    in property <string> lib-filter-summary;
+    in property <string> lib-filter-count;
+    // Nothing shows only because of a filter (the empty page says so).
+    in property <bool> lib-filtered;
     in property <[GameRowData]> games-rows;
     callback toast-click(int);
 

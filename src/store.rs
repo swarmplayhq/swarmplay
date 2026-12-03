@@ -1,16 +1,70 @@
-//! The Store (the catalog, once the Library tab), as a console's: Discover, a featured game and
-//! short rows the catalog already has the facts for (new, most shared, plays on this PC, by
-//! console), and Browse, the grid with its search, sort and filters. L1/R1 go Home ← Discover ↔
-//! Browse, as a console's Store tabs do.
+//! The Store (the catalog, once the Library tab), as a console's: Discover, a carousel of
+//! featured games (it moves on by itself every few seconds, crossfading, and holds still while
+//! you move around) over rows by theme the catalog already has the facts for (new, most shared,
+//! plays on this PC, the biggest genres, FitGirl's repacks, by console), and Browse, the grid with
+//! its search, sort and filters. L1/R1 go Home ← Discover ↔ Browse, as a console's Store tabs do.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::platform::Platform;
 use crate::{DiscoverHero, DiscoverRow, DiscoverTile};
+use slint::Model;
+use std::time::{Duration, Instant};
 use tr::tr;
 
 /// Covers per row on Discover.
 const PER_ROW: usize = 12;
+/// Featured games in the carousel, at most.
+const SLIDES: usize = 5;
+/// How long the carousel shows a game (and holds still after you last moved) before the next.
+pub const SLIDE_TIME: Duration = Duration::from_secs(6);
+/// Genres that get a row of their own: the catalog's biggest.
+const GENRE_ROWS: usize = 3;
+/// Clicks on the carousel's dots: Discover's idx from here on (row 0, past its button).
+const DOT_CLICK: i32 = 50;
+
+/// Discover's carousel: the featured games (the row each came from, for its kicker), the one
+/// showing, and when it last changed and the user last moved (it waits for both).
+pub struct Carousel {
+    pub slides: Vec<(usize, usize)>,
+    pub at: usize,
+    pub shown: Instant,
+    pub moved: Instant,
+    /// Discover was worked out again: the next push gives the screen new models (the rows come
+    /// in again); otherwise art arriving only updates their tiles in place.
+    rebuild: bool,
+}
+
+impl Default for Carousel {
+    fn default() -> Self {
+        Carousel { slides: Vec::new(), at: 0, shown: Instant::now(), moved: Instant::now(), rebuild: true }
+    }
+}
+
+impl Carousel {
+    /// Time for the next game: shown long enough, and nobody moved for as long.
+    pub fn due(&self, now: Instant) -> bool {
+        self.slides.len() > 1 && now.duration_since(self.shown) >= SLIDE_TIME && now.duration_since(self.moved) >= SLIDE_TIME
+    }
+}
+
+/// The carousel's games: the first with big art from each row in turn (the first rows first),
+/// round again until there are `max`, each game once. Rows are (anything, games).
+pub fn pick_featured<T>(rows: &[(T, Vec<usize>)], has_art: impl Fn(usize) -> bool, max: usize) -> Vec<(usize, usize)> {
+    let mut picked: Vec<(usize, usize)> = Vec::new();
+    let mut next = vec![0usize; rows.len()];
+    loop {
+        let before = picked.len();
+        for (r, (_, games)) in rows.iter().enumerate() {
+            if picked.len() >= max { return picked; }
+            while let Some(&g) = games.get(next[r]) {
+                next[r] += 1;
+                if has_art(g) && !picked.iter().any(|(_, p)| *p == g) { picked.push((r, g)); break; }
+            }
+        }
+        if picked.len() == before { return picked; }
+    }
+}
 
 impl App {
     /// One game per catalog card (its best release), only cards with a picture.
@@ -21,7 +75,8 @@ impl App {
     }
 
     /// Discover's rows: what's new, what's most shared (quickest to download), what plays on
-    /// this PC, then each console's most shared. A row with nothing in it isn't shown.
+    /// this PC, the biggest genres, FitGirl's repacks, then each console's most shared. A row
+    /// with nothing in it isn't shown.
     fn discover_rows(&self) -> Vec<(String, Vec<usize>)> {
         let cards = self.store_cards();
         let gs = &self.games;
@@ -32,14 +87,25 @@ impl App {
         new.truncate(PER_ROW);
         let plays = cards.iter().copied().filter(|i| gs[*i].g.platform != Platform::Pc && self.game_compat(&gs[*i]).is_some_and(|e| e.in_game())).collect();
         let console = |p: Platform| cards.iter().copied().filter(|i| gs[*i].g.platform == p).collect();
-        let rows = vec![
+        let mut rows = vec![
             (tr!("New in the catalog"), new),
             (tr!("Most shared"), by_seeders(cards.clone())),
             (tr!("Plays on this PC"), by_seeders(plays)),
+        ];
+        // The genres with the most games, a row each (a genre with only a few isn't a row).
+        let mut genres: Vec<(&str, usize)> = crate::app::GENRES.iter()
+            .map(|(g, _)| (*g, cards.iter().filter(|i| gs[**i].buckets.contains(g)).count()))
+            .filter(|(_, n)| *n >= 4).collect();
+        genres.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        for (g, _) in genres.into_iter().take(GENRE_ROWS) {
+            rows.push((crate::app::filter_label(g), by_seeders(cards.iter().copied().filter(|i| gs[*i].buckets.contains(&g)).collect())));
+        }
+        rows.push((tr!("FitGirl repacks"), by_seeders(cards.iter().copied().filter(|i| gs[*i].g.maker == "FitGirl").collect())));
+        rows.extend([
             (tr!("PS5 games"), by_seeders(console(Platform::Ps5))),
             (tr!("PS4 games"), by_seeders(console(Platform::Ps4))),
             (tr!("PC games"), by_seeders(console(Platform::Pc))),
-        ];
+        ]);
         rows.into_iter().filter(|(_, v)| !v.is_empty()).collect()
     }
 
@@ -71,20 +137,31 @@ impl App {
         }
     }
 
-    /// Work Discover's rows out again (going to it: the catalog, downloads may have changed), then
-    /// show them. Art coming in only shows them again (push_discover): the rows go through every
-    /// card of the catalog, too much to do for each picture.
+    /// Work Discover's rows and featured games out again (going to it: the catalog, downloads
+    /// may have changed), then show them. Art coming in only shows them again (push_discover):
+    /// the rows go through every card of the catalog, too much to do for each picture.
     pub fn refresh_discover(&mut self) {
         let started = std::time::Instant::now();
         self.discover = self.discover_rows();
+        let has_art = |g: usize| self.games[g].info.as_ref().is_some_and(|i| !i.hub.is_empty());
+        let mut slides = pick_featured(&self.discover, has_art, SLIDES);
+        // No big art anywhere: the newest game still leads, on its cover.
+        if slides.is_empty() { slides.extend(self.discover.first().and_then(|(_, v)| v.first()).map(|g| (0, *g))); }
+        let c = &mut self.carousel;
+        let keep = c.slides.get(c.at).and_then(|cur| slides.iter().position(|s| s.1 == cur.1)).unwrap_or(0);
+        c.slides = slides;
+        c.at = keep;
+        c.shown = Instant::now();
+        c.rebuild = true;
         crate::log!("discover: {} rows in {} ms", self.discover.len(), started.elapsed().as_millis());
         self.push_discover();
     }
 
-    /// Discover to the screen: the featured game (the newest card with big art) and the rows.
+    /// Discover to the screen: the featured games and the rows. Their models are made again only
+    /// after refresh_discover; otherwise only the tiles that changed are set (art in, a %).
     pub fn push_discover(&mut self) {
         let mut keys = Vec::new();
-        let mut rows = Vec::new();
+        let mut rows: Vec<(String, Vec<DiscoverTile>)> = Vec::new();
         for (title, games) in self.discover.clone() {
             let mut tiles = Vec::new();
             for g in games {
@@ -101,25 +178,42 @@ impl App {
                 };
                 tiles.push(DiscoverTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: self.games[g].name.clone().into(), badge: badge.into(), kind });
             }
-            rows.push(DiscoverRow { title: title.into(), tiles: model(tiles) });
+            rows.push((title, tiles));
         }
-        let featured = self.discover.first().and_then(|(_, v)| v.iter().copied().find(|g| self.games[*g].info.as_ref().is_some_and(|i| !i.hub.is_empty())).or(v.first().copied()));
-        let mut hero = DiscoverHero::default();
-        if let Some(g) = featured {
+        let mut heroes = Vec::new();
+        for (row, g) in self.carousel.slides.clone() {
             let t = Target { game: Some(g), local: self.games[g].local };
             let r = self.target_bg_url(t);
             keys.push(r.as_ref().map(|r| r.key.clone()).unwrap_or_default());
             let img = self.get_img(&r, crate::images::prio::HERO);
             let gv = &self.games[g];
             let facts = [gv.g.platform.label().to_string(), gv.g.size.clone(), self.game_compat(gv).map(|e| e.chip_text()).unwrap_or_default()];
-            hero = DiscoverHero { image: img.clone().unwrap_or_default(), loaded: img.is_some(), kicker: tr!("NEW IN THE CATALOG").into(), title: gv.name.clone().into(),
-                sub: facts.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ").into() };
+            let kicker = self.discover.get(row).map(|(t, _)| t.to_uppercase()).unwrap_or_default();
+            heroes.push(DiscoverHero { image: img.clone().unwrap_or_default(), loaded: img.is_some(), kicker: kicker.into(), title: gv.name.clone().into(),
+                sub: facts.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ").into() });
         }
-        self.discover_hero = featured;
+        self.discover_hero = self.carousel.slides.get(self.carousel.at).map(|s| s.1);
         self.discover_keys = keys;
         let ui = self.ui();
-        ui.st().set_discover_hero(hero);
-        ui.st().set_discover_rows(model(rows));
+        let shown = ui.st().get_discover_rows();
+        let same_shape = shown.row_count() == rows.len() && rows.iter().enumerate().all(|(r, (_, t))| shown.row_data(r).is_some_and(|d| d.tiles.row_count() == t.len()));
+        let shown_heroes = ui.st().get_discover_heroes();
+        if self.carousel.rebuild || !same_shape || shown_heroes.row_count() != heroes.len() {
+            ui.st().set_discover_heroes(model(heroes));
+            ui.st().set_discover_rows(model(rows.into_iter().map(|(title, tiles)| DiscoverRow { title: title.into(), tiles: model(tiles) }).collect()));
+        } else {
+            for (i, h) in heroes.into_iter().enumerate() {
+                if shown_heroes.row_data(i).as_ref() != Some(&h) { shown_heroes.set_row_data(i, h); }
+            }
+            for (r, (_, tiles)) in rows.into_iter().enumerate() {
+                let Some(row) = shown.row_data(r) else { continue };
+                for (c, t) in tiles.into_iter().enumerate() {
+                    if row.tiles.row_data(c).as_ref() != Some(&t) { row.tiles.set_row_data(c, t); }
+                }
+            }
+        }
+        self.carousel.rebuild = false;
+        ui.st().set_discover_slide(self.carousel.at as i32);
     }
 
     /// Art for Discover came in.
@@ -128,18 +222,40 @@ impl App {
         if self.view == 1 && self.store_tab == 0 && self.images.get(key).is_some() && self.discover_keys.iter().any(|k| k == key) { self.push_discover(); }
     }
 
-    /// Discover's focus: idx = row × 100 + column; row 0 is the featured game's button.
+    /// Every second: the carousel moves on when it's time (only while Discover is in front).
+    pub fn discover_tick(&mut self) {
+        if self.view != 1 || self.store_tab != 0 || self.overlay != Overlay::None || !self.carousel.due(Instant::now()) { return; }
+        let next = (self.carousel.at + 1) % self.carousel.slides.len();
+        self.show_slide(next);
+    }
+
+    /// The carousel to this game (by itself, a dot clicked, or ◂ ▸ on its button).
+    fn show_slide(&mut self, at: usize) {
+        if at >= self.carousel.slides.len() || at == self.carousel.at { return; }
+        self.carousel.at = at;
+        self.carousel.shown = Instant::now();
+        self.discover_hero = self.carousel.slides.get(at).map(|s| s.1);
+        self.ui().st().set_discover_slide(at as i32);
+    }
+
+    /// Discover's focus: idx = row × 100 + column; row 0 is the featured game's button (◂ ▸
+    /// there go through the featured games).
     pub fn act_discover(&mut self, a: Act) {
+        // Moving around holds the carousel still.
+        self.carousel.moved = Instant::now();
         let (row, col) = ((self.idx / 100) as usize, (self.idx % 100) as usize);
         let len = |r: usize| if r == 0 { 1 } else { self.discover.get(r - 1).map_or(0, |(_, v)| v.len()) };
         let rows = self.discover.len() + 1;
         let to = |r: usize, c: usize| (r * 100 + c) as i32;
+        let at = self.carousel.at;
         match a {
-            Act::Left if col > 0 => self.move_focus(Z_DISCOVER, to(row, col - 1)),
-            Act::Right if col + 1 < len(row) => self.move_focus(Z_DISCOVER, to(row, col + 1)),
+            Act::Left if row == 0 && at > 0 => { audio::play(Sound::Move); self.show_slide(at - 1); }
+            Act::Right if row == 0 && at + 1 < self.carousel.slides.len() => { audio::play(Sound::Move); self.show_slide(at + 1); }
+            Act::Left if row > 0 && col > 0 => self.move_focus(Z_DISCOVER, to(row, col - 1)),
+            Act::Right if row > 0 && col + 1 < len(row) => self.move_focus(Z_DISCOVER, to(row, col + 1)),
             Act::Up if row == 0 => self.move_focus(Z_TABS, 0),
-            Act::Up => self.move_focus(Z_DISCOVER, to(row - 1, col.min(len(row - 1).saturating_sub(1)))),
-            Act::Down if row + 1 < rows => self.move_focus(Z_DISCOVER, to(row + 1, col.min(len(row + 1).saturating_sub(1)))),
+            Act::Up => self.move_focus(Z_DISCOVER, to(row - 1, if row == 1 { 0 } else { col.min(len(row - 1).saturating_sub(1)) })),
+            Act::Down if row + 1 < rows => self.move_focus(Z_DISCOVER, to(row + 1, if row == 0 { 0 } else { col.min(len(row + 1).saturating_sub(1)) })),
             Act::Confirm => self.discover_open(row, col),
             Act::Search => self.open_search(),
             _ => {}
@@ -147,6 +263,8 @@ impl App {
     }
 
     pub fn click_discover(&mut self, idx: i32) {
+        self.carousel.moved = Instant::now();
+        if (DOT_CLICK..100).contains(&idx) { return self.show_slide((idx - DOT_CLICK) as usize); }
         if self.zone == Z_DISCOVER && self.idx == idx { self.discover_open((idx / 100) as usize, (idx % 100) as usize); } else { self.move_focus(Z_DISCOVER, idx); }
     }
 
@@ -262,5 +380,35 @@ impl App {
     pub fn click_filters(&mut self, idx: i32) {
         if idx < 0 { return self.back_soft(); }
         if self.idx == idx { self.filter_step(idx as usize, 1); } else { self.move_focus(Z_FILTERS, idx); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn featured_games_take_turns_from_each_row_and_skip_repeats() {
+        let rows = vec![((), vec![1, 2, 3]), ((), vec![1, 4]), ((), vec![5])];
+        assert_eq!(pick_featured(&rows, |_| true, 5), vec![(0, 1), (1, 4), (2, 5), (0, 2), (0, 3)]);
+    }
+
+    #[test]
+    fn featured_games_need_big_art_and_stop_when_rows_run_out() {
+        let rows = vec![((), vec![1, 2]), ((), vec![3])];
+        assert_eq!(pick_featured(&rows, |g| g != 1, 5), vec![(0, 2), (1, 3)]);
+        assert!(pick_featured::<()>(&[], |_| true, 5).is_empty());
+    }
+
+    #[test]
+    fn the_carousel_waits_for_its_time_and_for_the_user_to_stop_moving() {
+        let t0 = Instant::now();
+        let mut c = Carousel { slides: vec![(0, 1), (0, 2)], at: 0, shown: t0, moved: t0, rebuild: false };
+        assert!(!c.due(t0 + Duration::from_secs(5)));
+        assert!(c.due(t0 + SLIDE_TIME));
+        c.moved = t0 + Duration::from_secs(4);
+        assert!(!c.due(t0 + SLIDE_TIME), "moved 2 s ago: it holds still");
+        c.slides.truncate(1);
+        assert!(!c.due(t0 + Duration::from_secs(60)), "one game: nothing to move on to");
     }
 }

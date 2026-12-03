@@ -81,6 +81,10 @@ pub const Z_MEDIA: i32 = 41;
 pub const Z_PROFILE_PAGE: i32 = 42;
 /// The Game Hub's Activity cards (play time, captures, the game's files).
 pub const Z_HUB_ACTIVITY: i32 = 43;
+/// The Game Library's Sort and filter button, over its covers (src/game_library.rs).
+pub const Z_LIB_SORT: i32 = 50;
+/// The lines of the Game Library's Sort and filter (src/game_library.rs).
+pub const Z_LIB_FILTERS: i32 = 51;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -128,6 +132,8 @@ pub enum Overlay {
     Media = 26,
     /// Your profile page (src/profile_page.rs).
     Profile = 27,
+    /// The Game Library's Sort and filter panel (src/game_library.rs).
+    LibFilters = 30,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -568,6 +574,8 @@ pub struct App {
     pub discover: Vec<(String, Vec<usize>)>,
     pub discover_keys: Vec<String>,
     pub discover_hero: Option<usize>,
+    /// Discover's carousel of featured games (src/store.rs).
+    pub carousel: crate::store::Carousel,
     /// The first-run setup, while it's open (src/onboard.rs).
     pub ob: Option<crate::onboard::Onboard>,
     /// The grid of avatars, while it's open (src/avatar.rs).
@@ -966,6 +974,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         discover: Vec::new(),
         discover_keys: Vec::new(),
         discover_hero: None,
+        carousel: Default::default(),
         ob: None,
         avatar_pick: None,
         remove_armed: None,
@@ -1186,7 +1195,7 @@ impl App {
 /// away; a page goes back.
 pub fn closing_sound(ov: Overlay) -> Sound {
     match ov {
-        Overlay::Menu | Overlay::ControlCenter | Overlay::Notifications | Overlay::Filters | Overlay::Sort
+        Overlay::Menu | Overlay::ControlCenter | Overlay::Notifications | Overlay::Filters | Overlay::LibFilters | Overlay::Sort
             | Overlay::ProfileCard | Overlay::Avatar | Overlay::Power | Overlay::SearchKeys => Sound::Close,
         _ => Sound::Back,
     }
@@ -2339,6 +2348,7 @@ impl App {
         self.storage_watch();
         self.games_tick();
         self.lib_tick();
+        self.discover_tick();
         self.record_check();
         self.gs_tick();
         if self.recording.is_some() && self.ov_open { self.ov_push(); }
@@ -2671,8 +2681,11 @@ impl App {
         if zone == Z_FILTERS && self.overlay == Overlay::Filters {
             return self.click_filters(idx);
         }
-        if zone == Z_LIBRARY && self.overlay == Overlay::GameLibrary {
-            return self.click_game_library(idx);
+        if (zone == Z_LIBRARY || zone == Z_LIB_SORT) && self.overlay == Overlay::GameLibrary {
+            return self.click_game_library(zone, idx);
+        }
+        if zone == Z_LIB_FILTERS && self.overlay == Overlay::LibFilters {
+            return self.click_lib_filters(idx);
         }
         if zone == Z_MEDIA && self.overlay == Overlay::Media {
             return self.click_media(idx);
@@ -2861,6 +2874,7 @@ impl App {
             Overlay::GameLibrary => self.act_game_library(a),
             Overlay::Media => self.act_media(a),
             Overlay::Filters => self.act_filters(a),
+            Overlay::LibFilters => self.act_lib_filters(a),
             Overlay::ProfileCard => self.act_profile_card(a),
             Overlay::Profile => self.act_profile_page(a),
             Overlay::Onboard => self.act_onboard(a),
@@ -3354,7 +3368,7 @@ impl App {
     /// a moment, then closes. Everything else closes at once. (Code that needs the page gone right
     /// away calls `back`.)
     pub fn back_soft(&mut self) {
-        const SOFT: [Overlay; 15] = [Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard, Overlay::Profile];
+        const SOFT: [Overlay; 16] = [Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::LibFilters, Overlay::ProfileCard, Overlay::Profile];
         let ov = self.overlay;
         if !SOFT.contains(&ov) || (ov == Overlay::Downloads && self.ui().st().get_download_consent()) {
             return self.back();
