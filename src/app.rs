@@ -3354,7 +3354,7 @@ impl App {
     /// a moment, then closes. Everything else closes at once. (Code that needs the page gone right
     /// away calls `back`.)
     pub fn back_soft(&mut self) {
-        const SOFT: [Overlay; 15] = [Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard, Overlay::Profile];
+        const SOFT: [Overlay; 17] = [Overlay::SearchKeys, Overlay::WifiJoin, Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::ProfileCard, Overlay::Profile];
         let ov = self.overlay;
         if !SOFT.contains(&ov) || (ov == Overlay::Downloads && self.ui().st().get_download_consent()) {
             return self.back();

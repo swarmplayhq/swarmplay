@@ -74,6 +74,10 @@ pub struct Config {
     pub overlay_pause: bool,
     /// Settings → Accessibility → Reduce motion: screens and highlights appear in place (Motion.k = 0).
     pub reduce_motion: bool,
+    /// Settings → Accessibility → Text size, in percent of the usual (100, 115 or 130): S.t.
+    pub text_size: u32,
+    /// Settings → Accessibility → Bigger focus highlight: a thicker ring and a stronger glow.
+    pub big_focus: bool,
     /// The performance overlay over games (src/perf_hud.rs): "Off", "Simple", "Detailed", "Full".
     pub perf_hud: String,
     /// Games play inside a Gamescope of their own (src/gamescope.rs), where the overlay is
@@ -184,6 +188,8 @@ impl Default for Config {
             overlay_toasts: true,
             overlay_pause: false,
             reduce_motion: false,
+            text_size: 100,
+            big_focus: false,
             perf_hud: "Off".into(),
             game_gamescope: true,
             replay_secs: 60,

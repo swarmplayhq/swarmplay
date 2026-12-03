@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, ChipData, ActionData, WjKey } from "theme.slint";
+import { Motion, S, Theme, Icons, Ring, ChipData, ActionData, WjKey } from "theme.slint";
 
 // White focus ring with a soft blue halo, drawn around its parent.
 export component FocusRing inherits Rectangle {
@@ -8,15 +8,16 @@ export component FocusRing inherits Rectangle {
     in property <length> h;
     // The halo is a shadow, which fills the ring's shape: off over see-through cards.
     in property <bool> glow: true;
-    x: -(4px * S.k);
-    y: -(4px * S.k);
-    width: w + (8px * S.k);
-    height: h + (8px * S.k);
-    border-radius: self.radius + (4px * S.k);
-    border-width: (4px * S.k);
+    // Just outside its parent, however thick (Bigger focus highlight).
+    x: -Ring.ring;
+    y: -Ring.ring;
+    width: w + Ring.ring * 2;
+    height: h + Ring.ring * 2;
+    border-radius: self.radius + Ring.ring;
+    border-width: Ring.ring;
     border-color: Theme.ring;
     opacity: self.on ? 1 : 0;
-    drop-shadow-blur: self.on && self.glow ? (28px * S.k) : 0;
+    drop-shadow-blur: self.on && self.glow ? Ring.glow : 0;
     drop-shadow-color: Theme.glow;
     animate opacity { duration: Motion.short; easing: Motion.standard; }
 }
@@ -56,20 +57,22 @@ export component KeyCap inherits Rectangle {
 
 // A key of an on-screen keyboard (the Wi-Fi password, the Library's search), `w` keys wide.
 // White is the highlight only; a switch that's on is filled blue and lit. A long label (a
-// game's name) can take two lines.
+// game's name) can take two lines. With `glide` the keyboard draws one highlight that moves
+// from key to key (ui/screens/keyboards.slint KeyPad), so the key itself stays clear under it.
 export component KeyboardKey inherits Rectangle {
     in property <WjKey> k;
     in property <length> unit;
     in property <length> gap;
     in property <bool> two-lines;
+    in property <bool> glide;
     callback clicked();
     width: unit * k.w + gap * (k.w - 1);
-    border-radius: (14px * S.k);
-    background: k.focused ? (k.accent ? Theme.accent : #ffffff)
-        : k.on ? #2f6fe0 : k.accent ? Theme.accent.with-alpha(0.35) : #ffffff12;
-    border-width: 1px;
-    border-color: k.on && !k.focused ? #8fb6ff66 : #ffffff14;
-    drop-shadow-blur: k.focused ? (22px * S.k) : 0;
+    border-radius: (12px * S.k);
+    background: k.focused ? (root.glide ? transparent : k.accent ? Theme.accent : #ffffff)
+        : k.on ? #2f6fe0 : k.accent ? Theme.accent.with-alpha(0.35) : ta.has-hover ? #ffffff26 : #ffffff17;
+    border-width: k.focused && root.glide ? 0 : 1px;
+    border-color: k.on && !k.focused ? #8fb6ff66 : #ffffff12;
+    drop-shadow-blur: k.focused && !root.glide ? (22px * S.k) : 0;
     drop-shadow-color: k.accent ? #0a6cffaa : #8cb9ff99;
     transform-scale: k.focused ? 1.06 : 1.0;
     animate background, transform-scale { duration: Motion.micro; easing: Motion.standard; }
@@ -106,7 +109,7 @@ export component KeyboardKey inherits Rectangle {
         drop-shadow-blur: (6px * S.k);
         drop-shadow-color: #8fb6ff;
     }
-    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 // Quiet navigation, not another primary action. Shortcut appears on hover; no layout jump.

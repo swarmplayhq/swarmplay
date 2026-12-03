@@ -157,6 +157,7 @@ impl App {
             w.global::<crate::Theme>().set_accent(t.get_accent());
             w.global::<crate::Theme>().set_glow(t.get_glow());
             w.global::<crate::MotionPrefs>().set_k(main.global::<crate::MotionPrefs>().get_k());
+            w.global::<crate::FocusPrefs>().set_big(main.global::<crate::FocusPrefs>().get_big());
         }
     }
 
@@ -448,6 +449,8 @@ impl App {
             accent: theme.get_accent().as_argb_encoded(),
             glow: theme.get_glow().as_argb_encoded(),
             reduce_motion: self.cfg.lock().unwrap().reduce_motion,
+            text_k: self.text_k(),
+            big_focus: self.cfg.lock().unwrap().big_focus,
         }
     }
 

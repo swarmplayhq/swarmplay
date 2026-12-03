@@ -24,6 +24,21 @@ export global MotionPrefs {
     in property <float> k: 1.0;
 }
 
+// Settings → Accessibility → Bigger focus highlight (src/theme.rs apply_access).
+export global FocusPrefs {
+    in property <bool> big: false;
+}
+
+// The focus highlight's weight: the outline round what's selected and its glow. Bigger focus
+// highlight makes both stronger everywhere they're used.
+export global Ring {
+    // A row's or a tile's outline (Settings, lists).
+    out property <length> w: (FocusPrefs.big ? 6px : 3px) * S.k;
+    // FocusRing's, round cards and tiles.
+    out property <length> ring: (FocusPrefs.big ? 8px : 4px) * S.k;
+    out property <length> glow: (FocusPrefs.big ? 44px : 28px) * S.k;
+}
+
 export global Motion {
     out property <float> k: MotionPrefs.k;
     out property <duration> micro: 120ms * k;   // a press, a highlight's colour
@@ -424,6 +439,9 @@ export struct OsiDisk { label: string, detail: string, warn: bool }
 // A key on the Wi-Fi password keyboard: w is its width in keys; on: a switch that's on (Shift,
 // Show); icon: Icons.get name shown before the label.
 export struct WjKey { label: string, w: float, focused: bool, accent: bool, on: bool, icon: string }
+// Where an on-screen keyboard's highlight is (src/keypad.rs): its row (-1: the suggestions), the
+// keys before it in that row, its width and the row's, in keys; whether it's the accent key.
+export struct KeyFocus { row: int, at: float, w: float, of: float, accent: bool, on: bool }
 
 export struct MenuItem { label: string, icon: string }
 // note: what Resume couldn't do, in place of the time (until it's pressed again).

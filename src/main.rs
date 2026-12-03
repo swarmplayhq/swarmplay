@@ -15,6 +15,7 @@ mod pkgx;
 mod sandbox;
 mod search;
 mod search_keys;
+mod keypad;
 mod vpn;
 mod remote;
 mod remote_ui;

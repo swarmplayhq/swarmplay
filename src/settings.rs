@@ -96,6 +96,8 @@ pub enum SId {
     ThemeAccent,
     // Accessibility
     ReduceMotion,
+    TextSize,
+    BigFocus,
     // Launcher
     Display,
     Language,
@@ -364,6 +366,14 @@ impl App {
         r.on = cfg.reduce_motion;
         r.hint = tr!("Screens, cards and highlights appear in place instead of sliding and growing").into();
         rows.push((SId::ReduceMotion, r));
+        let mut r = row(3, &tr!("Text size"));
+        r.value = crate::theme::text_size_label(cfg.text_size).into();
+        r.hint = tr!("Bigger words in Settings, cards and menus, for reading from across the room").into();
+        rows.push((SId::TextSize, r));
+        let mut r = row(2, &tr!("Bigger focus highlight"));
+        r.on = cfg.big_focus;
+        r.hint = tr!("A thicker outline and a brighter glow around what's selected").into();
+        rows.push((SId::BigFocus, r));
 
         header(&mut rows, "LAUNCHER");
         let mut r = row(3, &tr!("Language"));
@@ -527,7 +537,7 @@ impl App {
                 else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { (String::new(), 0) }
             }),
             "THEME" => (tr!("Wallpaper and accent colour"), (String::new(), 0)),
-            "ACCESSIBILITY" => (tr!("Motion and how things are shown"), (String::new(), 0)),
+            "ACCESSIBILITY" => (tr!("Motion, text size and the focus highlight"), (String::new(), 0)),
             "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
             "STORAGE" => (tr!("Where games download and install, and the room left"), match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
@@ -621,26 +631,39 @@ impl App {
         let n = self.settings_sections.len();
         let footer = self.settings_footer();
         let i = self.idx.max(0) as usize;
-        // A section's page lists the sections only; the first page has Quit under them too.
-        let last = if self.settings_root { n + footer.len() } else { n };
+        // The first page is a grid of tiles with Quit under it; a section's page lists the
+        // sections in a column.
+        let to = if self.settings_root { grid_step(i, n, footer.len(), a) } else {
+            match a {
+                Act::Up if i > 0 => Some(i - 1),
+                Act::Down if i + 1 < n => Some(i + 1),
+                _ => None,
+            }
+        };
+        if let Some(to) = to {
+            audio::play(Sound::Move);
+            return self.focus_settings_nav(to);
+        }
         match a {
             // Back from a section's page is its first page; from there it closes.
             Act::Back if !self.settings_root => { audio::play(Sound::Back); self.set_settings_root(true); }
             Act::Back => self.back_soft(),
-            Act::Up if i > 0 => { audio::play(Sound::Move); self.focus_settings_nav(i - 1); }
-            Act::Down if i + 1 < last => { audio::play(Sound::Move); self.focus_settings_nav(i + 1); }
-            Act::Right | Act::Confirm if i < n => {
-                audio::play(Sound::Select);
-                match self.section_rows().first() {
-                    Some(&j) => self.focus_setting_row(j),
-                    // About: its page, nothing to choose on it.
-                    None => self.set_settings_root(false),
-                }
-            }
+            Act::Confirm if i < n => self.open_settings_section(),
+            Act::Right if i < n && !self.settings_root => self.open_settings_section(),
             Act::Confirm => {
                 if let Some(&j) = footer.get(i - n) { self.settings_activate(j); }
             }
             _ => {}
+        }
+    }
+
+    /// The chosen section's page, its first row selected.
+    fn open_settings_section(&mut self) {
+        audio::play(Sound::Select);
+        match self.section_rows().first() {
+            Some(&j) => self.focus_setting_row(j),
+            // About: its page, nothing to choose on it.
+            None => self.set_settings_root(false),
         }
     }
 
@@ -715,7 +738,7 @@ impl App {
     pub fn scroll_settings(&mut self) {
         // Estimated row heights matching app.slint (layout units). Text follows the text scale,
         // which on small windows is larger than the layout scale.
-        let r = (self.scale.max(crate::present::TEXT_SCALE_MIN) / self.scale).max(1.0);
+        let r = (self.scale.max(crate::present::TEXT_SCALE_MIN) * self.text_k() / self.scale).max(1.0);
         let (mut y, mut target) = (0.0, 0.0);
         for i in self.section_rows() {
             if i as i32 == self.idx {
@@ -925,10 +948,16 @@ impl App {
                 self.save_cfg(|c| c.seed_after_download = on);
                 self.push_downloads();
             }
-            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion => {
+            SId::TextSize => {
+                let next = crate::theme::text_size_step(self.cfg.lock().unwrap().text_size, dir);
+                self.save_cfg(|c| c.text_size = next);
+                self.apply_access();
+            }
+            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus => {
                 let on = dir > 0;
                 self.save_cfg(|c| match id {
                     SId::ReduceMotion => c.reduce_motion = on,
+                    SId::BigFocus => c.big_focus = on,
                     SId::WineSdlPads => c.wine_xinput_pads = on,
                     SId::OverlayPause => c.overlay_pause = on,
                     SId::Fullscreen => c.fullscreen = on,
@@ -937,7 +966,7 @@ impl App {
                     SId::AutoUpdate => (c.app_auto_update, c.kyty_auto_update, c.shad_auto_update) = (on, on, on),
                     _ => {}
                 });
-                if id == SId::ReduceMotion { self.apply_motion(); }
+                if matches!(id, SId::ReduceMotion | SId::BigFocus) { self.apply_access(); }
                 if id == SId::AutoUpdate && on {
                     self.kyty_check(false);
                     self.shad_tick();
@@ -995,11 +1024,11 @@ impl App {
                 ui.st().set_edit_index(i as i32);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
-                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion => {
+                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
-            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut => self.settings_change(i, 1),
+            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut | SId::TextSize => self.settings_change(i, 1),
             // A press turns it up a step (◂ ▸ go both ways).
             SId::SoundVolume => self.settings_change(i, 1),
             // A press turns it up, and round to off after 10.
@@ -1246,6 +1275,30 @@ mod tests {
     }
 
     #[test]
+    fn the_first_page_moves_as_a_grid_with_quit_under_it() {
+        // 14 tiles (5, 5, 4) and Restart, Shut down.
+        let step = |i, a| grid_step(i, 14, 2, a);
+        assert_eq!(step(0, Act::Right), Some(1));
+        assert_eq!(step(4, Act::Right), None, "the row's end");
+        assert_eq!(step(5, Act::Left), None, "no wrapping to the row above");
+        assert_eq!(step(2, Act::Down), Some(7));
+        assert_eq!(step(7, Act::Up), Some(2));
+        assert_eq!(step(13, Act::Right), None);
+        // Nothing under the fifth tile of the second row: the last tile.
+        assert_eq!(step(9, Act::Down), Some(13));
+        // From the last row down to the buttons, and back up.
+        assert_eq!(step(10, Act::Down), Some(14));
+        assert_eq!(step(13, Act::Down), Some(15));
+        assert_eq!(step(15, Act::Up), Some(11));
+        assert_eq!(step(14, Act::Right), Some(15));
+        assert_eq!(step(15, Act::Right), None);
+        assert_eq!(step(15, Act::Down), None);
+        // Quit alone.
+        assert_eq!(grid_step(12, 14, 1, Act::Down), Some(14));
+        assert_eq!(grid_step(0, 14, 0, Act::Up), None);
+    }
+
+    #[test]
     fn every_section_has_a_title() {
         for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "ACCESSIBILITY", "LAUNCHER", "ADVANCED", "ABOUT"] {
             let t = section_title(key);
@@ -1253,6 +1306,37 @@ mod tests {
             // In English the title is the key, written as a title.
             assert_eq!(t.to_uppercase(), key);
         }
+    }
+}
+
+/// Tiles a row on Settings' first page (ui/screens/settings.slint root-page.cols).
+pub const SETTINGS_COLS: usize = 5;
+
+/// Where a move goes on Settings' first page: `n` section tiles, SETTINGS_COLS a row, then the
+/// `footer` buttons (Quit, or Restart and Shut down) in a row under them, numbered after the
+/// tiles. None at an edge.
+fn grid_step(i: usize, n: usize, footer: usize, a: Act) -> Option<usize> {
+    let c = SETTINGS_COLS;
+    let last_row = n.saturating_sub(1) / c;
+    if i >= n {
+        let k = i - n;
+        return match a {
+            Act::Left if k > 0 => Some(i - 1),
+            Act::Right if k + 1 < footer => Some(i + 1),
+            // Up to the last row, under which it sits.
+            Act::Up if n > 0 => Some((last_row * c + k).min(n - 1)),
+            _ => None,
+        };
+    }
+    match a {
+        Act::Left if i % c > 0 => Some(i - 1),
+        Act::Right if i % c + 1 < c && i + 1 < n => Some(i + 1),
+        Act::Up if i >= c => Some(i - c),
+        Act::Down if i + c < n => Some(i + c),
+        // Nothing right under it in the last, shorter row: its last tile.
+        Act::Down if i / c < last_row => Some(n - 1),
+        Act::Down if footer > 0 => Some(n + (i % c).min(footer - 1)),
+        _ => None,
     }
 }
 

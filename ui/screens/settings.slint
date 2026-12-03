@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Zone, StorageColors } from "../theme.slint";
+import { Motion, S, Theme, Icons, Zone, Ring, StorageColors } from "../theme.slint";
 import { Switch } from "../widgets.slint";
 import { AboutSlint } from "std-widgets.slint";
 import { Wallpaper } from "../parts.slint";
@@ -52,95 +52,133 @@ export component SettingsScreen inherits Rectangle {
         Text { text: AppState.settings-title; font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
     }
 
-    // ---- First page: the sections, one list.
-    // Always there: it slides away to the left as a section's page comes in, and back.
-    Rectangle {
+    // ---- First page: the sections as a grid of tiles, as a console's (5 a row: src/settings.rs
+    // SETTINGS_COLS), Quit (or Restart and Shut down) under them.
+    // Always there: it slides away to the left as a section's page comes in from the right, and back.
+    root-page := Rectangle {
         property <bool> came: false;
         init => { self.came = true; }
         property <bool> shown: self.came && AppState.settings-root;
-        property <length> w: min((1080px * S.k), AppState.win-w - (192px * S.k));
-        x: (AppState.win-w - self.w) / 2 - (AppState.settings-root ? 0 : (90px * S.k));
-        y: (140px * S.k) + (self.came ? 0 : (24px * S.k));
-        width: self.w;
-        height: AppState.win-h - (140px * S.k) - (90px * S.k);
+        property <int> cols: 5;
+        property <int> n: AppState.settings-sections.length;
+        property <length> gap: (22px * S.k);
+        property <length> tw: (268px * S.k);
+        property <length> th: (178px * S.k);
+        property <length> grid-w: self.tw * self.cols + self.gap * (self.cols - 1);
+        property <length> grid-h: ceil(self.n / self.cols) * (self.th + self.gap) - self.gap;
+        property <bool> nav: AppState.zone == Zone.settings-nav && AppState.settings-root;
+        property <bool> foot: AppState.idx >= self.n;
+        x: (AppState.win-w - self.grid-w) / 2 - (AppState.settings-root ? 0 : (160px * S.k));
+        y: (150px * S.k) + (self.came ? 0 : (24px * S.k));
+        width: self.grid-w;
+        height: AppState.win-h - self.y - (80px * S.k);
         opacity: self.shown ? 1 : 0;
         visible: self.opacity > 0.01;
-        animate x { duration: Motion.long; easing: Motion.glide; }
+        animate x { duration: Motion.page; easing: Motion.glide; }
         animate y { duration: Motion.long; easing: Motion.glide; }
         animate opacity { duration: Motion.base; easing: Motion.standard; }
-        // One outline that glides to the row chosen (a section, or Quit under them).
+        // One highlight that glides from tile to tile (and down to Quit): a lighter fill, the
+        // white outline and its glow.
         Rectangle {
-            property <int> n: AppState.settings-sections.length;
-            property <bool> foot: AppState.idx >= self.n;
-            x: 0;
-            width: parent.width;
-            y: self.foot ? self.n * (74px * S.k) + (22px * S.k) + (AppState.idx - self.n) * (64px * S.k) : max(0, AppState.idx) * (74px * S.k);
-            height: self.foot ? (64px * S.k) : (74px * S.k);
-            border-radius: (14px * S.k);
-            property <bool> danger: self.foot && AppState.settings-footer[AppState.idx - self.n].danger;
-            background: self.danger ? #ff5a6a33 : #ffffff1c;
-            border-width: (3px * S.k);
-            border-color: self.danger ? #ff8a9a : #f5f7fb;
-            opacity: AppState.zone == Zone.settings-nav && AppState.settings-root ? 1 : 0;
-            animate y, height { duration: Motion.short; easing: Motion.standard; }
-            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+            property <int> at: max(0, min(AppState.idx, root-page.n - 1));
+            x: root-page.foot ? (AppState.idx - root-page.n) * (footer.button-w + root-page.gap) : mod(self.at, root-page.cols) * (root-page.tw + root-page.gap);
+            y: root-page.foot ? footer.y + buttons.y : floor(self.at / root-page.cols) * (root-page.th + root-page.gap);
+            width: root-page.foot ? footer.button-w : root-page.tw;
+            height: root-page.foot ? footer.button-h : root-page.th;
+            border-radius: (20px * S.k);
+            property <bool> danger: root-page.foot && AppState.settings-footer[AppState.idx - root-page.n].danger;
+            // Solid, so the glow stays a halo round it and doesn't tint the tile through.
+            background: self.danger ? #3a1a24 : #262d3d;
+            border-width: Ring.w;
+            border-color: self.danger ? #ff8a9a : Theme.ring;
+            drop-shadow-blur: Ring.glow;
+            drop-shadow-color: self.danger ? #ff5a6a66 : Theme.glow;
+            opacity: root-page.nav ? 1 : 0;
+            animate x, y { duration: Motion.long; easing: Motion.glide; }
+            animate width, height { duration: Motion.base; easing: Motion.standard; }
+            animate background, border-color, drop-shadow-color { duration: Motion.short; easing: Motion.standard; }
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
         }
-        VerticalLayout {
-            alignment: start;
-            spacing: 0;
-            for sec[i] in AppState.settings-sections: Rectangle {
-                property <bool> f: AppState.zone == Zone.settings-nav && AppState.idx == i;
-                height: (74px * S.k);
-                border-radius: (14px * S.k);
-                background: !f && ta-root.has-hover ? #ffffff0d : transparent;
-                animate background { duration: Motion.micro; easing: Motion.standard; }
-                // The list comes in one row after another.
-                property <bool> shown: false;
-                init => { self.shown = true; }
-                opacity: self.shown ? 1 : 0;
-                animate opacity { duration: Motion.base; delay: i * 28ms; easing: Motion.standard; }
-                if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
-                HorizontalLayout {
-                    padding-left: (26px * S.k); padding-right: (26px * S.k);
-                    spacing: (22px * S.k);
-                    Image { source: Icons.get(sec.icon); colorize: Theme.text; width: (30px * S.k); height: self.width; y: (22px * S.k); }
-                    Text { text: sec.label; font-size: (23px * S.t); font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                    if sec.note != "": Text {
-                        text: sec.note; max-width: (260px * S.k); overflow: elide;
-                        font-size: (17px * S.t); font-weight: 500;
-                        color: sec.note-kind == 1 ? Theme.accent.brighter(0.4) : sec.note-kind == 2 ? Theme.warn : Theme.hint;
-                        vertical-alignment: center;
-                    }
-                    Image { source: Icons.chevr; colorize: f ? Theme.text : #ffffff59; width: (20px * S.k); height: self.width; y: (27px * S.k); }
-                }
-                ta-root := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings-nav, i); } }
+        for sec[i] in AppState.settings-sections: tile := Rectangle {
+            property <bool> f: root-page.nav && AppState.idx == i;
+            x: mod(i, root-page.cols) * (root-page.tw + root-page.gap);
+            y: floor(i / root-page.cols) * (root-page.th + root-page.gap) + (self.came ? 0 : (18px * S.k));
+            width: root-page.tw;
+            height: root-page.th;
+            border-radius: (20px * S.k);
+            background: f ? transparent : ta-root.has-hover ? #ffffff1a : #ffffff0f;
+            border-width: f ? 0 : 1px;
+            border-color: #ffffff14;
+            animate background { duration: Motion.micro; easing: Motion.standard; }
+            // The tiles come in one after another.
+            property <bool> came: false;
+            init => { self.came = true; }
+            opacity: self.came ? 1 : 0;
+            animate opacity { duration: Motion.base; delay: i * Motion.step; easing: Motion.standard; }
+            animate y { duration: Motion.long; delay: i * Motion.step; easing: Motion.glide; }
+            Image {
+                source: Icons.get(sec.icon);
+                colorize: Theme.text;
+                width: (f ? 60px : 52px) * S.k; height: self.width;
+                x: (parent.width - self.width) / 2;
+                y: (34px * S.k) - (f ? (4px * S.k) : 0);
+                animate width, y { duration: Motion.page; easing: Motion.spring; }
             }
-            Rectangle { height: (22px * S.k); }
-            // What Restart or Shut down just said (a game is still running, it failed).
+            VerticalLayout {
+                x: (14px * S.k); width: parent.width - (28px * S.k);
+                y: (100px * S.k); height: parent.height - self.y - (12px * S.k);
+                alignment: start;
+                spacing: (4px * S.k);
+                Text {
+                    text: sec.label; font-size: (21px * S.t); font-weight: f ? 600 : 500; color: Theme.text;
+                    horizontal-alignment: center; wrap: word-wrap; overflow: elide; max-height: (54px * S.t);
+                }
+                if sec.note != "": Text {
+                    text: sec.note; overflow: elide; horizontal-alignment: center;
+                    font-size: (15px * S.t); font-weight: 500;
+                    color: sec.note-kind == 1 ? Theme.accent.brighter(0.4) : sec.note-kind == 2 ? Theme.warn : Theme.hint;
+                }
+            }
+            ta-root := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings-nav, i); } }
+        }
+        // Under the grid: what Restart or Shut down just said, the buttons in a row, the version.
+        footer := VerticalLayout {
+            property <length> button-w: (300px * S.k);
+            property <length> button-h: (64px * S.k);
+            x: 0; y: root-page.grid-h + (40px * S.k);
+            width: parent.width;
+            height: self.preferred-height;
+            spacing: (14px * S.k);
             for q in AppState.settings-footer: VerticalLayout {
-                padding-left: (26px * S.k); padding-right: (26px * S.k);
                 if q.hint != "": Text {
                     text: q.hint; font-size: (16px * S.t);
                     color: q.hint-kind == 1 ? Theme.ok : q.hint-kind == 2 ? Theme.danger : Theme.hint;
                     wrap: word-wrap; max-height: (60px * S.k); overflow: elide;
                 }
             }
-            for q[k] in AppState.settings-footer: Rectangle {
-                property <bool> f: AppState.zone == Zone.settings-nav && AppState.idx == AppState.settings-sections.length + k;
-                height: (64px * S.k);
-                border-radius: (14px * S.k);
-                background: !f && ta-q.has-hover ? #ffffff0d : transparent;
-                HorizontalLayout {
-                    padding-left: (26px * S.k); padding-right: (26px * S.k);
-                    spacing: (22px * S.k);
-                    Image { source: Icons.power; colorize: q.danger ? #ff8a9a : Theme.text2; width: (26px * S.k); height: self.width; y: (19px * S.k); }
-                    Text { text: q.label; font-size: (21px * S.t); font-weight: 500; color: q.danger ? #ff8a9a : Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                    if q.value != "" && !AppState.pad-hints: Text { text: q.value; font-size: (16px * S.t); color: Theme.text3; vertical-alignment: center; }
+            buttons := HorizontalLayout {
+                alignment: start;
+                spacing: root-page.gap;
+                for q[k] in AppState.settings-footer: Rectangle {
+                    property <bool> f: root-page.nav && AppState.idx == root-page.n + k;
+                    width: footer.button-w; height: footer.button-h;
+                    border-radius: (20px * S.k);
+                    background: f ? transparent : ta-q.has-hover ? #ffffff1a : #ffffff0f;
+                    border-width: f ? 0 : 1px;
+                    border-color: #ffffff14;
+                    animate background { duration: Motion.micro; easing: Motion.standard; }
+                    HorizontalLayout {
+                        padding-left: (22px * S.k); padding-right: (22px * S.k);
+                        spacing: (14px * S.k);
+                        alignment: center;
+                        Image { source: Icons.power; colorize: q.danger ? #ff8a9a : Theme.text2; width: (24px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+                        Text { text: q.label; font-size: (20px * S.t); font-weight: 500; color: q.danger ? #ff8a9a : Theme.text; vertical-alignment: center; overflow: elide; }
+                        if q.value != "" && !AppState.pad-hints: Text { text: q.value; font-size: (15px * S.t); color: Theme.text3; vertical-alignment: center; }
+                    }
+                    ta-q := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings-nav, root-page.n + k); } }
                 }
-                ta-q := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings-nav, AppState.settings-sections.length + k); } }
             }
-            Rectangle { height: (18px * S.k); }
-            Text { x: (26px * S.k); text: AppState.settings-version; font-size: (16px * S.t); color: Theme.hint; }
+            Text { text: AppState.settings-version; font-size: (16px * S.t); color: Theme.hint; }
         }
     }
 
@@ -150,9 +188,9 @@ export component SettingsScreen inherits Rectangle {
         property <bool> shown: !AppState.settings-root;
         opacity: self.shown ? 1 : 0;
         visible: self.opacity > 0.01;
-        x: self.shown ? 0 : (90px * S.k);
+        x: self.shown ? 0 : (160px * S.k);
         animate opacity { duration: Motion.base; easing: Motion.standard; }
-        animate x { duration: Motion.long; easing: Motion.glide; }
+        animate x { duration: Motion.page; easing: Motion.glide; }
         // The sections' outline glides to the one chosen.
         Rectangle {
             x: (96px * S.k) - (4px * S.k);
@@ -160,10 +198,10 @@ export component SettingsScreen inherits Rectangle {
             width: (360px * S.k); height: (56px * S.k);
             border-radius: (12px * S.k);
             background: #ffffff1c;
-            border-width: (3px * S.k);
+            border-width: Ring.w;
             border-color: #f5f7fb;
             opacity: AppState.zone == Zone.settings-nav && !AppState.settings-root ? 1 : 0;
-            animate y { duration: Motion.short; easing: Motion.standard; }
+            animate y { duration: Motion.base; easing: Motion.glide; }
             animate opacity { duration: Motion.micro; easing: Motion.standard; }
         }
         VerticalLayout {
@@ -185,7 +223,9 @@ export component SettingsScreen inherits Rectangle {
                         width: (4px * S.k); height: (24px * S.k); y: (16px * S.k);
                         border-radius: (2px * S.k);
                         background: sec.note-kind == 2 ? Theme.warn : chosen ? Theme.accent : transparent;
+                        animate background { duration: Motion.short; easing: Motion.standard; }
                     }
+                    Image { source: Icons.get(sec.icon); colorize: chosen || f ? Theme.text : Theme.text2; width: (22px * S.k); height: self.width; y: (17px * S.k); }
                     Text {
                         text: sec.label; font-size: (20px * S.t); font-weight: chosen ? 600 : 400;
                         color: chosen || f ? Theme.text : Theme.text2;
@@ -233,7 +273,7 @@ export component SettingsScreen inherits Rectangle {
                             border-radius: (14px * S.k);
                             background: f ? (s.danger ? #ff5a6a33 : #ffffff1c) : ta-row.has-hover ? #ffffff0d : transparent;
                             // Always outlined, in a colour that fades in: no snap from row to row.
-                            border-width: (3px * S.k);
+                            border-width: Ring.w;
                             border-color: !f ? #f5f7fb00 : s.danger ? Theme.danger : #f5f7fb;
                             animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
@@ -348,7 +388,7 @@ export component SettingsScreen inherits Rectangle {
                             height: drive-v.preferred-height;
                             border-radius: (14px * S.k);
                             background: f ? #ffffff1c : ta-drive.has-hover ? #ffffff0d : transparent;
-                            border-width: (3px * S.k);
+                            border-width: Ring.w;
                             border-color: f ? #f5f7fb : #f5f7fb00;
                             animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             ta-drive := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
@@ -388,7 +428,7 @@ export component SettingsScreen inherits Rectangle {
                             height: max((62px * S.k), part-v.preferred-height);
                             border-radius: (14px * S.k);
                             background: f ? #ffffff1c : ta-part.has-hover ? #ffffff0d : transparent;
-                            border-width: (3px * S.k);
+                            border-width: Ring.w;
                             border-color: f ? #f5f7fb : #f5f7fb00;
                             animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             if !f: Rectangle { x: (64px * S.k); y: parent.height - 1px; width: parent.width - (84px * S.k); height: 1px; background: #ffffff10; }

@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-03 00:52+0000\n"
+"POT-Creation-Date: 2026-12-04 00:07+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -4144,6 +4144,10 @@ msgid "A picture"
 msgstr "Uma imagem"
 
 #: src/settings.rs
+msgid "A thicker outline and a brighter glow around what's selected"
+msgstr "Um contorno mais grosso e um brilho mais forte em volta do que está selecionado"
+
+#: src/settings.rs
 msgid "AMD CPU patches (PS5 games)"
 msgstr "Correções para CPU AMD (jogos de PS5)"
 
@@ -4182,6 +4186,14 @@ msgstr "Cor do avatar"
 #: src/settings.rs
 msgid "Back to who's playing · everyone has their own name, avatar, theme, language and play history"
 msgstr "Volta para quem está jogando · cada um tem seu nome, avatar, tema, idioma e histórico de jogo"
+
+#: src/settings.rs
+msgid "Bigger focus highlight"
+msgstr "Destaque de seleção maior"
+
+#: src/settings.rs
+msgid "Bigger words in Settings, cards and menus, for reading from across the room"
+msgstr "Letras maiores nas Configurações, nos cartões e nos menus, para ler do outro lado da sala"
 
 #: src/settings.rs
 msgid "Check again"
@@ -4353,8 +4365,8 @@ msgid "Launcher"
 msgstr "SwarmPlay"
 
 #: src/settings.rs
-msgid "Motion and how things are shown"
-msgstr "Movimento e como as coisas aparecem"
+msgid "Motion, text size and the focus highlight"
+msgstr "Movimento, tamanho do texto e destaque de seleção"
 
 #: src/settings.rs
 msgid "Moves to {label} after your game: the launcher can't restart while one is running"
@@ -4545,6 +4557,10 @@ msgstr "Usar as versões oficiais"
 #: src/settings.rs
 msgid "Tells the emulator teams which games work on Linux · needs a free GitHub account"
 msgstr "Conta às equipes dos emuladores quais jogos funcionam no Linux · precisa de uma conta gratuita do GitHub"
+
+#: src/settings.rs
+msgid "Text size"
+msgstr "Tamanho do texto"
 
 #: src/settings.rs
 msgid "The first-run setup: language, controller, look, sound, where games go"
@@ -5111,8 +5127,23 @@ msgid "Green"
 msgstr "Verde"
 
 #: src/theme.rs
+msgctxt "Text size"
+msgid "Large"
+msgstr "Grande"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Largest"
+msgstr "Muito grande"
+
+#: src/theme.rs
 msgid "Midnight"
 msgstr "Meia-noite"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Normal"
+msgstr "Normal"
 
 #: src/theme.rs
 msgid "On Welcome and behind Settings · a game always shows its own art"
@@ -5626,8 +5657,8 @@ msgstr[1] "{n} compartilhando"
 #: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
 #: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
 #: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
-#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
-#: ui/screens/settings.slint:464
+#: ui/screens/profile.slint:240 ui/screens/settings.slint:495
+#: ui/screens/settings.slint:504
 msgid "Select"
 msgstr "Selecionar"
 
@@ -5655,7 +5686,7 @@ msgstr "Trailer"
 #: ui/screens/media.slint:135 ui/screens/media.slint:194
 #: ui/screens/menus.slint:350 ui/screens/profile.slint:237
 #: ui/screens/profile.slint:239 ui/screens/profile.slint:381
-#: ui/screens/settings.slint:462
+#: ui/screens/settings.slint:502
 msgid "Back"
 msgstr "Voltar"
 
@@ -5753,7 +5784,7 @@ msgid "Look up metadata"
 msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/keyboards.slint:107
+#: ui/downloads.slint:520 ui/screens/keyboards.slint:145
 #: ui/screens/menus.slint:53
 msgid "Done"
 msgstr "OK"
@@ -5803,7 +5834,7 @@ msgstr "Instalar em"
 msgid "Only download games you're allowed to. The download stays after installing, so other players can get it too."
 msgstr "Só faça download de jogos que você tem permissão para baixar. O download continua depois de instalar, para que outros jogadores também possam obtê-lo."
 
-#: ui/downloads.slint:758 ui/screens/keyboards.slint:249
+#: ui/downloads.slint:758 ui/screens/keyboards.slint:214
 #: ui/screens/menus.slint:233
 msgid "Cancel"
 msgstr "Cancelar"
@@ -6030,13 +6061,13 @@ msgid "Clear all"
 msgstr "Limpar tudo"
 
 #: ui/screens/control-center.slint:242 ui/screens/games.slint:113
-#: ui/screens/keyboards.slint:107 ui/screens/media.slint:135
+#: ui/screens/keyboards.slint:145 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr "Apagar"
 
 #: ui/screens/control-center.slint:242 ui/screens/menus.slint:350
-#: ui/screens/settings.slint:464
+#: ui/screens/settings.slint:504
 msgid "Open"
 msgstr "Abrir"
 
@@ -6125,70 +6156,70 @@ msgstr "−  Ocultar detalhes técnicos"
 msgid "About"
 msgstr "Sobre"
 
-#: ui/screens/keyboards.slint:50
-msgid "A name, initials (tlou) or a genre"
-msgstr "Um nome, iniciais (tlou) ou um gênero"
-
-#: ui/screens/keyboards.slint:50
-msgid "Your name"
-msgstr "Seu nome"
-
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
-#: ui/screens/settings.slint:456
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
+#: ui/screens/settings.slint:496
 msgid "Close"
 msgstr "Fechar"
 
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
 msgid "Show results"
 msgstr "Ver resultados"
 
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:214
 msgid "Space"
 msgstr "Espaço"
 
-#: ui/screens/keyboards.slint:108 ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
 msgid "Press the key"
 msgstr "Pressionar a tecla"
 
-#: ui/screens/keyboards.slint:152
-msgid "Join {}"
-msgstr "Conectar-se a {}"
+#: ui/screens/keyboards.slint:176
+msgid "A name, initials (tlou) or a genre"
+msgstr "Um nome, iniciais (tlou) ou um gênero"
 
-#: ui/screens/keyboards.slint:185
-msgid "Password"
-msgstr "Senha"
+#: ui/screens/keyboards.slint:176
+msgid "Your name"
+msgstr "Seu nome"
 
-#: ui/screens/keyboards.slint:215
-msgid "Connecting to {}…"
-msgstr "Conectando a {}…"
-
-#: ui/screens/keyboards.slint:216
-msgid "Choose the letters below"
-msgstr "Escolha as letras abaixo"
-
-#: ui/screens/keyboards.slint:216
-msgid "Type with your keyboard, or choose the letters below"
-msgstr "Digite no teclado ou escolha as letras abaixo"
-
-#: ui/screens/keyboards.slint:249 ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:215
 msgid "Join"
 msgstr "Conectar"
 
-#: ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:214
 msgid "Shift"
 msgstr "Shift"
 
-#: ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:214
 msgid "Symbols"
 msgstr "Símbolos"
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:215
 msgid "Hide password"
 msgstr "Ocultar senha"
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:215
 msgid "Show password"
 msgstr "Mostrar senha"
+
+#: ui/screens/keyboards.slint:250
+msgid "Join {}"
+msgstr "Conectar-se a {}"
+
+#: ui/screens/keyboards.slint:284
+msgid "Password"
+msgstr "Senha"
+
+#: ui/screens/keyboards.slint:314
+msgid "Connecting to {}…"
+msgstr "Conectando a {}…"
+
+#: ui/screens/keyboards.slint:315
+msgid "Choose the letters below"
+msgstr "Escolha as letras abaixo"
+
+#: ui/screens/keyboards.slint:315
+msgid "Type with your keyboard, or choose the letters below"
+msgstr "Digite no teclado ou escolha as letras abaixo"
 
 #: ui/screens/launch.slint:71
 msgid "No controller connected: you'll play with the keyboard."
@@ -6467,19 +6498,19 @@ msgstr "A seguir"
 msgid "Pair"
 msgstr "Parear"
 
-#: ui/screens/settings.slint:321
+#: ui/screens/settings.slint:361
 msgid "Not set"
 msgstr "Não definido"
 
-#: ui/screens/settings.slint:431
+#: ui/screens/settings.slint:471
 msgid "Version {} · Linux"
 msgstr "Versão {} · Linux"
 
-#: ui/screens/settings.slint:432
+#: ui/screens/settings.slint:472
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr "Jogos de PS5 no KytyPS5 · jogos de PS4 no shadPS4"
 
-#: ui/screens/settings.slint:461
+#: ui/screens/settings.slint:501
 msgid "Remove"
 msgstr "Remover"
 
@@ -6499,17 +6530,20 @@ msgstr "Parar"
 msgid "Starting with KytyPS5…"
 msgstr "Iniciando com o KytyPS5…"
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "INSTALLED"
 msgstr "INSTALADO"
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "NEW"
 msgstr "NOVO"
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "● PLAYING"
 msgstr "● JOGANDO"
+
+#~ msgid "Motion and how things are shown"
+#~ msgstr "Movimento e como as coisas aparecem"
 
 #~ msgid "Already installed"
 #~ msgstr "Já instalado"
