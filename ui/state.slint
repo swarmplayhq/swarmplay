@@ -1,5 +1,6 @@
 import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
 import { Motion } from "intro.slint";
+import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
 
 // Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
 // screens (ui/screens/) read it from here, so each can live in its own file.
@@ -377,11 +378,18 @@ export global AppState {
     // menu), editing, your numbers, its buttons, your games, the edit rows, who plays here.
     in property <bool> prof-open;
     in property <bool> prof-edit;
-    in property <[Fact]> prof-stats;
+    in property <[ProfStat]> prof-stats;
     in property <[string]> prof-buttons;
     in property <[LibTile]> prof-games;
     in property <[SettingData]> prof-rows;
     in property <string> prof-people;
+    // Your latest captures; your trophies, a game a row (shadPS4's); one game's trophy list, open
+    // over the page.
+    in property <[MediaTile]> prof-captures;
+    in property <[TrophySetRow]> prof-sets;
+    in property <bool> prof-trophy-open;
+    in property <TrophySetRow> prof-trophy-head;
+    in property <[TrophyRow]> prof-trophies;
     // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured game and rows.
     in property <int> store-tab;
     in property <DiscoverHero> discover-hero;
