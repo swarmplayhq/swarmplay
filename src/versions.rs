@@ -278,7 +278,7 @@ impl App {
         // In the page's order: the buttons, Compatibility (no stop), Versions, the trailers and
         // screenshots, Details.
         let shots = !self.hub_shots.is_empty();
-        let rows: Vec<i32> = [Some(Z_HUB), (self.hub_version_count() > 0).then_some(Z_VERSIONS), releases.then_some(Z_RELEASES), shots.then_some(Z_SHOTS), Some(Z_HUB_DETAILS)]
+        let rows: Vec<i32> = [Some(Z_HUB), (!self.hub_activity.is_empty()).then_some(Z_HUB_ACTIVITY), (self.hub_version_count() > 0).then_some(Z_VERSIONS), releases.then_some(Z_RELEASES), shots.then_some(Z_SHOTS), Some(Z_HUB_DETAILS)]
             .into_iter().flatten().collect();
         let Some(at) = rows.iter().position(|z| *z == self.zone) else { return };
         let Some(&to) = usize::try_from(at as i32 + d).ok().and_then(|n| rows.get(n)) else { return };

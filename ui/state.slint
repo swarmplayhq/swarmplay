@@ -242,6 +242,11 @@ export global AppState {
     in property <image> launch-bg;
     in property <image> launch-icon;
     in property <string> launch-name;
+    // The game's logo on its starting screen (src/present.rs push_launch), when it has one.
+    in property <image> launch-logo;
+    in property <bool> launch-has-logo;
+    in property <length> launch-logo-w;
+    in property <length> launch-logo-h;
     in property <string> launch-sub: @tr("Starting with KytyPS5…");
     // Which controller the game will get; without one, the keyboard layout is shown.
     in property <string> launch-controller;

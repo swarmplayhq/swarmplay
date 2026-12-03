@@ -194,6 +194,7 @@ export global Zone {
     out property <int> remote: 40;
     out property <int> media: 41;
     out property <int> profile-page: 42;
+    out property <int> hub-activity: 43;
 }
 
 // dot: KytyPS5 compatibility level (0 none, 1 in-game, 2 menus, 3 boots, 4 doesn't boot, 5 untested)
@@ -314,6 +315,10 @@ export struct MediaTile { image: image, loaded: bool, video: bool, length: strin
 // easy it is to get, whether it's the best pick for this PC and whether it's the one shown.
 export struct VersionData { platform: string, verdict: string, verdict-kind: int, detail: string, best: bool, current: bool }
 
+// A card of the Game Hub's Activity row, as a console's: what it's about, the figure, a line under
+// it, and a picture behind (a capture).
+export struct ActivityCard { icon: string, kicker: string, value: string, sub: string, image: image, has-image: bool }
+
 export struct HubData {
     kicker: string,
     kicker-accent: string,
@@ -352,6 +357,8 @@ export struct HubData {
     versions: [VersionData],
     shots: [Shot],
     about: [string],
+    // Activity (an installed game): play time, your captures of it, its files.
+    activity: [ActivityCard],
 }
 
 // A section of Settings, in its left column: note beside it (note-kind 0 dim, 1 blue, 2 amber).

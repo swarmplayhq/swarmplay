@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-02 23:47+0000\n"
+"POT-Creation-Date: 2026-12-03 00:53+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2904,7 +2904,7 @@ msgstr ""
 msgid "Play games in Gamescope"
 msgstr ""
 
-#: src/overlay_ui.rs
+#: src/overlay_ui.rs src/present.rs
 msgid "Played {n} time"
 msgid_plural "Played {n} times"
 msgstr[0] ""
@@ -3283,6 +3283,10 @@ msgid "From the {} community list"
 msgstr ""
 
 #: src/present.rs
+msgid "GAME FILES"
+msgstr ""
+
+#: src/present.rs
 msgid "GET STARTED"
 msgstr ""
 
@@ -3300,6 +3304,14 @@ msgstr ""
 
 #: src/present.rs
 msgid "INTERFACE LANGUAGES"
+msgstr ""
+
+#: src/present.rs
+msgid "In the game, Create takes a screenshot or a clip"
+msgstr ""
+
+#: src/present.rs
+msgid "In {} · move or delete"
 msgstr ""
 
 #: src/present.rs
@@ -3566,6 +3578,10 @@ msgid "Windows only on Steam"
 msgstr ""
 
 #: src/present.rs
+msgid "YOUR CAPTURES"
+msgstr ""
+
+#: src/present.rs
 msgid "YOUR RESULT"
 msgstr ""
 
@@ -3577,6 +3593,10 @@ msgstr ""
 msgid ""
 "Your games, apart from the catalog: what's installed and what's on its way. "
 "Play them, move them to another drive or delete them."
+msgstr ""
+
+#: src/present.rs
+msgid "Your play time shows here"
 msgstr ""
 
 #: src/present.rs
@@ -5802,8 +5822,8 @@ msgid "Control Center"
 msgstr ""
 
 #: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
-#: ui/screens/game-library.slint:117 ui/screens/launch.slint:70
-#: ui/screens/launch.slint:231 ui/screens/profile.slint:239
+#: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
+#: ui/screens/launch.slint:240 ui/screens/profile.slint:239
 msgid "Options"
 msgstr ""
 
@@ -6256,51 +6276,55 @@ msgid "Already have games on this PC? Add the folder they're in."
 msgstr ""
 
 #. What Download gets, when the title (a store's name) doesn't say it all.
-#: ui/screens/hub.slint:73
+#: ui/screens/hub.slint:76
 msgid "Release: {}"
 msgstr ""
 
-#: ui/screens/hub.slint:106
+#: ui/screens/hub.slint:108
+msgid "Activity"
+msgstr ""
+
+#: ui/screens/hub.slint:151
 msgid "Compatibility"
 msgstr ""
 
-#: ui/screens/hub.slint:148
+#: ui/screens/hub.slint:193
 msgid "Versions"
 msgstr ""
 
-#: ui/screens/hub.slint:186
+#: ui/screens/hub.slint:231
 msgid "Best for this PC"
 msgstr ""
 
-#: ui/screens/hub.slint:189
+#: ui/screens/hub.slint:234
 msgid "Showing"
 msgstr ""
 
-#: ui/screens/hub.slint:203
+#: ui/screens/hub.slint:248
 msgid "Each version has its own saves and updates."
 msgstr ""
 
-#: ui/screens/hub.slint:226
+#: ui/screens/hub.slint:271
 msgid "Choose another release"
 msgstr ""
 
-#: ui/screens/hub.slint:245
+#: ui/screens/hub.slint:290
 msgid "Trailers & screenshots"
 msgstr ""
 
-#: ui/screens/hub.slint:293
+#: ui/screens/hub.slint:338
 msgid "Details"
 msgstr ""
 
-#: ui/screens/hub.slint:320
+#: ui/screens/hub.slint:365
 msgid "+  Technical details & installed game"
 msgstr ""
 
-#: ui/screens/hub.slint:320
+#: ui/screens/hub.slint:365
 msgid "−  Hide technical details"
 msgstr ""
 
-#: ui/screens/hub.slint:341
+#: ui/screens/hub.slint:386
 msgid "About"
 msgstr ""
 
@@ -6369,122 +6393,122 @@ msgstr ""
 msgid "Show password"
 msgstr ""
 
-#: ui/screens/launch.slint:62
+#: ui/screens/launch.slint:71
 msgid "No controller connected: you'll play with the keyboard."
 msgstr ""
 
-#: ui/screens/launch.slint:63
+#: ui/screens/launch.slint:72
 msgid "Games play best with a controller. Connect one before starting a game."
 msgstr ""
 
-#: ui/screens/launch.slint:70 ui/screens/launch.slint:72
+#: ui/screens/launch.slint:79 ui/screens/launch.slint:81
 msgid "Arrows"
 msgstr ""
 
-#: ui/screens/launch.slint:70 ui/screens/launch.slint:72
-#: ui/screens/launch.slint:248
+#: ui/screens/launch.slint:79 ui/screens/launch.slint:81
+#: ui/screens/launch.slint:257
 msgid "D-pad"
 msgstr ""
 
-#: ui/screens/launch.slint:70 ui/screens/launch.slint:72
+#: ui/screens/launch.slint:79 ui/screens/launch.slint:81
 msgid "Move"
 msgstr ""
 
-#: ui/screens/launch.slint:98
+#: ui/screens/launch.slint:107
 msgid "Loading trailer…"
 msgstr ""
 
-#: ui/screens/launch.slint:174
+#: ui/screens/launch.slint:183
 msgctxt "Trailer"
 msgid "Pause"
 msgstr ""
 
-#: ui/screens/launch.slint:174
+#: ui/screens/launch.slint:183
 msgctxt "Trailer"
 msgid "Play"
 msgstr ""
 
-#: ui/screens/launch.slint:208
+#: ui/screens/launch.slint:217
 msgid "Keyboard controls in games"
 msgstr ""
 
-#: ui/screens/launch.slint:215
+#: ui/screens/launch.slint:224
 msgid "PS4 games · shadPS4"
 msgstr ""
 
-#: ui/screens/launch.slint:215
+#: ui/screens/launch.slint:224
 msgid "PS5 games · KytyPS5"
 msgstr ""
 
-#: ui/screens/launch.slint:224
+#: ui/screens/launch.slint:233
 msgid "◂ ▸ to switch"
 msgstr ""
 
-#: ui/screens/launch.slint:230
+#: ui/screens/launch.slint:239
 msgid "B  (or keypad 6)"
 msgstr ""
 
-#: ui/screens/launch.slint:230
+#: ui/screens/launch.slint:239
 msgid "N  (or keypad 2)"
 msgstr ""
 
-#: ui/screens/launch.slint:230
+#: ui/screens/launch.slint:239
 msgid "V  (or keypad 4)"
 msgstr ""
 
-#: ui/screens/launch.slint:230 ui/screens/launch.slint:247
+#: ui/screens/launch.slint:239 ui/screens/launch.slint:256
 msgid "□  Square"
 msgstr ""
 
-#: ui/screens/launch.slint:230 ui/screens/launch.slint:247
+#: ui/screens/launch.slint:239 ui/screens/launch.slint:256
 msgid "○  Circle"
 msgstr ""
 
-#: ui/screens/launch.slint:230 ui/screens/launch.slint:247
+#: ui/screens/launch.slint:239 ui/screens/launch.slint:256
 msgid "✕  Cross"
 msgstr ""
 
-#: ui/screens/launch.slint:231 ui/screens/launch.slint:248
+#: ui/screens/launch.slint:240 ui/screens/launch.slint:257
 msgid "Arrow keys"
 msgstr ""
 
-#: ui/screens/launch.slint:231
+#: ui/screens/launch.slint:240
 msgid "C  (or keypad 8)"
 msgstr ""
 
-#: ui/screens/launch.slint:231 ui/screens/launch.slint:247
+#: ui/screens/launch.slint:240 ui/screens/launch.slint:256
 msgid "△  Triangle"
 msgstr ""
 
-#: ui/screens/launch.slint:232 ui/screens/launch.slint:249
+#: ui/screens/launch.slint:241 ui/screens/launch.slint:258
 msgid "Left stick"
 msgstr ""
 
-#: ui/screens/launch.slint:232 ui/screens/launch.slint:249
+#: ui/screens/launch.slint:241 ui/screens/launch.slint:258
 msgid "Right stick"
 msgstr ""
 
-#: ui/screens/launch.slint:233 ui/screens/launch.slint:250
+#: ui/screens/launch.slint:242 ui/screens/launch.slint:259
 msgid "Touchpad"
 msgstr ""
 
-#: ui/screens/launch.slint:250
+#: ui/screens/launch.slint:259
 msgid "Left Shift  /  Left Ctrl"
 msgstr ""
 
-#: ui/screens/launch.slint:262
+#: ui/screens/launch.slint:271
 msgid ""
 "F7 turns the mouse into the right stick (press it again to release the "
 "mouse)."
 msgstr ""
 
-#: ui/screens/launch.slint:262
+#: ui/screens/launch.slint:271
 msgid ""
 "shadPS4 keeps its key layout in its own settings file; these are its "
 "defaults."
 msgstr ""
 
-#: ui/screens/launch.slint:264
+#: ui/screens/launch.slint:273
 msgid ""
 "Games play best with a controller: DualSense, DualShock 4, Xbox and most "
 "others work\n"
@@ -6685,7 +6709,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: ui/state.slint:245
+#: ui/state.slint:250
 msgid "Starting with KytyPS5…"
 msgstr ""
 
