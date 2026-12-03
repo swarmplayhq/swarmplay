@@ -577,6 +577,18 @@ pub struct App {
     /// The setup comes before the start screen: a new install, or SWARMPLAY_ONBOARD=1.
     pub needs_setup: bool,
     pub popups: Vec<(u64, f64)>,
+    /// The stack's cards on screen (src/toast.rs keeps it in step with `popups`, so a card
+    /// arriving or leaving moves alone), and the ones on their way out.
+    pub toast_model: Rc<VecModel<crate::ToastData>>,
+    pub popups_leaving: Vec<u64>,
+    /// The Control Center's Sound card is turning the volume (◂ ▸).
+    pub cc_vol_edit: bool,
+    /// The controller's battery and the network, as the Control Center last read them.
+    pub cc_pad: Option<crate::battery::Battery>,
+    pub cc_net: Option<crate::os::system::Network>,
+    /// F1 is down (which press): let go soon it's the Control Center, held it's Home.
+    pub f1_held: Option<u64>,
+    pub f1_seq: u64,
     pub watch_at: f64,
     pub pads_seen: Vec<String>,
     pub pad_low_told: bool,
@@ -1028,6 +1040,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     ui.st().set_grid_rows(ModelRc::from(app.grid_model.clone()));
     ui.st().set_tiles(ModelRc::from(app.tile_model.clone()));
     ui.st().set_downloads(ModelRc::from(app.download_model.clone()));
+    ui.st().set_toasts(ModelRc::from(app.toast_model.clone()));
     ui.st().set_setup_files(ModelRc::from(app.setup_model.clone()));
     app.set_catalog(catalog.games.clone());
     app.relayout();
