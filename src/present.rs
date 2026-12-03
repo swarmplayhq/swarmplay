@@ -1585,6 +1585,8 @@ impl App {
             .map(|(k, v)| Fact { key: fact_label(k).into(), value: v.into(), kind: 0 }).collect();
         h.details = model(vec![FactRow { items: model(details) }]);
 
+        h.activity = model(self.hub_activity_cards(t, &mut keys));
+
         let shots_urls = self.hub_shots.clone();
         let mut shots = Vec::new();
         for u in &shots_urls {
@@ -1646,6 +1648,67 @@ impl App {
         }
         lines.extend(self.pc_line(t));
         lines.join("\n")
+    }
+
+    /// The Game Hub's Activity row, for an installed game: how long it's been played, your captures
+    /// of it (the latest behind), and its files (size and where).
+    fn hub_activity_cards(&mut self, t: Target, keys: &mut HashSet<String>) -> Vec<crate::ActivityCard> {
+        self.hub_activity.clear();
+        self.hub_capture = None;
+        let Some(l) = t.local else { return Vec::new() };
+        let (name, path) = (self.locals[l].name.clone(), self.locals[l].l.path.clone());
+        let mut cards = Vec::new();
+        let pt = self.playtime(&self.locals[l].l);
+        let (value, sub) = if pt.total >= 60.0 {
+            let last = util::fmt_last_played(pt.last);
+            let times = tr!("Played {n} time" | "Played {n} times" % pt.count.max(1));
+            (util::fmt_duration_words(pt.total), if last.is_empty() { times } else { format!("{times} · {}", tr!("Last played {}", last.to_lowercase())) })
+        } else {
+            (tr!("Not played yet"), tr!("Your play time shows here"))
+        };
+        cards.push(crate::ActivityCard { icon: "gamepad".into(), kicker: tr!("PLAY TIME").into(), value: value.into(), sub: sub.into(), ..Default::default() });
+        self.hub_activity.push("playtime");
+
+        let folder = crate::media::folder_for(&name);
+        let mine: Vec<std::path::PathBuf> = crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()])
+            .into_iter().filter(|p| crate::media::game_of(p).as_deref() == Some(folder.as_str())).collect();
+        let mut card = crate::ActivityCard { icon: "camera".into(), kicker: tr!("YOUR CAPTURES").into(), ..Default::default() };
+        if let Some(latest) = mine.first() {
+            card.value = tr!("{n} capture" | "{n} captures" % mine.len()).into();
+            card.sub = crate::media::caption(latest).into();
+            let r = shot_req(&latest.to_string_lossy(), 480);
+            if let Some(r) = &r { keys.insert(r.key.clone()); }
+            if let Some(img) = self.get_img(&r, prio::DETAIL) { card.image = img; card.has_image = true; }
+            self.hub_capture = Some(latest.to_string_lossy().into_owned());
+        } else {
+            card.value = tr!("No captures yet").into();
+            card.sub = tr!("In the game, Create takes a screenshot or a clip").into();
+        }
+        cards.push(card);
+        self.hub_activity.push("captures");
+
+        let size = t.game.and_then(|g| size_label(&self.games[g].g)).unwrap_or_else(|| tr!("Installed"));
+        let place = path.parent().map(|p| util::display_path(&p.to_string_lossy())).unwrap_or_default();
+        cards.push(crate::ActivityCard { icon: "disk".into(), kicker: tr!("GAME FILES").into(), value: size.into(),
+            sub: tr!("In {} · move or delete", place).into(), ..Default::default() });
+        self.hub_activity.push("files");
+        cards
+    }
+
+    /// ✕ on an Activity card: its part (your play history, the capture, the installed games).
+    pub fn hub_activity_pressed(&mut self) {
+        match self.hub_activity.get(self.idx.max(0) as usize).copied() {
+            Some("playtime") => self.open_profile_page(),
+            Some("captures") => match self.hub_capture.clone() {
+                Some(at) => { self.open_gallery_at(Some(&at)); }
+                None => self.open_media(),
+            },
+            Some("files") => {
+                let path = self.hub.and_then(|t| t.local).map(|l| self.locals[l].l.path.clone());
+                self.open_games(None, path.as_deref());
+            }
+            _ => {}
+        }
     }
 
     pub fn scroll_hub(&mut self) {
@@ -1755,12 +1818,21 @@ impl App {
         let t = Target { game: self.locals[l].cat, local: Some(l) };
         let bg = self.target_bg_url(t);
         let icon = self.tile_req(RowItem::Local(l));
-        self.launch_keys = [&bg, &icon].iter().filter_map(|r| r.as_ref().map(|r| r.key.clone())).collect();
-        let (bgi, ici) = (self.get_img(&bg, prio::HERO), self.get_img(&icon, prio::HERO));
+        let logo = Self::logo_req(self.target_info(t).as_ref());
+        self.launch_keys = [&bg, &icon, &logo].iter().filter_map(|r| r.as_ref().map(|r| r.key.clone())).collect();
+        let (bgi, ici, logoi) = (self.get_img(&bg, prio::HERO), self.get_img(&icon, prio::HERO), self.get_img(&logo, prio::HERO));
         let ui = self.ui();
         ui.st().set_launch_name(self.locals[l].name.clone().into());
         ui.st().set_launch_bg(bgi.unwrap_or_default());
         ui.st().set_launch_icon(ici.unwrap_or_default());
+        // Its logo, big in the middle (the name instead while there's none).
+        ui.st().set_launch_has_logo(logoi.is_some());
+        if let Some(img) = logoi {
+            let (w, h) = logo_size(&img, 640.0, 240.0);
+            ui.st().set_launch_logo_w(w * self.scale);
+            ui.st().set_launch_logo_h(h * self.scale);
+            ui.st().set_launch_logo(img);
+        }
     }
 }
 

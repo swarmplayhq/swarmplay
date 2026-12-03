@@ -8,42 +8,51 @@ export component LaunchSplash inherits Rectangle {
     opacity: entered ? 1 : 0;
     animate opacity { duration: Motion.medium; easing: Motion.standard; }
     background: #000000;
+    // As a console starts a game: its art across the screen, drifting slowly closer, its logo
+    // rising in the middle, and the wait in a corner.
     Image {
         source: AppState.launch-bg;
         width: AppState.win-w;
         height: AppState.win-h;
         image-fit: cover;
-        opacity: 0.45;
+        opacity: root.entered ? 0.85 : 0;
+        animate opacity { duration: Motion.slow; easing: Motion.standard; }
+        transform-scale: root.entered ? 1.06 : 1.0;
+        animate transform-scale { duration: 8s * Motion.k; easing: ease-out; }
     }
-    Rectangle { background: @radial-gradient(circle, #00000033 0%, #000000d9 75%); }
+    Rectangle { background: @radial-gradient(circle, #00000000 30%, #000000b3 100%); }
+    Rectangle { background: @linear-gradient(0deg, #000000e6 0%, #00000000 45%); }
     VerticalLayout {
         alignment: center;
         spacing: 0;
-        HorizontalLayout {
+        y: root.entered ? 0 : (36px * S.k);
+        animate y { duration: Motion.page; easing: Motion.glide; }
+        if AppState.launch-has-logo: HorizontalLayout {
             alignment: center;
-            Rectangle {
-                width: (220px * S.k);
-                height: (220px * S.k);
-                border-radius: (28px * S.k);
-                clip: true;
-                background: Theme.panel;
-                Image { source: AppState.launch-icon; width: parent.width; height: parent.height; image-fit: cover; }
-            }
+            Image { source: AppState.launch-logo; width: AppState.launch-logo-w; height: AppState.launch-logo-h; image-fit: contain; }
         }
-        Rectangle { height: (34px * S.k); }
-        Text { text: AppState.launch-name; font-size: (44px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; }
-        Rectangle { height: (10px * S.k); }
-        Text { text: AppState.launch-sub; font-size: (20px * S.k); color: Theme.text2; horizontal-alignment: center; }
-        Rectangle { height: (36px * S.k); }
-        HorizontalLayout {
-            alignment: center;
-            Image {
-                source: Icons.spinner;
-                width: (44px * S.k);
-                height: (44px * S.k);
-                transform-rotation: animation-tick() / 1ms * 0.4deg;
-            }
+        if !AppState.launch-has-logo: Text { text: AppState.launch-name; font-size: (64px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+    }
+    // The wait: bottom right, as a console's.
+    HorizontalLayout {
+        x: AppState.win-w - self.width - (96px * S.k);
+        y: AppState.win-h - self.height - (72px * S.k);
+        width: self.preferred-width;
+        height: (44px * S.k);
+        spacing: (16px * S.k);
+        Text { text: AppState.launch-sub; font-size: (20px * S.k); color: Theme.text2; vertical-alignment: center; }
+        Image {
+            source: Icons.spinner;
+            width: (40px * S.k);
+            height: (40px * S.k);
+            y: (2px * S.k);
+            transform-rotation: animation-tick() / 1ms * 0.4deg;
         }
+    }
+    VerticalLayout {
+        alignment: end;
+        padding-bottom: (150px * S.k);
+        spacing: 0;
         Rectangle { height: (40px * S.k); }
         if !AppState.launch-keyboard: Text { text: AppState.launch-controller; font-size: (18px * S.k); color: Theme.ok; horizontal-alignment: center; }
         if AppState.launch-keyboard: HorizontalLayout {

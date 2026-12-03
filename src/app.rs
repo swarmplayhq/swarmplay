@@ -79,6 +79,8 @@ pub const Z_REMOTE: i32 = 40;
 pub const Z_MEDIA: i32 = 41;
 /// Your profile page's buttons, games and edit rows (src/profile_page.rs).
 pub const Z_PROFILE_PAGE: i32 = 42;
+/// The Game Hub's Activity cards (play time, captures, the game's files).
+pub const Z_HUB_ACTIVITY: i32 = 43;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -401,6 +403,10 @@ pub struct App {
     pub hub: Option<Target>,
     pub hub_actions: Vec<ActionDef>,
     pub hub_shots: Vec<String>,
+    /// The Game Hub's Activity cards, in order ("playtime", "captures", "files"); and the latest
+    /// capture of its game (the Captures card opens it).
+    pub hub_activity: Vec<&'static str>,
+    pub hub_capture: Option<String>,
     /// What the screenshot viewer pages through: the Game Hub's screenshots (URLs) or the Media
     /// gallery's (files, src/storage.rs), and the strip's picture keys.
     pub viewer_shots: Vec<String>,
@@ -864,6 +870,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         hub: None,
         hub_actions: Vec::new(),
         hub_shots: Vec::new(),
+        hub_activity: Vec::new(),
+        hub_capture: None,
         viewer_shots: Vec::new(),
         viewer_strip_keys: Vec::new(),
         peek_shot_key: String::new(),
@@ -3227,7 +3235,14 @@ impl App {
             (Z_HUB, Act::Up) if self.ui().st().get_hub_scrolled() && self.stack.len() == 1 => self.back(),
             (Z_HUB, Act::Left) if self.idx > 0 => self.move_focus(Z_HUB, self.idx - 1),
             (Z_HUB, Act::Right) if (self.idx as usize) + 1 < self.hub_actions.len() => self.move_focus(Z_HUB, self.idx + 1),
-            (Z_HUB | Z_VERSIONS | Z_RELEASES, Act::Down) => {
+            (Z_HUB_ACTIVITY, Act::Left) if self.idx > 0 => self.move_focus(Z_HUB_ACTIVITY, self.idx - 1),
+            (Z_HUB_ACTIVITY, Act::Right) if (self.idx as usize) + 1 < self.hub_activity.len() => self.move_focus(Z_HUB_ACTIVITY, self.idx + 1),
+            (Z_HUB_ACTIVITY, Act::Up) => {
+                self.hub_step(-1);
+                self.scroll_hub();
+            }
+            (Z_HUB_ACTIVITY, Act::Confirm) => self.hub_activity_pressed(),
+            (Z_HUB | Z_HUB_ACTIVITY | Z_VERSIONS | Z_RELEASES, Act::Down) => {
                 self.hub_step(1);
                 self.scroll_hub();
             }
@@ -3601,7 +3616,8 @@ impl App {
         }
         // An installed game's Hub is the cards at the bottom of Home (Down): its other button is
         // a round "···" for the Options menu, as on a console.
-        if !in_hub && t.local.is_some() {
+        // In the Hub too: Play and "···", as a console's game page (the store page is in that menu).
+        if t.local.is_some() {
             a.push(ActionDef { round: true, ..mk("options", &tr!("Options"), "more", false) });
         } else if !in_hub && t.game.is_some() {
             a.push(mk("hub", &tr!("View Game"), "info", true));
@@ -3636,7 +3652,7 @@ impl App {
         }
         // Its store page: Steam for PC games, the PlayStation Store for console ones. (The forum
         // topic said nothing the Game Hub doesn't.)
-        if in_hub && info.as_ref().is_some_and(|i| !i.store.is_empty()) {
+        if in_hub && t.local.is_none() && info.as_ref().is_some_and(|i| !i.store.is_empty()) {
             let label = if self.target_platform(t) == crate::platform::Platform::Pc { tr!("Steam page") } else { "PlayStation Store".to_string() };
             a.push(ActionDef { round: true, ..mk("store", &label, "bag", false) });
         }

@@ -51,7 +51,8 @@ STEPS = [
     ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "Left", "sleep:0.4"]),
     ("02b-home-peek", ["Down", "Down", "sleep:0.8"]),  # Home scrolled to the Hub's cards
     ("03-hub", ["Return", "sleep:1.5"]),   # the Compatibility card opens the Hub (never Play)
-    ("03b-hub-up-to-home", ["Up", "sleep:1"]),              # Up from the Hub's top: back to the cards
+    ("03a-hub-activity", ["Down", "sleep:0.8"]),            # under the buttons: Activity (play time, captures, files)
+    ("03b-hub-up-to-home", ["Up", "sleep:0.5", "Up", "sleep:1"]),   # Up from the Hub's top: back to the cards
     ("04-hub-scrolled", ["Down", "sleep:1.2", "Down", "Down", "sleep:0.8"]),
     ("04a-gallery", ["Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
@@ -97,7 +98,8 @@ STEPS = [
     # it, then a screenshot (the panel goes, a notification shows over the game).
     ("13-to-play", ["run:touch $HOME/.play", "Escape", "sleep:0.4", "Escape", "sleep:0.4", "Up", "Up", "Left", "Return", "sleep:0.6",
                     "End", "Left", "sleep:0.6", "Down", "sleep:0.4"]),
-    ("13a-in-game", ["Return", "sleep:5"]),   # Play (focused on the installed game's hero)
+    ("13-launch", ["Return", "sleep:0.9"]),   # Play: the game's art and logo while it starts
+    ("13a-in-game", ["sleep:4"]),
     ("13b-overlay", ["run:{bin} --overlay", "sleep:1.2"]),
     # FPS, pressed twice: Detailed (keys to the panel's own window, then to the launcher's again).
     ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
