@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-03 00:53+0000\n"
+"POT-Creation-Date: 2026-12-03 09:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -173,7 +173,7 @@ msgstr ""
 msgid "Most seeders"
 msgstr ""
 
-#: src/app.rs
+#: src/app.rs src/game_library.rs
 msgid "Name (A–Z)"
 msgstr ""
 
@@ -382,7 +382,8 @@ msgstr ""
 msgid "{name} is running: stop it first, or Resume it from Home"
 msgstr ""
 
-#: src/app.rs src/boot.rs src/present.rs src/search_keys.rs src/storage.rs
+#: src/app.rs src/boot.rs src/game_library.rs src/present.rs src/search_keys.rs
+#: src/storage.rs
 msgid "{n} game"
 msgid_plural "{n} games"
 msgstr[0] ""
@@ -1354,8 +1355,16 @@ msgstr ""
 msgid "{} · choose a drive"
 msgstr ""
 
+#: src/game_library.rs src/store.rs
+msgid "Console"
+msgstr ""
+
 #: src/game_library.rs src/present.rs
 msgid "Downloading · {}%"
+msgstr ""
+
+#: src/game_library.rs src/store.rs
+msgid "Every console"
 msgstr ""
 
 #: src/game_library.rs src/os/install.rs
@@ -1364,6 +1373,10 @@ msgstr ""
 
 #: src/game_library.rs
 msgid "Installed · {}"
+msgstr ""
+
+#: src/game_library.rs
+msgid "Last played"
 msgstr ""
 
 #: src/game_library.rs src/present.rs
@@ -1378,12 +1391,20 @@ msgstr ""
 msgid "Not played yet"
 msgstr ""
 
+#: src/game_library.rs
+msgid "Play time"
+msgstr ""
+
 #: src/game_library.rs src/present.rs src/profile_page.rs
 msgid "Playing now"
 msgstr ""
 
 #: src/game_library.rs src/present.rs
 msgid "Ready to install"
+msgstr ""
+
+#: src/game_library.rs src/store.rs
+msgid "Sort"
 msgstr ""
 
 #: src/game_library.rs
@@ -5210,15 +5231,11 @@ msgid "All games"
 msgstr ""
 
 #: src/store.rs
-msgid "Console"
-msgstr ""
-
-#: src/store.rs
 msgid "Covers"
 msgstr ""
 
 #: src/store.rs
-msgid "Every console"
+msgid "FitGirl repacks"
 msgstr ""
 
 #: src/store.rs
@@ -5227,10 +5244,6 @@ msgstr ""
 
 #: src/store.rs
 msgid "Most shared"
-msgstr ""
-
-#: src/store.rs
-msgid "NEW IN THE CATALOG"
 msgstr ""
 
 #: src/store.rs src/toast.rs src/welcome.rs
@@ -5251,10 +5264,6 @@ msgstr ""
 
 #: src/store.rs
 msgid "Small"
-msgstr ""
-
-#: src/store.rs
-msgid "Sort"
 msgstr ""
 
 #: src/theme.rs
@@ -5822,12 +5831,12 @@ msgid "Control Center"
 msgstr ""
 
 #: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
-#: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
+#: ui/screens/game-library.slint:227 ui/screens/launch.slint:79
 #: ui/screens/launch.slint:240 ui/screens/profile.slint:239
 msgid "Options"
 msgstr ""
 
-#: ui/app.slint:169 ui/app.slint:170 ui/screens/library.slint:376
+#: ui/app.slint:169 ui/app.slint:170 ui/screens/library.slint:441
 msgid "Search"
 msgstr ""
 
@@ -5837,19 +5846,19 @@ msgstr ""
 
 #: ui/app.slint:173 ui/app.slint:174 ui/app.slint:176 ui/app.slint:177
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
+#: ui/screens/control-center.slint:242 ui/screens/game-library.slint:227
 #: ui/screens/media.slint:135 ui/screens/media.slint:194
-#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
+#: ui/screens/menus.slint:355 ui/screens/profile.slint:237
 #: ui/screens/profile.slint:239 ui/screens/profile.slint:381
 #: ui/screens/settings.slint:462
 msgid "Back"
 msgstr ""
 
-#: ui/app.slint:397
+#: ui/app.slint:404
 msgid "Click to open"
 msgstr ""
 
-#: ui/app.slint:397
+#: ui/app.slint:404
 msgid "PS  to see it"
 msgstr ""
 
@@ -5871,7 +5880,7 @@ msgstr ""
 msgid "Switch filters with Q and E."
 msgstr ""
 
-#: ui/downloads.slint:229 ui/screens/game-library.slint:116
+#: ui/downloads.slint:229 ui/screens/game-library.slint:226
 #: ui/screens/media.slint:194
 msgid "Play"
 msgstr ""
@@ -5955,7 +5964,7 @@ msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
 #: ui/downloads.slint:520 ui/screens/keyboards.slint:107
-#: ui/screens/menus.slint:53
+#: ui/screens/menus.slint:58
 msgid "Done"
 msgstr ""
 
@@ -6007,7 +6016,7 @@ msgid ""
 msgstr ""
 
 #: ui/downloads.slint:758 ui/screens/keyboards.slint:249
-#: ui/screens/menus.slint:233
+#: ui/screens/menus.slint:238
 msgid "Cancel"
 msgstr ""
 
@@ -6238,24 +6247,45 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: ui/screens/control-center.slint:242 ui/screens/menus.slint:350
+#: ui/screens/control-center.slint:242 ui/screens/menus.slint:355
 #: ui/screens/settings.slint:464
 msgid "Open"
 msgstr ""
 
-#: ui/screens/game-library.slint:27
+#: ui/screens/game-library.slint:34
 msgid "Game Library"
 msgstr ""
 
-#: ui/screens/game-library.slint:51
-msgid "No games installed yet · download one from the Store"
+#: ui/screens/game-library.slint:80 ui/screens/game-library.slint:132
+#: ui/screens/game-library.slint:227 ui/screens/menus.slint:31
+msgid "Sort and filter"
 msgstr ""
 
-#: ui/screens/game-library.slint:51
-msgid "Nothing here yet · download a game from the Store"
+#: ui/screens/game-library.slint:112
+msgid "No games installed yet"
 msgstr ""
 
-#: ui/screens/game-library.slint:116 ui/screens/game-library.slint:117
+#: ui/screens/game-library.slint:112
+msgid "No games match these filters"
+msgstr ""
+
+#: ui/screens/game-library.slint:112
+msgid "Nothing in your collection yet"
+msgstr ""
+
+#: ui/screens/game-library.slint:116
+msgid "Change Sort and filter to see the rest of your games."
+msgstr ""
+
+#: ui/screens/game-library.slint:116
+msgid "Games you download from the Store show up here, ready to play."
+msgstr ""
+
+#: ui/screens/game-library.slint:132
+msgid "Go to the Store"
+msgstr ""
+
+#: ui/screens/game-library.slint:226 ui/screens/game-library.slint:227
 msgid "Tabs"
 msgstr ""
 
@@ -6519,43 +6549,39 @@ msgstr ""
 msgid "Availability"
 msgstr ""
 
-#: ui/screens/library.slint:237
+#: ui/screens/library.slint:256
 msgid "View in the Game Hub"
 msgstr ""
 
-#: ui/screens/library.slint:324
+#: ui/screens/library.slint:389
 msgid "Search games"
 msgstr ""
 
-#: ui/screens/library.slint:345 ui/screens/menus.slint:26
-msgid "Sort and filter"
-msgstr ""
-
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Comfortable"
 msgstr ""
 
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Compact"
 msgstr ""
 
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Roomy"
 msgstr ""
 
-#: ui/screens/library.slint:379
+#: ui/screens/library.slint:444
 msgid "Top"
 msgstr ""
 
-#: ui/screens/library.slint:420
+#: ui/screens/library.slint:485
 msgid "Genre"
 msgstr ""
 
-#: ui/screens/library.slint:458
+#: ui/screens/library.slint:523
 msgid "Browse"
 msgstr ""
 
-#: ui/screens/library.slint:458
+#: ui/screens/library.slint:523
 msgid "Discover"
 msgstr ""
 
@@ -6604,20 +6630,20 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: ui/screens/menus.slint:53 ui/screens/menus.slint:54
+#: ui/screens/menus.slint:58 ui/screens/menus.slint:59
 #: ui/screens/profile.slint:238
 msgid "Change"
 msgstr ""
 
-#: ui/screens/menus.slint:340
+#: ui/screens/menus.slint:345
 msgid "No folders in here"
 msgstr ""
 
-#: ui/screens/menus.slint:351
+#: ui/screens/menus.slint:356
 msgid "Up"
 msgstr ""
 
-#: ui/screens/menus.slint:351
+#: ui/screens/menus.slint:356
 msgid "Use this folder"
 msgstr ""
 

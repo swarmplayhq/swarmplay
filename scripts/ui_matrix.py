@@ -57,9 +57,14 @@ STEPS = [
     ("04a-gallery", ["Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
     ("04b-hub-details", ["Down", "Return", "sleep:0.8"]),
+    # The Game Library (Home's last tile): its covers, Sort and filter from the right, the other tab.
+    ("04c-game-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "sleep:0.6", "Return", "sleep:1.5"]),
+    ("04d-game-library-filters", ["slash", "sleep:1"]),
+    ("04e-game-library-collection", ["Escape", "sleep:0.6", "e", "sleep:1.2"]),
     # The Store: the row's first tile, as on a console.
     # (Waits after each Escape: the Hub ignores keys while it goes, and a key then could press Play.)
     ("05-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "Home", "sleep:0.8", "Return", "sleep:1.5"]),
+    ("05b-discover-carousel", ["Right", "sleep:1.5"]),   # ▸ on the featured game's button: the next one
     ("06-library-down", ["Down", "Down", "Down", "sleep:1"]),
     ("07-search", ["slash", "r", "e", "s", "i", "sleep:1"]),
     ("08-menu", ["Escape", "Escape", "sleep:0.5", "Escape", "sleep:0.8", "o", "sleep:0.6"]),
