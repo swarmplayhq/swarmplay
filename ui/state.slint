@@ -7,7 +7,9 @@ export global AppState {
     // The window's size (AppWindow keeps these up to date).
     in-out property <length> win-w: 1920px;
     in-out property <length> win-h: 1080px;
-    in property <int> view;          // 0 home, 1 library
+    in property <int> view;
+    // Home's tab, as a console's top left: 0 Games, 1 Media (the Store is under Games).
+    in property <int> home-tab;          // 0 home, 1 library
     in property <int> overlay;       // 0 none, 1 hub, 2 settings, 3 viewer, 4 launch, 5 menu
     in property <int> zone;
     in property <int> idx;
@@ -404,6 +406,11 @@ export global AppState {
     in property <[ProfileData]> boot-profiles;
     in property <int> boot-pick: 1;
     in property <bool> boot-chosen;
+    // "Press the button", on every start after the first (src/boot.rs): pressed, and when (who's
+    // playing comes in from then).
+    in-out property <bool> boot-pressed;
+    in-out property <duration> boot-press-t0;
+    public function boot-press() { AppState.boot-press-t0 = animation-tick(); AppState.boot-pressed = true; }
 
     // ---------------------------------------------------------------- callbacks to Rust
     callback key(string, bool, bool, bool) -> bool;   // text, ctrl, alt, repeat

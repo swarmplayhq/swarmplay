@@ -484,6 +484,20 @@ impl App {
         self.dl_notes.insert(key.to_string(), (crate::app::one_line(text.as_ref()), true));
     }
 
+    /// The Games row's downloading tiles: a download that started or ended changes the row; one
+    /// that moves, its bar and the line under it.
+    fn downloads_on_home(&mut self) {
+        if self.home_tab != 0 || self.boot.active { return; }
+        let now = self.home_downloads();
+        let shown: Vec<RowItem> = self.row.iter().copied().filter(|r| matches!(r, RowItem::Download(_))).collect();
+        if now != shown {
+            self.build_row();
+            if self.view == 0 { self.push_row(); self.push_hero(); }
+        } else if !now.is_empty() && self.view == 0 {
+            self.push_row();
+        }
+    }
+
     pub fn push_downloads(&mut self) {
         let jobs = self.downloads.snapshot();
         self.dl_notes.retain(|key, _| jobs.iter().any(|job| &job.key == key));
@@ -518,6 +532,7 @@ impl App {
         self.dl_speeds.retain(|key, _| jobs.iter().any(|job| &job.key == key));
         if changed && self.overlay == Overlay::Hub { self.push_hub(); }
         if self.overlay == Overlay::Setup { self.push_setup(); }
+        self.downloads_on_home();
         if self.overlay != Overlay::Downloads { return; }
 
         // Newest first within each group: in progress, needs you, ready to play.

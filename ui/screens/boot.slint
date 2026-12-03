@@ -25,18 +25,63 @@ export component BootScreen inherits Rectangle {
     // Every start after the first, as a console's: "Welcome back", who's using this
     // controller (everyone who plays here, and Add user). The one highlighted is larger,
     // ringed, with the controller over it.
+    // Every start after the first, as a console's: "Press the button" in the light, before anyone is
+    // asked who's playing. Who's playing then comes in on its own clock (`pt`), from the press.
+    property <bool> pressed: AppState.boot-pressed;
+    property <float> pt: pressed ? 3.2 + (animation-tick() - AppState.boot-press-t0) / 1s : 0;
+    property <float> pulse: (sin(animation-tick() / 1ms * 0.18deg) + 1) / 2;
+    if !AppState.boot-first && (!root.pressed || root.pt < 3.8): Rectangle {
+        opacity: !root.pressed ? Motion.ramp(root.it, 3.0, 3.8) : 1 - Motion.ramp(root.pt, 3.2, 3.55);
+        y: root.pressed ? -(Motion.settle(Motion.ramp(root.pt, 3.2, 3.6))) * (40px * S.k) : (1 - Motion.settle(Motion.ramp(root.it, 3.0, 3.9))) * (24px * S.k);
+        VerticalLayout {
+            alignment: center;
+            spacing: (34px * S.k);
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: (132px * S.k); height: self.width;
+                    // The button's halo breathes while it waits.
+                    Rectangle {
+                        width: parent.width * (1.25 + root.pulse * 0.2); height: self.width;
+                        border-radius: self.width / 2;
+                        border-width: (2px * S.k);
+                        border-color: #ffffff;
+                        opacity: 0.28 - root.pulse * 0.2;
+                    }
+                    Rectangle {
+                        border-radius: self.width / 2;
+                        background: #ffffff14;
+                        border-width: (3px * S.k);
+                        border-color: #f5f7fbd9;
+                        Image { source: Icons.gamepad; colorize: Theme.text; width: parent.width * 0.46; height: self.width; }
+                    }
+                }
+            }
+            Text {
+                text: @tr("Press the button on your controller");
+                font-size: (40px * S.t); font-weight: 300; color: Theme.text;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: @tr("Or Enter on the keyboard");
+                font-size: (22px * S.t); color: Theme.text2;
+                horizontal-alignment: center;
+            }
+        }
+    }
+
     if !AppState.boot-first: Rectangle {
         Text {
-            y: parent.height * 0.15 + (1 - Motion.settle(Motion.ramp(root.it, 3.2, 3.9))) * (28px * S.k);
-            opacity: Motion.ramp(root.it, 3.2, 3.85);
+            y: parent.height * 0.15 + (1 - Motion.settle(Motion.ramp(root.pt, 3.2, 3.9))) * (28px * S.k);
+            opacity: Motion.ramp(root.pt, 3.2, 3.85);
             width: parent.width;
             text: @tr("Welcome back to SwarmPlay");
             font-size: (54px * S.t); font-weight: 300; color: Theme.text;
             horizontal-alignment: center;
         }
         Text {
-            y: parent.height * 0.15 + (80px * S.k) + (1 - Motion.settle(Motion.ramp(root.it, 3.35, 4.05))) * (24px * S.k);
-            opacity: Motion.ramp(root.it, 3.35, 4.0);
+            y: parent.height * 0.15 + (80px * S.k) + (1 - Motion.settle(Motion.ramp(root.pt, 3.35, 4.05))) * (24px * S.k);
+            opacity: Motion.ramp(root.pt, 3.35, 4.0);
             width: parent.width;
             text: @tr("Who's using this controller?");
             font-size: (26px * S.t); color: Theme.text2;
@@ -51,7 +96,7 @@ export component BootScreen inherits Rectangle {
             // Add user.
             VerticalLayout {
                 property <bool> f: AppState.boot-pick == 0;
-                property <float> come: Motion.ramp(root.it, 3.5, 4.0);
+                property <float> come: Motion.ramp(root.pt, 3.5, 4.0);
                 opacity: self.come;
                 padding-top: (1 - Motion.settle(self.come)) * (60px * S.k);
                 width: (230px * S.k);
@@ -76,7 +121,7 @@ export component BootScreen inherits Rectangle {
             }
             for pr[i] in AppState.boot-profiles: VerticalLayout {
                 property <bool> f: AppState.boot-pick == i + 1;
-                property <float> come: Motion.ramp(root.it, 3.5 + (i + 1) * 0.09, 4.0 + (i + 1) * 0.09);
+                property <float> come: Motion.ramp(root.pt, 3.5 + (i + 1) * 0.09, 4.0 + (i + 1) * 0.09);
                 opacity: self.come;
                 padding-top: (1 - Motion.settle(self.come)) * (60px * S.k);
                 width: (260px * S.k);
@@ -131,7 +176,7 @@ export component BootScreen inherits Rectangle {
             Text { text: AppState.boot-progress < 1 ? @tr("Getting ready…") : ""; font-size: (18px * S.t); color: Theme.text2; horizontal-alignment: center; }
         }
         if !AppState.boot-chosen: HorizontalLayout {
-            opacity: Motion.ramp(root.it, 4.1, 4.7);
+            opacity: Motion.ramp(root.pt, 4.1, 4.7);
             x: parent.width - self.width - (96px * S.k); y: parent.height - (64px * S.k);
             width: self.preferred-width; height: self.preferred-height;
             spacing: (10px * S.k);

@@ -210,13 +210,15 @@ impl App {
     pub fn tile_req(&self, item: RowItem) -> Option<ImgReq> {
         let (info, local, cover) = match item {
             RowItem::Local(l) => (self.locals[l].info.as_ref(), Some(&self.locals[l].l), self.locals[l].cat.map(|c| self.games[c].g.cover.clone())),
-            RowItem::Cat(g) => (self.games[g].info.as_ref(), None, Some(self.games[g].g.cover.clone())),
+            RowItem::Cat(g) | RowItem::Download(g) => (self.games[g].info.as_ref(), None, Some(self.games[g].g.cover.clone())),
             // A repack: its catalog release's art, when it has one.
             RowItem::Repack(r) => match self.repacks.get(r).and_then(|v| v.cat) {
                 Some(g) => (self.games[g].info.as_ref(), None, Some(self.games[g].g.cover.clone())),
                 None => return None,
             },
-            RowItem::All | RowItem::Welcome => return None,
+            // A capture: its own picture (a recording's still).
+            RowItem::Capture(i) => return self.media_recent.get(i).and_then(|p| shot_req(p, 400)),
+            RowItem::All | RowItem::Welcome | RowItem::Store | RowItem::Gallery => return None,
         };
         // Steam's games: its library cover (a sharp box cover, the title on it), cut to the square
         // from its middle. Its hero (the `master` here) is a wide strip: a square of it is a third
@@ -228,7 +230,7 @@ impl App {
         if let Some(p) = local.and_then(|l| l.icon0.as_ref()) {
             return Some(req_file(p, 256));
         }
-        let crop = self.cover_crop(match item { RowItem::Local(l) => Target { game: self.locals[l].cat, local: Some(l) }, RowItem::Cat(g) => Target { game: Some(g), local: None }, RowItem::Repack(r) => Target { game: self.repacks.get(r).and_then(|v| v.cat), local: None }, RowItem::All | RowItem::Welcome => Target { game: None, local: None } });
+        let crop = self.cover_crop(match item { RowItem::Local(l) => Target { game: self.locals[l].cat, local: Some(l) }, RowItem::Cat(g) | RowItem::Download(g) => Target { game: Some(g), local: None }, RowItem::Repack(r) => Target { game: self.repacks.get(r).and_then(|v| v.cat), local: None }, _ => Target { game: None, local: None } });
         if let Some(r) = cover.and_then(|c| req_url(&c, 256, crop)) {
             return Some(r);
         }
@@ -256,9 +258,12 @@ impl App {
 
     pub fn row_cover_req(&self, i: usize) -> Option<ImgReq> {
         match self.row.get(i)? {
-            RowItem::All => None,
+            RowItem::All | RowItem::Store => None,
+            // The Media row: the latest capture behind the gallery, each capture behind itself.
+            RowItem::Gallery => self.media_recent.first().and_then(|p| shot_req(p, 480)),
+            RowItem::Capture(c) => self.media_recent.get(*c).and_then(|p| shot_req(p, 480)),
             // The Welcome shows the last game played's art (a wallpaper, until themes).
-            RowItem::Welcome => self.row.get(1).and_then(|_| self.cover_req(self.row_target(1))),
+            RowItem::Welcome => self.row.get(2).and_then(|_| self.cover_req(self.row_target(2))),
             _ => self.cover_req(self.row_target(i)),
         }
     }
@@ -277,7 +282,17 @@ impl App {
                 let g = self.games.iter().find(|g| g.info.as_ref().is_some_and(|i| !i.hub.is_empty()))?;
                 req_url(&g.info.as_ref()?.hub, 1920, 0.0)
             }
-            RowItem::Welcome => self.row.get(1).and_then(|_| self.target_bg_url(self.row_target(1))),
+            RowItem::Welcome => self.row.get(2).and_then(|_| self.target_bg_url(self.row_target(2))),
+            // The Store: the game Discover features, else any with a wide picture.
+            RowItem::Store => match self.discover_hero {
+                Some(g) => self.target_bg_url(Target { game: Some(g), local: self.games[g].local }),
+                None => {
+                    let g = self.games.iter().rev().find(|g| g.info.as_ref().is_some_and(|i| !i.hub.is_empty()))?;
+                    req_url(&g.info.as_ref()?.hub, 1920, 0.0)
+                }
+            },
+            RowItem::Gallery => self.media_recent.first().and_then(|p| shot_req(p, 1920)),
+            RowItem::Capture(c) => self.media_recent.get(*c).and_then(|p| shot_req(p, 1920)),
             _ => self.target_bg_url(self.row_target(i)),
         }
     }
@@ -343,15 +358,33 @@ impl App {
                 RowItem::Repack(r) => (true, self.repack_progress(*r)),
                 // Moving to another drive: a bar along its foot, as an install's.
                 RowItem::Local(l) => (false, self.move_progress(&self.locals[*l].l.path).map_or(-1.0, |(f, _)| f)),
+                RowItem::Download(g) => (false, self.home_download_frac(*g)),
                 _ => (false, -1.0),
             };
-            tiles.push(TileData { loaded: img.is_some(), image: img.unwrap_or_default(), special: *it == RowItem::All, welcome: *it == RowItem::Welcome, badge: self.tile_badge_label(*it).into(), disc, progress });
+            let icon = match it { RowItem::Store => "bag", RowItem::Gallery => "gallery", _ => "" };
+            let video = matches!(it, RowItem::Capture(c) if self.media_recent.get(*c).is_some_and(|p| crate::media::is_video(p)));
+            tiles.push(TileData { loaded: img.is_some(), image: img.unwrap_or_default(), special: matches!(it, RowItem::All | RowItem::Store | RowItem::Gallery),
+                welcome: *it == RowItem::Welcome, badge: self.tile_badge_label(*it).into(), disc, progress, icon: icon.into(), video });
         }
         self.tile_keys = keys;
-        self.tile_model.set_vec(tiles);
+        // The same tiles: only those that changed, so the row doesn't redraw (or restart its
+        // animations) every second a download moves.
+        use slint::Model;
+        if self.tile_model.row_count() == tiles.len() {
+            for (i, t) in tiles.into_iter().enumerate() {
+                if self.tile_model.row_data(i).as_ref() != Some(&t) { self.tile_model.set_row_data(i, t); }
+            }
+        } else {
+            self.tile_model.set_vec(tiles);
+        }
         let ui = self.ui();
         ui.st().set_sel(self.sel as i32);
         self.push_row_text();
+    }
+
+    /// How far a Games row download is (0..1; below 0 when it hasn't started).
+    pub fn home_download_frac(&self, g: usize) -> f32 {
+        self.home_download_job(g).filter(|j| j.total > 0).map_or(-1.0, |j| (j.done as f64 / j.total as f64) as f32)
     }
 
     fn tile_badge(&self, it: RowItem) -> &'static str {
@@ -375,6 +408,13 @@ impl App {
             None => (String::new(), String::new()),
             Some(RowItem::All) => (tr!("Game Library"), tr!("{n} game installed" | "{n} games installed" % self.locals.len())),
             Some(RowItem::Welcome) => (tr!("Welcome"), tr!("Your SwarmPlay at a glance")),
+            Some(RowItem::Store) => (tr!("Store"), tr!("{n} game" | "{n} games" % self.groups.members.len())),
+            Some(RowItem::Gallery) => (tr!("Media Gallery"), tr!("{n} capture" | "{n} captures" % crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()]).len())),
+            Some(RowItem::Capture(c)) => {
+                let path = self.media_recent.get(c).cloned().unwrap_or_default();
+                let kind = if crate::media::is_video(&path) { tr!("Video clip") } else { tr!("Screenshot") };
+                (kind, crate::media::caption(std::path::Path::new(&path)))
+            }
             Some(RowItem::Repack(r)) => (self.repacks.get(r).map(|v| v.r.name.clone()).unwrap_or_default(), self.repack_sub(r)),
             Some(RowItem::Local(l)) => {
                 let lv = &self.locals[l];
@@ -396,6 +436,16 @@ impl App {
                     }
                 };
                 (lv.name.clone(), sub)
+            }
+            Some(RowItem::Download(g)) => {
+                let job = self.home_download_job(g);
+                let pct = (self.home_download_frac(g).max(0.0) * 100.0).floor() as u32;
+                let line = match job.map(|j| j.state) {
+                    Some(crate::downloads::State::Paused) => tr!("Paused · {}%", pct),
+                    Some(s) if s.active() => tr!("Downloading · {}%", pct),
+                    _ => tr!("Waiting to download"),
+                };
+                (self.games[g].name.clone(), line)
             }
             Some(RowItem::Cat(g)) => {
                 let gv = &self.games[g];
@@ -549,6 +599,36 @@ impl App {
             }
             // Its widgets show in place of a hero (src/welcome.rs); nothing to press but them.
             Some(RowItem::Welcome) => self.hero_actions.clear(),
+            Some(RowItem::Store) => {
+                let mk = |id, label: &str, icon, primary| ActionDef { id, label: label.into(), icon, primary, danger: false, round: false };
+                h.kicker = tr!("STORE").into();
+                h.title = tr!("Store").into();
+                h.chips = model(vec![chip("bag", tr!("{n} game in the Store" | "{n} games in the Store" % self.groups.members.len()), false)]);
+                h.desc = tr!("What's new in the catalog and what's shared the most: download, install and play.").into();
+                self.hero_actions = vec![mk("library", &tr!("Open the Store"), "bag", true)];
+            }
+            Some(RowItem::Gallery) => {
+                let mk = |id, label: &str, icon, primary| ActionDef { id, label: label.into(), icon, primary, danger: false, round: false };
+                let all = crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()]);
+                let clips = all.iter().filter(|p| crate::media::is_video(&p.to_string_lossy())).count();
+                let shots = all.len() - clips;
+                h.kicker = tr!("MEDIA").into();
+                h.title = tr!("Media Gallery").into();
+                h.chips = model(vec![chip("camera", tr!("{n} screenshot" | "{n} screenshots" % shots), false), chip("record", tr!("{n} video clip" | "{n} video clips" % clips), false)]);
+                h.desc = if all.is_empty() { tr!("Your screenshots and recordings show here: in a game, Create (or Share) takes one.") }
+                    else { tr!("Your screenshots and recordings, newest first.") }.into();
+                self.hero_actions = vec![mk("gallery", &tr!("Open the gallery"), "gallery", true)];
+            }
+            Some(RowItem::Capture(c)) => {
+                let mk = |id, label: &str, icon, primary| ActionDef { id, label: label.into(), icon, primary, danger: false, round: false };
+                let path = self.media_recent.get(c).cloned().unwrap_or_default();
+                let video = crate::media::is_video(&path);
+                h.kicker = if video { tr!("VIDEO CLIP") } else { tr!("SCREENSHOT") }.into();
+                h.title = crate::media::game_of(std::path::Path::new(&path)).unwrap_or_else(|| tr!("Desktop")).into();
+                h.desc = crate::media::caption(std::path::Path::new(&path)).into();
+                self.hero_actions = vec![mk("capture", &if video { tr!("Play") } else { tr!("View") }, if video { "play" } else { "eye" }, true),
+                    mk("gallery", &tr!("Media Gallery"), "gallery", false)];
+            }
             Some(RowItem::Repack(r)) => {
                 let t = self.row_target(self.sel);
                 let info = self.target_info(t);
@@ -683,7 +763,7 @@ impl App {
                 self.images.want(&r.key, r.src, r.w, r.crop, prio::PREFETCH);
             }
             let info = match self.row[i] {
-                RowItem::All | RowItem::Welcome => None,
+                RowItem::All | RowItem::Welcome | RowItem::Store | RowItem::Gallery | RowItem::Capture(_) => None,
                 _ => self.target_info(self.row_target(i)),
             };
             if let Some(r) = Self::logo_req(info.as_ref()) {

@@ -22,6 +22,8 @@ pub struct Boot {
     /// whether they've chosen (the start screen then leaves as soon as it's ready).
     pub pick: i32,
     pub chosen: bool,
+    /// "Press the button" was answered (every start after the first asks it first).
+    pub pressed: bool,
     /// Adding a user: who was playing before, to come back to if it's left.
     pub came_from: Option<usize>,
     pub first: bool,
@@ -83,6 +85,7 @@ impl App {
         let ui = self.ui();
         ui.st().set_overlay(OVERLAY_BOOT);
         ui.st().set_boot_first(first);
+        ui.st().set_boot_pressed(false);
         // On the USB stick this comes right after "Welcome to SwarmPlayOS" (Try): not a second welcome.
         ui.st().set_boot_stick(crate::os::system::on_usb());
         ui.st().set_boot_ready(false);
@@ -363,6 +366,18 @@ impl App {
             let min = Duration::from_millis(hold);
             let wait = min.saturating_sub(self.boot.started.map(|s| s.elapsed()).unwrap_or(min));
             slint::Timer::single_shot(wait, || with_app(|app| app.boot_finish()));
+        }
+    }
+
+    /// "Press the button" answered (any button, a key, a click, Guide): who's playing comes in.
+    pub fn boot_press(&mut self, sound: bool) {
+        if !self.boot.active || self.boot.pressed {
+            return;
+        }
+        self.boot.pressed = true;
+        self.ui().st().invoke_boot_press();
+        if sound {
+            audio::play(Sound::Select);
         }
     }
 

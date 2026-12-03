@@ -12,9 +12,10 @@ export component TopBar inherits Rectangle {
         height: (104px * S.k);
         spacing: (44px * S.k);
         alignment: start;
-        for tab[i] in [@tr("Games"), @tr("Store")]: Rectangle {
+        for tab[i] in [@tr("Games"), @tr("Media")]: Rectangle {
             width: tt.preferred-width + (8px * S.k);
-            property <bool> active: AppState.view == i;
+            // The Store is part of Games, as on a console.
+            property <bool> active: AppState.view == 0 ? AppState.home-tab == i : i == 0;
             property <bool> f: AppState.zone == Zone.tabs && AppState.idx == i && AppState.overlay == 0;
             tt := Text {
                 text: tab;

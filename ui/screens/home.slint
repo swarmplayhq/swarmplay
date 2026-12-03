@@ -130,10 +130,17 @@ export component HomeScreen inherits Rectangle {
                     animate opacity { duration: Motion.base; easing: Motion.standard; }
                 }
                 if t.special: Image {
-                    source: Icons.grid;
+                    source: t.icon == "" ? Icons.grid : Icons.get(t.icon);
                     colorize: Theme.text;
                     width: parent.width * 0.42;
                     height: self.width;
+                }
+                // A recording: ▶ in a dark circle on its still.
+                if t.video: Rectangle {
+                    width: parent.width * 0.3; height: self.width;
+                    border-radius: self.width / 2;
+                    background: #000000a0;
+                    Image { source: Icons.play; colorize: #ffffff; width: parent.width * 0.42; height: self.width; x: parent.width * 0.32; }
                 }
                 // Installing: the cover dims a little and a bar fills along its foot.
                 if t.progress >= 0: Rectangle {

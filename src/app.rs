@@ -23,6 +23,8 @@ use std::time::Duration;
 
 // Focus zones (mirrors `Zone` in ui/theme.slint).
 pub const Z_TABS: i32 = 0;
+/// How many of the latest captures the Media row shows (the gallery holds them all).
+pub const MEDIA_ROW: usize = 12;
 pub const Z_TOP: i32 = 1;
 pub const Z_ROW: i32 = 2;
 pub const Z_ACTIONS: i32 = 3;
@@ -260,6 +262,15 @@ pub enum RowItem {
     Welcome,
     /// A repack on a drive, ready to install (src/repack_ui.rs): `repacks`' index.
     Repack(usize),
+    /// The Games row's first tile, as on a console: the Store (src/store.rs).
+    Store,
+    /// The Media row's first tile: the Media gallery (src/media.rs).
+    Gallery,
+    /// A recent screenshot or recording on the Media row: `media_recent`'s index.
+    Capture(usize),
+    /// A game downloading, on the Games row as on a console (its bar along the tile): the
+    /// catalog release's index.
+    Download(usize),
 }
 
 impl RowItem {
@@ -351,6 +362,11 @@ pub struct App {
     pub scale: f32,
 
     pub view: i32,
+    /// Home's tab, as a console's top left: 0 Games, 1 Media.
+    pub home_tab: i32,
+    /// The Media row's captures, newest first; and the Games row's tile to come back to.
+    pub media_recent: Vec<String>,
+    pub games_pick: Option<RowItem>,
     pub overlay: Overlay,
     pub zone: i32,
     pub idx: i32,
@@ -936,6 +952,9 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         lib_view: Default::default(),
         profile_view: Default::default(),
         store_tab: 0,
+        home_tab: 0,
+        media_recent: Vec::new(),
+        games_pick: None,
         discover: Vec::new(),
         discover_keys: Vec::new(),
         discover_hero: None,
@@ -1434,6 +1453,9 @@ impl App {
     }
 
     pub fn build_row(&mut self) {
+        if self.home_tab == 1 {
+            return self.build_media_row();
+        }
         let prev = self.row.get(self.sel).copied();
         let mut locals: Vec<usize> = (0..self.locals.len()).collect();
         locals.sort_by(|a, b| {
@@ -1454,16 +1476,75 @@ impl App {
             };
             seen.insert(key)
         }).map(RowItem::Local).collect();
-        // Games tab = your installed games only; the whole catalog is the Library tab. With
-        // games, the Welcome comes first, as on a console, and the Game Library last (every game
-        // of yours, src/game_library.rs); Home opens on the last game played.
+        // Games tab = your installed games only; the whole catalog is the Store. With games, as on
+        // a console, the Store comes first, then the Welcome, and the Game Library last (every
+        // game of yours, src/game_library.rs); Home opens on the last game played.
         let first = prev.is_none();
         // Repacks waiting on a drive come right after the Welcome, as a disc just put in would.
         let repacks: Vec<RowItem> = (0..self.repacks.len()).map(RowItem::Repack).collect();
-        self.row = if row.is_empty() && repacks.is_empty() { row }
-            else { std::iter::once(RowItem::Welcome).chain(repacks).chain(row).chain(std::iter::once(RowItem::All)).collect() };
+        // Then the games on their way (not done, not stopped), newest first, as a console's row.
+        let downloading = self.home_downloads();
+        let lead = [RowItem::Store, RowItem::Welcome];
+        self.row = if row.is_empty() && repacks.is_empty() && downloading.is_empty() { row }
+            else { lead.into_iter().chain(repacks).chain(downloading).chain(row).chain(std::iter::once(RowItem::All)).collect() };
         self.sel = prev.and_then(|p| self.row.iter().position(|r| *r == p))
-            .unwrap_or(if first && self.row.len() > 1 { 1 } else { self.sel.min(self.row.len().saturating_sub(1)) });
+            .unwrap_or(if first && self.row.len() > lead.len() { lead.len() } else { self.sel.min(self.row.len().saturating_sub(1)) });
+    }
+
+    /// The downloads the Games row shows: on their way (not finished or stopped), of a catalog
+    /// release that isn't installed yet, newest first.
+    pub fn home_downloads(&self) -> Vec<RowItem> {
+        let mut jobs = self.downloads.snapshot();
+        jobs.retain(|j| !matches!(j.state, crate::downloads::State::Complete | crate::downloads::State::Failed));
+        jobs.sort_by_key(|j| std::cmp::Reverse(j.added));
+        let mut seen = std::collections::HashSet::new();
+        jobs.iter().filter_map(|j| self.games.iter().position(|g| g.g.id == j.topic))
+            .filter(|g| self.games[*g].local.is_none() && seen.insert(*g))
+            .map(RowItem::Download).collect()
+    }
+
+    /// The download of a release on the Games row (its newest).
+    pub fn home_download_job(&self, g: usize) -> Option<crate::downloads::Job> {
+        let topic = self.games.get(g)?.g.id;
+        self.downloads.snapshot().into_iter().filter(|j| j.topic == topic).max_by_key(|j| j.added)
+    }
+
+    /// The Media row: the gallery, then the latest captures (newest first).
+    pub fn build_media_row(&mut self) {
+        let prev = self.row.get(self.sel).copied();
+        self.media_recent = crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()])
+            .into_iter().take(MEDIA_ROW).map(|p| p.to_string_lossy().into_owned()).collect();
+        self.row = std::iter::once(RowItem::Gallery).chain((0..self.media_recent.len()).map(RowItem::Capture)).collect();
+        self.sel = prev.and_then(|p| self.row.iter().position(|r| *r == p)).unwrap_or(0).min(self.row.len() - 1);
+    }
+
+    /// Games or Media, at the top left of Home (from the Store: back to Home first).
+    pub fn switch_home_tab(&mut self, tab: i32, focus: bool) {
+        if self.view != 0 {
+            self.switch_view(0, false);
+        }
+        if tab != self.home_tab {
+            audio::play(Sound::Tab);
+            if self.home_tab == 0 {
+                self.games_pick = self.row.get(self.sel).copied();
+            }
+            self.home_tab = tab;
+            self.ui().st().set_home_tab(tab);
+            self.row.clear();
+            self.build_row();
+            if tab == 0 {
+                if let Some(i) = self.games_pick.and_then(|p| self.row.iter().position(|r| *r == p)) { self.sel = i; }
+            }
+            self.row_flip = true;
+            self.hero_flip = true;
+            self.push_row();
+            self.push_hero();
+            self.show_row_background(self.sel, true);
+            self.prefetch_neighbors();
+        }
+        if focus {
+            self.set_focus(self.home_zone(), 0);
+        }
     }
 
     /// Whether each game's card shows in the Library before a search: it has a picture, or it's
@@ -2523,6 +2604,9 @@ impl App {
             return self.intro_skip();
         }
         if self.boot.active && !self.in_setup() {
+            if !self.boot.first && !self.boot.pressed {
+                return self.boot_press(true);
+            }
             if !self.boot.first {
                 return if zone == Z_PROFILES { self.click_boot_profile(idx) } else {};
             }
@@ -2729,6 +2813,9 @@ impl App {
         if self.boot.active && !self.in_setup() {
             // Every start after the first asks who's playing (src/profiles.rs).
             if !self.boot.first {
+                if !self.boot.pressed {
+                    return self.boot_press(true);
+                }
                 return self.act_boot_profiles(a);
             }
             if a == Act::Confirm && (self.boot.first || self.boot.ready) {
@@ -2813,6 +2900,7 @@ impl App {
             _ => {}
         }
         match self.zone {
+            // Games (0) and Media (1), as a console's top left.
             Z_TABS => match a {
                 Act::Left if self.idx > 0 => self.move_focus(Z_TABS, self.idx - 1),
                 Act::Right if self.idx < 1 => self.move_focus(Z_TABS, self.idx + 1),
@@ -2820,7 +2908,7 @@ impl App {
                 Act::Down => {
                     if self.view == 0 { self.move_focus(self.home_zone(), 0) } else if self.store_tab == 0 { self.move_focus(Z_DISCOVER, 0) } else { self.move_focus(Z_SEARCH, 0) }
                 }
-                Act::Confirm => self.switch_view(self.idx, true),
+                Act::Confirm => self.switch_home_tab(self.idx, true),
                 _ => {}
             },
             Z_TOP => {
@@ -2865,7 +2953,7 @@ impl App {
                 Act::Right => self.select_tile(self.sel as i64 + 1),
                 Act::First | Act::PageUp => self.select_tile(0),
                 Act::Last | Act::PageDown => self.select_tile(self.row.len() as i64 - 1),
-                Act::Up => self.move_focus(Z_TABS, 0),
+                Act::Up => self.move_focus(Z_TABS, self.home_tab),
                 Act::Down if self.row.get(self.sel) == Some(&RowItem::Welcome) => self.move_focus(Z_WELCOME, 0),
                 Act::Down if !self.hero_actions.is_empty() => self.move_focus(Z_ACTIONS, 0),
                 Act::Confirm => self.activate_row(),
@@ -2874,7 +2962,7 @@ impl App {
             Z_ACTIONS => match a {
                 Act::Left if self.idx > 0 => self.move_focus(Z_ACTIONS, self.idx - 1),
                 Act::Right if (self.idx as usize) + 1 < self.hero_actions.len() => self.move_focus(Z_ACTIONS, self.idx + 1),
-                Act::Up if self.row.is_empty() => self.move_focus(Z_TABS, 0),
+                Act::Up if self.row.is_empty() => self.move_focus(Z_TABS, self.home_tab),
                 Act::Up => self.move_focus(self.home_zone(), 0),
                 Act::Down if self.home_peek > 0 => self.move_focus(Z_HOME_PEEK, 0),
                 Act::Confirm => {
@@ -2889,7 +2977,7 @@ impl App {
             Z_SEARCH => match a {
                 Act::Right if self.idx == 0 => self.move_focus(Z_SEARCH, 1),
                 Act::Left if self.idx == 1 => self.move_focus(Z_SEARCH, 0),
-                Act::Up => self.move_focus(Z_TABS, 1),
+                Act::Up => self.move_focus(Z_TABS, 0),
                 Act::Down if !self.filtered.is_empty() => {
                     let first = self.first_visible_card();
                     self.move_focus(Z_GRID, first as i32);
@@ -2903,7 +2991,7 @@ impl App {
                 Act::Left => self.move_focus(Z_SEARCH, 0),
                 Act::PageUp => self.cycle_sort(-1),
                 Act::PageDown => self.cycle_sort(1),
-                Act::Up => self.move_focus(Z_TABS, 1),
+                Act::Up => self.move_focus(Z_TABS, 0),
                 Act::Down => self.focus_status(),
                 Act::Confirm => self.open_sort_picker(),
                 Act::Right => self.move_focus(Z_DENSITY, 0),
@@ -2913,7 +3001,7 @@ impl App {
                 Act::Left if self.idx > 0 => self.move_focus(Z_DENSITY, 0),
                 Act::Left => self.move_focus(Z_SORT, 0),
                 Act::Right => self.move_focus(Z_DENSITY, 1),
-                Act::Up => self.move_focus(Z_TABS, 1),
+                Act::Up => self.move_focus(Z_TABS, 0),
                 Act::Down => self.focus_status(),
                 Act::Confirm => self.set_library_density(self.idx == 1),
                 _ => {}
@@ -3439,6 +3527,7 @@ impl App {
             Some(RowItem::Cat(g)) => Target { game: Some(*g), local: self.games[*g].local },
             // Its catalog release (for its art); never a game to play.
             Some(RowItem::Repack(r)) => Target { game: self.repacks.get(*r).and_then(|v| v.cat), local: None },
+            Some(RowItem::Download(g)) => Target { game: Some(*g), local: self.games[*g].local },
             _ => Target { game: None, local: None },
         }
     }
@@ -3460,6 +3549,10 @@ impl App {
             // Your games (the catalog is the Library tab).
             Some(RowItem::All) => self.open_game_library(),
             Some(RowItem::Welcome) => self.move_focus(Z_WELCOME, 0),
+            Some(RowItem::Store) => self.switch_view(1, true),
+            Some(RowItem::Download(g)) => { let key = self.home_download_job(g).map(|j| j.key); self.open_downloads(key.as_deref()); }
+            Some(RowItem::Gallery) => self.open_media(),
+            Some(RowItem::Capture(i)) => { let at = self.media_recent.get(i).cloned(); self.open_gallery_at(at.as_deref()); }
             Some(RowItem::Local(l)) => {
                 if self.session_for_local(l).is_some() {
                     let key = self.locals[l].l.id.clone();
@@ -3620,6 +3713,11 @@ impl App {
             // Straight to the row that adds it, not the top of Settings.
             "add_folder" => self.open_setting(crate::settings::SId::GameDirAdd),
             "library" => self.switch_view(1, true),
+            "gallery" => self.open_media(),
+            "capture" => if let Some(RowItem::Capture(i)) = self.row.get(self.sel).copied() {
+                let at = self.media_recent.get(i).cloned();
+                self.open_gallery_at(at.as_deref());
+            },
             "game_library" => self.open_game_library(),
             "rate" => {
                 if let Some(l) = t.local {
