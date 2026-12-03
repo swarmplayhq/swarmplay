@@ -2,12 +2,15 @@
 //! Installed (played most recently first) and Your collection (also what's downloading or ready
 //! to install). Each cover says where the game stands; ✕ plays it (or opens its download), the
 //! Options button opens its menu (Information, Move, Delete…). Opened from the last tile of
-//! Home's row and from the Options menu.
+//! Home's row and from the Options menu. Sort and filter (△, or the button over the covers)
+//! slides in from the right, as Browse's does: the order, and one console's games only.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::downloads::State;
+use crate::platform::Platform;
 use crate::{util, LibTile};
+use slint::Model;
 use tr::tr;
 
 /// Covers per row (the grid's width is shared out between them).
@@ -20,6 +23,56 @@ pub enum LibItem {
     Download(String),
 }
 
+/// The Game Library's orders, as Sort and filter steps through them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum LibSort {
+    #[default]
+    LastPlayed,
+    Name,
+    PlayTime,
+}
+
+impl LibSort {
+    const ALL: [LibSort; 3] = [LibSort::LastPlayed, LibSort::Name, LibSort::PlayTime];
+
+    pub fn label(self) -> String {
+        match self {
+            LibSort::LastPlayed => tr!("Last played"),
+            LibSort::Name => tr!("Name (A–Z)"),
+            LibSort::PlayTime => tr!("Play time"),
+        }
+    }
+
+    /// The next (or previous) order, round the list.
+    pub fn step(self, d: i32) -> LibSort {
+        let cur = Self::ALL.iter().position(|s| *s == self).unwrap_or(0) as i32;
+        Self::ALL[(cur + d).rem_euclid(Self::ALL.len() as i32) as usize]
+    }
+}
+
+/// One installed game, as far as sorting it goes.
+pub struct SortKey<'a> {
+    pub name: &'a str,
+    pub last: f64,
+    pub total: f64,
+}
+
+/// The order of installed games: most recent (or most played) first, by name where that ties
+/// (never played: by name, after the rest).
+pub fn sort_order(keys: &[SortKey], sort: LibSort) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..keys.len()).collect();
+    let name = |i: usize| keys[i].name.to_lowercase();
+    v.sort_by(|&a, &b| {
+        let by = match sort {
+            LibSort::LastPlayed => keys[b].last.total_cmp(&keys[a].last),
+            LibSort::PlayTime => keys[b].total.total_cmp(&keys[a].total),
+            LibSort::Name => std::cmp::Ordering::Equal,
+        };
+        by.then_with(|| name(a).cmp(&name(b)))
+    });
+    v
+}
+
 #[derive(Default)]
 pub struct LibView {
     /// 0 Installed, 1 Your collection.
@@ -27,23 +80,38 @@ pub struct LibView {
     pub items: Vec<LibItem>,
     /// The tiles' image keys, to put art in as it arrives.
     pub keys: Vec<String>,
+    pub sort: LibSort,
+    /// One console's games only (None: every console).
+    pub console: Option<Platform>,
+    /// The items changed (a tab, a filter): the next push gives the grid a new model, so the
+    /// covers come in again one after another; otherwise its rows are only updated in place
+    /// (art, a download's %), with nothing coming in again.
+    rebuild: bool,
 }
+
+/// What each line of the Game Library's Sort and filter changes.
+#[derive(Clone, Copy, PartialEq)]
+enum LibLine { Sort, Console }
 
 impl App {
     pub fn open_game_library(&mut self) {
         audio::play(Sound::Select);
         self.lib_view.tab = 0;
         self.lib_items();
-        self.push_overlay(Overlay::GameLibrary, Z_LIBRARY, 0);
+        // Nothing to pick: the empty page's button.
+        let zone = if self.lib_view.items.is_empty() { Z_LIB_SORT } else { Z_LIBRARY };
+        self.push_overlay(Overlay::GameLibrary, zone, 0);
         self.lib_push();
     }
 
-    /// What each tab holds: installed games, played most recently first (never played: by name);
-    /// the collection adds downloads not installed yet, newest first, before them.
+    /// What each tab holds: installed games, in Sort and filter's order; the collection adds
+    /// downloads not installed yet, newest first, before them. A console chosen leaves the rest out.
     fn lib_items(&mut self) {
-        let mut locals: Vec<usize> = (0..self.locals.len()).collect();
-        let last = |app: &App, l: usize| app.playtime(&app.locals[l].l).last;
-        locals.sort_by(|&a, &b| last(self, b).total_cmp(&last(self, a)).then_with(|| self.locals[a].name.to_lowercase().cmp(&self.locals[b].name.to_lowercase())));
+        let console = self.lib_view.console;
+        let stats: Vec<_> = self.locals.iter().map(|lv| self.playtime(&lv.l)).collect();
+        let keys: Vec<SortKey> = self.locals.iter().zip(&stats).map(|(lv, pt)| SortKey { name: &lv.name, last: pt.last, total: pt.total }).collect();
+        let locals: Vec<usize> = sort_order(&keys, self.lib_view.sort).into_iter()
+            .filter(|l| console.is_none_or(|p| self.locals[*l].l.platform == p)).collect();
         let mut items: Vec<LibItem> = Vec::new();
         if self.lib_view.tab == 1 {
             let installs = self.installer.snapshot();
@@ -51,10 +119,13 @@ impl App {
             jobs.sort_by_key(|j| std::cmp::Reverse(j.added));
             for j in jobs {
                 let installed = installs.iter().any(|r| r.key == j.key && r.state == crate::installer::State::Installed);
-                if !installed && !matches!(j.state, State::Cancelled) && j.total > 0 { items.push(LibItem::Download(j.key)); }
+                let platform = self.games.iter().find(|g| g.g.id == j.topic).map(|g| g.g.platform);
+                let shown = console.is_none_or(|p| platform == Some(p));
+                if shown && !installed && !matches!(j.state, State::Cancelled) && j.total > 0 { items.push(LibItem::Download(j.key)); }
             }
         }
         items.extend(locals.into_iter().map(LibItem::Local));
+        if items != self.lib_view.items { self.lib_view.rebuild = true; }
         self.lib_view.items = items;
     }
 
@@ -105,7 +176,24 @@ impl App {
         let ui = self.ui();
         ui.st().set_lib_tab(self.lib_view.tab);
         ui.st().set_lib_tabs(model(vec![tr!("Installed · {}", installed).into(), tr!("Your collection · {}", if self.lib_view.tab == 1 { collection } else { self.lib_collection_count() }).into()]));
-        ui.st().set_lib_tiles(model(tiles));
+        let shown = ui.st().get_lib_tiles();
+        if self.lib_view.rebuild || shown.row_count() != tiles.len() {
+            ui.st().set_lib_tiles(model(tiles));
+        } else {
+            for (i, t) in tiles.into_iter().enumerate() {
+                if shown.row_data(i).as_ref() != Some(&t) { shown.set_row_data(i, t); }
+            }
+        }
+        self.lib_view.rebuild = false;
+        ui.st().set_lib_filter_summary(self.lib_filter_summary().into());
+        ui.st().set_lib_filtered(self.lib_view.items.is_empty() && self.lib_view.console.is_some());
+    }
+
+    /// What Sort and filter has chosen, in a few words (on its button).
+    fn lib_filter_summary(&self) -> String {
+        let mut parts = vec![self.lib_view.sort.label()];
+        if let Some(p) = self.lib_view.console { parts.push(p.label().to_string()); }
+        parts.join(" · ")
     }
 
     /// How many the collection tab would hold (shown on its tab while the other is open).
@@ -131,14 +219,20 @@ impl App {
         audio::play(Sound::Tab);
         self.lib_view.tab = tab;
         self.lib_items();
-        self.set_focus(Z_LIBRARY, 0);
+        // Another tab's covers come in afresh, even the same games.
+        self.lib_view.rebuild = true;
+        self.set_focus(if self.lib_view.items.is_empty() { Z_LIB_SORT } else { Z_LIBRARY }, 0);
         self.lib_push();
     }
 
     pub fn act_game_library(&mut self, a: Act) {
         let n = self.lib_view.items.len() as i32;
         let i = self.idx.max(0);
+        if self.zone == Z_LIB_SORT { return self.act_lib_sort(a); }
         match a {
+            // The top row: up to Sort and filter, as on a console.
+            Act::Up if i < COLS => self.move_focus(Z_LIB_SORT, 0),
+            Act::Search => self.open_lib_filters(),
             Act::Left if i % COLS > 0 => self.move_focus(Z_LIBRARY, i - 1),
             Act::Right if i % COLS < COLS - 1 && i + 1 < n => self.move_focus(Z_LIBRARY, i + 1),
             Act::Up if i >= COLS => self.move_focus(Z_LIBRARY, i - COLS),
@@ -154,14 +248,114 @@ impl App {
         }
     }
 
+    /// The button over the covers (Sort and filter; on an empty page, its one way on).
+    fn act_lib_sort(&mut self, a: Act) {
+        match a {
+            Act::Down if !self.lib_view.items.is_empty() => self.move_focus(Z_LIBRARY, 0),
+            Act::Confirm => self.lib_sort_pressed(),
+            Act::Search => self.open_lib_filters(),
+            Act::TabPrev => self.lib_switch(0),
+            Act::TabNext => self.lib_switch(1),
+            Act::Back => self.back_soft(),
+            _ => {}
+        }
+    }
+
+    /// The button: Sort and filter, or (nothing in the library at all) the Store.
+    fn lib_sort_pressed(&mut self) {
+        if self.lib_empty_everywhere() {
+            audio::play(Sound::Select);
+            self.back();
+            self.switch_view(1, true);
+        } else {
+            self.open_lib_filters();
+        }
+    }
+
+    /// No games and nothing downloading: no filter would show any, the Store is the way on.
+    fn lib_empty_everywhere(&self) -> bool {
+        self.lib_view.items.is_empty() && self.lib_view.console.is_none() && (self.lib_view.tab == 1 || self.locals.is_empty())
+    }
+
     /// A cover clicked: selected, or (already selected) opened. A tab clicked: that tab.
-    pub fn click_game_library(&mut self, idx: i32) {
+    pub fn click_game_library(&mut self, zone: i32, idx: i32) {
+        if zone == Z_LIB_SORT { return self.lib_sort_pressed(); }
         match idx {
             -1 => self.back_soft(),
             -3 | -2 => self.lib_switch(-idx - 2),
-            _ if self.idx == idx => self.lib_open(idx as usize),
+            _ if self.idx == idx && self.zone == Z_LIBRARY => self.lib_open(idx as usize),
             _ => self.move_focus(Z_LIBRARY, idx),
         }
+    }
+
+    /// The lines of Sort and filter (Console only when the installed games are on more than one).
+    fn lib_lines(&self) -> Vec<LibLine> {
+        let mut v = vec![LibLine::Sort];
+        if self.lib_consoles().len() > 1 { v.push(LibLine::Console); }
+        v
+    }
+
+    /// The consoles the installed games are on, in the console order.
+    fn lib_consoles(&self) -> Vec<Platform> {
+        [Platform::Ps5, Platform::Ps4, Platform::Pc].into_iter().filter(|p| self.locals.iter().any(|lv| lv.l.platform == *p)).collect()
+    }
+
+    fn open_lib_filters(&mut self) {
+        audio::play(Sound::Open);
+        self.push_overlay(Overlay::LibFilters, Z_LIB_FILTERS, 0);
+        self.push_lib_filters();
+    }
+
+    fn push_lib_filters(&mut self) {
+        let rows: Vec<crate::FilterRow> = self.lib_lines().into_iter().map(|l| {
+            let (label, value) = match l {
+                LibLine::Sort => (tr!("Sort"), self.lib_view.sort.label()),
+                LibLine::Console => (tr!("Console"), self.lib_view.console.map_or(tr!("Every console"), |p| p.label().to_string())),
+            };
+            crate::FilterRow { label: label.into(), value: value.into() }
+        }).collect();
+        let n = self.lib_view.items.len();
+        let ui = self.ui();
+        ui.st().set_lib_filter_rows(model(rows));
+        ui.st().set_lib_filter_count(tr!("{n} game" | "{n} games" % n).into());
+    }
+
+    /// ◂ ▸ (or ✕, forwards) on a line: the next choice, the covers behind changing at once.
+    fn lib_filter_step(&mut self, line: usize, d: i32) {
+        let Some(l) = self.lib_lines().get(line).copied() else { return };
+        match l {
+            LibLine::Sort => self.lib_view.sort = self.lib_view.sort.step(d),
+            LibLine::Console => {
+                let all: Vec<Option<Platform>> = std::iter::once(None).chain(self.lib_consoles().into_iter().map(Some)).collect();
+                let cur = all.iter().position(|p| *p == self.lib_view.console).unwrap_or(0) as i32;
+                self.lib_view.console = all[(cur + d).rem_euclid(all.len() as i32) as usize];
+            }
+        }
+        audio::play(Sound::Move);
+        self.lib_items();
+        // What's under the panel starts from its first cover again.
+        if let Some(s) = self.stack.last_mut() { *s = (Overlay::GameLibrary, if self.lib_view.items.is_empty() { Z_LIB_SORT } else { Z_LIBRARY }, 0); }
+        self.lib_push();
+        self.push_lib_filters();
+    }
+
+    pub fn act_lib_filters(&mut self, a: Act) {
+        let n = self.lib_lines().len() as i32;
+        let i = self.idx.max(0);
+        match a {
+            Act::Up if i > 0 => self.move_focus(Z_LIB_FILTERS, i - 1),
+            Act::Down if i + 1 < n => self.move_focus(Z_LIB_FILTERS, i + 1),
+            Act::Left => self.lib_filter_step(i as usize, -1),
+            Act::Right | Act::Confirm => self.lib_filter_step(i as usize, 1),
+            Act::Back | Act::Options | Act::Search => self.back_soft(),
+            _ => {}
+        }
+    }
+
+    /// A line clicked: chosen, then (chosen already) its next choice; outside: closed.
+    pub fn click_lib_filters(&mut self, idx: i32) {
+        if idx < 0 { return self.back_soft(); }
+        if self.idx == idx { self.lib_filter_step(idx as usize, 1); } else { self.move_focus(Z_LIB_FILTERS, idx); }
     }
 
     /// ✕: play it (Resume if it's running), or open its download.
@@ -183,5 +377,37 @@ impl App {
             Some(LibItem::Download(key)) => self.open_downloads(Some(&key)),
             None => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(name: &str, last: f64, total: f64) -> SortKey<'_> { SortKey { name, last, total } }
+
+    #[test]
+    fn last_played_comes_first_and_never_played_go_last_by_name() {
+        let keys = [key("zelda", 0.0, 0.0), key("Hades", 50.0, 10.0), key("astro", 0.0, 0.0), key("Bloodborne", 90.0, 1.0)];
+        assert_eq!(sort_order(&keys, LibSort::LastPlayed), vec![3, 1, 2, 0]);
+    }
+
+    #[test]
+    fn name_order_ignores_case() {
+        let keys = [key("zelda", 9.0, 0.0), key("Hades", 1.0, 0.0), key("astro", 5.0, 0.0)];
+        assert_eq!(sort_order(&keys, LibSort::Name), vec![2, 1, 0]);
+    }
+
+    #[test]
+    fn play_time_puts_the_most_played_first() {
+        let keys = [key("a", 9.0, 5.0), key("b", 1.0, 300.0), key("c", 5.0, 40.0)];
+        assert_eq!(sort_order(&keys, LibSort::PlayTime), vec![1, 2, 0]);
+    }
+
+    #[test]
+    fn sort_steps_round_both_ways() {
+        assert_eq!(LibSort::LastPlayed.step(1), LibSort::Name);
+        assert_eq!(LibSort::PlayTime.step(1), LibSort::LastPlayed);
+        assert_eq!(LibSort::LastPlayed.step(-1), LibSort::PlayTime);
     }
 }

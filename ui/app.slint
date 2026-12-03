@@ -294,6 +294,13 @@ export component AppWindow inherits Window {
 
         // ------------------------------------------------------------ SORT AND FILTER
         if AppState.overlay == 23: fp := FiltersPanel {}
+        // The Game Library's, over it (src/game_library.rs).
+        if AppState.overlay == 30: FiltersPanel {
+            overlay: 30;
+            zone: Zone.lib-filters;
+            rows: AppState.lib-filter-rows;
+            count: AppState.lib-filter-count;
+        }
 
         // ------------------------------------------------------------ PROFILE CARD
         // From the avatar at the top: who's playing, and where to go from there (src/profile_card.rs).
