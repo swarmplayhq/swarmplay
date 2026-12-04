@@ -231,6 +231,8 @@ export global AppState {
     in property <string> settings-sub;
     in property <[SettingData]> settings-footer;
     in property <string> settings-version;
+    // The section whose page ends with About (System; -1 none).
+    in property <int> settings-about: -1;
     // The art behind the sheet, blurred, for its glass.
     in property <image> settings-glass;
     in property <bool> settings-has-glass;
@@ -275,6 +277,7 @@ export global AppState {
     in property <int> osi-button-base;
     // Joining a secured Wi-Fi network (os/wifi_join.rs): the field shows dots unless wj-show.
     in property <string> wj-ssid;
+    in property <bool> wj-text;            // typing a Settings row's text: wj-ssid is its name
     in property <string> wj-sub;
     in property <string> wj-field;
     in property <bool> wj-show;
