@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-04 20:39+0000\n"
+"POT-Creation-Date: 2026-12-04 23:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2839,8 +2839,8 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"For the in-game overlay, install the GNOME helper: Settings → Playing → In-"
-"game overlay"
+"For the in-game overlay, install the GNOME helper: Settings → Overlay and "
+"captures → In-game overlay"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -2910,7 +2910,7 @@ msgid "Off"
 msgstr ""
 
 #: src/overlay_ui.rs
-msgid "Off · Settings → Playing"
+msgid "Off · Settings → Overlay and captures"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -5598,7 +5598,7 @@ msgid "Restart SwarmPlay to finish"
 msgstr ""
 
 #: src/update.rs
-msgid "Settings → Updates to get it"
+msgid "Settings → System to get it"
 msgstr ""
 
 #: src/update.rs

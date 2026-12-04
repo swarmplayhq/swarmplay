@@ -175,7 +175,7 @@ impl App {
             // No way above the game here: the launcher comes up, its Control Center open.
             (_, h) => {
                 if matches!(h, Helper::Missing | Helper::NeedsLogin) {
-                    let body = if h == Helper::Missing { tr!("For the in-game overlay, install the GNOME helper: Settings → Playing → In-game overlay") }
+                    let body = if h == Helper::Missing { tr!("For the in-game overlay, install the GNOME helper: Settings → Overlay and captures → In-game overlay") }
                         else { tr!("Log out and in once to finish setting up the in-game overlay") };
                     let _ = std::process::Command::new("notify-send").args(["SwarmPlay", body.as_str()]).spawn();
                 }
@@ -379,7 +379,7 @@ impl App {
     fn replay_words(&self) -> (bool, String) {
         let secs = self.cfg.lock().unwrap().replay_secs;
         if self.gs_pid().is_none() { return (false, tr!("Needs the game in Gamescope")); }
-        if secs == 0 { return (false, tr!("Off · Settings → Playing")); }
+        if secs == 0 { return (false, tr!("Off · Settings → Overlay and captures")); }
         if !crate::gamescope::can_keep_recent() { return (false, tr!("Needs a graphics card encoder")); }
         (true, tr!("The last {}", crate::util::fmt_duration_words(secs as f64)))
     }

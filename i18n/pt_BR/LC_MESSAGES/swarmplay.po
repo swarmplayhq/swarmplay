@@ -2959,11 +2959,11 @@ msgstr "Não foi possível instalar: {e}"
 
 #: src/overlay_ui.rs
 msgid ""
-"For the in-game overlay, install the GNOME helper: Settings → Playing → In-"
-"game overlay"
+"For the in-game overlay, install the GNOME helper: Settings → Overlay and "
+"captures → In-game overlay"
 msgstr ""
 "Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → "
-"Jogando → Sobreposição no jogo"
+"Sobreposição e capturas → Sobreposição no jogo"
 
 #: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
@@ -3039,8 +3039,8 @@ msgid "Off"
 msgstr "Desativado"
 
 #: src/overlay_ui.rs
-msgid "Off · Settings → Playing"
-msgstr "Desativado · Configurações → Jogando"
+msgid "Off · Settings → Overlay and captures"
+msgstr "Desativado · Configurações → Sobreposição e capturas"
 
 #: src/overlay_ui.rs
 msgid ""
@@ -5851,8 +5851,8 @@ msgid "Restart SwarmPlay to finish"
 msgstr "Reinicie o SwarmPlay para concluir"
 
 #: src/update.rs
-msgid "Settings → Updates to get it"
-msgstr "Configurações → Atualizações para baixar"
+msgid "Settings → System to get it"
+msgstr "Configurações → Sistema para baixar"
 
 #: src/update.rs
 msgid "SwarmPlay restarts into the new version once no game is running"
@@ -7182,6 +7182,22 @@ msgstr "NOVO"
 #: ui/widgets.slint:272
 msgid "● PLAYING"
 msgstr "● JOGANDO"
+
+#: src/overlay_ui.rs
+msgid ""
+"For the in-game overlay, install the GNOME helper: Settings → Playing → In-"
+"game overlay"
+msgstr ""
+"Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → "
+"Jogando → Sobreposição no jogo"
+
+#: src/overlay_ui.rs
+msgid "Off · Settings → Playing"
+msgstr "Desativado · Configurações → Jogando"
+
+#: src/update.rs
+msgid "Settings → Updates to get it"
+msgstr "Configurações → Atualizações para baixar"
 
 #: src/control_center.rs
 msgid "Remote play settings"

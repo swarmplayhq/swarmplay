@@ -277,7 +277,7 @@ impl App {
                         if app.app_update_available() && app.upd.told != rel.version {
                             app.upd.told = rel.version.clone();
                             let auto = app.cfg.lock().unwrap().app_auto_update;
-                            let sub = if auto { tr::tr!("Downloading it now") } else { tr::tr!("Settings → Updates to get it") };
+                            let sub = if auto { tr::tr!("Downloading it now") } else { tr::tr!("Settings → System to get it") };
                             app.notify(crate::toast::Cat::Updates, crate::toast::INFO, "download", &tr::tr!("SwarmPlay {} is out", rel.version), &sub,
                                 crate::toast::Action::Settings("SYSTEM".into()), "app-update", false);
                         }
