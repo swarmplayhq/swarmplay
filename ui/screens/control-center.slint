@@ -246,7 +246,7 @@ export component ControlCenter inherits Rectangle {
             animate transform-scale { duration: Motion.page; easing: Motion.spring; }
         }
         for b[j] in [
-            { label: @tr("Home"), icon: "app" },
+            { label: @tr("Home"), icon: "home" },
             { label: @tr("Store"), icon: "bag" },
             { label: @tr("Media"), icon: "gallery" },
             { label: @tr("Settings"), icon: "gear" },
@@ -270,7 +270,7 @@ export component ControlCenter inherits Rectangle {
                 background: f ? #f5f7fb00 : ta-r.has-hover ? #ffffff2e : #ffffff17;
                 animate background { duration: Motion.short; easing: Motion.standard; }
                 Image {
-                    source: b.icon == "app" ? Icons.app : Icons.get(b.icon);
+                    source: b.icon == "home" ? Icons.home : Icons.get(b.icon);
                     colorize: f ? #0a0d18 : Theme.text;
                     animate colorize { duration: Motion.short; easing: Motion.standard; }
                     width: (32px * S.k); height: self.width;
@@ -296,7 +296,7 @@ export component ControlCenter inherits Rectangle {
             spacing: (22px * S.k);
             for h in AppState.cc-vol-edit
                 ? (AppState.pad-hints ? [{ k: "◂ ▸", l: @tr("Volume") }, { k: "✕", l: @tr("Done") }] : [{ k: "← →", l: @tr("Volume") }, { k: "Enter", l: @tr("Done") }])
-                : (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }, { k: "PS", l: @tr("Hold for Home") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }, { k: "F1", l: @tr("Hold for Home") }])
+                : (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }, { k: "Guide", l: @tr("Hold for Home") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }, { k: "F1", l: @tr("Hold for Home") }])
                 : HorizontalLayout {
                 spacing: (8px * S.k);
                 KeyCap { text: h.k; round: AppState.pad-hints && h.k.character-count <= 1; }
