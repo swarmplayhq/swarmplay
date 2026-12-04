@@ -263,6 +263,59 @@ export component SettingsScreen inherits Rectangle {
                         visible: shown;
                         padding-bottom: shown ? (4px * S.k) : 0;
                         height: shown ? self.preferred-height : 0;
+                        // A group's heading (Remote play's Devices, Outside home…): above its first row.
+                        if shown && s.group != "": HorizontalLayout {
+                            height: (26px * S.k) + (22px * S.t);
+                            padding-left: (24px * S.k);
+                            padding-top: (18px * S.k);
+                            spacing: (14px * S.k);
+                            Text { text: s.group; font-size: (17px * S.t); font-weight: 600; letter-spacing: (0.6px * S.k); color: Theme.text2; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1;
+                                Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: #ffffff14; } }
+                        }
+                        // A status card (Remote play's top): how it stands, what to know, its switch.
+                        if shown && s.kind == 7: card7 := Rectangle {
+                            property <color> tint: s.value-kind == 1 ? Theme.ok : s.value-kind == 2 ? Theme.warn : #9ba6c0;
+                            height: max((128px * S.k), card-v.preferred-height + (40px * S.k));
+                            border-radius: (20px * S.k);
+                            background: @linear-gradient(120deg, self.tint.with-alpha(f ? 0.20 : 0.13) 0%, #ffffff0a 70%);
+                            border-width: Ring.w;
+                            border-color: f ? #f5f7fb : self.tint.with-alpha(0.22);
+                            animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
+                            HorizontalLayout {
+                                padding-left: (26px * S.k); padding-right: (28px * S.k);
+                                spacing: (22px * S.k);
+                                Rectangle {
+                                    width: (76px * S.k); height: self.width;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: self.width / 2;
+                                    background: card7.tint.with-alpha(0.18);
+                                    animate background { duration: Motion.base; easing: Motion.standard; }
+                                    // A soft glow while it's ready or playing.
+                                    drop-shadow-blur: s.value-kind == 1 ? (24px * S.k) : 0;
+                                    drop-shadow-color: Theme.ok.with-alpha(0.35);
+                                    Image { source: Icons.get(s.icon); colorize: card7.tint; width: (36px * S.k); height: self.width; }
+                                    if s.busy: Image {
+                                        source: Icons.spinner; colorize: Theme.text;
+                                        width: parent.width + (12px * S.k); height: self.width;
+                                        opacity: 0.7;
+                                        transform-rotation: animation-tick() / 1ms * 0.3deg;
+                                    }
+                                }
+                                card-v := VerticalLayout {
+                                    alignment: center;
+                                    spacing: (6px * S.k);
+                                    horizontal-stretch: 1;
+                                    Text { text: s.label; font-size: (26px * S.t); font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                                    if s.hint != "": Text {
+                                        text: s.hint; font-size: (17px * S.t); wrap: word-wrap;
+                                        color: s.hint-kind == 2 ? Theme.warn : #b4bdd2;
+                                    }
+                                }
+                                VerticalLayout { alignment: center; Switch { on: s.on; } }
+                            }
+                        }
                         if shown && s.kind < 5: row := Rectangle {
                             property <bool> editing: s.kind == 1 && AppState.edit-index == i;
                             // What's on the right (a switch, a value, a choice, at least a
@@ -501,7 +554,7 @@ export component SettingsScreen inherits Rectangle {
             { glyph: AppState.pad-hints ? "□" : "T", label: @tr("Remove"), tint: #f5a9e0, back: false },
             { glyph: AppState.pad-hints ? "○" : "Esc", label: @tr("Back"), tint: #ff8a9a, back: true },
         ] : [
-            { glyph: AppState.pad-hints ? "✕" : "Enter", label: !in-rows ? @tr("Open") : AppState.settings[AppState.idx].kind >= 4 ? @tr("Select") : @tr("Change"), tint: #8dbaff, back: false },
+            { glyph: AppState.pad-hints ? "✕" : "Enter", label: !in-rows ? @tr("Open") : AppState.settings[AppState.idx].kind >= 4 && AppState.settings[AppState.idx].kind != 7 ? @tr("Select") : @tr("Change"), tint: #8dbaff, back: false },
             { glyph: AppState.pad-hints ? "○" : "Esc", label: AppState.settings-root ? @tr("Close") : @tr("Back"), tint: #ff8a9a, back: true },
         ]: Rectangle {
             width: hint-row.preferred-width;

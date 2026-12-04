@@ -33,12 +33,18 @@ export component RemoteCard inherits Rectangle {
                     HorizontalLayout {
                         alignment: center;
                         Rectangle {
+                            property <bool> done: AppState.remote-mode == 3;
                             width: (64px * S.k);
                             height: self.width;
-                            border-radius: (18px * S.k);
-                            background: Theme.accent.with-alpha(0.16);
+                            border-radius: self.done ? self.width / 2 : (18px * S.k);
+                            background: self.done ? Theme.ok.with-alpha(0.22) : Theme.accent.with-alpha(0.16);
+                            animate background, border-radius { duration: Motion.medium; easing: Motion.standard; }
+                            // Paired: the tick pops in.
+                            transform-scale: self.done ? 1.12 : 1.0;
+                            animate transform-scale { duration: Motion.page; easing: Motion.spring; }
                             if AppState.remote-busy || AppState.remote-mode == 0: Image { source: Icons.spinner; width: (32px * S.k); height: self.width; transform-rotation: root.t * 400deg; }
-                            if !AppState.remote-busy && AppState.remote-mode != 0: Image { source: AppState.remote-mode == 2 ? Icons.lock : Icons.cast; colorize: #8fb6ff; width: (32px * S.k); height: self.width; }
+                            if !AppState.remote-busy && (AppState.remote-mode == 1 || AppState.remote-mode == 2): Image { source: AppState.remote-mode == 2 ? Icons.lock : Icons.cast; colorize: #8fb6ff; width: (32px * S.k); height: self.width; }
+                            if !AppState.remote-busy && self.done: Image { source: Icons.check; colorize: Theme.ok; width: (34px * S.k); height: self.width; }
                         }
                     }
                     Rectangle { height: (22px * S.k); }
@@ -46,6 +52,25 @@ export component RemoteCard inherits Rectangle {
                     Rectangle { height: (10px * S.k); }
                     Text { text: AppState.remote-text; font-size: (20px * S.k); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
                     Rectangle { height: (30px * S.k); }
+
+                    // Waiting: the name to choose on the device.
+                    if AppState.remote-mode == 0: HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: (56px * S.k);
+                            width: host-row.preferred-width + (44px * S.k);
+                            border-radius: self.height / 2;
+                            background: #ffffff12;
+                            border-width: 1px;
+                            border-color: #ffffff24;
+                            host-row := HorizontalLayout {
+                                x: (22px * S.k);
+                                spacing: (12px * S.k);
+                                Image { source: Icons.cast; colorize: #8fb6ff; width: (24px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+                                Text { text: AppState.remote-host; font-size: (22px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                            }
+                        }
+                    }
 
                     // The PIN: four boxes, the selected one lit; ▲▼ change it.
                     if AppState.remote-mode == 1: HorizontalLayout {
@@ -117,8 +142,8 @@ export component RemoteCard inherits Rectangle {
                         }
                     }
 
-                    if !AppState.remote-busy: Rectangle { height: (28px * S.k); }
-                    if !AppState.remote-busy: HorizontalLayout {
+                    if !AppState.remote-busy && AppState.remote-mode != 3: Rectangle { height: (28px * S.k); }
+                    if !AppState.remote-busy && AppState.remote-mode != 3: HorizontalLayout {
                         alignment: center;
                         spacing: (26px * S.k);
                         if AppState.remote-mode == 1: HorizontalLayout {

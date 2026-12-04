@@ -69,8 +69,9 @@ component CcCard inherits Rectangle {
 }
 
 // Guide's panel (src/control_center.rs), as a console's: the strip of cards, then the round
-// buttons. Focus order: the game's two buttons (when one runs), Notifications, Downloads, Sound,
-// the controller's battery (when it says), Network | Home, Store, Media, Settings, Controls, Power.
+// buttons. Focus order: the game's two buttons (when one runs), a device playing remotely (when
+// one is), Notifications, Downloads, Sound, the controller's battery (when it says), Network |
+// Home, Store, Media, Settings, Controls, Power.
 export component ControlCenter inherits Rectangle {
     property <bool> entered: false;
     init => { entered = true; }
@@ -78,8 +79,11 @@ export component ControlCenter inherits Rectangle {
     property <bool> on: entered && AppState.closing != 16;
     property <bool> game: AppState.running.active;
     property <bool> pad: AppState.cc-pad != "";
+    property <bool> remote: AppState.cc-remote-on;
     property <int> o: game ? 2 : 0;
-    property <int> n-cards: pad ? 5 : 4;
+    // The remote play card comes first among the cards; the others shift along by it.
+    property <int> r: remote ? 1 : 0;
+    property <int> n-cards: (pad ? 5 : 4) + r;
     property <int> top: o + n-cards;
     property <bool> here: AppState.zone == Zone.control-center;
     // Which card is chosen (-1: none, or the game's buttons), which round button.
@@ -88,7 +92,8 @@ export component ControlCenter inherits Rectangle {
     // The strip's measures (design px × S.k): the game's card, then the others.
     property <length> x0: (96px * S.k);
     property <length> gw: (470px * S.k);
-    property <length> cw: (236px * S.k);
+    // Narrower when there are more cards than fit (a game, a remote device and a battery).
+    property <length> cw: min((236px * S.k), (AppState.win-w - 2 * x0 - (game ? gw + sp : 0px) - (n-cards - 1) * sp) / n-cards);
     property <length> sp: (18px * S.k);
     property <length> cards-x: x0 + (game ? gw + sp : 0px);
     property <length> bcol: (122px * S.k);
@@ -187,38 +192,46 @@ export component ControlCenter inherits Rectangle {
             animate opacity { duration: Motion.short; easing: Motion.standard; }
             transform-scale: 1.04;
         }
-        CcCard {
+        // A device playing remotely: what it is, and how to end it.
+        if root.remote: CcCard {
             x: root.cards-x; y: parent.cards-y; width: root.cw; height: parent.cards-h;
             on: root.on; order: root.o; f: root.card == 0;
-            icon: Icons.bell; kicker: @tr("NOTIFICATIONS"); badge: AppState.notif-count;
-            title: AppState.notif-last; sub: @tr("Open notifications");
+            icon: Icons.cast; icon-color: Theme.ok; kicker: @tr("REMOTE PLAY");
+            title: AppState.cc-remote-title; sub: @tr("End remote play");
             clicked => { AppState.click(Zone.control-center, root.o); }
         }
         CcCard {
-            x: root.cards-x + (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
-            on: root.on; order: root.o + 1; f: root.card == 1;
+            x: root.cards-x + root.r * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + root.r; f: root.card == root.r;
+            icon: Icons.bell; kicker: @tr("NOTIFICATIONS"); badge: AppState.notif-count;
+            title: AppState.notif-last; sub: @tr("Open notifications");
+            clicked => { AppState.click(Zone.control-center, root.o + root.r); }
+        }
+        CcCard {
+            x: root.cards-x + (root.r + 1) * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + root.r + 1; f: root.card == root.r + 1;
             icon: Icons.download; kicker: @tr("DOWNLOADS");
             title: AppState.cc-dl-title; title-color: AppState.cc-dl-kind == 3 ? Theme.warn : Theme.text;
             sub: AppState.cc-dl-sub; frac: AppState.cc-dl-frac; bar-color: #4d94ff;
-            clicked => { AppState.click(Zone.control-center, root.o + 1); }
+            clicked => { AppState.click(Zone.control-center, root.o + root.r + 1); }
         }
         CcCard {
-            x: root.cards-x + 2 * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
-            on: root.on; order: root.o + 2; f: root.card == 2;
+            x: root.cards-x + (root.r + 2) * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + root.r + 2; f: root.card == root.r + 2;
             icon: Icons.sound; kicker: @tr("SOUND");
             title: AppState.cc-vol-edit ? "◂  " + AppState.cc-volume + "  ▸" : AppState.cc-volume;
             sub: AppState.cc-vol-edit ? @tr("Turn it up or down") : @tr("Volume");
             frac: AppState.cc-vol-level; bar-big: AppState.cc-vol-edit;
-            clicked => { AppState.click(Zone.control-center, root.o + 2); }
+            clicked => { AppState.click(Zone.control-center, root.o + root.r + 2); }
         }
         if root.pad: CcCard {
-            x: root.cards-x + 3 * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
-            on: root.on; order: root.o + 3; f: root.card == 3;
+            x: root.cards-x + (root.r + 3) * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;
+            on: root.on; order: root.o + root.r + 3; f: root.card == root.r + 3;
             icon: Icons.gamepad; kicker: @tr("CONTROLLER");
             title: AppState.cc-pad; sub: AppState.cc-pad-charging ? @tr("Charging") : @tr("Battery");
             frac: AppState.cc-pad-level;
             bar-color: AppState.cc-pad-level <= 0.15 && !AppState.cc-pad-charging ? Theme.danger : Theme.ok;
-            clicked => { AppState.click(Zone.control-center, root.o + 3); }
+            clicked => { AppState.click(Zone.control-center, root.o + root.r + 3); }
         }
         CcCard {
             x: root.cards-x + (root.n-cards - 1) * (root.cw + root.sp); y: parent.cards-y; width: root.cw; height: parent.cards-h;

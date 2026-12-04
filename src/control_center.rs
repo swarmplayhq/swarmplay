@@ -1,11 +1,11 @@
 //! Control Center: a panel that rises from the bottom over whatever is on screen, opened with a
 //! tap of the controller's Guide button (or F1); held, either goes straight Home. As a console's,
-//! it's a strip of cards (the game that's running, notifications, downloads, the sound, the
-//! controller's battery when it says, the network) over a row of round buttons (Home, Store,
+//! it's a strip of cards (the game that's running, a device playing remotely, notifications,
+//! downloads, the sound, the controller's battery when it says, the network) over a row of round buttons (Home, Store,
 //! Media, Settings, Controls, Power).
 //!
 //! `items()` is their focus order, which ui/screens/control-center.slint mirrors from
-//! `running.active` and `cc-pad`.
+//! `running.active`, `cc-remote-on` and `cc-pad`.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -18,9 +18,10 @@ const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJo
 const F1_HOLD_MS: u64 = 600;
 
 /// The cards, then the round buttons; the count returned is how many are cards.
-pub(crate) fn items(running: bool, pad: bool) -> (Vec<&'static str>, usize) {
+pub(crate) fn items(running: bool, remote: bool, pad: bool) -> (Vec<&'static str>, usize) {
     let mut items = Vec::new();
     if running { items.extend(["resume", "stop"]); }
+    if remote { items.push("remote"); }
     items.extend(["notifications", "downloads", "sound"]);
     if pad { items.push("pad"); }
     items.push("network");
@@ -31,7 +32,7 @@ pub(crate) fn items(running: bool, pad: bool) -> (Vec<&'static str>, usize) {
 
 impl App {
     fn cc_items(&self) -> (Vec<&'static str>, usize) {
-        items(!self.live.is_empty(), self.cc_pad.is_some())
+        items(!self.live.is_empty(), self.remote.stream.is_some(), self.cc_pad.is_some())
     }
 
     /// Guide (or F1): open the panel, or close it when it's open.
@@ -162,6 +163,7 @@ impl App {
                         "downloads" => { let key = app.ring_key.clone(); app.open_downloads(key.as_deref()) }
                         "notifications" => app.open_notifications(None),
                         "pad" => app.run_note_action(&crate::toast::Action::Settings("PLAYING".into())),
+                        "remote" => app.open_remote_menu(),
                         "network" => app.run_note_action(&crate::toast::Action::Settings("SYSTEM".into())),
                         "home" => app.switch_view(0, true),
                         "store" => app.switch_view(1, true),
@@ -193,9 +195,22 @@ impl App {
         self.push_menu(&tr::tr!("Power"));
     }
 
-    /// A choice on the Power card.
+    /// A device playing remotely (its card): end it, or Remote play's settings.
+    pub fn open_remote_menu(&mut self) {
+        let mk = |id: &'static str, label: &str, danger: bool| ActionDef { id, label: label.into(), icon: "cast", primary: false, danger, round: false };
+        self.menu_actions = vec![mk("remote_end", &tr::tr!("End remote play"), true), mk("remote_settings", &tr::tr!("Remote play settings"), false)];
+        self.menu_target = None;
+        self.ui().st().set_menu_anchor(0);
+        self.push_overlay(Overlay::Menu, Z_MENU, 0);
+        let device = self.remote.stream.as_ref().map(|s| s.device.clone()).unwrap_or_default();
+        self.push_menu(&if device.is_empty() { tr::tr!("Remote play") } else { tr::tr!("Remote play · {device}", device) });
+    }
+
+    /// A choice on the Power card (or the remote play card's).
     pub fn power_choice(&mut self, id: &str) {
         match id {
+            "remote_end" => { audio::play(Sound::Select); self.stream_stop() }
+            "remote_settings" => self.run_note_action(&crate::toast::Action::Settings(crate::remote_ui::SECTION.into())),
             "power_off" => self.power_ask(crate::os::power::Power::ShutDown),
             "power_restart" => self.power_ask(crate::os::power::Power::Restart),
             "app_restart" => self.power_ask(crate::os::power::Power::App),
@@ -243,10 +258,12 @@ mod tests {
 
     #[test]
     fn the_cards_come_first_the_game_and_battery_only_when_there() {
-        let (all, top) = items(true, true);
+        let (all, top) = items(true, false, true);
         assert_eq!(&all[..top], ["resume", "stop", "notifications", "downloads", "sound", "pad", "network"]);
         assert_eq!(&all[top..], ["home", "store", "media", "settings", "controls", "power"]);
-        let (none, top) = items(false, false);
+        let (streamed, top) = items(true, true, false);
+        assert_eq!(&streamed[..top], ["resume", "stop", "remote", "notifications", "downloads", "sound", "network"], "a device playing remotely: its card after the game");
+        let (none, top) = items(false, false, false);
         assert_eq!(&none[..top], ["notifications", "downloads", "sound", "network"], "no game, no battery: Notifications first");
         assert_eq!(none.len() - top, 6, "the round buttons are always there");
     }

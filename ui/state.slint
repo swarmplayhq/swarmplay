@@ -315,7 +315,7 @@ export global AppState {
     // Its buttons one under another, full width (a choice of drives to install a repack to).
     in property <bool> power-stack;
     // Remote play's card (src/remote_ui.rs): 0 waiting for a device, 1 its PIN, 2 Tailscale's
-    // sign-in as a code to scan.
+    // sign-in as a code to scan, 3 paired (a tick before it closes).
     in property <int> remote-mode;
     in property <string> remote-title;
     in property <string> remote-text;
@@ -325,6 +325,10 @@ export global AppState {
     in property <string> remote-error;
     in property <string> remote-url;
     in property <image> remote-qr;
+    in property <string> remote-host;            // this PC's name, as devices list it
+    // A device streaming SwarmPlay (src/remote_ui.rs): the Control Center's card.
+    in property <bool> cc-remote-on;
+    in property <string> cc-remote-title;
 
     in property <string> menu-title;
     // The gallery's picture shown, by its place among the Hub's screenshots.
