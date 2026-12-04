@@ -1,4 +1,4 @@
-import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
 import { Motion } from "intro.slint";
 
 // Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
@@ -286,6 +286,7 @@ export global AppState {
     in property <[WjKey]> wj-row2;
     in property <[WjKey]> wj-row3;
     in property <[WjKey]> wj-row4;
+    in property <KeyFocus> wj-focus;     // where the keyboard's highlight is (src/keypad.rs)
     // The Library's search on a controller (search_keys.rs): the field is `query`.
     in property <[WjKey]> sk-suggestions;
     in property <string> sk-suggestions-label;   // "Recent searches" or "Best matches"
@@ -294,6 +295,7 @@ export global AppState {
     in property <[WjKey]> sk-row3;
     in property <[WjKey]> sk-row4;
     in property <[WjKey]> sk-actions;
+    in property <KeyFocus> sk-focus;
     in property <string> sk-count;               // "12 games", or what a typo searched for instead
     in property <bool> sk-count-warn;
     // The keyboard types a name (Who's playing?, Settings → Your name) instead of a search.

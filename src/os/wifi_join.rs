@@ -173,7 +173,7 @@ impl App {
 
     fn wj_close(&mut self) {
         if !self.wj.busy {
-            self.back();
+            self.back_soft();
         }
     }
 
@@ -333,6 +333,8 @@ impl App {
             key(&label, *width, w.row == 4 && w.col == i, *a == Action::Join, on, icon)
         }).collect();
         let m = |v: Vec<crate::WjKey>| -> slint::ModelRc<crate::WjKey> { std::rc::Rc::new(slint::VecModel::from(v)).into() };
+        let lines: Vec<&[crate::WjKey]> = rows.iter().map(|r| r.as_slice()).chain(std::iter::once(actions.as_slice())).collect();
+        ui.st().set_wj_focus(crate::keypad::focus(&[], &lines));
         let mut rows = rows.into_iter();
         ui.st().set_wj_row0(m(rows.next().unwrap_or_default()));
         ui.st().set_wj_row1(m(rows.next().unwrap_or_default()));

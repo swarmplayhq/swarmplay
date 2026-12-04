@@ -7094,6 +7094,46 @@ msgstr "REDE"
 msgid "Hold for Home"
 msgstr "Segure para o Início"
 
+#: src/settings.rs
+msgid "A thicker outline and a brighter glow around what's selected"
+msgstr ""
+"Um contorno mais grosso e um brilho mais forte em volta do que está "
+"selecionado"
+
+#: src/settings.rs
+msgid "Bigger focus highlight"
+msgstr "Destaque de seleção maior"
+
+#: src/settings.rs
+msgid ""
+"Bigger words in Settings, cards and menus, for reading from across the room"
+msgstr ""
+"Letras maiores nas Configurações, nos cartões e nos menus, para ler do outro "
+"lado da sala"
+
+#: src/settings.rs
+msgid "Motion, text size and the focus highlight"
+msgstr "Movimento, tamanho do texto e destaque de seleção"
+
+#: src/settings.rs
+msgid "Text size"
+msgstr "Tamanho do texto"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Large"
+msgstr "Grande"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Largest"
+msgstr "Muito grande"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Normal"
+msgstr "Normal"
+
 #~ msgid "NEW IN THE CATALOG"
 #~ msgstr "NOVO NO CATÁLOGO"
 
