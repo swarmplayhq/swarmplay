@@ -285,7 +285,11 @@ impl App {
             _ => {
                 for (id, r) in self.settings_ids.iter().zip(&self.settings_rows) {
                     if wants(step, *id) {
-                        rows.push(r.clone());
+                        // No selection to show it under in the setup: what a row is for is
+                        // said under it, unless it has news of its own.
+                        let mut r = r.clone();
+                        if r.hint.is_empty() { r.hint = std::mem::take(&mut r.help); }
+                        rows.push(r);
                         lines.push(Line::Setting(*id));
                     }
                 }

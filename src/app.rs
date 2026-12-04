@@ -506,6 +506,8 @@ pub struct App {
     pub settings_root: bool,
     /// Each section's header (GAMES, DOWNLOADS…): what its notes are worked out from.
     pub settings_headers: Vec<String>,
+    /// The section whose page ends with About (System), or -1.
+    pub settings_about: i32,
     /// Downloads and installs going on at the last look, and those that finished since (with
     /// Downloads closed): the ring says they're ready until Downloads is opened.
     pub ring_busy: HashSet<String>,
@@ -944,6 +946,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         settings_direct: false,
         settings_root: true,
         settings_headers: Vec::new(),
+        settings_about: -1,
         ring_seen: HashSet::new(),
         ring_busy: HashSet::new(),
         ring_done: Vec::new(),

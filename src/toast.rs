@@ -402,7 +402,7 @@ impl App {
             Action::Restart => self.power_ask(crate::os::power::Power::App),
             Action::Settings(header) => {
                 self.open_settings();
-                if let Some(i) = self.settings_headers.iter().position(|h| h == header) {
+                if let Some(i) = self.settings_section_of(header) {
                     self.set_settings_root(false);
                     self.focus_settings_nav(i);
                 }

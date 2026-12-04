@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-05 00:14+0000\n"
+"POT-Creation-Date: 2026-12-04 20:39+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -539,22 +539,25 @@ msgid "{} on {} · untested on Linux"
 msgstr ""
 
 #: src/config.rs
-msgid "Fifo (V-Sync)"
+msgctxt "Frame sync"
+msgid "Low latency"
 msgstr ""
 
 #: src/config.rs
-msgid "Immediate (uncapped)"
+msgctxt "Frame sync"
+msgid "Uncapped"
 msgstr ""
 
 #: src/config.rs
-msgid "Mailbox (low latency)"
+msgctxt "Frame sync"
+msgid "V-Sync"
 msgstr ""
 
 #: src/control_center.rs
 msgid "Cable"
 msgstr ""
 
-#: src/control_center.rs src/remote_ui.rs src/settings.rs
+#: src/control_center.rs src/settings.rs
 msgid "Checking…"
 msgstr ""
 
@@ -566,25 +569,12 @@ msgstr ""
 msgid "Not available"
 msgstr ""
 
-#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/settings.rs
-#: src/storage.rs
+#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/storage.rs
 msgid "Not connected"
 msgstr ""
 
 #: src/control_center.rs src/settings.rs
 msgid "Quit SwarmPlay"
-msgstr ""
-
-#: src/control_center.rs src/settings.rs
-msgid "Remote play"
-msgstr ""
-
-#: src/control_center.rs
-msgid "Remote play settings"
-msgstr ""
-
-#: src/control_center.rs
-msgid "Remote play · {device}"
 msgstr ""
 
 #. Installed and waiting: a restart is what's needed.
@@ -852,7 +842,7 @@ msgstr ""
 msgid "Keeps every file. It just leaves this list."
 msgstr ""
 
-#: src/download_ui.rs src/remote_ui.rs
+#: src/download_ui.rs
 msgid "Needs you"
 msgstr ""
 
@@ -1436,7 +1426,7 @@ msgstr ""
 msgid "Play time"
 msgstr ""
 
-#: src/game_library.rs src/present.rs src/profile_page.rs src/remote_ui.rs
+#: src/game_library.rs src/present.rs src/profile_page.rs
 msgid "Playing now"
 msgstr ""
 
@@ -2279,7 +2269,7 @@ msgstr ""
 msgid "Notifications and updates"
 msgstr ""
 
-#: src/onboard.rs src/present.rs src/settings.rs
+#: src/onboard.rs src/present.rs
 msgid "Playing"
 msgstr ""
 
@@ -2640,7 +2630,7 @@ msgstr ""
 msgid "Couldn't pair: {e}"
 msgstr ""
 
-#: src/os/system_ui.rs src/remote_ui.rs
+#: src/os/system_ui.rs
 msgid "Didn't change: {e}"
 msgstr ""
 
@@ -2739,10 +2729,6 @@ msgstr ""
 msgid "Strong"
 msgstr ""
 
-#: src/os/system_ui.rs src/settings.rs
-msgid "System"
-msgstr ""
-
 #: src/os/system_ui.rs
 msgid "Updates download by themselves and wait for a restart"
 msgstr ""
@@ -2775,7 +2761,11 @@ msgstr ""
 msgid "{} · Up to date"
 msgstr ""
 
-#: src/os/wifi_join.rs src/remote_ui.rs
+#: src/os/wifi_join.rs src/search_keys.rs
+msgid "Clear"
+msgstr ""
+
+#: src/os/wifi_join.rs
 msgid "Hide"
 msgstr ""
 
@@ -2783,7 +2773,7 @@ msgstr ""
 msgid "Secured · {}"
 msgstr ""
 
-#: src/os/wifi_join.rs src/remote_ui.rs src/store.rs
+#: src/os/wifi_join.rs src/store.rs
 msgid "Show"
 msgstr ""
 
@@ -2854,19 +2844,7 @@ msgid ""
 msgstr ""
 
 #: src/overlay_ui.rs
-msgid ""
-"Full screen in Valve's game compositor: the overlay over the game, the game "
-"blurred behind it, and video capture · from the next game"
-msgstr ""
-
-#: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
-msgstr ""
-
-#: src/overlay_ui.rs
-msgid ""
-"Games in Gamescope: the last minutes are kept, to save from Create · on the "
-"graphics card, from the next game"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -2937,8 +2915,8 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
-"screenshot) · keyboard: bind swarmplay --overlay to a key"
+"PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a "
+"clip"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -2983,8 +2961,8 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"Simple: the frame rate · Detailed: a line with the CPU, GPU and memory · "
-"Full: everything · in a game, PS → FPS changes it"
+"Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS "
+"changes it"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -3002,7 +2980,19 @@ msgid "The game stops under the panel (a few games' sound may stutter)"
 msgstr ""
 
 #: src/overlay_ui.rs
+msgid ""
+"The last minutes of games in Gamescope, to save from Create · from the next "
+"game"
+msgstr ""
+
+#: src/overlay_ui.rs
 msgid "The last {}"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"Valve's game compositor: the overlay over your game and video capture · from "
+"the next game"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -3901,7 +3891,7 @@ msgstr ""
 msgid "Sunshine took too long to save the login"
 msgstr ""
 
-#: src/remote.rs
+#: src/remote.rs src/remote_ui.rs
 msgid "Sunshine's download couldn't be unpacked"
 msgstr ""
 
@@ -3913,24 +3903,12 @@ msgstr ""
 msgid "Sunshine's list of apps can't be read: {e}"
 msgstr ""
 
-#: src/remote.rs src/remote_wake.rs src/tailnet.rs
+#: src/remote.rs src/tailnet.rs
 msgid "The password wasn't given"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid "Address for Moonlight"
-msgstr ""
-
-#: src/remote_ui.rs src/settings.rs
-msgid "Advanced"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Allow"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Another device"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -3946,15 +3924,7 @@ msgid "Asking for your password, so the device's controller works…"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Choose SwarmPlay on it to play."
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Connect this PC to the router with a network cable first"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Devices"
+msgid "Connected as {name} · {n} of your devices online"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -3974,15 +3944,7 @@ msgid "Downloading {what}… {pct}%"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "End it from the Control Center"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid "Fix"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "If it keeps stopping, restart this PC"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -3990,33 +3952,11 @@ msgid "In Moonlight: the + at the top, then this address"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "In SwarmPlay Link or Moonlight, choose {host} · at home"
+msgid "Install Sunshine from your system's app store first"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "In SwarmPlay Link or Moonlight, choose {host} · at home and away"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Install Sunshine from your system's app store, then try again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Install Tailscale from your system's app store, then try again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Last played {age}"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Let Sunshine share the screen"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid ""
-"Lets SwarmPlay Link and Moonlight wake {host} at home when it's asleep or "
-"off · Wake on LAN has to be allowed in its BIOS too"
+msgid "Install Tailscale from your system's app store first"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4032,59 +3972,28 @@ msgid "Looking for Tailscale…"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Needs a cable"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid "On"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid ""
-"On the device: install Tailscale, sign in with the same account, and "
-"SwarmPlay Link finds this PC"
+"On your phone, tablet, TV or other PC, open Moonlight and choose {host}. Its "
+"PIN goes here."
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "On · in Moonlight, choose {host}"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid ""
-"On your phone, tablet, TV or other PC, open SwarmPlay Link or Moonlight and "
-"choose this PC. The PIN it shows goes here."
+"Only if the device doesn't find {host} by itself: add it in Moonlight with "
+"the + button"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid ""
-"On · SwarmPlay Link and Moonlight can wake {host} at home · Wake on LAN has "
-"to be allowed in its BIOS too"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "On · if it doesn't wake, turn on Wake on LAN in the BIOS"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "On · your devices find {host} by themselves, at home or away"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid ""
-"Only a PC connected to the router with a network cable can be woken from "
-"your devices"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid ""
-"Only if a device doesn't find {host} by itself: add it in Moonlight with the "
-"+ button"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid ""
-"Open SwarmPlay Link or Moonlight on the device and choose {host}: type the "
-"PIN it shows here"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Open to type the PIN it shows"
+"Open Moonlight on the device and choose {host}: the PIN it shows goes here"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4098,10 +4007,6 @@ msgid "Opening Tailscale's sign-in…"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Outside home"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid "Pair a device"
 msgstr ""
 
@@ -4110,66 +4015,25 @@ msgid "Pair {name}?"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Paired · hasn't played yet"
+msgid "Paired · it can play on this PC"
 msgstr ""
 
-#. Outside home.
 #: src/remote_ui.rs
-msgid "Play outside home"
+msgid "Play away from home"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid ""
-"Play your games on your phone, tablet, TV or another PC · turn it on and "
-"SwarmPlay sets everything up"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Playing remotely"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Playing remotely on {device}"
+"Play on your phone, tablet, TV or another PC with the free Moonlight app · "
+"SwarmPlay sets up Sunshine, the streaming part, for you"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid "Press again to remove"
 msgstr ""
 
-#: src/remote_ui.rs
-msgid "Pressing asks again: say yes on this PC's screen"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Ready for remote play"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Remote play didn't end"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Remote play ended"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Remote play is off"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Remote play is on"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Remote play needs you"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Remote play stopped"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Restart Sunshine"
+#: src/remote_ui.rs src/settings.rs
+msgid "Remote play"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4179,32 +4043,12 @@ msgid ""
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Set up the login again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Setting up remote play…"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Shows a code to scan with your phone · it's free"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sign in"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid "Sign in to Tailscale"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid ""
 "Signed in · now sign in on the device's Tailscale app with the same account"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Start Sunshine again"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4220,11 +4064,7 @@ msgid "Stopping Sunshine…"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Sunshine didn't start · restart this PC and try again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine didn't start: {e} · restart this PC"
+msgid "Sunshine can't see the screen"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4232,32 +4072,13 @@ msgid "Sunshine didn't stop: {e}"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Sunshine doesn't take SwarmPlay's login any more"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine from Flathub"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine installed on this PC"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine started again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine won't start · restart this PC"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine won't start: {e}"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid ""
-"Sunshine's download couldn't be unpacked · check the free space and try again"
+"Sunshine doesn't take SwarmPlay's login any more · turn this off and on to "
+"fix it"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine isn't running · turn this off and on to start it again"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4265,40 +4086,11 @@ msgid "Sunshine's web page"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Sunshine, the streaming part, isn't running"
+msgid "Tailscale didn't start"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "Sunshine, the streaming part, keeps stopping · restart this PC"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine, the streaming part, keeps stopping: {e}"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Sunshine, the streaming part, stopped · starting it again…"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid ""
-"SwarmPlay gives Sunshine a new login of its own · your paired devices stay"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "SwarmPlay is starting Sunshine again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "SwarmPlay's own Sunshine {v}"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Tailscale didn't start · restart this PC and try again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Tailscale isn't signed in on this PC"
+msgid "Tailscale isn't connected · turn this off and on to sign in"
 msgstr ""
 
 #: src/remote_ui.rs src/tailnet.rs
@@ -4306,8 +4098,7 @@ msgid "Tailscale's download couldn't be unpacked"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid ""
-"Tailscale's sign-in didn't open · check the internet connection and try again"
+msgid "Tailscale's sign-in didn't open"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4315,29 +4106,20 @@ msgid "That isn't the PIN {name} shows · try again"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "The PC's addresses, Sunshine's own page, restarting Sunshine"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid "The device's controller won't work until you allow it: {e}"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid "This PC hasn't let Sunshine share the screen, so devices see nothing"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "This PC on Tailscale"
+msgid ""
+"This PC hasn't let it share the screen · pressing asks again: say yes on "
+"this PC"
 msgstr ""
 
 #: src/remote_ui.rs
 msgid ""
 "Through Tailscale, a free private network between your devices · works even "
-"when your internet provider blocks connections from outside"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "Turn on from your devices"
+"when your internet provider blocks connections from outside · the device "
+"needs the Tailscale app too"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4357,20 +4139,6 @@ msgid "{ip} away from home"
 msgstr ""
 
 #: src/remote_ui.rs
-msgid ""
-"{ip} · {n} of your devices online · on the device, sign in to the Tailscale "
-"app with the same account"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "{kind} · a device playing now is disconnected"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "{name} is paired"
-msgstr ""
-
-#: src/remote_ui.rs
 msgid "{name} is paired · choose SwarmPlay on it to play"
 msgstr ""
 
@@ -4380,10 +4148,6 @@ msgstr ""
 
 #: src/remote_ui.rs
 msgid "{name} stopped waiting · choose this PC on it again"
-msgstr ""
-
-#: src/remote_ui.rs
-msgid "{name} wants to pair"
 msgstr ""
 
 #: src/remote_ui.rs
@@ -4533,10 +4297,6 @@ msgid "Best matches"
 msgstr ""
 
 #: src/search_keys.rs
-msgid "Clear"
-msgstr ""
-
-#: src/search_keys.rs
 msgid "No matches"
 msgstr ""
 
@@ -4613,6 +4373,10 @@ msgid "Adding…"
 msgstr ""
 
 #: src/settings.rs
+msgid "Advanced"
+msgstr ""
+
+#: src/settings.rs
 msgid "As your desktop's notifications, with Open to go there"
 msgstr ""
 
@@ -4625,32 +4389,15 @@ msgid "Avatar colour"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Back to who's playing · everyone has their own name, avatar, theme, language "
-"and play history"
-msgstr ""
-
-#: src/settings.rs
 msgid "Bigger focus highlight"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Bigger words in Settings, cards and menus, for reading from across the room"
+msgid "Bigger words everywhere, for reading from the sofa"
 msgstr ""
 
 #: src/settings.rs
 msgid "Check again"
-msgstr ""
-
-#: src/settings.rs
-msgid "Check for new releases"
-msgstr ""
-
-#: src/settings.rs
-msgid ""
-"Checks by itself every 6 hours · the list is updated daily, with seeder "
-"counts from that day"
 msgstr ""
 
 #: src/settings.rs
@@ -4679,6 +4426,10 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Controller in PC games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Controllers"
 msgstr ""
 
 #: src/settings.rs
@@ -4722,12 +4473,15 @@ msgid "During games"
 msgstr ""
 
 #: src/settings.rs
+msgid "Everyone has their own name, avatar, theme, language and play history"
+msgstr ""
+
+#: src/settings.rs
 msgid "Extra KytyPS5 arguments"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Folders of your own, KytyPS5 location and video options, the game catalog"
+msgid "For PS5 games that stop at once on this AMD processor"
 msgstr ""
 
 #: src/settings.rs
@@ -4736,8 +4490,8 @@ msgstr ""
 
 #: src/settings.rs
 msgid ""
-"For games that see your controller twice, as PlayStation and as Xbox · "
-"Automatic follows the one connected"
+"For games that see your controller twice · Automatic follows the one "
+"connected"
 msgstr ""
 
 #. Rollbacks only when there is something to go back to.
@@ -4747,6 +4501,10 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Found"
+msgstr ""
+
+#: src/settings.rs
+msgid "Frame sync (PS5 games)"
 msgstr ""
 
 #: src/settings.rs
@@ -4782,7 +4540,11 @@ msgid "Hides your IP address from other players · uses your own VPN"
 msgstr ""
 
 #: src/settings.rs
-msgid "How games are downloaded and shared"
+msgid "Higher looks sharper · lower runs faster"
+msgstr ""
+
+#: src/settings.rs
+msgid "How games download and share, and your VPN"
 msgstr ""
 
 #: src/settings.rs
@@ -4790,7 +4552,7 @@ msgid "Important ones: failures, a game ready to play, a low battery"
 msgstr ""
 
 #: src/settings.rs
-msgid "Internet, Bluetooth and updates"
+msgid "Internet and Wi-Fi"
 msgstr ""
 
 #: src/settings.rs
@@ -4802,11 +4564,11 @@ msgid "KytyPS5 location"
 msgstr ""
 
 #: src/settings.rs
-msgid "Language, you, display and your game ratings"
+msgid "KytyPS5's own options, for PS5 games that need a hand"
 msgstr ""
 
 #: src/settings.rs
-msgid "Launcher"
+msgid "Language, updates and this PC"
 msgstr ""
 
 #: src/settings.rs
@@ -4824,6 +4586,16 @@ msgid "Moving to {label}: the launcher restarts there"
 msgstr ""
 
 #: src/settings.rs
+msgid "Network"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"New releases and seeder counts · SwarmPlay also checks by itself every 6 "
+"hours"
+msgstr ""
+
+#: src/settings.rs
 msgid "None"
 msgstr ""
 
@@ -4832,7 +4604,7 @@ msgid "Nothing new"
 msgstr ""
 
 #: src/settings.rs
-msgid "Nothing pops up but the important ones; the list keeps everything"
+msgid "Nothing pops up but the important ones · the list keeps everything"
 msgstr ""
 
 #: src/settings.rs
@@ -4840,23 +4612,19 @@ msgid "Nothing runnable at this path"
 msgstr ""
 
 #: src/settings.rs
+msgid "Off: SwarmPlay stays in the background after you play"
+msgstr ""
+
+#: src/settings.rs
+msgid "Off: this kind stops popping up · the list still keeps them"
+msgstr ""
+
+#: src/settings.rs
 msgid "On your avatar and the start screen"
 msgstr ""
 
 #: src/settings.rs
-msgid "Only for AMD processors"
-msgstr ""
-
-#: src/settings.rs
-msgid ""
-"Only for games that don't see your controller: shows it to them as an Xbox "
-"one · games made for PlayStation controllers work best with this off"
-msgstr ""
-
-#. No controller button opens Downloads (the top bar's icon does), so a controller player
-#. just presses this row; Ctrl+D is only worth showing to keyboard players.
-#: src/settings.rs
-msgid "Open downloads"
+msgid "Only for Windows games that don't see your controller"
 msgstr ""
 
 #: src/settings.rs
@@ -4864,11 +4632,23 @@ msgid "Open · Ctrl+D"
 msgstr ""
 
 #: src/settings.rs
+msgid "Overlay and captures"
+msgstr ""
+
+#: src/settings.rs
 msgid "PS5 and PS4 games {}"
 msgstr ""
 
 #: src/settings.rs
+msgid "PS5 and PS4 games · off: they open in a window"
+msgstr ""
+
+#: src/settings.rs
 msgid "PS5: {} · PS4: {}"
+msgstr ""
+
+#: src/settings.rs
+msgid "Play a sound"
 msgstr ""
 
 #: src/settings.rs
@@ -4884,7 +4664,7 @@ msgid "Pop-up notifications"
 msgstr ""
 
 #: src/settings.rs
-msgid "Present mode (PS5 games)"
+msgid "Press to connect"
 msgstr ""
 
 #: src/settings.rs
@@ -4928,7 +4708,7 @@ msgid "Restart to finish · {v}"
 msgstr ""
 
 #: src/settings.rs
-msgid "Return to the launcher when a game closes"
+msgid "Return to SwarmPlay when a game closes"
 msgstr ""
 
 #: src/settings.rs
@@ -4956,8 +4736,11 @@ msgid "Same as accent"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Screens, cards and highlights appear in place instead of sliding and growing"
+msgid "Screen and video"
+msgstr ""
+
+#: src/settings.rs
+msgid "Screens and highlights appear in place instead of sliding and growing"
 msgstr ""
 
 #: src/settings.rs
@@ -4983,9 +4766,7 @@ msgid "Show them for"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Small cards at the top right · everything is kept in the list (Control "
-"Center)"
+msgid "Small cards at the top right · the Control Center keeps them all"
 msgstr ""
 
 #: src/settings.rs src/welcome.rs
@@ -5009,6 +4790,10 @@ msgid "Switch to official builds"
 msgstr ""
 
 #: src/settings.rs
+msgid "System"
+msgstr ""
+
+#: src/settings.rs
 msgid ""
 "Tells the emulator teams which games work on Linux · needs a free GitHub "
 "account"
@@ -5023,7 +4808,7 @@ msgid "The first-run setup: language, controller, look, sound, where games go"
 msgstr ""
 
 #: src/settings.rs
-msgid "The launcher and its emulators"
+msgid "The panel over your game, recent gameplay and the frame rate"
 msgstr ""
 
 #: src/settings.rs
@@ -5039,7 +4824,15 @@ msgid "This PC"
 msgstr ""
 
 #: src/settings.rs
-msgid "This app"
+msgid "This app · press to download and install it"
+msgstr ""
+
+#: src/settings.rs
+msgid "This app · press to look for a new version now"
+msgstr ""
+
+#: src/settings.rs
+msgid "This app · press to restart and finish"
 msgstr ""
 
 #: src/settings.rs
@@ -5063,15 +4856,19 @@ msgid "Update automatically"
 msgstr ""
 
 #: src/settings.rs
-msgid "Update to {l}"
+msgid "Update the Store"
 msgstr ""
 
-#: src/settings.rs src/toast.rs src/welcome.rs
-msgid "Updates"
+#: src/settings.rs
+msgid "Update to {l}"
 msgstr ""
 
 #: src/settings.rs
 msgid "Upload limit"
+msgstr ""
+
+#: src/settings.rs
+msgid "Users"
 msgstr ""
 
 #: src/settings.rs
@@ -5083,10 +4880,6 @@ msgid "Wallpaper and accent colour"
 msgstr ""
 
 #: src/settings.rs
-msgid "What happens when you start a game"
-msgstr ""
-
-#: src/settings.rs
 msgid "What lets you know, and when"
 msgstr ""
 
@@ -5095,11 +4888,19 @@ msgid "When SwarmPlay is in the background"
 msgstr ""
 
 #: src/settings.rs
+msgid "Where SwarmPlay and your games show · SwarmPlay restarts there"
+msgstr ""
+
+#: src/settings.rs
 msgid "Where games download and install, and the room left"
 msgstr ""
 
 #: src/settings.rs
-msgid "Where your games live"
+msgid "Which display, fullscreen and the picture of PS5 games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Works in games with no setup · open to see its buttons"
 msgstr ""
 
 #: src/settings.rs
@@ -5107,7 +4908,15 @@ msgid "Your VPN"
 msgstr ""
 
 #: src/settings.rs
-msgid "Your controller works in games with no setup"
+msgid "Your controller, its buttons and controllers in PC games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Your games, game folders and ratings"
+msgstr ""
+
+#: src/settings.rs
+msgid "Your name, avatar and who's playing"
 msgstr ""
 
 #: src/settings.rs
@@ -5143,6 +4952,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/settings.rs
+msgid "{n} user"
+msgid_plural "{n} users"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/settings.rs
 msgid "{ready} ready"
 msgstr ""
 
@@ -5163,9 +4978,7 @@ msgid "{} · the graphics check didn't finish"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"{}'s name, avatar, theme and play history go · installed games and downloads "
-"stay"
+msgid "{}'s name, avatar and play history go · games and downloads stay"
 msgstr ""
 
 #: src/setup_ui.rs
@@ -5351,10 +5164,6 @@ msgid "shadPS4 updated"
 msgstr ""
 
 #: src/sound.rs
-msgid "A few of them in turn, at the volume set"
-msgstr ""
-
-#: src/sound.rs
 msgid "Calm music on Home and in the setup · it stops when a game starts"
 msgstr ""
 
@@ -5363,17 +5172,11 @@ msgid "Choose"
 msgstr ""
 
 #: src/sound.rs
-msgid "Hear the system sounds"
-msgstr ""
-
-#: src/sound.rs
 msgid "Home screen music"
 msgstr ""
 
 #: src/sound.rs
-msgid ""
-"Moving, selecting, opening and notifications · a little quieter over a game "
-"· ◂ ▸ change it"
+msgid "Moving, selecting and notifications · a little quieter over a game"
 msgstr ""
 
 #: src/sound.rs
@@ -5389,11 +5192,11 @@ msgid "System sounds"
 msgstr ""
 
 #: src/sound.rs
-msgid "The whole system's · ◂ ▸ change it"
+msgid "The whole PC's volume · ◂ ▸ change it"
 msgstr ""
 
 #: src/storage.rs
-msgid "A folder of your own instead of the drive chosen in Storage"
+msgid "A folder of your own instead of the drive chosen above"
 msgstr ""
 
 #: src/storage.rs
@@ -5406,8 +5209,8 @@ msgstr ""
 
 #: src/storage.rs
 msgid ""
-"Another drive (an SSD, a USB drive) or a folder on one: games can download "
-"and install there"
+"Another drive (an SSD, a USB drive) or a folder on one, for games and "
+"downloads"
 msgstr ""
 
 #: src/storage.rs
@@ -5705,6 +5508,10 @@ msgstr ""
 
 #: src/toast.rs
 msgid "Until turned off"
+msgstr ""
+
+#: src/toast.rs src/welcome.rs
+msgid "Updates"
 msgstr ""
 
 #: src/toast.rs
@@ -6109,7 +5916,7 @@ msgstr[1] ""
 #: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
 #: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
 #: ui/screens/profile.slint:561 ui/screens/profile.slint:703
-#: ui/screens/settings.slint:553
+#: ui/screens/settings.slint:517
 msgid "Select"
 msgstr ""
 
@@ -6133,11 +5940,11 @@ msgstr ""
 
 #: ui/app.slint:177 ui/app.slint:178 ui/app.slint:180 ui/app.slint:181
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:312 ui/screens/game-library.slint:226
+#: ui/screens/control-center.slint:299 ui/screens/game-library.slint:226
 #: ui/screens/games.slint:114 ui/screens/media.slint:136
 #: ui/screens/media.slint:195 ui/screens/os-install.slint:312
 #: ui/screens/profile.slint:559 ui/screens/profile.slint:561
-#: ui/screens/profile.slint:703 ui/screens/settings.slint:555
+#: ui/screens/profile.slint:703 ui/screens/settings.slint:522
 msgid "Back"
 msgstr ""
 
@@ -6250,8 +6057,9 @@ msgid "Look up metadata"
 msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/control-center.slint:311
-#: ui/screens/keyboards.slint:146 ui/screens/menus.slint:59
+#: ui/downloads.slint:520 ui/screens/control-center.slint:298
+#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
+#: ui/screens/menus.slint:59
 msgid "Done"
 msgstr ""
 
@@ -6303,7 +6111,7 @@ msgid ""
 msgstr ""
 
 #: ui/downloads.slint:758 ui/screens/keyboards.slint:214
-#: ui/screens/menus.slint:238
+#: ui/screens/keyboards.slint:216 ui/screens/remote.slint:135
 msgid "Cancel"
 msgstr ""
 
@@ -6328,11 +6136,11 @@ msgstr ""
 msgid "PLAYING"
 msgstr ""
 
-#: ui/overlay.slint:126 ui/screens/control-center.slint:161
+#: ui/overlay.slint:126 ui/screens/control-center.slint:156
 msgid "Back to game"
 msgstr ""
 
-#: ui/overlay.slint:127 ui/screens/control-center.slint:161
+#: ui/overlay.slint:127 ui/screens/control-center.slint:156
 msgid "Close game"
 msgstr ""
 
@@ -6344,7 +6152,7 @@ msgstr ""
 msgid "ACTIVITY"
 msgstr ""
 
-#: ui/overlay.slint:145 ui/screens/control-center.slint:213
+#: ui/overlay.slint:145 ui/screens/control-center.slint:200
 msgid "DOWNLOADS"
 msgstr ""
 
@@ -6356,11 +6164,11 @@ msgstr ""
 msgid "Capture and record"
 msgstr ""
 
-#: ui/overlay.slint:198 ui/screens/control-center.slint:262
+#: ui/overlay.slint:198 ui/screens/control-center.slint:249
 msgid "Home"
 msgstr ""
 
-#: ui/overlay.slint:199 ui/screens/control-center.slint:337
+#: ui/overlay.slint:199 ui/screens/control-center.slint:324
 msgid "Notifications"
 msgstr ""
 
@@ -6376,11 +6184,11 @@ msgstr ""
 msgid "No mic"
 msgstr ""
 
-#: ui/overlay.slint:203 ui/screens/control-center.slint:265
+#: ui/overlay.slint:203 ui/screens/control-center.slint:252
 msgid "Settings"
 msgstr ""
 
-#: ui/overlay.slint:204 ui/screens/control-center.slint:267
+#: ui/overlay.slint:204 ui/screens/control-center.slint:254
 msgid "Power"
 msgstr ""
 
@@ -6480,102 +6288,94 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: ui/screens/control-center.slint:153
+#: ui/screens/control-center.slint:148
 msgid "NOW PLAYING · {}"
 msgstr ""
 
-#: ui/screens/control-center.slint:199
-msgid "REMOTE PLAY"
-msgstr ""
-
-#: ui/screens/control-center.slint:200
-msgid "End remote play"
-msgstr ""
-
-#: ui/screens/control-center.slint:206
+#: ui/screens/control-center.slint:193
 msgid "NOTIFICATIONS"
 msgstr ""
 
-#: ui/screens/control-center.slint:207
+#: ui/screens/control-center.slint:194
 msgid "Open notifications"
 msgstr ""
 
-#: ui/screens/control-center.slint:221
+#: ui/screens/control-center.slint:208
 msgid "SOUND"
 msgstr ""
 
-#: ui/screens/control-center.slint:223
+#: ui/screens/control-center.slint:210
 msgid "Turn it up or down"
 msgstr ""
 
-#: ui/screens/control-center.slint:223 ui/screens/control-center.slint:311
+#: ui/screens/control-center.slint:210 ui/screens/control-center.slint:298
 msgid "Volume"
 msgstr ""
 
-#: ui/screens/control-center.slint:230
+#: ui/screens/control-center.slint:217
 msgid "CONTROLLER"
 msgstr ""
 
-#: ui/screens/control-center.slint:231
+#: ui/screens/control-center.slint:218
 msgid "Battery"
 msgstr ""
 
-#: ui/screens/control-center.slint:231
+#: ui/screens/control-center.slint:218
 msgid "Charging"
 msgstr ""
 
-#: ui/screens/control-center.slint:239
+#: ui/screens/control-center.slint:226
 msgid "NETWORK"
 msgstr ""
 
-#: ui/screens/control-center.slint:263
+#: ui/screens/control-center.slint:250
 msgid "Store"
 msgstr ""
 
-#: ui/screens/control-center.slint:264 ui/screens/topbar.slint:15
+#: ui/screens/control-center.slint:251 ui/screens/topbar.slint:15
 msgid "Media"
 msgstr ""
 
-#: ui/screens/control-center.slint:266
+#: ui/screens/control-center.slint:253
 msgid "Controls"
 msgstr ""
 
-#: ui/screens/control-center.slint:267
+#: ui/screens/control-center.slint:254
 msgid "Quit"
 msgstr ""
 
-#: ui/screens/control-center.slint:312
+#: ui/screens/control-center.slint:299
 msgid "Hold for Home"
 msgstr ""
 
-#: ui/screens/control-center.slint:345
+#: ui/screens/control-center.slint:332
 msgid "No notifications"
 msgstr ""
 
-#: ui/screens/control-center.slint:346
+#: ui/screens/control-center.slint:333
 msgid "Downloads, games ready to play and updates show up here."
 msgstr ""
 
-#: ui/screens/control-center.slint:397
+#: ui/screens/control-center.slint:384
 msgid "Earlier"
 msgstr ""
 
-#: ui/screens/control-center.slint:397
+#: ui/screens/control-center.slint:384
 msgid "Today"
 msgstr ""
 
-#: ui/screens/control-center.slint:442
+#: ui/screens/control-center.slint:429
 msgid "Clear all"
 msgstr ""
 
-#: ui/screens/control-center.slint:451 ui/screens/games.slint:113
+#: ui/screens/control-center.slint:438 ui/screens/games.slint:113
 #: ui/screens/keyboards.slint:145 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr ""
 
-#: ui/screens/control-center.slint:451 ui/screens/menus.slint:355
-#: ui/screens/settings.slint:557
+#: ui/screens/control-center.slint:438 ui/screens/menus.slint:355
+#: ui/screens/settings.slint:521
 msgid "Open"
 msgstr ""
 
@@ -6686,7 +6486,7 @@ msgid "About"
 msgstr ""
 
 #: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
-#: ui/screens/settings.slint:549
+#: ui/screens/settings.slint:515
 msgid "Close"
 msgstr ""
 
@@ -6710,7 +6510,7 @@ msgstr ""
 msgid "Your name"
 msgstr ""
 
-#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:215
+#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:216
 msgid "Join"
 msgstr ""
 
@@ -6722,31 +6522,31 @@ msgstr ""
 msgid "Symbols"
 msgstr ""
 
-#: ui/screens/keyboards.slint:215
+#: ui/screens/keyboards.slint:216
 msgid "Hide password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:215
+#: ui/screens/keyboards.slint:216
 msgid "Show password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:251
 msgid "Join {}"
 msgstr ""
 
-#: ui/screens/keyboards.slint:284
+#: ui/screens/keyboards.slint:285
 msgid "Password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:314
+#: ui/screens/keyboards.slint:315
 msgid "Connecting to {}…"
 msgstr ""
 
-#: ui/screens/keyboards.slint:315
+#: ui/screens/keyboards.slint:316
 msgid "Choose the letters below"
 msgstr ""
 
-#: ui/screens/keyboards.slint:315
+#: ui/screens/keyboards.slint:316
 msgid "Type with your keyboard, or choose the letters below"
 msgstr ""
 
@@ -7030,35 +6830,35 @@ msgstr ""
 msgid "Choose an avatar"
 msgstr ""
 
-#: ui/screens/remote.slint:122
+#: ui/screens/remote.slint:97
 msgid "Getting the sign-in page…"
 msgstr ""
 
-#: ui/screens/remote.slint:141
+#: ui/screens/remote.slint:116
 msgid "Waiting for you to sign in…"
 msgstr ""
 
-#: ui/screens/remote.slint:154
+#: ui/screens/remote.slint:129
 msgid "Next"
 msgstr ""
 
-#: ui/screens/remote.slint:154
+#: ui/screens/remote.slint:129
 msgid "Pair"
 msgstr ""
 
-#: ui/screens/settings.slint:414
+#: ui/screens/settings.slint:380
 msgid "Not set"
 msgstr ""
 
-#: ui/screens/settings.slint:524
+#: ui/screens/settings.slint:491
 msgid "Version {} · Linux"
 msgstr ""
 
-#: ui/screens/settings.slint:525
+#: ui/screens/settings.slint:492
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr ""
 
-#: ui/screens/settings.slint:554
+#: ui/screens/settings.slint:518
 msgid "Remove"
 msgstr ""
 
@@ -7074,7 +6874,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: ui/state.slint:251
+#: ui/state.slint:253
 msgid "Starting with KytyPS5…"
 msgstr ""
 
@@ -7088,4 +6888,509 @@ msgstr ""
 
 #: ui/widgets.slint:272
 msgid "● PLAYING"
+msgstr ""
+
+#: src/config.rs
+msgid "Fifo (V-Sync)"
+msgstr ""
+
+#: src/config.rs
+msgid "Immediate (uncapped)"
+msgstr ""
+
+#: src/config.rs
+msgid "Mailbox (low latency)"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Remote play settings"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Remote play · {device}"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"Full screen in Valve's game compositor: the overlay over the game, the game "
+"blurred behind it, and video capture · from the next game"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"Games in Gamescope: the last minutes are kept, to save from Create · on the "
+"graphics card, from the next game"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
+"screenshot) · keyboard: bind swarmplay --overlay to a key"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"Simple: the frame rate · Detailed: a line with the CPU, GPU and memory · "
+"Full: everything · in a game, PS → FPS changes it"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Allow"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Another device"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Choose SwarmPlay on it to play."
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Connect this PC to the router with a network cable first"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Devices"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "End it from the Control Center"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "If it keeps stopping, restart this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "In SwarmPlay Link or Moonlight, choose {host} · at home"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "In SwarmPlay Link or Moonlight, choose {host} · at home and away"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Install Sunshine from your system's app store, then try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Install Tailscale from your system's app store, then try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Last played {age}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Let Sunshine share the screen"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Lets SwarmPlay Link and Moonlight wake {host} at home when it's asleep or "
+"off · Wake on LAN has to be allowed in its BIOS too"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Needs a cable"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"On the device: install Tailscale, sign in with the same account, and "
+"SwarmPlay Link finds this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"On your phone, tablet, TV or other PC, open SwarmPlay Link or Moonlight and "
+"choose this PC. The PIN it shows goes here."
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"On · SwarmPlay Link and Moonlight can wake {host} at home · Wake on LAN has "
+"to be allowed in its BIOS too"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "On · if it doesn't wake, turn on Wake on LAN in the BIOS"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "On · your devices find {host} by themselves, at home or away"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Only a PC connected to the router with a network cable can be woken from "
+"your devices"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Only if a device doesn't find {host} by itself: add it in Moonlight with the "
+"+ button"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Open SwarmPlay Link or Moonlight on the device and choose {host}: type the "
+"PIN it shows here"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Open to type the PIN it shows"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Outside home"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Paired · hasn't played yet"
+msgstr ""
+
+#. Outside home.
+#: src/remote_ui.rs
+msgid "Play outside home"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Play your games on your phone, tablet, TV or another PC · turn it on and "
+"SwarmPlay sets everything up"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Playing remotely"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Playing remotely on {device}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Pressing asks again: say yes on this PC's screen"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Ready for remote play"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Remote play didn't end"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Remote play ended"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Remote play is off"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Remote play is on"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Remote play needs you"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Remote play stopped"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Restart Sunshine"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Set up the login again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Setting up remote play…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Shows a code to scan with your phone · it's free"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sign in"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Start Sunshine again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine didn't start · restart this PC and try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine didn't start: {e} · restart this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine doesn't take SwarmPlay's login any more"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine from Flathub"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine installed on this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine started again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine won't start · restart this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine won't start: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Sunshine's download couldn't be unpacked · check the free space and try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, isn't running"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, keeps stopping · restart this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, keeps stopping: {e}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, stopped · starting it again…"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"SwarmPlay gives Sunshine a new login of its own · your paired devices stay"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "SwarmPlay is starting Sunshine again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "SwarmPlay's own Sunshine {v}"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Tailscale didn't start · restart this PC and try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Tailscale isn't signed in on this PC"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Tailscale's sign-in didn't open · check the internet connection and try again"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "The PC's addresses, Sunshine's own page, restarting Sunshine"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "This PC hasn't let Sunshine share the screen, so devices see nothing"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "This PC on Tailscale"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"Through Tailscale, a free private network between your devices · works even "
+"when your internet provider blocks connections from outside"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "Turn on from your devices"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid ""
+"{ip} · {n} of your devices online · on the device, sign in to the Tailscale "
+"app with the same account"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{kind} · a device playing now is disconnected"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{name} is paired"
+msgstr ""
+
+#: src/remote_ui.rs
+msgid "{name} wants to pair"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Back to who's playing · everyone has their own name, avatar, theme, language "
+"and play history"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Bigger words in Settings, cards and menus, for reading from across the room"
+msgstr ""
+
+#: src/settings.rs
+msgid "Check for new releases"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Checks by itself every 6 hours · the list is updated daily, with seeder "
+"counts from that day"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Folders of your own, KytyPS5 location and video options, the game catalog"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"For games that see your controller twice, as PlayStation and as Xbox · "
+"Automatic follows the one connected"
+msgstr ""
+
+#: src/settings.rs
+msgid "How games are downloaded and shared"
+msgstr ""
+
+#: src/settings.rs
+msgid "Internet, Bluetooth and updates"
+msgstr ""
+
+#: src/settings.rs
+msgid "Language, you, display and your game ratings"
+msgstr ""
+
+#: src/settings.rs
+msgid "Launcher"
+msgstr ""
+
+#: src/settings.rs
+msgid "Nothing pops up but the important ones; the list keeps everything"
+msgstr ""
+
+#: src/settings.rs
+msgid "Only for AMD processors"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Only for games that don't see your controller: shows it to them as an Xbox "
+"one · games made for PlayStation controllers work best with this off"
+msgstr ""
+
+#. No controller button opens Downloads (the top bar's icon does), so a controller player
+#. just presses this row; Ctrl+D is only worth showing to keyboard players.
+#: src/settings.rs
+msgid "Open downloads"
+msgstr ""
+
+#: src/settings.rs
+msgid "Present mode (PS5 games)"
+msgstr ""
+
+#: src/settings.rs
+msgid "Return to the launcher when a game closes"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Screens, cards and highlights appear in place instead of sliding and growing"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Small cards at the top right · everything is kept in the list (Control "
+"Center)"
+msgstr ""
+
+#: src/settings.rs
+msgid "The launcher and its emulators"
+msgstr ""
+
+#: src/settings.rs
+msgid "This app"
+msgstr ""
+
+#: src/settings.rs
+msgid "What happens when you start a game"
+msgstr ""
+
+#: src/settings.rs
+msgid "Where your games live"
+msgstr ""
+
+#: src/settings.rs
+msgid "Your controller works in games with no setup"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"{}'s name, avatar, theme and play history go · installed games and downloads "
+"stay"
+msgstr ""
+
+#: src/sound.rs
+msgid "A few of them in turn, at the volume set"
+msgstr ""
+
+#: src/sound.rs
+msgid "Hear the system sounds"
+msgstr ""
+
+#: src/sound.rs
+msgid ""
+"Moving, selecting, opening and notifications · a little quieter over a game "
+"· ◂ ▸ change it"
+msgstr ""
+
+#: src/sound.rs
+msgid "The whole system's · ◂ ▸ change it"
+msgstr ""
+
+#: src/storage.rs
+msgid "A folder of your own instead of the drive chosen in Storage"
+msgstr ""
+
+#: src/storage.rs
+msgid ""
+"Another drive (an SSD, a USB drive) or a folder on one: games can download "
+"and install there"
+msgstr ""
+
+#: ui/screens/control-center.slint:199
+msgid "REMOTE PLAY"
+msgstr ""
+
+#: ui/screens/control-center.slint:200
+msgid "End remote play"
 msgstr ""

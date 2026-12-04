@@ -143,7 +143,8 @@ export component SettingsScreen inherits Rectangle {
         }
         // Under the grid: what Restart or Shut down just said, the buttons in a row, the version.
         footer := VerticalLayout {
-            property <length> button-w: (300px * S.k);
+            // Room for "Sair do SwarmPlay" and its Ctrl+Q at 720p.
+            property <length> button-w: (360px * S.k);
             property <length> button-h: (64px * S.k);
             x: 0; y: root-page.grid-h + (40px * S.k);
             width: parent.width;
@@ -194,8 +195,9 @@ export component SettingsScreen inherits Rectangle {
         // The sections' outline glides to the one chosen.
         Rectangle {
             x: (96px * S.k) - (4px * S.k);
-            y: (140px * S.k) + max(0, min(AppState.idx, AppState.settings-sections.length - 1)) * (60px * S.k);
-            width: (360px * S.k); height: (56px * S.k);
+            // 52 px a section and 4 between: 15 of them (SwarmPlayOS) fit over the button hints.
+            y: (140px * S.k) + max(0, min(AppState.idx, AppState.settings-sections.length - 1)) * (56px * S.k);
+            width: (360px * S.k); height: (52px * S.k);
             border-radius: (12px * S.k);
             background: #ffffff1c;
             border-width: Ring.w;
@@ -212,7 +214,7 @@ export component SettingsScreen inherits Rectangle {
             for sec[i] in AppState.settings-sections: Rectangle {
                 property <bool> chosen: AppState.settings-section == i;
                 property <bool> f: AppState.zone == Zone.settings-nav && AppState.idx == i;
-                height: (56px * S.k);
+                height: (52px * S.k);
                 border-radius: (12px * S.k);
                 background: !f && chosen ? #ffffff12 : !f && ta-sec.has-hover ? #ffffff0a : transparent;
                 animate background { duration: Motion.micro; easing: Motion.standard; }
@@ -220,12 +222,12 @@ export component SettingsScreen inherits Rectangle {
                     padding-left: (18px * S.k); padding-right: (14px * S.k);
                     spacing: (14px * S.k);
                     Rectangle {
-                        width: (4px * S.k); height: (24px * S.k); y: (16px * S.k);
+                        width: (4px * S.k); height: (24px * S.k); y: (14px * S.k);
                         border-radius: (2px * S.k);
                         background: sec.note-kind == 2 ? Theme.warn : chosen ? Theme.accent : transparent;
                         animate background { duration: Motion.short; easing: Motion.standard; }
                     }
-                    Image { source: Icons.get(sec.icon); colorize: chosen || f ? Theme.text : Theme.text2; width: (22px * S.k); height: self.width; y: (17px * S.k); }
+                    Image { source: Icons.get(sec.icon); colorize: chosen || f ? Theme.text : Theme.text2; width: (22px * S.k); height: self.width; y: (15px * S.k); }
                     Text {
                         text: sec.label; font-size: (20px * S.t); font-weight: chosen ? 600 : 400;
                         color: chosen || f ? Theme.text : Theme.text2;
@@ -349,6 +351,23 @@ export component SettingsScreen inherits Rectangle {
                                     font-size: (17px * S.t);
                                     wrap: word-wrap;
                                     color: s.hint-kind == 1 ? Theme.ok : s.hint-kind == 2 ? Theme.danger : #9ba6c0;
+                                }
+                                // What it's for, under the row while it's selected: it opens
+                                // as the highlight arrives and folds away as it leaves.
+                                if s.help != "": Rectangle {
+                                    property <bool> open: f && !row.editing;
+                                    height: self.open ? help-text.preferred-height : 0;
+                                    clip: true;
+                                    animate height { duration: Motion.base; easing: Motion.standard; }
+                                    help-text := Text {
+                                        x: 0; y: 0; width: parent.width;
+                                        text: s.help;
+                                        font-size: (17px * S.t);
+                                        wrap: word-wrap;
+                                        color: #aab4cc;
+                                        opacity: parent.open ? 1 : 0;
+                                        animate opacity { duration: Motion.base; easing: Motion.standard; }
+                                    }
                                 }
                                 if row.editing: Rectangle {
                                     height: (52px * S.t);
@@ -507,8 +526,9 @@ export component SettingsScreen inherits Rectangle {
                             }
                         }
                     }
-                    // About: required attribution for the Slint royalty-free license (section 2a).
-                    if AppState.settings-section == AppState.settings-sections.length - 1: Rectangle {
+                    // About, at the end of System's page: required attribution for the Slint
+                    // royalty-free license (section 2a).
+                    if AppState.settings-section == AppState.settings-about: Rectangle {
                         border-radius: (18px * S.k);
                         background: #ffffff0f;
                         border-width: 1px; border-color: #ffffff14;
@@ -542,13 +562,10 @@ export component SettingsScreen inherits Rectangle {
         alignment: end;
         spacing: (22px * S.k);
         // Back/Close can be clicked too: from the rows to the sections, else closed.
-        // About has no rows to open: only Close there.
         // What Enter does: open a section, change a row, or (on Quit, Restart…) that.
         for h in (AppState.zone == Zone.settings-nav && (AppState.settings-root || AppState.idx >= AppState.settings-sections.length)) ? [
             { glyph: AppState.pad-hints ? "✕" : "Enter", label: @tr("Select"), tint: #8dbaff, back: false },
             { glyph: AppState.pad-hints ? "○" : "Esc", label: @tr("Close"), tint: #ff8a9a, back: true },
-        ] : (!in-rows && AppState.settings-section == AppState.settings-sections.length - 1) ? [
-            { glyph: AppState.pad-hints ? "○" : "Esc", label: @tr("Back"), tint: #ff8a9a, back: true },
         ] : (in-rows && AppState.settings[AppState.idx].removable) ? [
             { glyph: AppState.pad-hints ? "✕" : "Enter", label: @tr("Select"), tint: #8dbaff, back: false },
             { glyph: AppState.pad-hints ? "□" : "T", label: @tr("Remove"), tint: #f5a9e0, back: false },

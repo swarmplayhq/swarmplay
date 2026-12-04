@@ -69,18 +69,19 @@ impl App {
         });
     }
 
-    /// Rows for the SYSTEM section (empty off the OS).
+    /// SwarmPlayOS's rows (none off the OS): Settings puts Internet in Network, Bluetooth in
+    /// Controllers and the system's update in System.
     pub fn system_rows(&self) -> Vec<(SId, SettingData)> {
         if !system::on_os() {
             return vec![];
         }
         let s = &self.sys;
         let busy = |id: SId| s.busy.as_ref().filter(|(b, _)| *b == id).map(|(_, t)| t.clone());
-        let mut rows = vec![(SId::Header, row(0, "SYSTEM"))];
+        let mut rows = Vec::new();
         if system::on_usb() {
             let mut r = row(4, &tr!("Install SwarmPlayOS on this PC"));
             (r.value, r.value_kind) = (tr!("Start").into(), 3);
-            r.hint = tr!("You're running SwarmPlayOS from the USB stick · installing erases the disk you choose").into();
+            r.help = tr!("You're running SwarmPlayOS from the USB stick · installing erases the disk you choose").into();
             rows.push((SId::InstallOs, r));
         }
 
@@ -92,7 +93,7 @@ impl App {
             (None, kind) => (format!("{kind} · {}", s.network.name).into(), 1),
         };
         let cable = s.network.kind == "Cable";
-        r.hint = match (s.wifi_open, cable) {
+        r.help = match (s.wifi_open, cable) {
             (true, true) => tr!("Press a network to join · the cable is used while it's plugged in"),
             (true, false) => tr!("Press a network to join"),
             (false, _) => tr!("Press to see Wi-Fi networks"),
@@ -125,7 +126,7 @@ impl App {
         if !system::bt_available() {
             let mut r = row(4, "Bluetooth");
             r.value = tr!("Not on this PC").into();
-            r.hint = tr!("Wired controllers work as they are · a USB Bluetooth adapter adds wireless ones").into();
+            r.help = tr!("Wired controllers work as they are · a USB Bluetooth adapter adds wireless ones").into();
             rows.push((SId::BtPair, r));
             return self.system_rows_rest(rows);
         }
@@ -135,7 +136,7 @@ impl App {
             Some(_) => (tr!("Searching · {} s", (s.scan_until - crate::util::now_secs()).ceil().max(1.0)).into(), 0),
             None => (tr!("Search").into(), 3),
         };
-        r.hint = tr!("DualSense: hold PS and Create until the light flashes · Xbox: hold the pair button").into();
+        r.help = tr!("DualSense: hold PS and Create until the light flashes · Xbox: hold the pair button").into();
         rows.push((SId::BtPair, r));
         for (i, d) in s.found.iter().enumerate() {
             let mut r = row(4, &d.name);
@@ -152,7 +153,7 @@ impl App {
                 None if *on => (tr!("Connected").into(), 1),
                 None => (tr!("Not connected").into(), 0),
             };
-            r.hint = if *on { tr!("Press twice to forget it") } else { tr!("Press to connect · press again to forget") }.into();
+            r.help = if *on { tr!("Press twice to forget it") } else { tr!("Press to connect · press again to forget") }.into();
             rows.push((SId::BtDevice(i as u16), r));
         }
 
@@ -171,8 +172,8 @@ impl App {
         // (The sound output is in Settings → Sound, src/sound.rs.)
 
         if let Some(u) = &s.update {
-            let mut r = row(4, &tr!("System"));
-            (r.value, r.value_kind, r.hint) = match &u.staged {
+            let mut r = row(4, "SwarmPlayOS");
+            (r.value, r.value_kind, r.help) = match &u.staged {
                 Some(next) => (tr!("Restart to update to {next}", next).into(), 3, tr!("Press to restart and update · now running {}", u.version).into()),
                 None => (tr!("{} · Up to date", u.version).into(), 1, tr!("Updates download by themselves and wait for a restart").into()),
             };
