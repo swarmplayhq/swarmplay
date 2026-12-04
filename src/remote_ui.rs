@@ -281,7 +281,10 @@ fn look(ask: Ask) -> Seen {
             let ts = &seen.ts_status;
             let away = (ask.away && ts.running() && !ts.ip.is_empty()).then_some(ts.ip.as_str());
             let app = h.register_app(&remote::swarmplay_exe()).unwrap_or_else(|e| { crate::log!("remote play: apps: {e}"); false });
-            let ext = h.set_external_ip(away).unwrap_or_else(|e| { crate::log!("remote play: external_ip: {e}"); false });
+            // Tailscale not answering for a moment isn't Tailscale off: the address stays (each
+            // change restarts Sunshine).
+            let unsure = ask.away && seen.ts.is_some() && ts.down;
+            let ext = !unsure && h.set_external_ip(away).unwrap_or_else(|e| { crate::log!("remote play: external_ip: {e}"); false });
             if (app || ext) && seen.running {
                 crate::log!("remote play: Sunshine restarted for its new settings (away address {away:?})");
                 let _ = h.restart();
@@ -289,7 +292,8 @@ fn look(ask: Ask) -> Seen {
         }
         seen.external = h.external_ip();
     }
-    if ask.full { seen.wake = Some(remote_wake::state(&remote_wake::RealNm)); }
+    // Without NetworkManager the row stays hidden (None: nothing read).
+    if ask.full { seen.wake = remote_wake::state(&remote_wake::RealNm).ok(); }
     seen.host = host;
     seen
 }
@@ -739,7 +743,7 @@ impl App {
             app.remote.wake_busy = false;
             match r {
                 Ok(state) => {
-                    app.remote.seen.wake = Some(state);
+                    if let Ok(state) = state { app.remote.seen.wake = Some(state); }
                     if on { app.note_setting(SId::RemoteWake, &tr!("On · if it doesn't wake, turn on Wake on LAN in the BIOS"), 1); }
                     app.refresh_settings();
                 }
@@ -923,8 +927,10 @@ impl App {
         self.remote.dismissed.retain(|id| seen.pending.iter().any(|p| &p.id == id));
         self.remote.told_pending.retain(|id| seen.pending.iter().any(|p| &p.id == id));
         let on = self.remote_on();
-        // A device starting or stopping, by Sunshine's log.
-        match stream_step(self.remote.log_seen, seen.streaming, seen.running, self.remote.stream.is_some()) {
+        // A device starting or stopping, by Sunshine's log (the Sunshine SwarmPlay runs: with
+        // remote play off, one started some other way doesn't show as running).
+        let step = if on { stream_step(self.remote.log_seen, seen.streaming, seen.running, self.remote.stream.is_some()) } else { None };
+        match step {
             Some(true) => { let d = self.remote.last_device.clone(); self.stream_begin(&d); }
             Some(false) => self.stream_end(true),
             None => {}

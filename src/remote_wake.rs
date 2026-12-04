@@ -83,12 +83,13 @@ fn not_allowed(err: &str) -> bool {
     e.contains("insufficient privileges") || e.contains("not authorized") || e.contains("permission denied")
 }
 
-/// The wired connection and its setting. None: no NetworkManager, or no cable connected.
-pub fn state(nm: &dyn Nm) -> Option<Wake> {
-    let list = nm.run(&args(&["-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"])).ok()?;
-    let (connection, device) = wired(&list)?;
+/// The wired connection and its setting: Ok(None) with no cable connected, Err without
+/// NetworkManager.
+pub fn state(nm: &dyn Nm) -> Result<Option<Wake>, String> {
+    let list = nm.run(&args(&["-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"]))?;
+    let Some((connection, device)) = wired(&list) else { return Ok(None) };
     let value = nm.run(&args(&["-g", "802-3-ethernet.wake-on-lan", "connection", "show", &connection])).unwrap_or_default();
-    Some(Wake { on: wakes(&value), connection, device })
+    Ok(Some(Wake { on: wakes(&value), connection, device }))
 }
 
 /// Turn it on or off, asking for the password when NetworkManager wants it, then put it on the
@@ -166,10 +167,10 @@ mod tests {
     #[test]
     fn state_and_set_go_through_nmcli() {
         let nm = fake("Wired connection 1:802-3-ethernet:enp9s0\n", "default\n", false);
-        let w = state(&nm).unwrap();
+        let w = state(&nm).unwrap().unwrap();
         assert_eq!((w.connection.as_str(), w.device.as_str(), w.on), ("Wired connection 1", "enp9s0", false));
         set(&nm, &w, true).unwrap();
-        assert!(state(&nm).unwrap().on);
+        assert!(state(&nm).unwrap().unwrap().on);
         let asked = nm.asked.borrow().join("\n");
         assert!(asked.contains("connection modify Wired connection 1 802-3-ethernet.wake-on-lan magic"));
         assert!(asked.contains("device reapply enp9s0"), "put on the card now");
@@ -179,14 +180,20 @@ mod tests {
     #[test]
     fn a_refusal_asks_for_the_password_once() {
         let nm = fake("W:802-3-ethernet:eth0\n", "default", true);
-        let w = state(&nm).unwrap();
+        let w = state(&nm).unwrap().unwrap();
         set(&nm, &w, true).unwrap();
         assert!(nm.asked.borrow().iter().any(|l| l == "ADMIN connection modify W 802-3-ethernet.wake-on-lan magic"));
         assert!(*nm.wol.borrow() == "magic");
     }
 
     #[test]
-    fn no_cable_means_no_row() {
-        assert_eq!(state(&fake("Home:802-11-wireless:wlp4s0\n", "", false)), None);
+    fn no_cable_and_no_networkmanager_are_told_apart() {
+        assert_eq!(state(&fake("Home:802-11-wireless:wlp4s0\n", "", false)), Ok(None));
+        struct Missing;
+        impl Nm for Missing {
+            fn run(&self, _: &[String]) -> Result<String, String> { Err("No such file or directory".into()) }
+            fn run_admin(&self, _: &[String]) -> Result<String, String> { unreachable!() }
+        }
+        assert!(state(&Missing).is_err());
     }
 }
