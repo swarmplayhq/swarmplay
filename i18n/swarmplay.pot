@@ -6842,3 +6842,39 @@ msgstr ""
 msgctxt "Text size"
 msgid "Normal"
 msgstr ""
+
+#: src/profile_page.rs
+msgid "Earned"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Hidden trophy"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Keep playing to find it"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Trophy {}"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "{} of {} trophies"
+msgstr ""
+
+#: ui/screens/profile.slint:53 ui/screens/profile.slint:433
+msgid "Trophies"
+msgstr ""
+
+#: ui/screens/profile.slint:312
+msgid "Recently played"
+msgstr ""
+
+#: ui/screens/profile.slint:374
+msgid "Captures"
+msgstr ""
+
+#: ui/screens/profile.slint:379
+msgid "No captures yet · your screenshots and video clips show here"
+msgstr ""

@@ -45,7 +45,10 @@ STEPS = [
     ("01d-avatar", ["Right", "Right", "sleep:0.5"]),        # past Settings: you (the avatar)
     ("01e-profile-card", ["Return", "sleep:0.6"]),
     ("01f-profile-page", ["Return", "sleep:1.2"]),           # the card's Profile: your page, your games
-    ("01g-profile-edit", ["Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
+    ("01f2-profile-games", ["Down", "sleep:0.8"]),             # a game you've played, focused
+    ("01f3-profile-trophies", ["Down", "Down", "sleep:1"]),    # down past the captures: your trophies
+    ("01f4-trophy-list", ["Return", "sleep:1.2", "Down", "sleep:0.5"]),  # a game's trophy list
+    ("01g-profile-edit", ["Escape", "sleep:0.8", "Up", "Up", "Up", "sleep:0.6", "Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
     # The installed game: the last before the Game Library tile (never pressed), however many
     # downloads come before it on the row.
     ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "Left", "sleep:0.4"]),
@@ -164,6 +167,40 @@ def run(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+def seed_trophies(home: Path):
+    """Trophies as shadPS4 keeps them (src/trophies.rs): the first player's copy of each set's
+    TROPCONF.XML, earned ones marked, and the set's icons. One set is the stand-in game's (by its
+    title), one a game that isn't installed."""
+    shad = home / ".local/share/shadPS4"
+    sets = [("NPWR00001_00", "ASTRO BOT", "#2b5fd9-#0a1430",
+             [("P", "Bot Master", "Earn every other trophy", False), ("G", "Rescue Ranger", "Rescue every bot", True),
+              ("S", "Speed Star", "Finish a speedrun course", True), ("B", "First Steps", "Clear the first planet", True),
+              ("B", "Hidden Depths", "Find the secret lake", False, True), ("B", "Dress Up", "Wear five costumes", False)]),
+            ("NPWR00002_00", "Bloodborne", "#5a1f1f-#120606",
+             [("P", "Bloodborne", "All trophies obtained", False), ("G", "Yharnam Sunrise", "Survive the hunt", False),
+              ("B", "Hunter's Dream", "Reach the dream", True)])]
+    now = int(time.time())
+    for k, (npid, title, grad, trophies) in enumerate(sets):
+        xml = [f'<?xml version="1.0" encoding="UTF-8"?>\n<trophyconf version="1.1" policy="large">',
+               f"<npcommid>{npid}</npcommid>", f"<title-name>{title}</title-name>"]
+        for i, t in enumerate(trophies):
+            grade, name, detail, earned = t[:4]
+            hidden = "yes" if len(t) > 4 else "no"
+            got = f' unlockstate="true" timestamp="{now - 3600 * (i + 1) - 86400 * 3 * k}"' if earned else ""
+            xml.append(f'<trophy id="{i:03}" hidden="{hidden}" ttype="{grade}" pid="-1"{got}><name>{name}</name><detail>{detail}</detail></trophy>')
+        xml.append("</trophyconf>")
+        saves = shad / "home/1000/trophy"
+        saves.mkdir(parents=True, exist_ok=True)
+        (saves / f"{npid}.xml").write_text("\n".join(xml))
+        icons = shad / "trophy" / npid / "Icons"
+        icons.mkdir(parents=True, exist_ok=True)
+        run(["convert", "-size", "320x320", f"gradient:{grad}", "-gravity", "center", "-pointsize", "40",
+             "-fill", "#ffffff60", "-annotate", "0", title.upper(), str(icons / "ICON0.PNG")])
+        for i, t in enumerate(trophies):
+            run(["convert", "-size", "128x128", f"gradient:{grad}", "-gravity", "center", "-pointsize", "48",
+                 "-fill", "#ffffffa0", "-annotate", "0", t[0], str(icons / f"TROP{i:03}.PNG")])
+
+
 def seed_media(work: Path, home: Path):
     """Captures for the Media gallery: three screenshots of two games, and a recording (a stand-in
     file, its still and length made beforehand as SwarmPlay would: the box has no ffmpeg)."""
@@ -214,6 +251,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
+    seed_trophies(home)
     # The stand-in game played a few times by the one playing (their page's games and hours).
     if not game:
         (home / ".config/swarmplay/playtime-profiles.json").write_text(json.dumps(

@@ -7134,6 +7134,42 @@ msgctxt "Text size"
 msgid "Normal"
 msgstr "Normal"
 
+#: src/profile_page.rs
+msgid "Earned"
+msgstr "Conquistado"
+
+#: src/profile_page.rs
+msgid "Hidden trophy"
+msgstr "Troféu oculto"
+
+#: src/profile_page.rs
+msgid "Keep playing to find it"
+msgstr "Continue jogando para encontrá-lo"
+
+#: src/profile_page.rs
+msgid "Trophy {}"
+msgstr "Troféu {}"
+
+#: src/profile_page.rs
+msgid "{} of {} trophies"
+msgstr "{} de {} troféus"
+
+#: ui/screens/profile.slint:53 ui/screens/profile.slint:433
+msgid "Trophies"
+msgstr "Troféus"
+
+#: ui/screens/profile.slint:312
+msgid "Recently played"
+msgstr "Jogados recentemente"
+
+#: ui/screens/profile.slint:374
+msgid "Captures"
+msgstr "Capturas"
+
+#: ui/screens/profile.slint:379
+msgid "No captures yet · your screenshots and video clips show here"
+msgstr "Nenhuma captura ainda · suas capturas de tela e vídeos aparecem aqui"
+
 #~ msgid "NEW IN THE CATALOG"
 #~ msgstr "NOVO NO CATÁLOGO"
 

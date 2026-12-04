@@ -1,0 +1,11 @@
+// What the profile page shows beyond the shared structs (src/profile_page.rs).
+
+// One of your numbers: icon 0 play time, 1 games, 2 captures, 3 trophies.
+export struct ProfStat { value: string, label: string, icon: int }
+
+// A game's trophies (shadPS4's, src/trophies.rs): its art, title, a line ("12 of 45 · Yesterday"),
+// progress 0..1 and how many of each grade you have.
+export struct TrophySetRow { image: image, loaded: bool, title: string, line: string, progress: float, platinum: int, gold: int, silver: int, bronze: int }
+
+// One trophy in a game's list. grade: 0 bronze, 1 silver, 2 gold, 3 platinum.
+export struct TrophyRow { name: string, detail: string, grade: int, earned: bool, when: string, icon: image, loaded: bool }
