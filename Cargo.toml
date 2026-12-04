@@ -1,6 +1,6 @@
 [package]
 name = "swarmplay"
-version = "1.49.1"
+version = "1.49.2"
 edition = "2021"
 description = "SwarmPlay: a fast, native console-style game launcher for Linux"
 license = "MIT"
