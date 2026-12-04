@@ -197,16 +197,65 @@ impl Sunshine {
     }
 
     /// Put SwarmPlay in Sunshine's apps (in place of an older entry of that name; the others stay).
-    /// Sunshine reads the list when it starts.
-    pub fn register_app(&self, exe: &Path) -> Result<(), String> {
+    /// Sunshine reads the list when it starts. True: the list changed (Sunshine needs a restart to
+    /// see it).
+    pub fn register_app(&self, exe: &Path) -> Result<bool, String> {
+        let (start, end) = match self.kind {
+            // Sunshine's flatpak runs SwarmPlay outside its box through a small script of its own,
+            // which hands on the device's name (flatpak-spawn passes no environment by itself).
+            Kind::Flatpak => {
+                let script = self.config_dir.join(WRAPPER);
+                let text = wrapper_text(exe);
+                if std::fs::read_to_string(&script).ok().as_deref() != Some(text.as_str()) {
+                    std::fs::create_dir_all(&self.config_dir).map_err(|e| e.to_string())?;
+                    crate::util::atomic_write(&script, text.as_bytes()).map_err(|e| e.to_string())?;
+                }
+                (format!("sh {} --remote", quoted(&script.to_string_lossy())), format!("sh {} --remote-end", quoted(&script.to_string_lossy())))
+            }
+            _ => app_commands(exe),
+        };
         let path = self.apps_file();
         let text = std::fs::read_to_string(&path).unwrap_or_default();
-        let out = with_app(&text, &app_command(&self.kind, exe))?;
-        if out != text {
-            if let Some(dir) = path.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
-            crate::util::atomic_write(&path, out.as_bytes()).map_err(|e| e.to_string())?;
-        }
-        Ok(())
+        let out = with_app(&text, &start, &end)?;
+        if out == text { return Ok(false); }
+        if let Some(dir) = path.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
+        crate::util::atomic_write(&path, out.as_bytes()).map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+
+    fn conf_path(&self) -> PathBuf { self.config_dir.join("sunshine.conf") }
+
+    /// The address Sunshine gives devices for when they're away from home (`external_ip`).
+    pub fn external_ip(&self) -> Option<String> {
+        conf_value(&std::fs::read_to_string(self.conf_path()).unwrap_or_default(), "external_ip")
+    }
+
+    /// Set (or clear) the away-from-home address: the PC's Tailscale address, so a device paired at
+    /// home keeps both and uses whichever answers. Only an address SwarmPlay put there (or none) is
+    /// replaced: one the player typed in Sunshine's page stays. True: the file changed (Sunshine
+    /// reads it when it starts).
+    pub fn set_external_ip(&self, ip: Option<&str>) -> Result<bool, String> {
+        let path = self.conf_path();
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let now = conf_value(&text, "external_ip");
+        if !external_is_ours(now.as_deref()) || now.as_deref() == ip { return Ok(false); }
+        let out = with_conf_value(&text, "external_ip", ip);
+        std::fs::create_dir_all(&self.config_dir).map_err(|e| e.to_string())?;
+        crate::util::atomic_write(&path, out.as_bytes()).map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+
+    /// Whether a device is streaming now, by Sunshine's log since it last started: None when the
+    /// log says nothing either way.
+    pub fn streaming(&self) -> Option<bool> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = std::fs::File::open(self.log_file()).ok()?;
+        let len = f.metadata().ok()?.len();
+        // The end is enough: a stream's start and end are logged as they happen.
+        f.seek(SeekFrom::Start(len.saturating_sub(1 << 20))).ok()?;
+        let mut buf = Vec::new();
+        f.read_to_end(&mut buf).ok()?;
+        stream_in_log(&String::from_utf8_lossy(&buf))
     }
 
     /// Whether Sunshine said, since it last started, that it can't capture the screen (on GNOME
@@ -267,6 +316,11 @@ impl Sunshine {
         self.api(login, "POST", "/api/clients/unpair", Some(&json!({ "uuid": uuid }))).map(|_| ())
     }
 
+    /// End what a device is playing: the stream stops and the device goes back to its list.
+    pub fn close_app(&self, login: (&str, &str)) -> Result<(), ApiError> {
+        self.api(login, "POST", "/api/apps/close", Some(&json!({}))).map(|_| ())
+    }
+
     /// Forget the desktop's screen-sharing answer, so it asks again when Sunshine restarts.
     pub fn reset_screen_permission(&self, login: (&str, &str)) -> Result<(), ApiError> {
         self.api(login, "POST", "/api/reset-portal-token", Some(&json!({}))).map(|_| ())
@@ -306,19 +360,63 @@ fn unit_text(command: &[String]) -> String {
         [Install]\nWantedBy=graphical-session.target\n")
 }
 
-/// What Sunshine runs to open SwarmPlay: the one running comes to the front (`--remote`), or it
-/// starts. A flatpak runs it outside its box.
-fn app_command(kind: &Kind, exe: &Path) -> String {
-    let exe = exe.to_string_lossy();
-    let exe = if exe.contains(' ') { format!("\"{exe}\"") } else { exe.into_owned() };
-    match kind {
-        Kind::Flatpak => format!("flatpak-spawn --host {exe} --remote"),
-        _ => format!("{exe} --remote"),
+/// The script Sunshine's flatpak runs to reach SwarmPlay (in its settings folder, which the
+/// flatpak sees at the same path).
+const WRAPPER: &str = "swarmplay-remote.sh";
+
+/// A path for Sunshine's command line: in double quotes when it has a space.
+fn quoted(p: &str) -> String { if p.contains(' ') { format!("\"{p}\"") } else { p.to_string() } }
+
+/// What Sunshine runs when a device chooses SwarmPlay (the one running comes to the front and
+/// knows it's being streamed, or it starts), and when the device quits it (`--remote-end`).
+/// Sunshine passes the device's name in SUNSHINE_CLIENT_NAME.
+fn app_commands(exe: &Path) -> (String, String) {
+    let exe = quoted(&exe.to_string_lossy());
+    (format!("{exe} --remote"), format!("{exe} --remote-end"))
+}
+
+/// The flatpak's script: SwarmPlay outside the box, with the device's name.
+fn wrapper_text(exe: &Path) -> String {
+    let exe = exe.to_string_lossy().replace('\'', "'\\''");
+    format!("#!/bin/sh\n# Written by SwarmPlay: Sunshine runs this when a device chooses SwarmPlay, or quits it.\n\
+        exec flatpak-spawn --host --env=SUNSHINE_CLIENT_NAME=\"$SUNSHINE_CLIENT_NAME\" '{exe}' \"$@\"\n")
+}
+
+/// `key = value` set in sunshine.conf (None: the line goes), every other line kept.
+fn with_conf_value(conf: &str, key: &str, value: Option<&str>) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut done = false;
+    for line in conf.lines() {
+        let is_key = line.split_once('=').is_some_and(|(k, _)| k.trim() == key) && !line.trim_start().starts_with('#');
+        if !is_key { out.push(line.to_string()); continue; }
+        if let (Some(v), false) = (value, done) { out.push(format!("{key} = {v}")); done = true; }
+    }
+    if let (Some(v), false) = (value, done) { out.push(format!("{key} = {v}")); }
+    let mut text = out.join("\n");
+    if !text.is_empty() { text.push('\n'); }
+    text
+}
+
+/// An away-from-home address SwarmPlay may replace: none, or a Tailscale one (its own doing).
+fn external_is_ours(now: Option<&str>) -> bool {
+    now.is_none_or(crate::tailnet::is_tailnet_ip)
+}
+
+/// Since Sunshine's last start in its log: whether the last word about a device was that it
+/// connected (true) or left (false); None when there's neither.
+fn stream_in_log(log: &str) -> Option<bool> {
+    let since = log.rfind("Sunshine version:").map_or(log, |i| &log[i..]);
+    let (on, off) = (since.rfind("CLIENT CONNECTED"), since.rfind("CLIENT DISCONNECTED"));
+    match (on, off) {
+        (None, None) => None,
+        (Some(a), Some(b)) => Some(a > b),
+        (a, _) => Some(a.is_some()),
     }
 }
 
-/// apps.json with SwarmPlay's entry set (`cmd`), keeping every other app and setting.
-fn with_app(text: &str, cmd: &str) -> Result<String, String> {
+/// apps.json with SwarmPlay's entry set (`cmd`, and `undo` when the device quits it), keeping
+/// every other app and setting.
+fn with_app(text: &str, cmd: &str, undo: &str) -> Result<String, String> {
     let mut v: Value = if text.trim().is_empty() { json!({ "env": {}, "apps": [] }) }
         else { serde_json::from_str(text).map_err(|e| tr!("Sunshine's list of apps can't be read: {e}", e = e.to_string()))? };
     let entry = json!({
@@ -332,12 +430,13 @@ fn with_app(text: &str, cmd: &str) -> Result<String, String> {
         "image-path": "",
         "output": "",
         "working-dir": "",
+        "prep-cmd": [{ "do": "", "undo": undo, "elevated": false }],
     });
     let apps = v.as_object_mut().ok_or_else(|| tr!("Sunshine's list of apps can't be read"))?
         .entry("apps").or_insert_with(|| json!([]));
     let list = apps.as_array_mut().ok_or_else(|| tr!("Sunshine's list of apps can't be read"))?;
     match list.iter_mut().find(|a| a["name"] == APP_NAME) {
-        Some(old) if old["cmd"] == entry["cmd"] => return Ok(text.to_string()),
+        Some(old) if old["cmd"] == entry["cmd"] && old["prep-cmd"] == entry["prep-cmd"] => return Ok(text.to_string()),
         Some(old) => *old = entry,
         None => list.push(entry),
     }
@@ -433,31 +532,93 @@ mod tests {
     #[test]
     fn swarmplay_joins_the_apps_and_keeps_the_others() {
         let text = r#"{"apps":[{"name":"Desktop","image-path":"desktop.png"}],"env":{"PATH":"$(PATH)"}}"#;
-        let out = with_app(text, "/x/swarmplay --remote").unwrap();
+        let out = with_app(text, "/x/swarmplay --remote", "/x/swarmplay --remote-end").unwrap();
         let v: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["apps"][0]["name"], "Desktop");
         assert_eq!(v["apps"][1]["name"], "SwarmPlay");
         assert_eq!(v["apps"][1]["cmd"], "/x/swarmplay --remote");
+        assert_eq!(v["apps"][1]["prep-cmd"][0]["undo"], "/x/swarmplay --remote-end");
+        assert_eq!(v["apps"][1]["prep-cmd"][0]["do"], "");
         assert_eq!(v["env"]["PATH"], "$(PATH)");
-        // Again with the same command: nothing to write.
-        assert_eq!(with_app(&out, "/x/swarmplay --remote").unwrap(), out);
+        // Again with the same commands: nothing to write.
+        assert_eq!(with_app(&out, "/x/swarmplay --remote", "/x/swarmplay --remote-end").unwrap(), out);
         // A new place replaces the entry instead of adding a second one.
-        let moved: Value = serde_json::from_str(&with_app(&out, "/y/swarmplay --remote").unwrap()).unwrap();
+        let moved: Value = serde_json::from_str(&with_app(&out, "/y/swarmplay --remote", "/y/swarmplay --remote-end").unwrap()).unwrap();
         assert_eq!(moved["apps"].as_array().unwrap().len(), 2);
         assert_eq!(moved["apps"][1]["cmd"], "/y/swarmplay --remote");
     }
 
     #[test]
-    fn an_empty_apps_file_starts_a_list() {
-        let v: Value = serde_json::from_str(&with_app("", "s --remote").unwrap()).unwrap();
-        assert_eq!(v["apps"][0]["name"], "SwarmPlay");
-        assert!(with_app("not json", "s").is_err());
+    fn an_entry_from_before_the_end_command_is_brought_up_to_date() {
+        let old = r#"{"apps":[{"name":"SwarmPlay","cmd":"/x/swarmplay --remote"}]}"#;
+        let v: Value = serde_json::from_str(&with_app(old, "/x/swarmplay --remote", "/x/swarmplay --remote-end").unwrap()).unwrap();
+        assert_eq!(v["apps"][0]["prep-cmd"][0]["undo"], "/x/swarmplay --remote-end");
     }
 
     #[test]
-    fn a_flatpak_runs_swarmplay_outside_its_box() {
-        assert_eq!(app_command(&Kind::Flatpak, Path::new("/home/a/.local/bin/swarmplay")), "flatpak-spawn --host /home/a/.local/bin/swarmplay --remote");
-        assert_eq!(app_command(&Kind::Own, Path::new("/opt/my apps/swarmplay")), "\"/opt/my apps/swarmplay\" --remote");
+    fn an_empty_apps_file_starts_a_list() {
+        let v: Value = serde_json::from_str(&with_app("", "s --remote", "s --remote-end").unwrap()).unwrap();
+        assert_eq!(v["apps"][0]["name"], "SwarmPlay");
+        assert!(with_app("not json", "s", "e").is_err());
+    }
+
+    #[test]
+    fn commands_quote_a_path_with_spaces() {
+        assert_eq!(app_commands(Path::new("/home/a/.local/bin/swarmplay")), ("/home/a/.local/bin/swarmplay --remote".into(), "/home/a/.local/bin/swarmplay --remote-end".into()));
+        assert_eq!(app_commands(Path::new("/opt/my apps/swarmplay")).0, "\"/opt/my apps/swarmplay\" --remote");
+    }
+
+    #[test]
+    fn the_flatpak_script_hands_on_the_device_name() {
+        let text = wrapper_text(Path::new("/home/a/it's/swarmplay"));
+        assert!(text.starts_with("#!/bin/sh\n"));
+        assert!(text.contains("exec flatpak-spawn --host --env=SUNSHINE_CLIENT_NAME=\"$SUNSHINE_CLIENT_NAME\" '/home/a/it'\\''s/swarmplay' \"$@\"\n"));
+    }
+
+    #[test]
+    fn conf_values_are_set_replaced_and_cleared_keeping_the_rest() {
+        let conf = "port = 50989\n# external_ip = 1.2.3.4\nexternal_ip = 100.1.2.3\nlog_path = /x\n";
+        let set = with_conf_value(conf, "external_ip", Some("100.78.148.55"));
+        assert_eq!(set, "port = 50989\n# external_ip = 1.2.3.4\nexternal_ip = 100.78.148.55\nlog_path = /x\n");
+        assert_eq!(with_conf_value(conf, "external_ip", None), "port = 50989\n# external_ip = 1.2.3.4\nlog_path = /x\n");
+        assert_eq!(with_conf_value("", "external_ip", Some("100.1.1.1")), "external_ip = 100.1.1.1\n");
+        assert_eq!(with_conf_value("port = 1", "external_ip", Some("100.1.1.1")), "port = 1\nexternal_ip = 100.1.1.1\n");
+        assert_eq!(with_conf_value("", "external_ip", None), "");
+    }
+
+    #[test]
+    fn only_a_tailscale_address_or_none_is_replaced() {
+        assert!(external_is_ours(None));
+        assert!(external_is_ours(Some("100.78.148.55")));
+        assert!(!external_is_ours(Some("203.0.113.9")), "one the player typed stays");
+        assert!(!external_is_ours(Some("my.dyndns.org")));
+    }
+
+    #[test]
+    fn the_external_address_follows_tailscale_in_the_file() {
+        let dir = std::env::temp_dir().join(format!("swarmplay-ext-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let s = Sunshine { kind: Kind::Own, unit: OWN_UNIT.into(), config_dir: dir.clone() };
+        assert_eq!(s.set_external_ip(Some("100.78.148.55")), Ok(true));
+        assert_eq!(s.external_ip().as_deref(), Some("100.78.148.55"));
+        assert_eq!(s.set_external_ip(Some("100.78.148.55")), Ok(false), "the same address: nothing to write");
+        assert_eq!(s.set_external_ip(Some("100.64.0.9")), Ok(true), "Tailscale's address changed");
+        assert_eq!(s.set_external_ip(None), Ok(true), "Tailscale off: cleared");
+        assert_eq!(s.external_ip(), None);
+        std::fs::write(dir.join("sunshine.conf"), "external_ip = 203.0.113.9\n").unwrap();
+        assert_eq!(s.set_external_ip(Some("100.78.148.55")), Ok(false), "the player's own address stays");
+        assert_eq!(s.external_ip().as_deref(), Some("203.0.113.9"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_log_says_whether_a_device_is_streaming() {
+        assert_eq!(stream_in_log(""), None);
+        assert_eq!(stream_in_log("Sunshine version: 1\nInfo: CLIENT CONNECTED\n"), Some(true));
+        assert_eq!(stream_in_log("Info: CLIENT CONNECTED\nInfo: CLIENT DISCONNECTED\n"), Some(false));
+        assert_eq!(stream_in_log("CLIENT DISCONNECTED\nCLIENT CONNECTED\n"), Some(true));
+        // A restart since: nothing said yet.
+        assert_eq!(stream_in_log("CLIENT CONNECTED\nSunshine version: 2\nInfo: Found display\n"), None);
     }
 
     #[test]

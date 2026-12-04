@@ -50,6 +50,11 @@ impl Status {
     pub fn running(&self) -> bool { !self.down && self.state == "Running" }
 }
 
+/// An address on a Tailscale network: 100.64.0.0/10, the shared range Tailscale gives devices.
+pub fn is_tailnet_ip(ip: &str) -> bool {
+    ip.trim().parse::<std::net::Ipv4Addr>().is_ok_and(|a| a.octets()[0] == 100 && (64..128).contains(&a.octets()[1]))
+}
+
 pub fn own_dir() -> PathBuf { crate::util::data_dir().join("remote").join("tailscale") }
 
 fn own_socket() -> PathBuf { own_dir().join("state").join("tailscaled.sock") }
@@ -207,6 +212,17 @@ mod tests {
         assert!(!s.running());
         assert_eq!(s.auth_url, "https://login.tailscale.com/a/abc");
         assert_eq!(s.name, "pc");
+    }
+
+    #[test]
+    fn tailscale_addresses_are_told_apart() {
+        assert!(is_tailnet_ip("100.78.148.55"));
+        assert!(is_tailnet_ip("100.64.0.1"));
+        assert!(is_tailnet_ip("100.127.255.254"));
+        assert!(!is_tailnet_ip("100.128.0.1"));
+        assert!(!is_tailnet_ip("192.168.1.20"));
+        assert!(!is_tailnet_ip("bazzite.tail1234.ts.net"));
+        assert!(!is_tailnet_ip(""));
     }
 
     #[test]
