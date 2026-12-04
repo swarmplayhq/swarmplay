@@ -5780,7 +5780,7 @@ dependencies = [
 
 [[package]]
 name = "swarmplay"
-version = "1.49.0"
+version = "1.49.1"
 dependencies = [
  "anyhow",
  "data-encoding",

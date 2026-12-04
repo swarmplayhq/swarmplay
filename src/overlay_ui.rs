@@ -413,7 +413,10 @@ impl App {
             None => tr!("Screenshots and recordings"),
         };
         let v = self.sound.volume;
-        let hud = self.cfg.lock().unwrap().perf_hud.clone();
+        // The settings read once: a guard taken inside the struct below lives to its end, so a
+        // second lock there (text_k() takes one too) would wait for itself, freezing the launcher.
+        let (hud, reduce_motion, big_focus) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.reduce_motion, c.big_focus) };
+        let text_k = self.text_k();
         let (replay_ok, replay_sub) = self.replay_words();
         let (activity_title, activity_sub) = self.activity_words();
         let unread = self.notes.unread();
@@ -448,9 +451,9 @@ impl App {
             blurred: self.ov_hosted(),
             accent: theme.get_accent().as_argb_encoded(),
             glow: theme.get_glow().as_argb_encoded(),
-            reduce_motion: self.cfg.lock().unwrap().reduce_motion,
-            text_k: self.text_k(),
-            big_focus: self.cfg.lock().unwrap().big_focus,
+            reduce_motion,
+            text_k,
+            big_focus,
         }
     }
 
