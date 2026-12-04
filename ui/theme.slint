@@ -108,6 +108,7 @@ export global Icons {
     out property <image> log: @image-url("../assets/icons/log.svg");
     out property <image> alert: @image-url("../assets/icons/alert.svg");
     out property <image> app: @image-url("../assets/icons/app-icon.svg");
+    out property <image> home: @image-url("../assets/icons/home.svg");
     out property <image> more: @image-url("../assets/icons/more.svg");
     out property <image> gamepad: @image-url("../assets/icons/gamepad.svg");
     out property <image> sparkle: @image-url("../assets/icons/sparkle.svg");
@@ -257,9 +258,11 @@ export struct TileData {
 // One of the Welcome tile's widgets: an icon, what it is, the figure that matters and a line
 // under it; `progress` (0..1, or below 0 for none) draws a bar; kind: the Fact colours.
 // A notification (src/toast.rs): kind 0 info, 1 done, 2 warning, 3 failed.
-export struct ToastData { title: string, sub: string, icon: string, kind: int, id: int, time: string }
+// leaving: its time is up, it slides away (then src/toast.rs takes it out of the stack).
+export struct ToastData { title: string, sub: string, icon: string, kind: int, id: int, time: string, leaving: bool }
 // A row of the notifications list: `group` ("TODAY", "EARLIER") when it starts one.
-export struct NoteRow { group: string, title: string, body: string, age: string, kind: int, icon: string, unread: bool, has-action: bool }
+// y: where the row's card starts, in design px from the list's top (group headings counted).
+export struct NoteRow { group: string, title: string, body: string, age: string, kind: int, icon: string, unread: bool, has-action: bool, y: float }
 
 export struct WidgetData { icon: int /* src/welcome.rs Icons */, title: string, value: string, sub: string, progress: float, kind: int }
 

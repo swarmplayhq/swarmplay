@@ -6750,3 +6750,59 @@ msgstr ""
 #: ui/widgets.slint:269
 msgid "● PLAYING"
 msgstr ""
+
+#: src/control_center.rs
+msgid "Cable"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Not available"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Set up Internet"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Wi-Fi"
+msgstr ""
+
+#: src/store.rs
+msgid "NEW IN THE CATALOG"
+msgstr ""
+
+#: ui/screens/control-center.slint:208
+msgid "SOUND"
+msgstr ""
+
+#: ui/screens/control-center.slint:210
+msgid "Turn it up or down"
+msgstr ""
+
+#: ui/screens/control-center.slint:217
+msgid "CONTROLLER"
+msgstr ""
+
+#: ui/screens/control-center.slint:218
+msgid "Battery"
+msgstr ""
+
+#: ui/screens/control-center.slint:218
+msgid "Charging"
+msgstr ""
+
+#: ui/screens/control-center.slint:226
+msgid "NETWORK"
+msgstr ""
+
+#: ui/screens/control-center.slint:299
+msgid "Hold for Home"
+msgstr ""
+
+#: ui/screens/game-library.slint:51
+msgid "No games installed yet · download one from the Store"
+msgstr ""
+
+#: ui/screens/game-library.slint:51
+msgid "Nothing here yet · download a game from the Store"
+msgstr ""

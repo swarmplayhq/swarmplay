@@ -115,7 +115,7 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     w.set_pad_battery(s.pad_battery.as_str().into());
     w.set_clock(s.clock.as_str().into());
     w.set_toast(ToastData { title: s.toast.title.as_str().into(), sub: s.toast.sub.as_str().into(), icon: s.toast.icon.as_str().into(),
-        kind: s.toast.kind, id: s.toast.id, time: s.toast.time.as_str().into() });
+        kind: s.toast.kind, id: s.toast.id, time: s.toast.time.as_str().into(), leaving: false });
     w.set_toast_shown(s.toast_shown);
     w.set_blurred(s.blurred);
     let theme = w.global::<crate::Theme>();

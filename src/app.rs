@@ -585,6 +585,18 @@ pub struct App {
     /// The setup comes before the start screen: a new install, or SWARMPLAY_ONBOARD=1.
     pub needs_setup: bool,
     pub popups: Vec<(u64, f64)>,
+    /// The stack's cards on screen (src/toast.rs keeps it in step with `popups`, so a card
+    /// arriving or leaving moves alone), and the ones on their way out.
+    pub toast_model: Rc<VecModel<crate::ToastData>>,
+    pub popups_leaving: Vec<u64>,
+    /// The Control Center's Sound card is turning the volume (◂ ▸).
+    pub cc_vol_edit: bool,
+    /// The controller's battery and the network, as the Control Center last read them.
+    pub cc_pad: Option<crate::battery::Battery>,
+    pub cc_net: Option<crate::os::system::Network>,
+    /// F1 is down (which press): let go soon it's the Control Center, held it's Home.
+    pub f1_held: Option<u64>,
+    pub f1_seq: u64,
     pub watch_at: f64,
     pub pads_seen: Vec<String>,
     pub pad_low_told: bool,
@@ -980,6 +992,13 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         remove_armed: None,
         needs_setup: false,
         popups: Vec::new(),
+        toast_model: Rc::new(VecModel::default()),
+        popups_leaving: Vec::new(),
+        cc_vol_edit: false,
+        cc_pad: None,
+        cc_net: None,
+        f1_held: None,
+        f1_seq: 0,
         watch_at: 0.0,
         pads_seen: Vec::new(),
         pad_low_told: false,
@@ -1037,6 +1056,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     ui.st().set_grid_rows(ModelRc::from(app.grid_model.clone()));
     ui.st().set_tiles(ModelRc::from(app.tile_model.clone()));
     ui.st().set_downloads(ModelRc::from(app.download_model.clone()));
+    ui.st().set_toasts(ModelRc::from(app.toast_model.clone()));
     ui.st().set_setup_files(ModelRc::from(app.setup_model.clone()));
     app.set_catalog(catalog.games.clone());
     app.relayout();
@@ -1221,6 +1241,7 @@ pub fn user_initial(name: &str) -> String {
 
 fn wire_callbacks(ui: &AppWindow) {
     ui.st().on_key(|text, ctrl, alt, repeat| with_app_ret(|app| app.on_key(&text, ctrl, alt, repeat)));
+    ui.st().on_key_up(|text| with_app(move |app| if text == SharedString::from(Key::F1) { app.f1_up() }));
     ui.st().on_click(|zone, idx| with_app(move |app| app.on_click(zone, idx)));
     ui.st().set_on_os(crate::os::system::on_os());
     ui.st().on_hover(|zone, idx| with_app(move |app| app.on_hover(zone, idx)));
@@ -2400,7 +2421,7 @@ impl App {
         // Home. Share: in a game the Create menu, held a screenshot; else the Media gallery.
         match p {
             Pad::Ps => return self.ov_ps(false),
-            Pad::PsHold => return self.ov_home(),
+            Pad::PsHold => return self.hold_home(),
             Pad::Share if self.ov_open || self.in_game() => return self.ov_create(),
             Pad::ShareHold if self.ov_open || self.in_game() => return self.ov_capture(),
             Pad::Share if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
@@ -2545,8 +2566,9 @@ impl App {
             self.open_downloads(None);
             return true;
         }
+        // F1, as Guide: tapped, the Control Center (as it's let go); held, Home.
         if k(Key::F1) {
-            self.toggle_control_center();
+            if !repeat { self.f1_down(); }
             return true;
         }
         if ctrl || alt {

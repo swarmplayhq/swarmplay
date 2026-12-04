@@ -371,6 +371,17 @@ export global AppState {
     in property <string> cc-dl-sub;
     in property <float> cc-dl-frac: -1;
     in property <int> cc-dl-kind;
+    // Its Sound card (cc-vol-edit: ◂ ▸ turning it), the controller's battery ("" when it doesn't
+    // say) and the network (src/control_center.rs).
+    in property <string> cc-volume;
+    in property <float> cc-vol-level;
+    in property <bool> cc-vol-edit;
+    in property <string> cc-pad;
+    in property <float> cc-pad-level;
+    in property <bool> cc-pad-charging;
+    in property <string> cc-net-title;
+    in property <string> cc-net-sub;
+    in property <bool> cc-net-on: true;
     // The Game Library (src/game_library.rs): open (perhaps under its Options menu), its tab, covers.
     in property <bool> lib-open;
     // Your profile page (src/profile_page.rs): open (perhaps under the avatar's page or a game's
@@ -427,6 +438,8 @@ export global AppState {
 
     // ---------------------------------------------------------------- callbacks to Rust
     callback key(string, bool, bool, bool) -> bool;   // text, ctrl, alt, repeat
+    // A key let go (F1: a tap is the Control Center, held it's Home).
+    callback key-up(string);
     callback click(int, int);                         // zone, index
     callback hover(int, int);                         // zone, index: the mouse moved onto it
     callback row-wheel(float);
