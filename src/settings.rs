@@ -1100,7 +1100,7 @@ impl App {
                 // Typed on the on-screen keyboard's card (a keyboard types straight in too).
                 let r = &self.settings_rows[i];
                 let (label, help) = (r.label.to_string(), r.help.to_string());
-                self.text_card_open(i, &label, &help, text);
+                self.text_card_open(id, &label, &help, text);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
                 | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus => {
@@ -1276,7 +1276,7 @@ impl App {
             // Typed for Add a VPN from a file (pressed on Your VPN: that row, just below).
             let Some(i) = self.settings_ids.iter().position(|s| *s == SId::VpnAdd) else { return };
             self.focus_setting_row(i);
-            self.text_card_open(i, &tr!("Add a VPN from a file"), &tr!("Type the path of a WireGuard .conf or OpenVPN .ovpn file"), "~/Downloads/".into());
+            self.text_card_open(SId::VpnAdd, &tr!("Add a VPN from a file"), &tr!("Type the path of a WireGuard .conf or OpenVPN .ovpn file"), "~/Downloads/".into());
             return;
         }
         // Said on the row pressed: Add a VPN, or Your VPN when there's none yet.

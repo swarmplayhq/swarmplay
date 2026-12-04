@@ -54,7 +54,8 @@ pub struct WifiJoin {
     /// After moving with the arrows it presses the highlighted key instead.
     pub typed: bool,
     /// Typing the text of Settings row `field` (not a password): shown as typed, Done keeps it.
-    pub field: Option<usize>,
+    /// The row by what it is, not where: Settings' rows can be rebuilt while the card is open.
+    pub field: Option<crate::settings::SId>,
 }
 
 impl WifiJoin {
@@ -181,9 +182,9 @@ impl App {
 
     /// Settings: a row whose value is typed (a picture's path, KytyPS5's arguments) opens this
     /// card with its text, so a controller is all it takes; Done saves it as the row would.
-    pub fn text_card_open(&mut self, i: usize, title: &str, sub: &str, text: String) {
+    pub fn text_card_open(&mut self, id: crate::settings::SId, title: &str, sub: &str, text: String) {
         audio::play(Sound::Select);
-        self.wj = WifiJoin { ssid: title.into(), signal: sub.into(), text, show: true, field: Some(i), row: 1, ..Default::default() };
+        self.wj = WifiJoin { ssid: title.into(), signal: sub.into(), text, show: true, field: Some(id), row: 1, ..Default::default() };
         self.push_overlay(Overlay::WifiJoin, Z_WIFI_JOIN, 0);
         self.wj_push();
     }
@@ -288,10 +289,10 @@ impl App {
             return self.wj_push();
         }
         audio::play(Sound::Select);
-        if let Some(i) = self.wj.field {
+        if let Some(id) = self.wj.field {
             let text = std::mem::take(&mut self.wj.text);
             if self.overlay == Overlay::WifiJoin { self.back(); }
-            self.settings_commit_text(i, text);
+            if let Some(i) = self.settings_ids.iter().position(|s| *s == id) { self.settings_commit_text(i, text); }
             return self.refresh_settings();
         }
         self.wj.busy = true;
