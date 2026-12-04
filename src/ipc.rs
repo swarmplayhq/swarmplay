@@ -8,6 +8,16 @@ use std::path::PathBuf;
 
 pub const COMMANDS: [&str; 4] = ["overlay", "home", "screenshot", "record"];
 
+/// From Sunshine (src/remote.rs): a device started streaming SwarmPlay ("remote-start <its
+/// name>"), or quit it ("remote-end").
+pub const REMOTE_START: &str = "remote-start";
+pub const REMOTE_END: &str = "remote-end";
+
+/// A command this SwarmPlay answers.
+fn known(command: &str) -> bool {
+    COMMANDS.contains(&command) || command == REMOTE_END || command == REMOTE_START || command.starts_with("remote-start ")
+}
+
 fn socket() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("swarmplay.sock")
 }
@@ -27,9 +37,25 @@ pub fn listen(handle: impl Fn(String) + Send + 'static) {
     std::thread::Builder::new().name("ipc".into()).spawn(move || {
         for stream in listener.incoming().flatten() {
             let mut text = String::new();
-            let _ = stream.take(64).read_to_string(&mut text);
+            // A device's name is at most 128 bytes (Sunshine's limit).
+            let _ = stream.take(256).read_to_string(&mut text);
             let command = text.trim().to_string();
-            if COMMANDS.contains(&command.as_str()) { handle(command); }
+            if known(&command) { handle(command); }
         }
     }).ok();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_commands_are_known_and_others_not() {
+        assert!(known("home"));
+        assert!(known("remote-start iPhone de Ana"));
+        assert!(known("remote-start"));
+        assert!(known("remote-end"));
+        assert!(!known("remote-startx"));
+        assert!(!known("quit"));
+    }
 }

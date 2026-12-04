@@ -19,6 +19,7 @@ mod keypad;
 mod vpn;
 mod remote;
 mod remote_ui;
+mod remote_wake;
 mod tailnet;
 mod pc;
 mod pc_ui;
@@ -109,7 +110,8 @@ OPTIONS:
     --screenshot        Take a screenshot of the game, as holding Share does
     --record            Start recording the game, or stop
     --remote            Bring the running SwarmPlay to the front, or start it
-                        (what remote play's Sunshine runs)
+                        (what remote play's Sunshine runs when a device chooses it)
+    --remote-end        Tell the running SwarmPlay the device quit (Sunshine runs it)
     --sounds            Play every system sound and the music in turn, to hear them
     --version           Print the version
     -h, --help          Show this help
@@ -169,7 +171,21 @@ fn main() {
             "--sync" => force_sync = true,
             // From Sunshine, when a device chooses SwarmPlay: the one running comes up (a second
             // window would fight it for the screen), else this one starts.
-            "--remote" => if crate::ipc::send("home") { return; },
+            // Sunshine gives the device's name; "home" first, which a SwarmPlay from before remote
+            // play's notice also answers.
+            "--remote" => {
+                let device = remote_ui::device_from_env();
+                if crate::ipc::send("home") {
+                    crate::ipc::send(&format!("{} {device}", crate::ipc::REMOTE_START));
+                    return;
+                }
+                remote_ui::started_for_stream(device);
+            }
+            // When the device quits SwarmPlay: never starts one.
+            "--remote-end" => {
+                crate::ipc::send(crate::ipc::REMOTE_END);
+                return;
+            }
             "--overlay" | "--home" | "--screenshot" | "--record" => {
                 if crate::ipc::send(&a[2..]) { return; }
                 eprintln!("SwarmPlay isn't running");

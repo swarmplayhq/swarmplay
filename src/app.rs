@@ -1092,6 +1092,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         "overlay" => app.ov_ps(true),
         "home" => app.ov_home(),
         "record" => app.ov_record(),
+        c if c == crate::ipc::REMOTE_END => app.stream_end(true),
+        c if c.starts_with(crate::ipc::REMOTE_START) => app.stream_begin(c[crate::ipc::REMOTE_START.len()..].trim()),
         _ => app.ov_capture(),
     }));
     crate::gamepad::spawn(|p| post(move |app| app.on_pad(p)));
