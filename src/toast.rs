@@ -30,6 +30,11 @@ pub fn note_sound(kind: i32) -> Sound {
 const KEEP_SECS: f64 = 7.0 * 86400.0;
 const KEEP_MAX: usize = 100;
 const STACK: usize = 3;
+/// How long a card in the stack takes to slide away (ui/app.slint), before it's gone.
+const LEAVE_MS: u64 = 320;
+/// The list's group heading and row heights, in design px (ui/screens/control-center.slint).
+const NOTE_HEAD: f32 = 52.0;
+const NOTE_ROW: f32 = 82.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cat { Downloads, Installs, Games, Updates, Catalog, System }
@@ -252,11 +257,13 @@ impl App {
             Show::Popup => {
                 self.popups.retain(|(i, _)| *i != id);
                 self.popups.insert(0, (id, now));
-                self.popups.truncate(STACK);
+                // A fourth one: the oldest slides away rather than vanishing.
+                let over: Vec<u64> = self.popups.iter().map(|(i, _)| *i).filter(|i| !self.popups_leaving.contains(i)).skip(STACK).collect();
+                self.retire_popups(&over);
                 if sound { audio::play(note_sound(kind)); }
             }
             Show::Overlay => {
-                let data = ToastData { title: title.into(), sub: body.into(), icon: icon.into(), kind, id: id as i32, time: tr!("now").into() };
+                let data = ToastData { title: title.into(), sub: body.into(), icon: icon.into(), kind, id: id as i32, time: tr!("now").into(), leaving: false };
                 let seq = self.toast_seq;
                 self.ov_toast(&data, seq);
                 if sound { audio::play(note_sound(kind)); }
@@ -271,26 +278,46 @@ impl App {
     pub fn push_notes(&mut self) {
         let now = crate::util::now_secs();
         let secs = self.cfg.lock().unwrap().notify_secs.max(2) as f64;
-        self.popups.retain(|(_, t)| now - t < secs);
+        // Time's up: the card slides away, then goes.
+        let due: Vec<u64> = self.popups.iter().filter(|(i, t)| now - t >= secs && !self.popups_leaving.contains(i)).map(|(i, _)| *i).collect();
+        self.retire_popups(&due);
         let toasts: Vec<ToastData> = self.popups.iter().filter_map(|(id, _)| self.notes.get(*id)).map(|n| ToastData {
             title: n.title.clone().into(), sub: n.body.clone().into(), icon: n.icon.clone().into(), kind: n.kind, id: n.id as i32, time: age(now, n.time).into(),
+            leaving: self.popups_leaving.contains(&n.id),
         }).collect();
+        sync_rows(&self.toast_model, toasts, |t| t.id);
         let ui = self.ui();
-        ui.st().set_toasts(model(toasts));
         ui.st().set_notif_count(self.notes.unread() as i32);
         ui.st().set_notif_last(self.notes.notes.first().map(|n| n.title.clone()).unwrap_or_else(|| tr!("Nothing new")).into());
         if self.overlay == Overlay::Notifications { self.push_note_rows(); }
+    }
+
+    /// These cards slide away (ui/app.slint), then leave the stack.
+    fn retire_popups(&mut self, ids: &[u64]) {
+        if ids.is_empty() { return; }
+        self.popups_leaving.extend_from_slice(ids);
+        let ids = ids.to_vec();
+        slint::Timer::single_shot(std::time::Duration::from_millis(LEAVE_MS), move || with_app(move |app| {
+            app.popups.retain(|(i, _)| !ids.contains(i));
+            app.popups_leaving.retain(|i| !ids.contains(i));
+            app.push_notes();
+        }));
     }
 
     fn push_note_rows(&mut self) {
         let now = crate::util::now_secs();
         let today = now - (now % 86400.0);
         let mut last_group = 0;
+        let mut y = 0.0;
         let rows: Vec<NoteRow> = self.notes.notes.iter().map(|n| {
             let group = if n.time >= today { 1 } else { 2 };
             let header = if group != last_group { last_group = group; if group == 1 { tr!("TODAY") } else { tr!("EARLIER") } } else { String::new() };
-            NoteRow { group: header.into(), title: n.title.clone().into(), body: n.body.clone().into(), age: age(now, n.time).into(),
-                kind: n.kind, icon: n.icon.clone().into(), unread: !n.read, has_action: n.action != Action::None }
+            // The list's heights (ui/screens/control-center.slint): a heading, then the row.
+            if !header.is_empty() { y += NOTE_HEAD; }
+            let row = NoteRow { group: header.into(), title: n.title.clone().into(), body: n.body.clone().into(), age: age(now, n.time).into(),
+                kind: n.kind, icon: n.icon.clone().into(), unread: !n.read, has_action: n.action != Action::None, y };
+            y += NOTE_ROW;
+            row
         }).collect();
         self.ui().st().set_notes(model(rows));
     }
@@ -482,9 +509,46 @@ impl App {
     }
 }
 
+/// Bring `model` to `rows` with as few changes as it takes: rows that went are removed, new ones
+/// inserted where they belong, the rest updated in place. The UI then moves only what changed (a
+/// card arriving slides in alone; the others glide to their new places).
+pub fn sync_rows<T: Clone + PartialEq + 'static>(model: &slint::VecModel<T>, rows: Vec<T>, key: impl Fn(&T) -> i32) {
+    use slint::Model;
+    let want: Vec<i32> = rows.iter().map(&key).collect();
+    // Gone, or out of order: removed. What's left is in `want`'s order.
+    let (mut r, mut next) = (0, 0);
+    while let Some(row) = model.row_data(r) {
+        match want[next..].iter().position(|w| *w == key(&row)) {
+            Some(p) => { next += p + 1; r += 1; }
+            None => { model.remove(r); }
+        }
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        match model.row_data(i) {
+            Some(old) if key(&old) == key(&row) => if old != row { model.set_row_data(i, row) },
+            _ => model.insert(i, row),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stack_changes_only_the_cards_that_came_or_went() {
+        use slint::Model;
+        let m = slint::VecModel::from(vec![(2, 'b'), (1, 'a')]);
+        let keys = |m: &slint::VecModel<(i32, char)>| m.iter().collect::<Vec<_>>();
+        sync_rows(&m, vec![(3, 'c'), (2, 'b'), (1, 'a')], |r| r.0);
+        assert_eq!(keys(&m), [(3, 'c'), (2, 'b'), (1, 'a')], "a new one on top");
+        sync_rows(&m, vec![(3, 'c'), (2, 'B')], |r| r.0);
+        assert_eq!(keys(&m), [(3, 'c'), (2, 'B')], "the oldest gone, another changed in place");
+        sync_rows(&m, vec![(2, 'B'), (3, 'c')], |r| r.0);
+        assert_eq!(keys(&m), [(2, 'B'), (3, 'c')], "out of order: put right");
+        sync_rows(&m, vec![], |r| r.0);
+        assert_eq!(m.row_count(), 0);
+    }
 
     fn note(cat: Cat, key: &str, important: bool) -> Note {
         Note { id: 0, cat, kind: INFO, icon: String::new(), title: "t".into(), body: String::new(), action: Action::None, key: key.into(), time: 0.0, read: false, important }

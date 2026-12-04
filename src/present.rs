@@ -994,7 +994,8 @@ impl App {
         }
         self.scale = k;
         ui.global::<crate::S>().set_k(k);
-        ui.global::<crate::S>().set_t(k.max(TEXT_SCALE_MIN));
+        // Settings → Accessibility → Text size on top.
+        ui.global::<crate::S>().set_t(k.max(TEXT_SCALE_MIN) * self.text_k());
         true
     }
 

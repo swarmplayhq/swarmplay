@@ -456,38 +456,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "swarmplay"
-version = "1.48.0"
-dependencies = [
- "anyhow",
- "data-encoding",
- "fast_image_resize",
- "flate2",
- "html-escape",
- "image",
- "libc",
- "libloading",
- "librqbit",
- "percent-encoding",
- "qoi",
- "qrcodegen",
- "regex",
- "rspolib",
- "serde",
- "serde_json",
- "sha1_smol",
- "sha2",
- "slint",
- "slint-build",
- "tempfile",
- "tokio",
- "tr",
- "unrar_sys",
- "ureq",
- "url",
-]
-
-[[package]]
 name = "backon"
 version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5808,6 +5776,38 @@ checksum = "695b5790b3131dafa99b3bbfd25a216edb3d216dad9ca208d4657bfb8f2abc3d"
 dependencies = [
  "kurbo",
  "siphasher",
+]
+
+[[package]]
+name = "swarmplay"
+version = "1.49.0"
+dependencies = [
+ "anyhow",
+ "data-encoding",
+ "fast_image_resize",
+ "flate2",
+ "html-escape",
+ "image",
+ "libc",
+ "libloading",
+ "librqbit",
+ "percent-encoding",
+ "qoi",
+ "qrcodegen",
+ "regex",
+ "rspolib",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "sha2",
+ "slint",
+ "slint-build",
+ "tempfile",
+ "tokio",
+ "tr",
+ "unrar_sys",
+ "ureq",
+ "url",
 ]
 
 [[package]]

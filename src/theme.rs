@@ -58,6 +58,28 @@ pub fn accent_color(name: &str) -> Option<Color> {
     ACCENTS.iter().find(|(n, _)| *n == name).map(|a| rgb(a.1))
 }
 
+/// Settings → Accessibility → Text size: the steps, in percent.
+pub const TEXT_SIZES: [u32; 3] = [100, 115, 130];
+
+pub fn text_size_label(size: u32) -> String {
+    match size {
+        s if s >= 130 => tr!("Text size" => "Largest"),
+        s if s >= 115 => tr!("Text size" => "Large"),
+        _ => tr!("Text size" => "Normal"),
+    }
+}
+
+/// A saved size as a factor (one edited by hand stays within reason).
+pub fn text_factor(size: u32) -> f32 {
+    size.clamp(80, 150) as f32 / 100.0
+}
+
+/// The next text size from `cur`, round.
+pub fn text_size_step(cur: u32, dir: i32) -> u32 {
+    let pos = TEXT_SIZES.iter().position(|s| *s == cur).unwrap_or(0) as i32;
+    TEXT_SIZES[(pos + dir).rem_euclid(TEXT_SIZES.len() as i32) as usize]
+}
+
 fn rgb(hex: u32) -> Color {
     Color::from_rgb_u8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
@@ -88,14 +110,24 @@ impl App {
         ui.st().set_wallpaper_image(image.unwrap_or_default());
         // An avatar without a colour of its own wears the accent.
         self.push_user();
-        self.apply_motion();
+        self.apply_access();
     }
 
-    /// Settings → Accessibility → Reduce motion: every animation's length (ui/theme.slint Motion.k).
-    pub fn apply_motion(&self) {
-        let reduce = self.cfg.lock().unwrap().reduce_motion;
-        slint::ComponentHandle::global::<crate::MotionPrefs>(&self.ui()).set_k(if reduce { 0.0 } else { 1.0 });
+    /// Settings → Accessibility, live: Reduce motion (every animation's length, ui/theme.slint
+    /// Motion.k), Text size (S.t) and Bigger focus highlight (FocusPrefs.big); the overlay's
+    /// windows follow.
+    pub fn apply_access(&self) {
+        let (reduce, big) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus) };
+        let ui = self.ui();
+        ui.global::<crate::MotionPrefs>().set_k(if reduce { 0.0 } else { 1.0 });
+        ui.global::<crate::FocusPrefs>().set_big(big);
+        ui.global::<crate::S>().set_t(self.scale.max(crate::present::TEXT_SCALE_MIN) * self.text_k());
         self.ov_style();
+    }
+
+    /// Settings → Accessibility → Text size, as a factor on the text scale.
+    pub fn text_k(&self) -> f32 {
+        text_factor(self.cfg.lock().unwrap().text_size)
     }
 
     pub fn theme_rows(&self) -> Vec<(SId, SettingData)> {
@@ -167,6 +199,17 @@ mod tests {
         assert_eq!(step(&WALLPAPERS, "Game art", -1), "Particles");
         assert_eq!(step(&WALLPAPERS, "Particles", 1), "Game art");
         assert_eq!(step(&WALLPAPERS, "Gone", 1), "Deep blue", "an unknown name counts as the first");
+    }
+
+    #[test]
+    fn text_sizes_step_round_and_stay_within_reason() {
+        assert_eq!(text_size_step(100, 1), 115);
+        assert_eq!(text_size_step(130, 1), 100);
+        assert_eq!(text_size_step(100, -1), 130);
+        assert_eq!(text_size_step(42, 1), 115, "an unknown size counts as the first");
+        assert_eq!(text_factor(115), 1.15);
+        assert_eq!(text_factor(400), 1.5);
+        assert_eq!(text_size_label(130), "Largest");
     }
 
     #[test]

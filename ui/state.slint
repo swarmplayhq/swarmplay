@@ -1,5 +1,6 @@
-import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
 import { Motion } from "intro.slint";
+import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
 
 // Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
 // screens (ui/screens/) read it from here, so each can live in its own file.
@@ -286,6 +287,7 @@ export global AppState {
     in property <[WjKey]> wj-row2;
     in property <[WjKey]> wj-row3;
     in property <[WjKey]> wj-row4;
+    in property <KeyFocus> wj-focus;     // where the keyboard's highlight is (src/keypad.rs)
     // The Library's search on a controller (search_keys.rs): the field is `query`.
     in property <[WjKey]> sk-suggestions;
     in property <string> sk-suggestions-label;   // "Recent searches" or "Best matches"
@@ -294,6 +296,7 @@ export global AppState {
     in property <[WjKey]> sk-row3;
     in property <[WjKey]> sk-row4;
     in property <[WjKey]> sk-actions;
+    in property <KeyFocus> sk-focus;
     in property <string> sk-count;               // "12 games", or what a typo searched for instead
     in property <bool> sk-count-warn;
     // The keyboard types a name (Who's playing?, Settings → Your name) instead of a search.
@@ -371,20 +374,40 @@ export global AppState {
     in property <string> cc-dl-sub;
     in property <float> cc-dl-frac: -1;
     in property <int> cc-dl-kind;
+    // Its Sound card (cc-vol-edit: ◂ ▸ turning it), the controller's battery ("" when it doesn't
+    // say) and the network (src/control_center.rs).
+    in property <string> cc-volume;
+    in property <float> cc-vol-level;
+    in property <bool> cc-vol-edit;
+    in property <string> cc-pad;
+    in property <float> cc-pad-level;
+    in property <bool> cc-pad-charging;
+    in property <string> cc-net-title;
+    in property <string> cc-net-sub;
+    in property <bool> cc-net-on: true;
     // The Game Library (src/game_library.rs): open (perhaps under its Options menu), its tab, covers.
     in property <bool> lib-open;
     // Your profile page (src/profile_page.rs): open (perhaps under the avatar's page or a game's
     // menu), editing, your numbers, its buttons, your games, the edit rows, who plays here.
     in property <bool> prof-open;
     in property <bool> prof-edit;
-    in property <[Fact]> prof-stats;
+    in property <[ProfStat]> prof-stats;
     in property <[string]> prof-buttons;
     in property <[LibTile]> prof-games;
     in property <[SettingData]> prof-rows;
     in property <string> prof-people;
-    // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured game and rows.
+    // Your latest captures; your trophies, a game a row (shadPS4's); one game's trophy list, open
+    // over the page.
+    in property <[MediaTile]> prof-captures;
+    in property <[TrophySetRow]> prof-sets;
+    in property <bool> prof-trophy-open;
+    in property <TrophySetRow> prof-trophy-head;
+    in property <[TrophyRow]> prof-trophies;
+    // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured games (the carousel,
+    // the one showing) and rows.
     in property <int> store-tab;
-    in property <DiscoverHero> discover-hero;
+    in property <[DiscoverHero]> discover-heroes;
+    in property <int> discover-slide;
     in property <[DiscoverRow]> discover-rows;
     // Browse's Sort and filter (src/store.rs): its lines, what's chosen in words, the count.
     in property <[FilterRow]> filter-rows;
@@ -393,6 +416,12 @@ export global AppState {
     in property <int> lib-tab;
     in property <[string]> lib-tabs;
     in property <[LibTile]> lib-tiles;
+    // The Game Library's Sort and filter (src/game_library.rs): its lines, what's chosen, the count.
+    in property <[FilterRow]> lib-filter-rows;
+    in property <string> lib-filter-summary;
+    in property <string> lib-filter-count;
+    // Nothing shows only because of a filter (the empty page says so).
+    in property <bool> lib-filtered;
     in property <[GameRowData]> games-rows;
     callback toast-click(int);
 
@@ -419,6 +448,8 @@ export global AppState {
 
     // ---------------------------------------------------------------- callbacks to Rust
     callback key(string, bool, bool, bool) -> bool;   // text, ctrl, alt, repeat
+    // A key let go (F1: a tap is the Control Center, held it's Home).
+    callback key-up(string);
     callback click(int, int);                         // zone, index
     callback hover(int, int);                         // zone, index: the mouse moved onto it
     callback row-wheel(float);

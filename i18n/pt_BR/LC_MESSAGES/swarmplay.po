@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-03 00:52+0000\n"
+"POT-Creation-Date: 2026-12-04 00:12+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -167,7 +167,7 @@ msgstr "Menu principal, mas não a jogabilidade"
 msgid "Most seeders"
 msgstr "Mais seeders"
 
-#: src/app.rs
+#: src/app.rs src/game_library.rs
 msgid "Name (A–Z)"
 msgstr "Nome (A–Z)"
 
@@ -365,7 +365,8 @@ msgstr "O shadPS4 só aceita relatórios de jogos extraídos de uma cópia sua, 
 msgid "{name} is running: stop it first, or Resume it from Home"
 msgstr "{name} está em execução: pare-o primeiro ou retome-o pelo Início"
 
-#: src/app.rs src/boot.rs src/present.rs src/search_keys.rs src/storage.rs
+#: src/app.rs src/boot.rs src/game_library.rs src/present.rs src/search_keys.rs
+#: src/storage.rs
 msgid "{n} game"
 msgid_plural "{n} games"
 msgstr[0] "{n} jogo"
@@ -531,6 +532,27 @@ msgstr "Imediato (sem limite)"
 msgid "Mailbox (low latency)"
 msgstr "Mailbox (baixa latência)"
 
+#: src/control_center.rs
+msgid "Cable"
+msgstr "Cabo"
+
+#: src/control_center.rs src/settings.rs
+msgid "Checking…"
+msgstr "Verificando…"
+
+#: src/control_center.rs src/overlay_ui.rs src/settings.rs src/sound.rs
+msgid "Muted"
+msgstr "Sem som"
+
+#: src/control_center.rs
+msgid "Not available"
+msgstr "Indisponível"
+
+#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/settings.rs
+#: src/storage.rs
+msgid "Not connected"
+msgstr "Não conectado"
+
 #: src/control_center.rs src/settings.rs
 msgid "Quit SwarmPlay"
 msgstr "Sair do SwarmPlay"
@@ -545,8 +567,16 @@ msgid "Restart SwarmPlay"
 msgstr "Reiniciar o SwarmPlay"
 
 #: src/control_center.rs
+msgid "Set up Internet"
+msgstr "Configurar a Internet"
+
+#: src/control_center.rs
 msgid "Turn off"
 msgstr "Desligar"
+
+#: src/control_center.rs
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
 
 #: src/download_ui.rs
 msgid " · {} more"
@@ -1318,9 +1348,17 @@ msgstr "Unidade de {}"
 msgid "{} · choose a drive"
 msgstr "{} · escolha uma unidade"
 
+#: src/game_library.rs src/store.rs
+msgid "Console"
+msgstr "Console"
+
 #: src/game_library.rs src/present.rs
 msgid "Downloading · {}%"
 msgstr "Baixando · {}%"
+
+#: src/game_library.rs src/store.rs
+msgid "Every console"
+msgstr "Todos os consoles"
 
 #: src/game_library.rs src/os/install.rs
 msgid "Getting ready"
@@ -1329,6 +1367,10 @@ msgstr "Preparando"
 #: src/game_library.rs
 msgid "Installed · {}"
 msgstr "Instalados · {}"
+
+#: src/game_library.rs
+msgid "Last played"
+msgstr "Jogado por último"
 
 #: src/game_library.rs src/present.rs
 msgid "Last played {}"
@@ -1342,6 +1384,10 @@ msgstr "Transferindo · {}%"
 msgid "Not played yet"
 msgstr "Ainda não jogado"
 
+#: src/game_library.rs src/profile_page.rs
+msgid "Play time"
+msgstr "Tempo de jogo"
+
 #: src/game_library.rs src/present.rs src/profile_page.rs
 msgid "Playing now"
 msgstr "Jogando agora"
@@ -1349,6 +1395,10 @@ msgstr "Jogando agora"
 #: src/game_library.rs src/present.rs
 msgid "Ready to install"
 msgstr "Pronto para instalar"
+
+#: src/game_library.rs src/store.rs
+msgid "Sort"
+msgstr "Ordenar"
 
 #: src/game_library.rs
 msgid "Your collection · {}"
@@ -2148,10 +2198,6 @@ msgstr "Jogos novos e downloads vão para cá · dá para adicionar mais lugares
 msgid "New games go to"
 msgstr "Jogos novos vão para"
 
-#: src/onboard.rs src/os/system_ui.rs src/settings.rs src/storage.rs
-msgid "Not connected"
-msgstr "Não conectado"
-
 #: src/onboard.rs
 msgid "Notifications and updates"
 msgstr "Notificações e atualizações"
@@ -2756,10 +2802,6 @@ msgstr "Saia e entre de novo na sessão uma vez para terminar de configurar a so
 #: src/overlay_ui.rs
 msgid "Log out and in to finish"
 msgstr "Saia e entre na sessão para terminar"
-
-#: src/overlay_ui.rs src/settings.rs src/sound.rs
-msgid "Muted"
-msgstr "Sem som"
 
 #: src/overlay_ui.rs
 msgid "Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)"
@@ -3601,26 +3643,42 @@ msgstr[0] "{n} jogo jogado"
 msgstr[1] "{n} jogos jogados"
 
 #: src/profile_page.rs
+msgid "Earned"
+msgstr "Conquistado"
+
+#: src/profile_page.rs
 msgid "Games played"
 msgstr "Jogos jogados"
 
 #: src/profile_page.rs
-msgid "Hours played"
-msgstr "Horas jogadas"
+msgid "Hidden trophy"
+msgstr "Troféu oculto"
 
 #: src/profile_page.rs
-msgid "Installed here"
-msgstr "Instalados aqui"
+msgid "Keep playing to find it"
+msgstr "Continue jogando para encontrá-lo"
 
 #: src/profile_page.rs
-msgid "Times played"
-msgstr "Vezes jogadas"
+msgid "Trophy {}"
+msgstr "Troféu {}"
 
 #: src/profile_page.rs
 msgid "{n} player on this PC"
 msgid_plural "{n} players on this PC"
 msgstr[0] "{n} jogador neste PC"
 msgstr[1] "{n} jogadores neste PC"
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} h"
+msgstr "{} h"
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} min"
+msgstr "{} min"
+
+#: src/profile_page.rs
+msgid "{} of {} trophies"
+msgstr "{} de {} troféus"
 
 #: src/profiles.rs
 msgid "Player {}"
@@ -4144,6 +4202,10 @@ msgid "A picture"
 msgstr "Uma imagem"
 
 #: src/settings.rs
+msgid "A thicker outline and a brighter glow around what's selected"
+msgstr "Um contorno mais grosso e um brilho mais forte em volta do que está selecionado"
+
+#: src/settings.rs
 msgid "AMD CPU patches (PS5 games)"
 msgstr "Correções para CPU AMD (jogos de PS5)"
 
@@ -4184,16 +4246,20 @@ msgid "Back to who's playing · everyone has their own name, avatar, theme, lang
 msgstr "Volta para quem está jogando · cada um tem seu nome, avatar, tema, idioma e histórico de jogo"
 
 #: src/settings.rs
+msgid "Bigger focus highlight"
+msgstr "Destaque de seleção maior"
+
+#: src/settings.rs
+msgid "Bigger words in Settings, cards and menus, for reading from across the room"
+msgstr "Letras maiores nas Configurações, nos cartões e nos menus, para ler do outro lado da sala"
+
+#: src/settings.rs
 msgid "Check again"
 msgstr "Verificar de novo"
 
 #: src/settings.rs
 msgid "Check for new releases"
 msgstr "Procurar lançamentos novos"
-
-#: src/settings.rs
-msgid "Checking…"
-msgstr "Verificando…"
 
 #: src/settings.rs
 msgid "Checks by itself every 6 hours · the list is updated daily, with seeder counts from that day"
@@ -4353,8 +4419,8 @@ msgid "Launcher"
 msgstr "SwarmPlay"
 
 #: src/settings.rs
-msgid "Motion and how things are shown"
-msgstr "Movimento e como as coisas aparecem"
+msgid "Motion, text size and the focus highlight"
+msgstr "Movimento, tamanho do texto e destaque de seleção"
 
 #: src/settings.rs
 msgid "Moves to {label} after your game: the launcher can't restart while one is running"
@@ -4545,6 +4611,10 @@ msgstr "Usar as versões oficiais"
 #: src/settings.rs
 msgid "Tells the emulator teams which games work on Linux · needs a free GitHub account"
 msgstr "Conta às equipes dos emuladores quais jogos funcionam no Linux · precisa de uma conta gratuita do GitHub"
+
+#: src/settings.rs
+msgid "Text size"
+msgstr "Tamanho do texto"
 
 #: src/settings.rs
 msgid "The first-run setup: language, controller, look, sound, where games go"
@@ -4907,10 +4977,6 @@ msgstr "Sons do sistema"
 msgid "The whole system's · ◂ ▸ change it"
 msgstr "O do sistema todo · ◂ ▸ mudam"
 
-#: src/sound.rs
-msgid "Volume"
-msgstr "Volume"
-
 #: src/storage.rs
 msgid "A folder of your own instead of the drive chosen in Storage"
 msgstr "Uma pasta sua em vez da unidade escolhida em Armazenamento"
@@ -5027,16 +5093,12 @@ msgid "All games"
 msgstr "Todos os jogos"
 
 #: src/store.rs
-msgid "Console"
-msgstr "Console"
-
-#: src/store.rs
 msgid "Covers"
 msgstr "Capas"
 
 #: src/store.rs
-msgid "Every console"
-msgstr "Todos os consoles"
+msgid "FitGirl repacks"
+msgstr "Repacks da FitGirl"
 
 #: src/store.rs
 msgid "Large"
@@ -5045,10 +5107,6 @@ msgstr "Grandes"
 #: src/store.rs
 msgid "Most shared"
 msgstr "Mais compartilhados"
-
-#: src/store.rs
-msgid "NEW IN THE CATALOG"
-msgstr "NOVO NO CATÁLOGO"
 
 #: src/store.rs src/toast.rs src/welcome.rs
 msgid "New in the catalog"
@@ -5069,10 +5127,6 @@ msgstr "Jogos de PS5"
 #: src/store.rs
 msgid "Small"
 msgstr "Pequenas"
-
-#: src/store.rs
-msgid "Sort"
-msgstr "Ordenar"
 
 #: src/theme.rs
 msgid "A PNG or JPEG file, like ~/Pictures/wallpaper.png"
@@ -5111,8 +5165,23 @@ msgid "Green"
 msgstr "Verde"
 
 #: src/theme.rs
+msgctxt "Text size"
+msgid "Large"
+msgstr "Grande"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Largest"
+msgstr "Muito grande"
+
+#: src/theme.rs
 msgid "Midnight"
 msgstr "Meia-noite"
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Normal"
+msgstr "Normal"
 
 #: src/theme.rs
 msgid "On Welcome and behind Settings · a game always shows its own art"
@@ -5249,14 +5318,6 @@ msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] "{n} segundo"
 msgstr[1] "{n} segundos"
-
-#: src/toast.rs
-msgid "{} h"
-msgstr "{} h"
-
-#: src/toast.rs
-msgid "{} min"
-msgstr "{} min"
 
 #: src/toast.rs
 msgid "{} · no one is sharing it right now"
@@ -5623,47 +5684,47 @@ msgid_plural "{n} sharing"
 msgstr[0] "{n} compartilhando"
 msgstr[1] "{n} compartilhando"
 
-#: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
-#: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
-#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
-#: ui/screens/settings.slint:464
+#: ui/app.slint:170 ui/app.slint:173 ui/app.slint:174 ui/app.slint:177
+#: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
+#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
+#: ui/screens/profile.slint:561 ui/screens/profile.slint:703
+#: ui/screens/settings.slint:500
 msgid "Select"
 msgstr "Selecionar"
 
-#: ui/app.slint:169 ui/app.slint:170
+#: ui/app.slint:173 ui/app.slint:174
 msgid "Control Center"
 msgstr "Central de controle"
 
-#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
-#: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
-#: ui/screens/launch.slint:240 ui/screens/profile.slint:239
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:177 ui/app.slint:178
+#: ui/screens/game-library.slint:227 ui/screens/launch.slint:79
+#: ui/screens/launch.slint:240 ui/screens/profile.slint:561
 msgid "Options"
 msgstr "Opções"
 
-#: ui/app.slint:169 ui/app.slint:170 ui/screens/library.slint:376
+#: ui/app.slint:173 ui/app.slint:174 ui/screens/library.slint:441
 msgid "Search"
 msgstr "Pesquisar"
 
-#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:177 ui/app.slint:178
 msgid "Trailer"
 msgstr "Trailer"
 
-#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:176 ui/app.slint:177
+#: ui/app.slint:177 ui/app.slint:178 ui/app.slint:180 ui/app.slint:181
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
-#: ui/screens/media.slint:135 ui/screens/media.slint:194
-#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
-#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
-#: ui/screens/settings.slint:462
+#: ui/screens/control-center.slint:299 ui/screens/game-library.slint:226
+#: ui/screens/games.slint:114 ui/screens/media.slint:136
+#: ui/screens/media.slint:195 ui/screens/os-install.slint:312
+#: ui/screens/profile.slint:559 ui/screens/profile.slint:561
+#: ui/screens/profile.slint:703 ui/screens/settings.slint:502
 msgid "Back"
 msgstr "Voltar"
 
-#: ui/app.slint:397
+#: ui/app.slint:414
 msgid "Click to open"
 msgstr "Clique para abrir"
 
-#: ui/app.slint:397
+#: ui/app.slint:414
 msgid "PS  to see it"
 msgstr "PS  para ver"
 
@@ -5683,7 +5744,7 @@ msgstr "Troque os filtros com L1 e R1."
 msgid "Switch filters with Q and E."
 msgstr "Troque os filtros com Q e E."
 
-#: ui/downloads.slint:229 ui/screens/game-library.slint:116
+#: ui/downloads.slint:229 ui/screens/game-library.slint:226
 #: ui/screens/media.slint:194
 msgid "Play"
 msgstr "Jogar"
@@ -5753,8 +5814,8 @@ msgid "Look up metadata"
 msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/keyboards.slint:107
-#: ui/screens/menus.slint:53
+#: ui/downloads.slint:520 ui/screens/control-center.slint:298
+#: ui/screens/keyboards.slint:146 ui/screens/menus.slint:59
 msgid "Done"
 msgstr "OK"
 
@@ -5803,8 +5864,8 @@ msgstr "Instalar em"
 msgid "Only download games you're allowed to. The download stays after installing, so other players can get it too."
 msgstr "Só faça download de jogos que você tem permissão para baixar. O download continua depois de instalar, para que outros jogadores também possam obtê-lo."
 
-#: ui/downloads.slint:758 ui/screens/keyboards.slint:249
-#: ui/screens/menus.slint:233
+#: ui/downloads.slint:758 ui/screens/keyboards.slint:214
+#: ui/screens/menus.slint:238
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -5829,11 +5890,11 @@ msgstr "Avançar"
 msgid "PLAYING"
 msgstr "JOGANDO"
 
-#: ui/overlay.slint:126 ui/screens/control-center.slint:43
+#: ui/overlay.slint:126 ui/screens/control-center.slint:156
 msgid "Back to game"
 msgstr "Voltar ao jogo"
 
-#: ui/overlay.slint:127 ui/screens/control-center.slint:43
+#: ui/overlay.slint:127 ui/screens/control-center.slint:156
 msgid "Close game"
 msgstr "Fechar jogo"
 
@@ -5845,7 +5906,7 @@ msgstr "Pressione de novo para fechar"
 msgid "ACTIVITY"
 msgstr "ATIVIDADE"
 
-#: ui/overlay.slint:145 ui/screens/control-center.slint:67
+#: ui/overlay.slint:145 ui/screens/control-center.slint:200
 msgid "DOWNLOADS"
 msgstr "DOWNLOADS"
 
@@ -5857,11 +5918,11 @@ msgstr "CRIAR"
 msgid "Capture and record"
 msgstr "Capturar e gravar"
 
-#: ui/overlay.slint:198
+#: ui/overlay.slint:198 ui/screens/control-center.slint:249
 msgid "Home"
 msgstr "Início"
 
-#: ui/overlay.slint:199 ui/screens/control-center.slint:160
+#: ui/overlay.slint:199 ui/screens/control-center.slint:324
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -5877,11 +5938,11 @@ msgstr "Mic. ligado"
 msgid "No mic"
 msgstr "Sem mic."
 
-#: ui/overlay.slint:203 ui/screens/control-center.slint:118
+#: ui/overlay.slint:203 ui/screens/control-center.slint:252
 msgid "Settings"
 msgstr "Configurações"
 
-#: ui/overlay.slint:204 ui/screens/control-center.slint:119
+#: ui/overlay.slint:204 ui/screens/control-center.slint:254
 msgid "Power"
 msgstr "Energia"
 
@@ -5981,78 +6042,131 @@ msgstr "Pular e continuar"
 msgid "Start"
 msgstr "Iniciar"
 
-#: ui/screens/control-center.slint:37
+#: ui/screens/control-center.slint:148
 msgid "NOW PLAYING · {}"
 msgstr "JOGANDO AGORA · {}"
 
-#: ui/screens/control-center.slint:96
+#: ui/screens/control-center.slint:193
 msgid "NOTIFICATIONS"
 msgstr "NOTIFICAÇÕES"
 
-#: ui/screens/control-center.slint:106
+#: ui/screens/control-center.slint:194
 msgid "Open notifications"
 msgstr "Abrir notificações"
 
-#: ui/screens/control-center.slint:118
-msgid "Controls"
-msgstr "Controles"
+#: ui/screens/control-center.slint:208
+msgid "SOUND"
+msgstr "SOM"
 
-#: ui/screens/control-center.slint:118 ui/screens/topbar.slint:15
-msgid "Media"
-msgstr "Mídia"
+#: ui/screens/control-center.slint:210
+msgid "Turn it up or down"
+msgstr "Aumente ou diminua"
 
-#: ui/screens/control-center.slint:118
+#: ui/screens/control-center.slint:210 ui/screens/control-center.slint:298
+msgid "Volume"
+msgstr "Volume"
+
+#: ui/screens/control-center.slint:217
+msgid "CONTROLLER"
+msgstr "CONTROLE"
+
+#: ui/screens/control-center.slint:218
+msgid "Battery"
+msgstr "Bateria"
+
+#: ui/screens/control-center.slint:218
+msgid "Charging"
+msgstr "Carregando"
+
+#: ui/screens/control-center.slint:226
+msgid "NETWORK"
+msgstr "REDE"
+
+#: ui/screens/control-center.slint:250
 msgid "Store"
 msgstr "Loja"
 
-#: ui/screens/control-center.slint:119
+#: ui/screens/control-center.slint:251 ui/screens/topbar.slint:15
+msgid "Media"
+msgstr "Mídia"
+
+#: ui/screens/control-center.slint:253
+msgid "Controls"
+msgstr "Controles"
+
+#: ui/screens/control-center.slint:254
 msgid "Quit"
 msgstr "Sair"
 
-#: ui/screens/control-center.slint:168
+#: ui/screens/control-center.slint:299
+msgid "Hold for Home"
+msgstr "Segure para o Início"
+
+#: ui/screens/control-center.slint:332
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: ui/screens/control-center.slint:169
+#: ui/screens/control-center.slint:333
 msgid "Downloads, games ready to play and updates show up here."
 msgstr "Downloads, jogos prontos para jogar e atualizações aparecem aqui."
 
-#: ui/screens/control-center.slint:192
+#: ui/screens/control-center.slint:384
 msgid "Earlier"
 msgstr "Anteriores"
 
-#: ui/screens/control-center.slint:192
+#: ui/screens/control-center.slint:384
 msgid "Today"
 msgstr "Hoje"
 
-#: ui/screens/control-center.slint:233
+#: ui/screens/control-center.slint:429
 msgid "Clear all"
 msgstr "Limpar tudo"
 
-#: ui/screens/control-center.slint:242 ui/screens/games.slint:113
-#: ui/screens/keyboards.slint:107 ui/screens/media.slint:135
+#: ui/screens/control-center.slint:438 ui/screens/games.slint:113
+#: ui/screens/keyboards.slint:145 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr "Apagar"
 
-#: ui/screens/control-center.slint:242 ui/screens/menus.slint:350
-#: ui/screens/settings.slint:464
+#: ui/screens/control-center.slint:438 ui/screens/menus.slint:355
+#: ui/screens/settings.slint:504
 msgid "Open"
 msgstr "Abrir"
 
-#: ui/screens/game-library.slint:27
+#: ui/screens/game-library.slint:34
 msgid "Game Library"
 msgstr "Biblioteca de jogos"
 
-#: ui/screens/game-library.slint:51
-msgid "No games installed yet · download one from the Store"
-msgstr "Nenhum jogo instalado ainda · faça o download de um na Loja"
+#: ui/screens/game-library.slint:80 ui/screens/game-library.slint:132
+#: ui/screens/game-library.slint:227 ui/screens/menus.slint:31
+msgid "Sort and filter"
+msgstr "Ordenar e filtrar"
 
-#: ui/screens/game-library.slint:51
-msgid "Nothing here yet · download a game from the Store"
-msgstr "Nada aqui ainda · faça o download de um jogo na Loja"
+#: ui/screens/game-library.slint:112
+msgid "No games installed yet"
+msgstr "Nenhum jogo instalado ainda"
 
-#: ui/screens/game-library.slint:116 ui/screens/game-library.slint:117
+#: ui/screens/game-library.slint:112
+msgid "No games match these filters"
+msgstr "Nenhum jogo corresponde a estes filtros"
+
+#: ui/screens/game-library.slint:112
+msgid "Nothing in your collection yet"
+msgstr "Nada na sua coleção ainda"
+
+#: ui/screens/game-library.slint:116
+msgid "Change Sort and filter to see the rest of your games."
+msgstr "Altere Ordenar e filtrar para ver o resto dos seus jogos."
+
+#: ui/screens/game-library.slint:116
+msgid "Games you download from the Store show up here, ready to play."
+msgstr "Os jogos que você baixar da Loja aparecem aqui, prontos para jogar."
+
+#: ui/screens/game-library.slint:132
+msgid "Go to the Store"
+msgstr "Ir para a Loja"
+
+#: ui/screens/game-library.slint:226 ui/screens/game-library.slint:227
 msgid "Tabs"
 msgstr "Abas"
 
@@ -6125,70 +6239,70 @@ msgstr "−  Ocultar detalhes técnicos"
 msgid "About"
 msgstr "Sobre"
 
-#: ui/screens/keyboards.slint:50
-msgid "A name, initials (tlou) or a genre"
-msgstr "Um nome, iniciais (tlou) ou um gênero"
-
-#: ui/screens/keyboards.slint:50
-msgid "Your name"
-msgstr "Seu nome"
-
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
-#: ui/screens/settings.slint:456
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
+#: ui/screens/settings.slint:496
 msgid "Close"
 msgstr "Fechar"
 
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
 msgid "Show results"
 msgstr "Ver resultados"
 
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:214
 msgid "Space"
 msgstr "Espaço"
 
-#: ui/screens/keyboards.slint:108 ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
 msgid "Press the key"
 msgstr "Pressionar a tecla"
 
-#: ui/screens/keyboards.slint:152
-msgid "Join {}"
-msgstr "Conectar-se a {}"
+#: ui/screens/keyboards.slint:176
+msgid "A name, initials (tlou) or a genre"
+msgstr "Um nome, iniciais (tlou) ou um gênero"
 
-#: ui/screens/keyboards.slint:185
-msgid "Password"
-msgstr "Senha"
+#: ui/screens/keyboards.slint:176
+msgid "Your name"
+msgstr "Seu nome"
 
-#: ui/screens/keyboards.slint:215
-msgid "Connecting to {}…"
-msgstr "Conectando a {}…"
-
-#: ui/screens/keyboards.slint:216
-msgid "Choose the letters below"
-msgstr "Escolha as letras abaixo"
-
-#: ui/screens/keyboards.slint:216
-msgid "Type with your keyboard, or choose the letters below"
-msgstr "Digite no teclado ou escolha as letras abaixo"
-
-#: ui/screens/keyboards.slint:249 ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:215
 msgid "Join"
 msgstr "Conectar"
 
-#: ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:214
 msgid "Shift"
 msgstr "Shift"
 
-#: ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:214
 msgid "Symbols"
 msgstr "Símbolos"
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:215
 msgid "Hide password"
 msgstr "Ocultar senha"
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:215
 msgid "Show password"
 msgstr "Mostrar senha"
+
+#: ui/screens/keyboards.slint:250
+msgid "Join {}"
+msgstr "Conectar-se a {}"
+
+#: ui/screens/keyboards.slint:284
+msgid "Password"
+msgstr "Senha"
+
+#: ui/screens/keyboards.slint:314
+msgid "Connecting to {}…"
+msgstr "Conectando a {}…"
+
+#: ui/screens/keyboards.slint:315
+msgid "Choose the letters below"
+msgstr "Escolha as letras abaixo"
+
+#: ui/screens/keyboards.slint:315
+msgid "Type with your keyboard, or choose the letters below"
+msgstr "Digite no teclado ou escolha as letras abaixo"
 
 #: ui/screens/launch.slint:71
 msgid "No controller connected: you'll play with the keyboard."
@@ -6313,43 +6427,39 @@ msgstr ""
 msgid "Availability"
 msgstr "Disponibilidade"
 
-#: ui/screens/library.slint:237
+#: ui/screens/library.slint:256
 msgid "View in the Game Hub"
 msgstr "Ver no Hub do jogo"
 
-#: ui/screens/library.slint:324
+#: ui/screens/library.slint:389
 msgid "Search games"
 msgstr "Pesquisar jogos"
 
-#: ui/screens/library.slint:345 ui/screens/menus.slint:26
-msgid "Sort and filter"
-msgstr "Ordenar e filtrar"
-
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Comfortable"
 msgstr "Confortável"
 
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Compact"
 msgstr "Compacto"
 
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Roomy"
 msgstr "Espaçoso"
 
-#: ui/screens/library.slint:379
+#: ui/screens/library.slint:444
 msgid "Top"
 msgstr "Topo"
 
-#: ui/screens/library.slint:420
+#: ui/screens/library.slint:485
 msgid "Genre"
 msgstr "Gênero"
 
-#: ui/screens/library.slint:458
+#: ui/screens/library.slint:523
 msgid "Browse"
 msgstr "Navegar"
 
-#: ui/screens/library.slint:458
+#: ui/screens/library.slint:523
 msgid "Discover"
 msgstr "Descobrir"
 
@@ -6394,20 +6504,20 @@ msgstr "Aperte de novo para excluir"
 msgid "View"
 msgstr "Ver"
 
-#: ui/screens/menus.slint:53 ui/screens/menus.slint:54
-#: ui/screens/profile.slint:238
+#: ui/screens/menus.slint:58 ui/screens/menus.slint:59
+#: ui/screens/profile.slint:559
 msgid "Change"
 msgstr "Alterar"
 
-#: ui/screens/menus.slint:340
+#: ui/screens/menus.slint:345
 msgid "No folders in here"
 msgstr "Nenhuma pasta aqui"
 
-#: ui/screens/menus.slint:351
+#: ui/screens/menus.slint:356
 msgid "Up"
 msgstr "Subir"
 
-#: ui/screens/menus.slint:351
+#: ui/screens/menus.slint:356
 msgid "Use this folder"
 msgstr "Usar esta pasta"
 
@@ -6431,23 +6541,35 @@ msgstr "Digite a senha "
 msgid "This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still starts; the PC asks again later."
 msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O SwarmPlayOS inicia mesmo assim; o PC pergunta de novo depois."
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:53 ui/screens/profile.slint:433
+msgid "Trophies"
+msgstr "Troféus"
+
+#: ui/screens/profile.slint:213
 msgid "Edit profile"
 msgstr "Editar perfil"
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:213
 msgid "Profile"
 msgstr "Perfil"
 
-#: ui/screens/profile.slint:122
-msgid "Games you've played"
-msgstr "Jogos que você jogou"
+#: ui/screens/profile.slint:312
+msgid "Recently played"
+msgstr "Jogados recentemente"
 
-#: ui/screens/profile.slint:127
+#: ui/screens/profile.slint:317
 msgid "Nothing played yet · the games you play show here, with your hours"
 msgstr "Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
 
-#: ui/screens/profile.slint:326
+#: ui/screens/profile.slint:374
+msgid "Captures"
+msgstr "Capturas"
+
+#: ui/screens/profile.slint:379
+msgid "No captures yet · your screenshots and video clips show here"
+msgstr "Nenhuma captura ainda · suas capturas de tela e vídeos aparecem aqui"
+
+#: ui/screens/profile.slint:648
 msgid "Choose an avatar"
 msgstr "Escolha um avatar"
 
@@ -6467,19 +6589,19 @@ msgstr "A seguir"
 msgid "Pair"
 msgstr "Parear"
 
-#: ui/screens/settings.slint:321
+#: ui/screens/settings.slint:361
 msgid "Not set"
 msgstr "Não definido"
 
-#: ui/screens/settings.slint:431
+#: ui/screens/settings.slint:471
 msgid "Version {} · Linux"
 msgstr "Versão {} · Linux"
 
-#: ui/screens/settings.slint:432
+#: ui/screens/settings.slint:472
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr "Jogos de PS5 no KytyPS5 · jogos de PS4 no shadPS4"
 
-#: ui/screens/settings.slint:461
+#: ui/screens/settings.slint:501
 msgid "Remove"
 msgstr "Remover"
 
@@ -6495,21 +6617,45 @@ msgstr "Retomar"
 msgid "Stop"
 msgstr "Parar"
 
-#: ui/state.slint:250
+#: ui/state.slint:251
 msgid "Starting with KytyPS5…"
 msgstr "Iniciando com o KytyPS5…"
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "INSTALLED"
 msgstr "INSTALADO"
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "NEW"
 msgstr "NOVO"
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "● PLAYING"
 msgstr "● JOGANDO"
+
+#~ msgid "Hours played"
+#~ msgstr "Horas jogadas"
+
+#~ msgid "Installed here"
+#~ msgstr "Instalados aqui"
+
+#~ msgid "Times played"
+#~ msgstr "Vezes jogadas"
+
+#~ msgid "Motion and how things are shown"
+#~ msgstr "Movimento e como as coisas aparecem"
+
+#~ msgid "Games you've played"
+#~ msgstr "Jogos que você jogou"
+
+#~ msgid "NEW IN THE CATALOG"
+#~ msgstr "NOVO NO CATÁLOGO"
+
+#~ msgid "No games installed yet · download one from the Store"
+#~ msgstr "Nenhum jogo instalado ainda · faça o download de um na Loja"
+
+#~ msgid "Nothing here yet · download a game from the Store"
+#~ msgstr "Nada aqui ainda · faça o download de um jogo na Loja"
 
 #~ msgid "Already installed"
 #~ msgstr "Já instalado"

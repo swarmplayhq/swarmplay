@@ -305,7 +305,7 @@ impl App {
                 }
             }
             Act::Confirm => return self.sk_press(),
-            Act::Back => return self.back(),
+            Act::Back => return self.back_soft(),
             Act::Trailer => { self.sk_delete(); audio::play(Sound::Erase); return self.sk_push(); }
             Act::Search => { self.sk_type(' '); audio::play(Sound::Key); return self.sk_push(); }
             Act::PageDown | Act::Options => return self.sk_done(),
@@ -320,7 +320,7 @@ impl App {
         use slint::platform::Key;
         let k = |key: Key| slint::SharedString::from(key) == text;
         if k(Key::Escape) {
-            self.back();
+            self.back_soft();
         } else if k(Key::Return) {
             if self.sk.typed {
                 self.sk_done();
@@ -356,7 +356,7 @@ impl App {
     /// closes it).
     pub fn click_search_keys(&mut self, idx: i32) {
         if idx < 0 {
-            return self.back();
+            return self.back_soft();
         }
         let (row, col) = ((idx / 100) as usize, (idx % 100) as usize);
         if row <= ACTION_ROW && col < row_len(row, self.sk.shown.len()) {
@@ -377,17 +377,12 @@ impl App {
             crate::WjKey { label: label.into(), w: width, focused, accent, on: false, icon: "".into() };
         let m = |v: Vec<crate::WjKey>| -> slint::ModelRc<crate::WjKey> { std::rc::Rc::new(slint::VecModel::from(v)).into() };
         let width = WIDTH / suggestions.len().max(1) as f32;
-        ui.st().set_sk_suggestions(m(suggestions.iter().enumerate()
-            .map(|(c, (_, label))| key(label, width, s.row == SUGGESTIONS && s.col == c, false)).collect()));
+        let suggested: Vec<crate::WjKey> = suggestions.iter().enumerate()
+            .map(|(c, (_, label))| key(label, width, s.row == SUGGESTIONS && s.col == c, false)).collect();
         ui.st().set_sk_suggestions_label(if suggestions.is_empty() { String::new() } else if self.query.trim().is_empty() { tr!("Recent searches") } else { tr!("Best matches") }.into());
-        let rows: Vec<slint::ModelRc<crate::WjKey>> = rows(s.accents).iter().enumerate().map(|(r, chars)| m(chars.chars().enumerate()
-            .map(|(c, ch)| key(&ch.to_string(), 1.0, s.row == r + 1 && s.col == c, false)).collect())).collect();
-        let mut rows = rows.into_iter();
-        ui.st().set_sk_row1(rows.next().unwrap_or_default());
-        ui.st().set_sk_row2(rows.next().unwrap_or_default());
-        ui.st().set_sk_row3(rows.next().unwrap_or_default());
-        ui.st().set_sk_row4(rows.next().unwrap_or_default());
-        ui.st().set_sk_actions(m(ACTIONS.iter().enumerate().map(|(c, (a, width))| {
+        let mut rows: Vec<Vec<crate::WjKey>> = rows(s.accents).iter().enumerate().map(|(r, chars)| chars.chars().enumerate()
+            .map(|(c, ch)| key(&ch.to_string(), 1.0, s.row == r + 1 && s.col == c, false)).collect()).collect();
+        rows.push(ACTIONS.iter().enumerate().map(|(c, (a, width))| {
             let label = match a {
                 Action::Space => tr!("Space"),
                 // What pressing it brings: the accents, or the plain letters back.
@@ -397,7 +392,16 @@ impl App {
                 Action::Done => if s.name.is_some() { tr!("Done") } else { tr!("Show results") },
             };
             crate::WjKey { on: *a == Action::Accents && s.accents, ..key(&label, *width, s.row == ACTION_ROW && s.col == c, *a == Action::Done) }
-        }).collect()));
+        }).collect());
+        let lines: Vec<&[crate::WjKey]> = rows.iter().map(|r| r.as_slice()).collect();
+        ui.st().set_sk_focus(crate::keypad::focus(&suggested, &lines));
+        ui.st().set_sk_suggestions(m(suggested));
+        let mut rows = rows.into_iter();
+        ui.st().set_sk_row1(m(rows.next().unwrap_or_default()));
+        ui.st().set_sk_row2(m(rows.next().unwrap_or_default()));
+        ui.st().set_sk_row3(m(rows.next().unwrap_or_default()));
+        ui.st().set_sk_row4(m(rows.next().unwrap_or_default()));
+        ui.st().set_sk_actions(m(rows.next().unwrap_or_default()));
         ui.st().set_sk_name(s.name.is_some());
         ui.st().set_sk_text(self.sk_text().into());
         let n = self.filtered.len();

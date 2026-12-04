@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-03 00:53+0000\n"
+"POT-Creation-Date: 2026-12-04 00:12+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -173,7 +173,7 @@ msgstr ""
 msgid "Most seeders"
 msgstr ""
 
-#: src/app.rs
+#: src/app.rs src/game_library.rs
 msgid "Name (A–Z)"
 msgstr ""
 
@@ -382,7 +382,8 @@ msgstr ""
 msgid "{name} is running: stop it first, or Resume it from Home"
 msgstr ""
 
-#: src/app.rs src/boot.rs src/present.rs src/search_keys.rs src/storage.rs
+#: src/app.rs src/boot.rs src/game_library.rs src/present.rs src/search_keys.rs
+#: src/storage.rs
 msgid "{n} game"
 msgid_plural "{n} games"
 msgstr[0] ""
@@ -549,6 +550,27 @@ msgstr ""
 msgid "Mailbox (low latency)"
 msgstr ""
 
+#: src/control_center.rs
+msgid "Cable"
+msgstr ""
+
+#: src/control_center.rs src/settings.rs
+msgid "Checking…"
+msgstr ""
+
+#: src/control_center.rs src/overlay_ui.rs src/settings.rs src/sound.rs
+msgid "Muted"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Not available"
+msgstr ""
+
+#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/settings.rs
+#: src/storage.rs
+msgid "Not connected"
+msgstr ""
+
 #: src/control_center.rs src/settings.rs
 msgid "Quit SwarmPlay"
 msgstr ""
@@ -563,7 +585,15 @@ msgid "Restart SwarmPlay"
 msgstr ""
 
 #: src/control_center.rs
+msgid "Set up Internet"
+msgstr ""
+
+#: src/control_center.rs
 msgid "Turn off"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Wi-Fi"
 msgstr ""
 
 #: src/download_ui.rs
@@ -1354,8 +1384,16 @@ msgstr ""
 msgid "{} · choose a drive"
 msgstr ""
 
+#: src/game_library.rs src/store.rs
+msgid "Console"
+msgstr ""
+
 #: src/game_library.rs src/present.rs
 msgid "Downloading · {}%"
+msgstr ""
+
+#: src/game_library.rs src/store.rs
+msgid "Every console"
 msgstr ""
 
 #: src/game_library.rs src/os/install.rs
@@ -1364,6 +1402,10 @@ msgstr ""
 
 #: src/game_library.rs
 msgid "Installed · {}"
+msgstr ""
+
+#: src/game_library.rs
+msgid "Last played"
 msgstr ""
 
 #: src/game_library.rs src/present.rs
@@ -1378,12 +1420,20 @@ msgstr ""
 msgid "Not played yet"
 msgstr ""
 
+#: src/game_library.rs src/profile_page.rs
+msgid "Play time"
+msgstr ""
+
 #: src/game_library.rs src/present.rs src/profile_page.rs
 msgid "Playing now"
 msgstr ""
 
 #: src/game_library.rs src/present.rs
 msgid "Ready to install"
+msgstr ""
+
+#: src/game_library.rs src/store.rs
+msgid "Sort"
 msgstr ""
 
 #: src/game_library.rs
@@ -2213,10 +2263,6 @@ msgstr ""
 msgid "New games go to"
 msgstr ""
 
-#: src/onboard.rs src/os/system_ui.rs src/settings.rs src/storage.rs
-msgid "Not connected"
-msgstr ""
-
 #: src/onboard.rs
 msgid "Notifications and updates"
 msgstr ""
@@ -2847,10 +2893,6 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid "Log out and in to finish"
-msgstr ""
-
-#: src/overlay_ui.rs src/settings.rs src/sound.rs
-msgid "Muted"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -3719,19 +3761,23 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/profile_page.rs
+msgid "Earned"
+msgstr ""
+
+#: src/profile_page.rs
 msgid "Games played"
 msgstr ""
 
 #: src/profile_page.rs
-msgid "Hours played"
+msgid "Hidden trophy"
 msgstr ""
 
 #: src/profile_page.rs
-msgid "Installed here"
+msgid "Keep playing to find it"
 msgstr ""
 
 #: src/profile_page.rs
-msgid "Times played"
+msgid "Trophy {}"
 msgstr ""
 
 #: src/profile_page.rs
@@ -3739,6 +3785,18 @@ msgid "{n} player on this PC"
 msgid_plural "{n} players on this PC"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} h"
+msgstr ""
+
+#: src/profile_page.rs src/toast.rs
+msgid "{} min"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "{} of {} trophies"
+msgstr ""
 
 #: src/profiles.rs
 msgid "Player {}"
@@ -4293,6 +4351,10 @@ msgid "A picture"
 msgstr ""
 
 #: src/settings.rs
+msgid "A thicker outline and a brighter glow around what's selected"
+msgstr ""
+
+#: src/settings.rs
 msgid "AMD CPU patches (PS5 games)"
 msgstr ""
 
@@ -4335,15 +4397,20 @@ msgid ""
 msgstr ""
 
 #: src/settings.rs
+msgid "Bigger focus highlight"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"Bigger words in Settings, cards and menus, for reading from across the room"
+msgstr ""
+
+#: src/settings.rs
 msgid "Check again"
 msgstr ""
 
 #: src/settings.rs
 msgid "Check for new releases"
-msgstr ""
-
-#: src/settings.rs
-msgid "Checking…"
 msgstr ""
 
 #: src/settings.rs
@@ -4509,7 +4576,7 @@ msgid "Launcher"
 msgstr ""
 
 #: src/settings.rs
-msgid "Motion and how things are shown"
+msgid "Motion, text size and the focus highlight"
 msgstr ""
 
 #: src/settings.rs
@@ -4711,6 +4778,10 @@ msgstr ""
 msgid ""
 "Tells the emulator teams which games work on Linux · needs a free GitHub "
 "account"
+msgstr ""
+
+#: src/settings.rs
+msgid "Text size"
 msgstr ""
 
 #: src/settings.rs
@@ -5087,10 +5158,6 @@ msgstr ""
 msgid "The whole system's · ◂ ▸ change it"
 msgstr ""
 
-#: src/sound.rs
-msgid "Volume"
-msgstr ""
-
 #: src/storage.rs
 msgid "A folder of your own instead of the drive chosen in Storage"
 msgstr ""
@@ -5210,15 +5277,11 @@ msgid "All games"
 msgstr ""
 
 #: src/store.rs
-msgid "Console"
-msgstr ""
-
-#: src/store.rs
 msgid "Covers"
 msgstr ""
 
 #: src/store.rs
-msgid "Every console"
+msgid "FitGirl repacks"
 msgstr ""
 
 #: src/store.rs
@@ -5227,10 +5290,6 @@ msgstr ""
 
 #: src/store.rs
 msgid "Most shared"
-msgstr ""
-
-#: src/store.rs
-msgid "NEW IN THE CATALOG"
 msgstr ""
 
 #: src/store.rs src/toast.rs src/welcome.rs
@@ -5251,10 +5310,6 @@ msgstr ""
 
 #: src/store.rs
 msgid "Small"
-msgstr ""
-
-#: src/store.rs
-msgid "Sort"
 msgstr ""
 
 #: src/theme.rs
@@ -5294,7 +5349,22 @@ msgid "Green"
 msgstr ""
 
 #: src/theme.rs
+msgctxt "Text size"
+msgid "Large"
+msgstr ""
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Largest"
+msgstr ""
+
+#: src/theme.rs
 msgid "Midnight"
+msgstr ""
+
+#: src/theme.rs
+msgctxt "Text size"
+msgid "Normal"
 msgstr ""
 
 #: src/theme.rs
@@ -5432,14 +5502,6 @@ msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/toast.rs
-msgid "{} h"
-msgstr ""
-
-#: src/toast.rs
-msgid "{} min"
-msgstr ""
 
 #: src/toast.rs
 msgid "{} · no one is sharing it right now"
@@ -5809,47 +5871,47 @@ msgid_plural "{n} sharing"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/app.slint:166 ui/app.slint:169 ui/app.slint:170 ui/app.slint:173
-#: ui/app.slint:176 ui/app.slint:177 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:238
-#: ui/screens/profile.slint:240 ui/screens/settings.slint:455
-#: ui/screens/settings.slint:464
+#: ui/app.slint:170 ui/app.slint:173 ui/app.slint:174 ui/app.slint:177
+#: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
+#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
+#: ui/screens/profile.slint:561 ui/screens/profile.slint:703
+#: ui/screens/settings.slint:500
 msgid "Select"
 msgstr ""
 
-#: ui/app.slint:169 ui/app.slint:170
+#: ui/app.slint:173 ui/app.slint:174
 msgid "Control Center"
 msgstr ""
 
-#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
-#: ui/screens/game-library.slint:117 ui/screens/launch.slint:79
-#: ui/screens/launch.slint:240 ui/screens/profile.slint:239
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:177 ui/app.slint:178
+#: ui/screens/game-library.slint:227 ui/screens/launch.slint:79
+#: ui/screens/launch.slint:240 ui/screens/profile.slint:561
 msgid "Options"
 msgstr ""
 
-#: ui/app.slint:169 ui/app.slint:170 ui/screens/library.slint:376
+#: ui/app.slint:173 ui/app.slint:174 ui/screens/library.slint:441
 msgid "Search"
 msgstr ""
 
-#: ui/app.slint:169 ui/app.slint:170 ui/app.slint:173 ui/app.slint:174
+#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:177 ui/app.slint:178
 msgid "Trailer"
 msgstr ""
 
-#: ui/app.slint:173 ui/app.slint:174 ui/app.slint:176 ui/app.slint:177
+#: ui/app.slint:177 ui/app.slint:178 ui/app.slint:180 ui/app.slint:181
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:242 ui/screens/game-library.slint:117
-#: ui/screens/media.slint:135 ui/screens/media.slint:194
-#: ui/screens/menus.slint:350 ui/screens/profile.slint:237
-#: ui/screens/profile.slint:239 ui/screens/profile.slint:381
-#: ui/screens/settings.slint:462
+#: ui/screens/control-center.slint:299 ui/screens/game-library.slint:226
+#: ui/screens/games.slint:114 ui/screens/media.slint:136
+#: ui/screens/media.slint:195 ui/screens/os-install.slint:312
+#: ui/screens/profile.slint:559 ui/screens/profile.slint:561
+#: ui/screens/profile.slint:703 ui/screens/settings.slint:502
 msgid "Back"
 msgstr ""
 
-#: ui/app.slint:397
+#: ui/app.slint:414
 msgid "Click to open"
 msgstr ""
 
-#: ui/app.slint:397
+#: ui/app.slint:414
 msgid "PS  to see it"
 msgstr ""
 
@@ -5871,7 +5933,7 @@ msgstr ""
 msgid "Switch filters with Q and E."
 msgstr ""
 
-#: ui/downloads.slint:229 ui/screens/game-library.slint:116
+#: ui/downloads.slint:229 ui/screens/game-library.slint:226
 #: ui/screens/media.slint:194
 msgid "Play"
 msgstr ""
@@ -5954,8 +6016,8 @@ msgid "Look up metadata"
 msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/keyboards.slint:107
-#: ui/screens/menus.slint:53
+#: ui/downloads.slint:520 ui/screens/control-center.slint:298
+#: ui/screens/keyboards.slint:146 ui/screens/menus.slint:59
 msgid "Done"
 msgstr ""
 
@@ -6006,8 +6068,8 @@ msgid ""
 "so other players can get it too."
 msgstr ""
 
-#: ui/downloads.slint:758 ui/screens/keyboards.slint:249
-#: ui/screens/menus.slint:233
+#: ui/downloads.slint:758 ui/screens/keyboards.slint:214
+#: ui/screens/menus.slint:238
 msgid "Cancel"
 msgstr ""
 
@@ -6032,11 +6094,11 @@ msgstr ""
 msgid "PLAYING"
 msgstr ""
 
-#: ui/overlay.slint:126 ui/screens/control-center.slint:43
+#: ui/overlay.slint:126 ui/screens/control-center.slint:156
 msgid "Back to game"
 msgstr ""
 
-#: ui/overlay.slint:127 ui/screens/control-center.slint:43
+#: ui/overlay.slint:127 ui/screens/control-center.slint:156
 msgid "Close game"
 msgstr ""
 
@@ -6048,7 +6110,7 @@ msgstr ""
 msgid "ACTIVITY"
 msgstr ""
 
-#: ui/overlay.slint:145 ui/screens/control-center.slint:67
+#: ui/overlay.slint:145 ui/screens/control-center.slint:200
 msgid "DOWNLOADS"
 msgstr ""
 
@@ -6060,11 +6122,11 @@ msgstr ""
 msgid "Capture and record"
 msgstr ""
 
-#: ui/overlay.slint:198
+#: ui/overlay.slint:198 ui/screens/control-center.slint:249
 msgid "Home"
 msgstr ""
 
-#: ui/overlay.slint:199 ui/screens/control-center.slint:160
+#: ui/overlay.slint:199 ui/screens/control-center.slint:324
 msgid "Notifications"
 msgstr ""
 
@@ -6080,11 +6142,11 @@ msgstr ""
 msgid "No mic"
 msgstr ""
 
-#: ui/overlay.slint:203 ui/screens/control-center.slint:118
+#: ui/overlay.slint:203 ui/screens/control-center.slint:252
 msgid "Settings"
 msgstr ""
 
-#: ui/overlay.slint:204 ui/screens/control-center.slint:119
+#: ui/overlay.slint:204 ui/screens/control-center.slint:254
 msgid "Power"
 msgstr ""
 
@@ -6184,78 +6246,131 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: ui/screens/control-center.slint:37
+#: ui/screens/control-center.slint:148
 msgid "NOW PLAYING · {}"
 msgstr ""
 
-#: ui/screens/control-center.slint:96
+#: ui/screens/control-center.slint:193
 msgid "NOTIFICATIONS"
 msgstr ""
 
-#: ui/screens/control-center.slint:106
+#: ui/screens/control-center.slint:194
 msgid "Open notifications"
 msgstr ""
 
-#: ui/screens/control-center.slint:118
-msgid "Controls"
+#: ui/screens/control-center.slint:208
+msgid "SOUND"
 msgstr ""
 
-#: ui/screens/control-center.slint:118 ui/screens/topbar.slint:15
-msgid "Media"
+#: ui/screens/control-center.slint:210
+msgid "Turn it up or down"
 msgstr ""
 
-#: ui/screens/control-center.slint:118
+#: ui/screens/control-center.slint:210 ui/screens/control-center.slint:298
+msgid "Volume"
+msgstr ""
+
+#: ui/screens/control-center.slint:217
+msgid "CONTROLLER"
+msgstr ""
+
+#: ui/screens/control-center.slint:218
+msgid "Battery"
+msgstr ""
+
+#: ui/screens/control-center.slint:218
+msgid "Charging"
+msgstr ""
+
+#: ui/screens/control-center.slint:226
+msgid "NETWORK"
+msgstr ""
+
+#: ui/screens/control-center.slint:250
 msgid "Store"
 msgstr ""
 
-#: ui/screens/control-center.slint:119
+#: ui/screens/control-center.slint:251 ui/screens/topbar.slint:15
+msgid "Media"
+msgstr ""
+
+#: ui/screens/control-center.slint:253
+msgid "Controls"
+msgstr ""
+
+#: ui/screens/control-center.slint:254
 msgid "Quit"
 msgstr ""
 
-#: ui/screens/control-center.slint:168
+#: ui/screens/control-center.slint:299
+msgid "Hold for Home"
+msgstr ""
+
+#: ui/screens/control-center.slint:332
 msgid "No notifications"
 msgstr ""
 
-#: ui/screens/control-center.slint:169
+#: ui/screens/control-center.slint:333
 msgid "Downloads, games ready to play and updates show up here."
 msgstr ""
 
-#: ui/screens/control-center.slint:192
+#: ui/screens/control-center.slint:384
 msgid "Earlier"
 msgstr ""
 
-#: ui/screens/control-center.slint:192
+#: ui/screens/control-center.slint:384
 msgid "Today"
 msgstr ""
 
-#: ui/screens/control-center.slint:233
+#: ui/screens/control-center.slint:429
 msgid "Clear all"
 msgstr ""
 
-#: ui/screens/control-center.slint:242 ui/screens/games.slint:113
-#: ui/screens/keyboards.slint:107 ui/screens/media.slint:135
+#: ui/screens/control-center.slint:438 ui/screens/games.slint:113
+#: ui/screens/keyboards.slint:145 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr ""
 
-#: ui/screens/control-center.slint:242 ui/screens/menus.slint:350
-#: ui/screens/settings.slint:464
+#: ui/screens/control-center.slint:438 ui/screens/menus.slint:355
+#: ui/screens/settings.slint:504
 msgid "Open"
 msgstr ""
 
-#: ui/screens/game-library.slint:27
+#: ui/screens/game-library.slint:34
 msgid "Game Library"
 msgstr ""
 
-#: ui/screens/game-library.slint:51
-msgid "No games installed yet · download one from the Store"
+#: ui/screens/game-library.slint:80 ui/screens/game-library.slint:132
+#: ui/screens/game-library.slint:227 ui/screens/menus.slint:31
+msgid "Sort and filter"
 msgstr ""
 
-#: ui/screens/game-library.slint:51
-msgid "Nothing here yet · download a game from the Store"
+#: ui/screens/game-library.slint:112
+msgid "No games installed yet"
 msgstr ""
 
-#: ui/screens/game-library.slint:116 ui/screens/game-library.slint:117
+#: ui/screens/game-library.slint:112
+msgid "No games match these filters"
+msgstr ""
+
+#: ui/screens/game-library.slint:112
+msgid "Nothing in your collection yet"
+msgstr ""
+
+#: ui/screens/game-library.slint:116
+msgid "Change Sort and filter to see the rest of your games."
+msgstr ""
+
+#: ui/screens/game-library.slint:116
+msgid "Games you download from the Store show up here, ready to play."
+msgstr ""
+
+#: ui/screens/game-library.slint:132
+msgid "Go to the Store"
+msgstr ""
+
+#: ui/screens/game-library.slint:226 ui/screens/game-library.slint:227
 msgid "Tabs"
 msgstr ""
 
@@ -6328,69 +6443,69 @@ msgstr ""
 msgid "About"
 msgstr ""
 
-#: ui/screens/keyboards.slint:50
-msgid "A name, initials (tlou) or a genre"
-msgstr ""
-
-#: ui/screens/keyboards.slint:50
-msgid "Your name"
-msgstr ""
-
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
-#: ui/screens/settings.slint:456
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
+#: ui/screens/settings.slint:496
 msgid "Close"
 msgstr ""
 
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:108
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
 msgid "Show results"
 msgstr ""
 
-#: ui/screens/keyboards.slint:107 ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:214
 msgid "Space"
 msgstr ""
 
-#: ui/screens/keyboards.slint:108 ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
 msgid "Press the key"
 msgstr ""
 
-#: ui/screens/keyboards.slint:152
-msgid "Join {}"
+#: ui/screens/keyboards.slint:176
+msgid "A name, initials (tlou) or a genre"
 msgstr ""
 
-#: ui/screens/keyboards.slint:185
-msgid "Password"
+#: ui/screens/keyboards.slint:176
+msgid "Your name"
 msgstr ""
 
-#: ui/screens/keyboards.slint:215
-msgid "Connecting to {}…"
-msgstr ""
-
-#: ui/screens/keyboards.slint:216
-msgid "Choose the letters below"
-msgstr ""
-
-#: ui/screens/keyboards.slint:216
-msgid "Type with your keyboard, or choose the letters below"
-msgstr ""
-
-#: ui/screens/keyboards.slint:249 ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:215
 msgid "Join"
 msgstr ""
 
-#: ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:214
 msgid "Shift"
 msgstr ""
 
-#: ui/screens/keyboards.slint:249
+#: ui/screens/keyboards.slint:214
 msgid "Symbols"
 msgstr ""
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:215
 msgid "Hide password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:215
 msgid "Show password"
+msgstr ""
+
+#: ui/screens/keyboards.slint:250
+msgid "Join {}"
+msgstr ""
+
+#: ui/screens/keyboards.slint:284
+msgid "Password"
+msgstr ""
+
+#: ui/screens/keyboards.slint:314
+msgid "Connecting to {}…"
+msgstr ""
+
+#: ui/screens/keyboards.slint:315
+msgid "Choose the letters below"
+msgstr ""
+
+#: ui/screens/keyboards.slint:315
+msgid "Type with your keyboard, or choose the letters below"
 msgstr ""
 
 #: ui/screens/launch.slint:71
@@ -6519,43 +6634,39 @@ msgstr ""
 msgid "Availability"
 msgstr ""
 
-#: ui/screens/library.slint:237
+#: ui/screens/library.slint:256
 msgid "View in the Game Hub"
 msgstr ""
 
-#: ui/screens/library.slint:324
+#: ui/screens/library.slint:389
 msgid "Search games"
 msgstr ""
 
-#: ui/screens/library.slint:345 ui/screens/menus.slint:26
-msgid "Sort and filter"
-msgstr ""
-
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Comfortable"
 msgstr ""
 
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Compact"
 msgstr ""
 
-#: ui/screens/library.slint:357
+#: ui/screens/library.slint:422
 msgid "Roomy"
 msgstr ""
 
-#: ui/screens/library.slint:379
+#: ui/screens/library.slint:444
 msgid "Top"
 msgstr ""
 
-#: ui/screens/library.slint:420
+#: ui/screens/library.slint:485
 msgid "Genre"
 msgstr ""
 
-#: ui/screens/library.slint:458
+#: ui/screens/library.slint:523
 msgid "Browse"
 msgstr ""
 
-#: ui/screens/library.slint:458
+#: ui/screens/library.slint:523
 msgid "Discover"
 msgstr ""
 
@@ -6604,20 +6715,20 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: ui/screens/menus.slint:53 ui/screens/menus.slint:54
-#: ui/screens/profile.slint:238
+#: ui/screens/menus.slint:58 ui/screens/menus.slint:59
+#: ui/screens/profile.slint:559
 msgid "Change"
 msgstr ""
 
-#: ui/screens/menus.slint:340
+#: ui/screens/menus.slint:345
 msgid "No folders in here"
 msgstr ""
 
-#: ui/screens/menus.slint:351
+#: ui/screens/menus.slint:356
 msgid "Up"
 msgstr ""
 
-#: ui/screens/menus.slint:351
+#: ui/screens/menus.slint:356
 msgid "Use this folder"
 msgstr ""
 
@@ -6645,23 +6756,35 @@ msgid ""
 "starts; the PC asks again later."
 msgstr ""
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:53 ui/screens/profile.slint:433
+msgid "Trophies"
+msgstr ""
+
+#: ui/screens/profile.slint:213
 msgid "Edit profile"
 msgstr ""
 
-#: ui/screens/profile.slint:37
+#: ui/screens/profile.slint:213
 msgid "Profile"
 msgstr ""
 
-#: ui/screens/profile.slint:122
-msgid "Games you've played"
+#: ui/screens/profile.slint:312
+msgid "Recently played"
 msgstr ""
 
-#: ui/screens/profile.slint:127
+#: ui/screens/profile.slint:317
 msgid "Nothing played yet · the games you play show here, with your hours"
 msgstr ""
 
-#: ui/screens/profile.slint:326
+#: ui/screens/profile.slint:374
+msgid "Captures"
+msgstr ""
+
+#: ui/screens/profile.slint:379
+msgid "No captures yet · your screenshots and video clips show here"
+msgstr ""
+
+#: ui/screens/profile.slint:648
 msgid "Choose an avatar"
 msgstr ""
 
@@ -6681,19 +6804,19 @@ msgstr ""
 msgid "Pair"
 msgstr ""
 
-#: ui/screens/settings.slint:321
+#: ui/screens/settings.slint:361
 msgid "Not set"
 msgstr ""
 
-#: ui/screens/settings.slint:431
+#: ui/screens/settings.slint:471
 msgid "Version {} · Linux"
 msgstr ""
 
-#: ui/screens/settings.slint:432
+#: ui/screens/settings.slint:472
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr ""
 
-#: ui/screens/settings.slint:461
+#: ui/screens/settings.slint:501
 msgid "Remove"
 msgstr ""
 
@@ -6709,18 +6832,18 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: ui/state.slint:250
+#: ui/state.slint:251
 msgid "Starting with KytyPS5…"
 msgstr ""
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "INSTALLED"
 msgstr ""
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "NEW"
 msgstr ""
 
-#: ui/widgets.slint:269
+#: ui/widgets.slint:272
 msgid "● PLAYING"
 msgstr ""

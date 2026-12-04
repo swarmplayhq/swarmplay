@@ -59,6 +59,10 @@ pub struct OvState {
     pub glow: u32,
     /// Settings → Accessibility → Reduce motion: the panel appears in place too.
     pub reduce_motion: bool,
+    /// Settings → Accessibility → Text size (a factor on the text scale; 0 from an older
+    /// SwarmPlay counts as 1) and Bigger focus highlight.
+    pub text_k: f32,
+    pub big_focus: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -115,14 +119,22 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     w.set_pad_battery(s.pad_battery.as_str().into());
     w.set_clock(s.clock.as_str().into());
     w.set_toast(ToastData { title: s.toast.title.as_str().into(), sub: s.toast.sub.as_str().into(), icon: s.toast.icon.as_str().into(),
-        kind: s.toast.kind, id: s.toast.id, time: s.toast.time.as_str().into() });
+        kind: s.toast.kind, id: s.toast.id, time: s.toast.time.as_str().into(), leaving: false });
     w.set_toast_shown(s.toast_shown);
     w.set_blurred(s.blurred);
     let theme = w.global::<crate::Theme>();
     if s.accent != 0 { theme.set_accent(slint::Color::from_argb_encoded(s.accent)); }
     if s.glow != 0 { theme.set_glow(slint::Color::from_argb_encoded(s.glow)); }
     w.global::<crate::MotionPrefs>().set_k(if s.reduce_motion { 0.0 } else { 1.0 });
+    w.global::<crate::FocusPrefs>().set_big(s.big_focus);
+    let text_k = if s.text_k > 0.0 { s.text_k } else { 1.0 };
+    TEXT_K.store(text_k.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    let sc = w.global::<crate::S>();
+    sc.set_t(sc.get_k().max(crate::present::TEXT_SCALE_MIN) * text_k);
 }
+
+/// The text size last asked for, for when the window is sized again (1.0 as bits until then).
+static TEXT_K: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
 
 /// What the helper says back: a click on an item (ui/overlay.slint's numbers), a key.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -270,7 +282,8 @@ pub fn run() {
                 win.set_outer_position(winit::dpi::PhysicalPosition::new(0, 0));
                 let k = (s.width as f32 / 1920.0).min(s.height as f32 / 1080.0).clamp(0.3, 4.0);
                 w.global::<crate::S>().set_k(k);
-                w.global::<crate::S>().set_t(k.max(crate::present::TEXT_SCALE_MIN));
+                let text_k = f32::from_bits(TEXT_K.load(std::sync::atomic::Ordering::Relaxed));
+                w.global::<crate::S>().set_t(k.max(crate::present::TEXT_SCALE_MIN) * text_k);
             });
         });
     }

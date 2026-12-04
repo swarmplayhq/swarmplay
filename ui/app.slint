@@ -1,4 +1,4 @@
-import { Motion, MotionPrefs, S, Theme, Icons, Zone } from "theme.slint";
+import { Motion, MotionPrefs, FocusPrefs, S, Theme, Icons, Zone } from "theme.slint";
 import { Intro } from "intro.slint";
 import { KeyCap, BackButton } from "widgets.slint";
 import { DownloadsPage, DownloadConsent, DownloadPanel } from "downloads.slint";
@@ -24,7 +24,7 @@ import { OsInstallScreen } from "screens/os-install.slint";
 import { SearchKeyboard, WifiJoinScreen } from "screens/keyboards.slint";
 import { RemoteCard } from "screens/remote.slint";
 
-export { S, Theme, Zone, MotionPrefs }
+export { S, Theme, Zone, MotionPrefs, FocusPrefs }
 export { AppState } from "state.slint";
 export { OverlayWindow } from "overlay.slint";
 
@@ -55,6 +55,10 @@ export component AppWindow inherits Window {
         init => { self.focus(); }
         key-pressed(e) => {
             return AppState.key(e.text, e.modifiers.control, e.modifiers.alt, e.repeat) ? EventResult.accept : EventResult.reject;
+        }
+        key-released(e) => {
+            AppState.key-up(e.text);
+            return EventResult.reject;
         }
 
         // ------------------------------------------------------------ background
@@ -294,6 +298,13 @@ export component AppWindow inherits Window {
 
         // ------------------------------------------------------------ SORT AND FILTER
         if AppState.overlay == 23: fp := FiltersPanel {}
+        // The Game Library's, over it (src/game_library.rs).
+        if AppState.overlay == 30: FiltersPanel {
+            overlay: 30;
+            zone: Zone.lib-filters;
+            rows: AppState.lib-filter-rows;
+            count: AppState.lib-filter-count;
+        }
 
         // ------------------------------------------------------------ PROFILE CARD
         // From the avatar at the top: who's playing, and where to go from there (src/profile_card.rs).
@@ -346,19 +357,24 @@ export component AppWindow inherits Window {
         // (src/toast.rs). Clicked, it goes at once.
         // Up to three, newest on top; the ones under it a little smaller and dimmer, as on a
         // console. Clicked: where it leads (or the list).
+        // The model changes row by row (src/toast.rs sync_rows): a new card slides in alone from
+        // the top right, the others glide down to make room, and one whose time is up slides off
+        // to the right before it's taken out.
         for t[i] in AppState.toasts: toast-card := Rectangle {
             property <bool> came: false;
             init => { self.came = true; }
+            property <bool> shown: self.came && !t.leaving;
             property <color> tone: t.kind == 1 ? Theme.ok : t.kind == 2 ? Theme.warn : t.kind == 3 ? Theme.danger : Theme.accent;
             width: min((460px * S.k), root.width - (64px * S.k));
             height: (84px * S.k);
-            x: root.width - self.width - (self.came ? (96px * S.k) : (40px * S.k));
-            y: (108px * S.k) + i * (94px * S.k);
-            opacity: self.came ? 1 : 0;
-            transform-scale: i == 0 ? 1 : 0.96;
-            animate x { duration: Motion.long; easing: Motion.glide; }
-            animate y, transform-scale { duration: Motion.base; easing: Motion.standard; }
-            animate opacity { duration: Motion.base; easing: Motion.standard; }
+            x: root.width - self.width - (96px * S.k) + (self.shown ? 0px : t.leaving ? (120px * S.k) : (64px * S.k));
+            y: (108px * S.k) + i * (94px * S.k) - (self.came ? 0px : (28px * S.k));
+            opacity: self.shown ? 1 : 0;
+            transform-scale: i == 0 && !t.leaving ? 1 : 0.96;
+            animate x { duration: t.leaving ? Motion.medium : Motion.long; easing: t.leaving ? Motion.exit : Motion.glide; }
+            animate y { duration: Motion.long; easing: Motion.glide; }
+            animate transform-scale { duration: Motion.base; easing: Motion.standard; }
+            animate opacity { duration: t.leaving ? Motion.base : Motion.medium; easing: Motion.standard; }
             border-radius: (18px * S.k);
             background: ta-toast.has-hover ? #252a3a : #1a1e2b;
             border-width: 1px;
@@ -394,6 +410,7 @@ export component AppWindow inherits Window {
         if AppState.toasts.length > 0 && AppState.overlay == 0: Text {
             x: root.width - self.width - (100px * S.k);
             y: (108px * S.k) + AppState.toasts.length * (94px * S.k) + (2px * S.k);
+            animate y { duration: Motion.long; easing: Motion.glide; }
             text: AppState.pad-hints ? @tr("PS  to see it") : @tr("Click to open");
             font-size: (14px * S.k); color: Theme.hint;
         }

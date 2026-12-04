@@ -1,15 +1,20 @@
-import { Motion, S, Theme, Icons, Zone, StorageColors } from "../theme.slint";
+import { Motion, S, Theme, Icons, Zone, StorageColors, FilterRow } from "../theme.slint";
 import { KeyCap } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
+// Sort and filter: Browse's (the defaults), and the Game Library's (its own overlay, zone and lines).
 export component FiltersPanel inherits Rectangle {
+    in property <int> overlay: 23;
+    in property <int> zone: Zone.filters;
+    in property <[FilterRow]> rows: AppState.filter-rows;
+    in property <string> count: AppState.filter-count;
     property <bool> entered: false;
     init => { entered = true; }
-    property <bool> on: entered && AppState.closing != 23;
+    property <bool> on: entered && AppState.closing != root.overlay;
     background: on ? #03050ca6 : #03050c00;
     animate background { duration: Motion.base; easing: Motion.standard; }
-    TouchArea { clicked => { AppState.click(Zone.filters, -1); } }
+    TouchArea { clicked => { AppState.click(root.zone, -1); } }
     Rectangle {
         width: (520px * S.k);
         x: root.on ? AppState.win-w - self.width : AppState.win-w;
@@ -24,10 +29,10 @@ export component FiltersPanel inherits Rectangle {
             spacing: (8px * S.k);
             alignment: start;
             Text { text: @tr("Sort and filter"); font-size: (32px * S.k); font-weight: 700; color: Theme.text; }
-            Text { text: AppState.filter-count; font-size: (17px * S.k); color: Theme.text2; }
+            Text { text: root.count; font-size: (17px * S.k); color: Theme.text2; }
             Rectangle { height: (18px * S.k); }
-            for r[i] in AppState.filter-rows: Rectangle {
-                property <bool> f: AppState.zone == Zone.filters && AppState.idx == i;
+            for r[i] in root.rows: Rectangle {
+                property <bool> f: AppState.zone == root.zone && AppState.idx == i;
                 height: (76px * S.k);
                 border-radius: (14px * S.k);
                 background: f ? #ffffff1c : ta-fr.has-hover ? #ffffff0d : transparent;
@@ -42,7 +47,7 @@ export component FiltersPanel inherits Rectangle {
                     Text { text: r.value; font-size: (19px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; }
                     if f: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: Theme.text; width: (18px * S.k); height: self.width; }
                 }
-                ta-fr := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.filters, i); } }
+                ta-fr := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(root.zone, i); } }
             }
         }
         HorizontalLayout {

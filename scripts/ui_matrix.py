@@ -45,7 +45,10 @@ STEPS = [
     ("01d-avatar", ["Right", "Right", "sleep:0.5"]),        # past Settings: you (the avatar)
     ("01e-profile-card", ["Return", "sleep:0.6"]),
     ("01f-profile-page", ["Return", "sleep:1.2"]),           # the card's Profile: your page, your games
-    ("01g-profile-edit", ["Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
+    ("01f2-profile-games", ["Down", "sleep:0.8"]),             # a game you've played, focused
+    ("01f3-profile-trophies", ["Down", "Down", "sleep:1"]),    # down past the captures: your trophies
+    ("01f4-trophy-list", ["Return", "sleep:1.2", "Down", "sleep:0.5"]),  # a game's trophy list
+    ("01g-profile-edit", ["Escape", "sleep:0.8", "Up", "Up", "Up", "sleep:0.6", "Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
     # The installed game: the last before the Game Library tile (never pressed), however many
     # downloads come before it on the row.
     ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "Left", "sleep:0.4"]),
@@ -57,9 +60,14 @@ STEPS = [
     ("04a-gallery", ["Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
     ("04b-hub-details", ["Down", "Return", "sleep:0.8"]),
+    # The Game Library (Home's last tile): its covers, Sort and filter from the right, the other tab.
+    ("04c-game-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "sleep:0.6", "Return", "sleep:1.5"]),
+    ("04d-game-library-filters", ["slash", "sleep:1"]),
+    ("04e-game-library-collection", ["Escape", "sleep:0.6", "e", "sleep:1.2"]),
     # The Store: the row's first tile, as on a console.
     # (Waits after each Escape: the Hub ignores keys while it goes, and a key then could press Play.)
     ("05-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "Home", "sleep:0.8", "Return", "sleep:1.5"]),
+    ("05b-discover-carousel", ["Right", "sleep:1.5"]),   # ▸ on the featured game's button: the next one
     ("06-library-down", ["Down", "Down", "Down", "sleep:1"]),
     ("07-search", ["slash", "r", "e", "s", "i", "sleep:1"]),
     ("08-menu", ["Escape", "Escape", "sleep:0.5", "Escape", "sleep:0.8", "o", "sleep:0.6"]),
@@ -67,29 +75,43 @@ STEPS = [
     ("09-settings", ["Escape", "Escape", "Escape", "sleep:0.5", "s", "sleep:0.8"]),   # the first page: sections
     ("09b-settings-games", ["Return", "sleep:0.6"]),                                 # a section's page
     ("09b2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]),  # Rescan twice: the second takes the first one's place
-    ("09c-settings-theme", ["Escape"] + ["Down"] * 8 + ["Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
+    # The first page is a grid of tiles, 5 a row: Games, Storage, Playing, Remote play, Sound /
+    # Notifications, Downloads, Updates, Theme, Accessibility / Launcher, Advanced, About; Quit under.
+    ("09c-settings-theme", ["Escape", "Down", "Right", "Right", "Right", "Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
     ("09d-settings-themed", ["Escape", "sleep:0.6"]),                                # back on the first page, themed
-    ("09e-settings-sound", ["Up", "Up", "Up", "Up", "Return", "sleep:0.8"]),               # Sound: volume, mute, output
-    ("09f-settings-storage", ["Escape", "sleep:0.5", "Up", "Up", "Up", "Return", "sleep:0.8"]),  # Storage: the places and their room
+    ("09e-settings-sound", ["Up", "Right", "Return", "sleep:0.8"]),               # Sound: volume, mute, output
+    ("09f-settings-storage", ["Escape", "sleep:0.5", "Left", "Left", "Left", "Return", "sleep:0.8"]),  # Storage: the places and their room
     ("09f2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),                   # Add a place: the drives
     ("09f3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),            # Home folder: its folders
     ("09f4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"]),              # Up, closed: Storage again
-    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Down", "Down", "Down", "Return", "sleep:0.8"]),
-    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Up", "Up", "Return", "sleep:0.8"]),  # Playing: controllers in games
+    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Left", "Return", "sleep:0.8"]),
+    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Right", "Return", "sleep:0.8"]),  # Playing: controllers in games
     # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
-    ("09i-settings-remote", ["Escape", "sleep:0.5", "Down", "Return", "sleep:0.4"]),
+    ("09i-settings-remote", ["Escape", "sleep:0.5", "Right", "Return", "sleep:0.4"]),
     ("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
     ("09k-settings-remote-after", ["Escape", "sleep:0.8"]),
-    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 13 + ["sleep:0.8"]), # Quit, at the end
+    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 4 + ["sleep:0.8"]), # Quit, under the tiles
     # The language switched live (Launcher → Language, its first row), then back.
-    ("10b-language-switched", ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Right", "sleep:1"]),
+    ("10b-language-switched", ["Up", "Return", "sleep:0.6", "Right", "sleep:1"]),   # Launcher → Language
     ("10c-language-back", ["Left", "sleep:0.8", "Escape", "sleep:0.6"]),
+    # Accessibility: Text size up to Largest, Bigger focus highlight on; then both back.
+    ("10d-settings-accessibility", ["Up", "Right", "Right", "Right", "Right", "Return", "sleep:0.8"]),
+    ("10e-access-bigger", ["Down", "Return", "Return", "Down", "Return", "sleep:1"]),
+    ("10f-access-back", ["Return", "Up", "Return", "sleep:0.6", "Escape", "sleep:0.6"]),
     ("11-toasts", ["Escape", "sleep:0.5", "Home", "Down", "Right", "Right", "Right", "Return", "sleep:0.4",
                    "Up", "Right", "Right", "Down", "Return", "sleep:0.8"]),
-    ("12-power", ["Escape", "Escape", "F1", "sleep:0.7", "Down", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
+    # The Control Center (F1 tapped): the strip of cards, the round buttons; then its Sound card
+    # chosen, and the round buttons' white disc glided to Settings.
+    ("11b-control-center", ["Escape", "Escape", "sleep:0.6", "F1", "sleep:1.4"]),
+    ("11c-cc-sound", ["Right", "Right", "sleep:0.8"]),
+    ("11d-cc-buttons", ["Down", "Right", "Right", "Right", "sleep:0.8"]),
+    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Return", "sleep:0.7"]),
-    ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.7", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
+    ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Return", "sleep:0.9"]),  # Control Center → the list
+    ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
+    # F1 held: Home, from the list.
+    ("12b3-f1-held-home", ["hold:F1:1.0", "sleep:1"]),
     # Home's Media tab, as a console's top left: the gallery first, then the latest captures
     # (Up from anywhere on Home reaches the tabs).
     ("12c-media-home", ["Escape", "sleep:0.6", "Escape", "sleep:0.6", "Up", "Up", "Up", "Up", "Right", "Return", "sleep:1.5"]),
@@ -145,6 +167,40 @@ def run(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+def seed_trophies(home: Path):
+    """Trophies as shadPS4 keeps them (src/trophies.rs): the first player's copy of each set's
+    TROPCONF.XML, earned ones marked, and the set's icons. One set is the stand-in game's (by its
+    title), one a game that isn't installed."""
+    shad = home / ".local/share/shadPS4"
+    sets = [("NPWR00001_00", "ASTRO BOT", "#2b5fd9-#0a1430",
+             [("P", "Bot Master", "Earn every other trophy", False), ("G", "Rescue Ranger", "Rescue every bot", True),
+              ("S", "Speed Star", "Finish a speedrun course", True), ("B", "First Steps", "Clear the first planet", True),
+              ("B", "Hidden Depths", "Find the secret lake", False, True), ("B", "Dress Up", "Wear five costumes", False)]),
+            ("NPWR00002_00", "Bloodborne", "#5a1f1f-#120606",
+             [("P", "Bloodborne", "All trophies obtained", False), ("G", "Yharnam Sunrise", "Survive the hunt", False),
+              ("B", "Hunter's Dream", "Reach the dream", True)])]
+    now = int(time.time())
+    for k, (npid, title, grad, trophies) in enumerate(sets):
+        xml = [f'<?xml version="1.0" encoding="UTF-8"?>\n<trophyconf version="1.1" policy="large">',
+               f"<npcommid>{npid}</npcommid>", f"<title-name>{title}</title-name>"]
+        for i, t in enumerate(trophies):
+            grade, name, detail, earned = t[:4]
+            hidden = "yes" if len(t) > 4 else "no"
+            got = f' unlockstate="true" timestamp="{now - 3600 * (i + 1) - 86400 * 3 * k}"' if earned else ""
+            xml.append(f'<trophy id="{i:03}" hidden="{hidden}" ttype="{grade}" pid="-1"{got}><name>{name}</name><detail>{detail}</detail></trophy>')
+        xml.append("</trophyconf>")
+        saves = shad / "home/1000/trophy"
+        saves.mkdir(parents=True, exist_ok=True)
+        (saves / f"{npid}.xml").write_text("\n".join(xml))
+        icons = shad / "trophy" / npid / "Icons"
+        icons.mkdir(parents=True, exist_ok=True)
+        run(["convert", "-size", "320x320", f"gradient:{grad}", "-gravity", "center", "-pointsize", "40",
+             "-fill", "#ffffff60", "-annotate", "0", title.upper(), str(icons / "ICON0.PNG")])
+        for i, t in enumerate(trophies):
+            run(["convert", "-size", "128x128", f"gradient:{grad}", "-gravity", "center", "-pointsize", "48",
+                 "-fill", "#ffffffa0", "-annotate", "0", t[0], str(icons / f"TROP{i:03}.PNG")])
+
+
 def seed_media(work: Path, home: Path):
     """Captures for the Media gallery: three screenshots of two games, and a recording (a stand-in
     file, its still and length made beforehand as SwarmPlay would: the box has no ffmpeg)."""
@@ -195,6 +251,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
+    seed_trophies(home)
     # The stand-in game played a few times by the one playing (their page's games and hours).
     if not game:
         (home / ".config/swarmplay/playtime-profiles.json").write_text(json.dumps(
@@ -286,6 +343,14 @@ exit 0
                     time.sleep(0.25)
                     continue
                 run(["xdotool", "windowfocus", win], env=env)
+                # A key held ("hold:F1:1.0": down, a second, up).
+                if k.startswith("hold:"):
+                    _, key, secs = k.split(":")
+                    run(["xdotool", "keydown", "--window", win, key], env=env)
+                    time.sleep(float(secs))
+                    run(["xdotool", "keyup", "--window", win, key], env=env)
+                    time.sleep(0.25)
+                    continue
                 run(["xdotool", "key", "--window", win, k], env=env)
                 time.sleep(0.25)
             time.sleep(0.7)

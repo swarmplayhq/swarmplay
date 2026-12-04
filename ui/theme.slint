@@ -24,6 +24,21 @@ export global MotionPrefs {
     in property <float> k: 1.0;
 }
 
+// Settings → Accessibility → Bigger focus highlight (src/theme.rs apply_access).
+export global FocusPrefs {
+    in property <bool> big: false;
+}
+
+// The focus highlight's weight: the outline round what's selected and its glow. Bigger focus
+// highlight makes both stronger everywhere they're used.
+export global Ring {
+    // A row's or a tile's outline (Settings, lists).
+    out property <length> w: (FocusPrefs.big ? 6px : 3px) * S.k;
+    // FocusRing's, round cards and tiles.
+    out property <length> ring: (FocusPrefs.big ? 8px : 4px) * S.k;
+    out property <length> glow: (FocusPrefs.big ? 44px : 28px) * S.k;
+}
+
 export global Motion {
     out property <float> k: MotionPrefs.k;
     out property <duration> micro: 120ms * k;   // a press, a highlight's colour
@@ -108,6 +123,7 @@ export global Icons {
     out property <image> log: @image-url("../assets/icons/log.svg");
     out property <image> alert: @image-url("../assets/icons/alert.svg");
     out property <image> app: @image-url("../assets/icons/app-icon.svg");
+    out property <image> home: @image-url("../assets/icons/home.svg");
     out property <image> more: @image-url("../assets/icons/more.svg");
     out property <image> gamepad: @image-url("../assets/icons/gamepad.svg");
     out property <image> sparkle: @image-url("../assets/icons/sparkle.svg");
@@ -195,6 +211,8 @@ export global Zone {
     out property <int> media: 41;
     out property <int> profile-page: 42;
     out property <int> hub-activity: 43;
+    out property <int> lib-sort: 50;
+    out property <int> lib-filters: 51;
 }
 
 // dot: KytyPS5 compatibility level (0 none, 1 in-game, 2 menus, 3 boots, 4 doesn't boot, 5 untested)
@@ -255,9 +273,11 @@ export struct TileData {
 // One of the Welcome tile's widgets: an icon, what it is, the figure that matters and a line
 // under it; `progress` (0..1, or below 0 for none) draws a bar; kind: the Fact colours.
 // A notification (src/toast.rs): kind 0 info, 1 done, 2 warning, 3 failed.
-export struct ToastData { title: string, sub: string, icon: string, kind: int, id: int, time: string }
+// leaving: its time is up, it slides away (then src/toast.rs takes it out of the stack).
+export struct ToastData { title: string, sub: string, icon: string, kind: int, id: int, time: string, leaving: bool }
 // A row of the notifications list: `group` ("TODAY", "EARLIER") when it starts one.
-export struct NoteRow { group: string, title: string, body: string, age: string, kind: int, icon: string, unread: bool, has-action: bool }
+// y: where the row's card starts, in design px from the list's top (group headings counted).
+export struct NoteRow { group: string, title: string, body: string, age: string, kind: int, icon: string, unread: bool, has-action: bool, y: float }
 
 export struct WidgetData { icon: int /* src/welcome.rs Icons */, title: string, value: string, sub: string, progress: float, kind: int }
 
@@ -424,6 +444,9 @@ export struct OsiDisk { label: string, detail: string, warn: bool }
 // A key on the Wi-Fi password keyboard: w is its width in keys; on: a switch that's on (Shift,
 // Show); icon: Icons.get name shown before the label.
 export struct WjKey { label: string, w: float, focused: bool, accent: bool, on: bool, icon: string }
+// Where an on-screen keyboard's highlight is (src/keypad.rs): its row (-1: the suggestions), the
+// keys before it in that row, its width and the row's, in keys; whether it's the accent key.
+export struct KeyFocus { row: int, at: float, w: float, of: float, accent: bool, on: bool }
 
 export struct MenuItem { label: string, icon: string }
 // note: what Resume couldn't do, in place of the time (until it's pressed again).
