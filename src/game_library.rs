@@ -107,6 +107,10 @@ impl App {
     /// What each tab holds: installed games, in Sort and filter's order; the collection adds
     /// downloads not installed yet, newest first, before them. A console chosen leaves the rest out.
     fn lib_items(&mut self) {
+        // A console whose games are all gone (or the only one left) can't be chosen any more:
+        // its line is hidden, so the filter would be stuck showing nothing.
+        let consoles = self.lib_consoles();
+        if self.lib_view.console.is_some_and(|p| consoles.len() < 2 || !consoles.contains(&p)) { self.lib_view.console = None; }
         let console = self.lib_view.console;
         let stats: Vec<_> = self.locals.iter().map(|lv| self.playtime(&lv.l)).collect();
         let keys: Vec<SortKey> = self.locals.iter().zip(&stats).map(|(lv, pt)| SortKey { name: &lv.name, last: pt.last, total: pt.total }).collect();
