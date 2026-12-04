@@ -16,8 +16,8 @@
 //! - Once installed, FitGirl's checks every installed file again with QuickSFV, in a window of
 //!   its own, for minutes: the archives were checked before (`verify`), so it's ended. Then it
 //!   starts Microsoft's DirectX and Visual C++ setups with no options, wizards waiting for clicks:
-//!   they're ended too (Proton brings DirectX), and the Visual C++ runtimes are installed after,
-//!   quietly. And its Wine session can outlive it: once the installer itself is gone, it's done.
+//!   Wine is told not to start them (`NOT_STARTED`), others are ended at once (Proton brings
+//!   DirectX), and the Visual C++ runtimes are installed after, quietly (`/q`, which every year's takes). And its Wine session can outlive it: once the installer itself is gone, it's done.
 //! - FitGirl's newer ones end by running `host.cmd` ("Applying redirection rules for fake FitGirl
 //!   sites", the prefix's hosts file) in a console window: emptied before it runs, and ended if seen.
 //! - It plays music while it works (FitGirl's has a soundtrack, silent mode or not): its sound is
@@ -190,30 +190,59 @@ pub fn no_room(dest: &Path, need: u64, free: u64) -> String {
 
 /// Check the archives against the repack's MD5 list. `progress(done, total)` in bytes. A damaged
 /// file is named: getting it again from the torrent mends it.
-pub fn verify(r: &Repack, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<(), String> {
+pub fn verify(r: &Repack, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<(), String> {
     let Some(list) = &r.md5 else { return Ok(()) };
     let entries = md5_entries(list, &r.dir);
     let total: u64 = entries.iter().filter_map(|(p, _)| p.metadata().ok()).map(|m| m.len()).sum();
-    let mut done = 0u64;
-    for (path, want) in entries {
-        let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
-        let mut md5 = Md5::new();
-        let mut buf = vec![0u8; 4 << 20];
-        loop {
-            if cancel.load(Ordering::Relaxed) { return Err(tr!("Cancelled")); }
-            let n = file.read(&mut buf).map_err(|e| e.to_string())?;
-            if n == 0 { break; }
-            md5.update(&buf[..n]);
-            done += n as u64;
-            progress(done, total);
+    // Several files at once: one core reads ~600 MB/s, an SSD gives a few GB/s.
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8).min(entries.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::atomic::AtomicU64::new(0);
+    let failed = std::sync::Mutex::new(None::<String>);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let mut buf = vec![0u8; 4 << 20];
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((path, want)) = entries.get(i) else { return };
+                    if failed.lock().unwrap().is_some() { return; }
+                    if let Err(e) = check_file(path, want, &mut buf, &done, total, progress, cancel) {
+                        failed.lock().unwrap().get_or_insert(e);
+                        return;
+                    }
+                }
+            });
         }
-        if md5.hex() != want {
-            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            return Err(tr!("{} is damaged: check the download again in your torrent app", name));
-        }
+    });
+    match failed.into_inner().unwrap() { Some(e) => Err(e), None => Ok(()) }
+}
+
+/// One archive against its MD5; `done` counts what every file read so far.
+fn check_file(path: &Path, want: &str, buf: &mut [u8], done: &std::sync::atomic::AtomicU64, total: u64,
+    progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<(), String> {
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut md5 = Md5::new();
+    loop {
+        if cancel.load(Ordering::Relaxed) { return Err(tr!("Cancelled")); }
+        let n = file.read(buf).map_err(|e| e.to_string())?;
+        if n == 0 { break; }
+        md5.update(&buf[..n]);
+        let d = done.fetch_add(n as u64, Ordering::Relaxed) + n as u64;
+        progress(d, total);
+    }
+    if md5.hex() != want {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        return Err(tr!("{} is damaged: check the download again in your torrent app", name));
     }
     Ok(())
 }
+
+/// Programs the installer starts that Wine refuses to run (switched off by name): its maker's site,
+/// its after-install check and Microsoft's setups, wizards waiting for clicks. Ones named otherwise
+/// are ended as soon as they're seen (`end_wizards`).
+const NOT_STARTED: &str = "winebrowser.exe=d;quicksfv.exe=d;dxwebsetup.exe=d;dxsetup.exe=d;\
+    vcredist_x86.exe=d;vcredist_x64.exe=d;vc_redist.x86.exe=d;vc_redist.x64.exe=d";
 
 /// Install the repack into `dest`, with `prefix` as its Wine prefix (the one the game plays in).
 /// `progress(done, total)`: how far the installer has read into the archives. Returns once the
@@ -232,8 +261,9 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
         .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/SP-"])
         .arg(format!("/DIR={}", windows(dest))).arg(format!("/LOG={}", windows(&log)))
         .current_dir(&r.dir).env("WINEPREFIX", prefix)
-        // Its maker's site, opened at the end: not from here.
-        .env("WINEDLLOVERRIDES", "winebrowser.exe=d").env("WINEDEBUG", "-all")
+        // Its maker's site, opened at the end, and the windows it opens after installing
+        // (QuickSFV, Microsoft's setups: see the module's notes) never start; the runtimes go in after.
+        .env("WINEDLLOVERRIDES", NOT_STARTED).env("WINEDEBUG", "-all")
         .env_remove("MANGOHUD").env_remove("MANGOHUD_CONFIGFILE")
         .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
         .process_group(0);
@@ -296,7 +326,11 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
             cleanup(&copied);
             return Err(tr!("The repack's installer stopped while unpacking (see {})", log.display()));
         }
-        std::thread::sleep(Duration::from_millis(500));
+        // Between rounds, the wizards looked for every 100 ms: ended before their window shows.
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_millis(100));
+            end_wizards(&prefix_pids(prefix));
+        }
     };
     cleanup(&copied);
     crate::log!("repack: installer for {} exited ({})", r.name, status.map(|s| s.to_string()).unwrap_or_else(|| "its session ended".into()));
@@ -330,7 +364,8 @@ fn runtimes(runner: &Path, label: &str, prefix: &Path, dest: &Path) {
     found.dedup();
     for exe in found {
         let mut c = Command::new(runner);
-        c.arg(&exe).args(["/install", "/quiet", "/norestart"]).env("WINEPREFIX", prefix).env("WINEDEBUG", "-all")
+        // `/q`: quiet for every year's (2005's answers 2012's `/install /quiet` with an error box).
+        c.arg(&exe).arg("/q").env("WINEPREFIX", prefix).env("WINEDEBUG", "-all")
             .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
         if label == "Proton" { c.env("GAMEID", "umu-default").env("PROTONPATH", "GE-Proton"); }
         let Ok(mut child) = c.spawn() else { continue };
@@ -474,6 +509,16 @@ fn reading(prefix: &Path, r: &Repack) -> (Vec<(PathBuf, u64)>, Vec<u32>) {
     (out, pids)
 }
 
+/// The processes in this prefix (what `reading` finds, without looking at their files).
+fn prefix_pids(prefix: &Path) -> Vec<u32> {
+    let want = std::fs::canonicalize(prefix).unwrap_or_else(|_| prefix.to_path_buf());
+    std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|p| {
+        let pid = p.file_name().to_string_lossy().parse::<u32>().ok()?;
+        let env = std::fs::read(p.path().join("environ")).ok()?;
+        env.split(|b| *b == 0).any(|v| v.strip_prefix(b"WINEPREFIX=").is_some_and(|v| same_prefix(v, &want))).then_some(pid)
+    }).collect()
+}
+
 /// A process's WINEPREFIX is this prefix: umu hands Wine `<prefix>/pfx/` (a link to the prefix
 /// itself), with links in the path resolved (/home → /var/home on Fedora Atomic).
 fn same_prefix(value: &[u8], want: &Path) -> bool {
@@ -535,6 +580,18 @@ fn dir_size(dir: &Path) -> u64 {
 
 // ------------------------------------------------------------------ MD5 (RFC 1321)
 
+/// floor(|sin(i + 1)| x 2^32), RFC 1321's table (worked out for every block, it read 20-30 MB/s).
+const MD5_K: [u32; 64] = [
+    0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
+    0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
+    0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
+    0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
+    0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
+    0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
+    0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+    0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
+];
+
 struct Md5 { state: [u32; 4], buf: Vec<u8>, len: u64 }
 
 impl Md5 {
@@ -566,8 +623,8 @@ impl Md5 {
     fn block(&mut self, c: &[u8]) {
         const S: [u32; 64] = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
             4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
-        let k = |i: usize| ((i as f64 + 1.0).sin().abs() * 4294967296.0) as u32;
-        let m: Vec<u32> = c.chunks(4).map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]])).collect();
+        let mut m = [0u32; 16];
+        for (w, b) in m.iter_mut().zip(c.chunks_exact(4)) { *w = u32::from_le_bytes([b[0], b[1], b[2], b[3]]); }
         let [mut a, mut b, mut cc, mut d] = self.state;
         for i in 0..64 {
             let (f, g) = match i / 16 {
@@ -576,7 +633,7 @@ impl Md5 {
                 2 => (b ^ cc ^ d, (3 * i + 5) % 16),
                 _ => (cc ^ (b | !d), (7 * i) % 16),
             };
-            let f = f.wrapping_add(a).wrapping_add(k(i)).wrapping_add(m[g]);
+            let f = f.wrapping_add(a).wrapping_add(MD5_K[i]).wrapping_add(m[g]);
             a = d; d = cc; cc = b;
             b = b.wrapping_add(f.rotate_left(S[i]));
         }

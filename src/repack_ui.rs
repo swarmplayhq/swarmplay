@@ -314,6 +314,7 @@ impl App {
         let id = crate::util::sha1_hex(&dest.to_string_lossy())[..12].to_string();
         let prefix = crate::util::data_dir().join("prefixes").join(id);
         let cancel = Arc::new(AtomicBool::new(false));
+        let from_download = key.is_some();
         self.repack_job = Some(RepackJob { dir: v.r.dir.clone(), key, size: v.r.size(), name: v.r.name.clone(), phase: 0, frac: 0.0, cancel: cancel.clone() });
         audio::play(Sound::Select);
         self.repack_changed();
@@ -328,7 +329,9 @@ impl App {
                 *l = (phase, frac, std::time::Instant::now());
                 let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.repack_progressed(phase, frac)));
             };
-            let result = crate::repack::verify(&r, &|d, t| report(0, d, t), &cancel)
+            // A download's own: the torrent checked every piece already.
+            let checked = if from_download { Ok(()) } else { crate::repack::verify(&r, &|d, t| report(0, d, t), &cancel) };
+            let result = checked
                 .and_then(|()| crate::repack::install(&r, &dest, &prefix, topic, &|d, t| report(1, d, t), &cancel))
                 .map(|()| dest);
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.repack_done(result)));
