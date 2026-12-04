@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-04 00:12+0000\n"
+"POT-Creation-Date: 2026-12-04 20:26+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -536,7 +536,7 @@ msgstr "Mailbox (baixa latência)"
 msgid "Cable"
 msgstr "Cabo"
 
-#: src/control_center.rs src/settings.rs
+#: src/control_center.rs src/remote_ui.rs src/settings.rs
 msgid "Checking…"
 msgstr "Verificando…"
 
@@ -556,6 +556,18 @@ msgstr "Não conectado"
 #: src/control_center.rs src/settings.rs
 msgid "Quit SwarmPlay"
 msgstr "Sair do SwarmPlay"
+
+#: src/control_center.rs src/settings.rs
+msgid "Remote play"
+msgstr "Jogo remoto"
+
+#: src/control_center.rs
+msgid "Remote play settings"
+msgstr "Configurações do jogo remoto"
+
+#: src/control_center.rs
+msgid "Remote play · {device}"
+msgstr "Jogo remoto · {device}"
 
 #. Installed and waiting: a restart is what's needed.
 #: src/control_center.rs src/os/install.rs src/os/power.rs src/settings.rs
@@ -820,7 +832,7 @@ msgstr "A pasta dele sumiu: confira as Pastas de jogos nas Configurações"
 msgid "Keeps every file. It just leaves this list."
 msgstr "Mantém todos os arquivos. Ele só sai desta lista."
 
-#: src/download_ui.rs
+#: src/download_ui.rs src/remote_ui.rs
 msgid "Needs you"
 msgstr "Precisa de você"
 
@@ -1388,7 +1400,7 @@ msgstr "Ainda não jogado"
 msgid "Play time"
 msgstr "Tempo de jogo"
 
-#: src/game_library.rs src/present.rs src/profile_page.rs
+#: src/game_library.rs src/present.rs src/profile_page.rs src/remote_ui.rs
 msgid "Playing now"
 msgstr "Jogando agora"
 
@@ -2550,7 +2562,7 @@ msgstr "Não foi possível esquecer: {e}"
 msgid "Couldn't pair: {e}"
 msgstr "Não foi possível parear: {e}"
 
-#: src/os/system_ui.rs
+#: src/os/system_ui.rs src/remote_ui.rs
 msgid "Didn't change: {e}"
 msgstr "Não mudou: {e}"
 
@@ -2679,7 +2691,7 @@ msgstr "mais {}"
 msgid "{} · Up to date"
 msgstr "{} · Atualizado"
 
-#: src/os/wifi_join.rs
+#: src/os/wifi_join.rs src/remote_ui.rs
 msgid "Hide"
 msgstr "Ocultar"
 
@@ -2687,7 +2699,7 @@ msgstr "Ocultar"
 msgid "Secured · {}"
 msgstr "Protegida · {}"
 
-#: src/os/wifi_join.rs src/store.rs
+#: src/os/wifi_join.rs src/remote_ui.rs src/store.rs
 msgid "Show"
 msgstr "Mostrar"
 
@@ -3769,7 +3781,7 @@ msgstr "O Sunshine não está rodando"
 msgid "Sunshine took too long to save the login"
 msgstr "O Sunshine demorou demais para salvar o login"
 
-#: src/remote.rs src/remote_ui.rs
+#: src/remote.rs
 msgid "Sunshine's download couldn't be unpacked"
 msgstr "Não deu para abrir o download do Sunshine"
 
@@ -3781,13 +3793,25 @@ msgstr "Não dá para ler a lista de apps do Sunshine"
 msgid "Sunshine's list of apps can't be read: {e}"
 msgstr "Não dá para ler a lista de apps do Sunshine: {e}"
 
-#: src/remote.rs src/tailnet.rs
+#: src/remote.rs src/remote_wake.rs src/tailnet.rs
 msgid "The password wasn't given"
 msgstr "A senha não foi digitada"
 
 #: src/remote_ui.rs
 msgid "Address for Moonlight"
 msgstr "Endereço para o Moonlight"
+
+#: src/remote_ui.rs src/settings.rs
+msgid "Advanced"
+msgstr "Avançado"
+
+#: src/remote_ui.rs
+msgid "Allow"
+msgstr "Permitir"
+
+#: src/remote_ui.rs
+msgid "Another device"
+msgstr "Outro aparelho"
 
 #: src/remote_ui.rs
 msgid "Asking again…"
@@ -3802,8 +3826,16 @@ msgid "Asking for your password, so the device's controller works…"
 msgstr "Pedindo sua senha para o controle do aparelho funcionar…"
 
 #: src/remote_ui.rs
-msgid "Connected as {name} · {n} of your devices online"
-msgstr "Conectado como {name} · {n} dos seus aparelhos on-line"
+msgid "Choose SwarmPlay on it to play."
+msgstr "Escolha o SwarmPlay nele para jogar."
+
+#: src/remote_ui.rs
+msgid "Connect this PC to the router with a network cable first"
+msgstr "Primeiro ligue este PC ao roteador com um cabo de rede"
+
+#: src/remote_ui.rs
+msgid "Devices"
+msgstr "Aparelhos"
 
 #: src/remote_ui.rs
 msgid "Didn't remove it: {e}"
@@ -3822,20 +3854,48 @@ msgid "Downloading {what}… {pct}%"
 msgstr "Baixando {what}… {pct}%"
 
 #: src/remote_ui.rs
+msgid "End it from the Control Center"
+msgstr "Encerre pela Central de controle"
+
+#: src/remote_ui.rs
 msgid "Fix"
 msgstr "Corrigir"
+
+#: src/remote_ui.rs
+msgid "If it keeps stopping, restart this PC"
+msgstr "Se continuar parando, reinicie este PC"
 
 #: src/remote_ui.rs
 msgid "In Moonlight: the + at the top, then this address"
 msgstr "No Moonlight: o + no topo, depois este endereço"
 
 #: src/remote_ui.rs
-msgid "Install Sunshine from your system's app store first"
-msgstr "Instale primeiro o Sunshine pela loja de apps do sistema"
+msgid "In SwarmPlay Link or Moonlight, choose {host} · at home"
+msgstr "No SwarmPlay Link ou no Moonlight, escolha {host} · em casa"
 
 #: src/remote_ui.rs
-msgid "Install Tailscale from your system's app store first"
-msgstr "Instale primeiro o Tailscale pela loja de apps do sistema"
+msgid "In SwarmPlay Link or Moonlight, choose {host} · at home and away"
+msgstr "No SwarmPlay Link ou no Moonlight, escolha {host} · em casa e fora de casa"
+
+#: src/remote_ui.rs
+msgid "Install Sunshine from your system's app store, then try again"
+msgstr "Instale o Sunshine pela loja de apps do sistema e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Install Tailscale from your system's app store, then try again"
+msgstr "Instale o Tailscale pela loja de apps do sistema e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Last played {age}"
+msgstr "Jogou pela última vez: {age}"
+
+#: src/remote_ui.rs
+msgid "Let Sunshine share the screen"
+msgstr "Deixar o Sunshine compartilhar a tela"
+
+#: src/remote_ui.rs
+msgid "Lets SwarmPlay Link and Moonlight wake {host} at home when it's asleep or off · Wake on LAN has to be allowed in its BIOS too"
+msgstr "Deixa o SwarmPlay Link e o Moonlight acordarem {host} em casa quando ele estiver em repouso ou desligado · o Wake on LAN também precisa estar ativado na BIOS"
 
 #: src/remote_ui.rs
 msgid "Look at this PC's screen in a few seconds and allow sharing it"
@@ -3850,24 +3910,48 @@ msgid "Looking for Tailscale…"
 msgstr "Procurando o Tailscale…"
 
 #: src/remote_ui.rs
+msgid "Needs a cable"
+msgstr "Precisa de cabo"
+
+#: src/remote_ui.rs
 msgid "On"
 msgstr "Ligado"
 
 #: src/remote_ui.rs
-msgid "On your phone, tablet, TV or other PC, open Moonlight and choose {host}. Its PIN goes here."
-msgstr "No celular, tablet, TV ou outro PC, abra o Moonlight e escolha {host}. O PIN dele vai aqui."
+msgid "On the device: install Tailscale, sign in with the same account, and SwarmPlay Link finds this PC"
+msgstr "No aparelho: instale o Tailscale, entre com a mesma conta e o SwarmPlay Link encontra este PC"
 
 #: src/remote_ui.rs
-msgid "On · in Moonlight, choose {host}"
-msgstr "Ligado · no Moonlight, escolha {host}"
+msgid "On your phone, tablet, TV or other PC, open SwarmPlay Link or Moonlight and choose this PC. The PIN it shows goes here."
+msgstr "No celular, tablet, TV ou outro PC, abra o SwarmPlay Link ou o Moonlight e escolha este PC. O PIN que aparecer lá você digita aqui."
 
 #: src/remote_ui.rs
-msgid "Only if the device doesn't find {host} by itself: add it in Moonlight with the + button"
-msgstr "Só se o aparelho não achar {host} sozinho: adicione no Moonlight pelo botão +"
+msgid "On · SwarmPlay Link and Moonlight can wake {host} at home · Wake on LAN has to be allowed in its BIOS too"
+msgstr "Ligado · o SwarmPlay Link e o Moonlight podem acordar {host} em casa · o Wake on LAN também precisa estar ativado na BIOS"
 
 #: src/remote_ui.rs
-msgid "Open Moonlight on the device and choose {host}: the PIN it shows goes here"
-msgstr "Abra o Moonlight no aparelho e escolha {host}: o PIN que ele mostrar vai aqui"
+msgid "On · if it doesn't wake, turn on Wake on LAN in the BIOS"
+msgstr "Ligado · se ele não acordar, ative o Wake on LAN na BIOS"
+
+#: src/remote_ui.rs
+msgid "On · your devices find {host} by themselves, at home or away"
+msgstr "Ligado · seus aparelhos encontram {host} sozinhos, em casa ou fora"
+
+#: src/remote_ui.rs
+msgid "Only a PC connected to the router with a network cable can be woken from your devices"
+msgstr "Só um PC ligado ao roteador por cabo de rede pode ser acordado pelos seus aparelhos"
+
+#: src/remote_ui.rs
+msgid "Only if a device doesn't find {host} by itself: add it in Moonlight with the + button"
+msgstr "Só se um aparelho não encontrar {host} sozinho: adicione no Moonlight pelo botão +"
+
+#: src/remote_ui.rs
+msgid "Open SwarmPlay Link or Moonlight on the device and choose {host}: type the PIN it shows here"
+msgstr "Abra o SwarmPlay Link ou o Moonlight no aparelho e escolha {host}: digite aqui o PIN que aparecer"
+
+#: src/remote_ui.rs
+msgid "Open to type the PIN it shows"
+msgstr "Abra para digitar o PIN que aparece nele"
 
 #: src/remote_ui.rs
 msgid "Opened in your browser · it warns about the certificate: Sunshine makes its own"
@@ -3878,6 +3962,10 @@ msgid "Opening Tailscale's sign-in…"
 msgstr "Abrindo o login do Tailscale…"
 
 #: src/remote_ui.rs
+msgid "Outside home"
+msgstr "Fora de casa"
+
+#: src/remote_ui.rs
 msgid "Pair a device"
 msgstr "Parear um aparelho"
 
@@ -3886,28 +3974,85 @@ msgid "Pair {name}?"
 msgstr "Parear {name}?"
 
 #: src/remote_ui.rs
-msgid "Paired · it can play on this PC"
-msgstr "Pareado · pode jogar neste PC"
+msgid "Paired · hasn't played yet"
+msgstr "Pareado · ainda não jogou"
 
+#. Outside home.
 #: src/remote_ui.rs
-msgid "Play away from home"
+msgid "Play outside home"
 msgstr "Jogar fora de casa"
 
 #: src/remote_ui.rs
-msgid "Play on your phone, tablet, TV or another PC with the free Moonlight app · SwarmPlay sets up Sunshine, the streaming part, for you"
-msgstr "Jogue no celular, tablet, TV ou outro PC com o app grátis Moonlight · o SwarmPlay configura o Sunshine, a parte da transmissão, para você"
+msgid "Play your games on your phone, tablet, TV or another PC · turn it on and SwarmPlay sets everything up"
+msgstr "Jogue no celular, tablet, TV ou em outro PC · ative e o SwarmPlay configura tudo"
+
+#: src/remote_ui.rs
+msgid "Playing remotely"
+msgstr "Jogando remotamente"
+
+#: src/remote_ui.rs
+msgid "Playing remotely on {device}"
+msgstr "Jogando remotamente no {device}"
 
 #: src/remote_ui.rs
 msgid "Press again to remove"
 msgstr "Aperte de novo para remover"
 
-#: src/remote_ui.rs src/settings.rs
-msgid "Remote play"
-msgstr "Jogo remoto"
+#: src/remote_ui.rs
+msgid "Pressing asks again: say yes on this PC's screen"
+msgstr "Ao apertar, ele pergunta de novo: aceite na tela deste PC"
+
+#: src/remote_ui.rs
+msgid "Ready for remote play"
+msgstr "Pronto para o jogo remoto"
+
+#: src/remote_ui.rs
+msgid "Remote play didn't end"
+msgstr "O jogo remoto não foi encerrado"
+
+#: src/remote_ui.rs
+msgid "Remote play ended"
+msgstr "Jogo remoto encerrado"
+
+#: src/remote_ui.rs
+msgid "Remote play is off"
+msgstr "Jogo remoto desativado"
+
+#: src/remote_ui.rs
+msgid "Remote play is on"
+msgstr "Jogo remoto ativado"
+
+#: src/remote_ui.rs
+msgid "Remote play needs you"
+msgstr "O jogo remoto precisa de você"
+
+#: src/remote_ui.rs
+msgid "Remote play stopped"
+msgstr "O jogo remoto parou"
+
+#: src/remote_ui.rs
+msgid "Restart Sunshine"
+msgstr "Reiniciar o Sunshine"
 
 #: src/remote_ui.rs
 msgid "Scan this with your phone, or open the address on any device, and sign in. It's free; use the same account on every device."
 msgstr "Escaneie com o celular, ou abra o endereço em qualquer aparelho, e entre. É grátis; use a mesma conta em todos os aparelhos."
+
+#: src/remote_ui.rs
+msgid "Set up the login again"
+msgstr "Configurar o acesso de novo"
+
+#: src/remote_ui.rs
+msgid "Setting up remote play…"
+msgstr "Configurando o jogo remoto…"
+
+#: src/remote_ui.rs
+msgid "Shows a code to scan with your phone · it's free"
+msgstr "Mostra um código para escanear com o celular · é grátis"
+
+#: src/remote_ui.rs
+msgid "Sign in"
+msgstr "Entrar"
 
 #: src/remote_ui.rs
 msgid "Sign in to Tailscale"
@@ -3916,6 +4061,10 @@ msgstr "Entrar no Tailscale"
 #: src/remote_ui.rs
 msgid "Signed in · now sign in on the device's Tailscale app with the same account"
 msgstr "Conectado · agora entre no app Tailscale do aparelho com a mesma conta"
+
+#: src/remote_ui.rs
+msgid "Start Sunshine again"
+msgstr "Iniciar o Sunshine de novo"
 
 #: src/remote_ui.rs
 msgid "Starting Sunshine…"
@@ -3930,56 +4079,120 @@ msgid "Stopping Sunshine…"
 msgstr "Desligando o Sunshine…"
 
 #: src/remote_ui.rs
-msgid "Sunshine can't see the screen"
-msgstr "O Sunshine não consegue ver a tela"
+msgid "Sunshine didn't start · restart this PC and try again"
+msgstr "O Sunshine não iniciou · reinicie este PC e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Sunshine didn't start: {e} · restart this PC"
+msgstr "O Sunshine não iniciou: {e} · reinicie este PC"
 
 #: src/remote_ui.rs
 msgid "Sunshine didn't stop: {e}"
 msgstr "O Sunshine não desligou: {e}"
 
 #: src/remote_ui.rs
-msgid "Sunshine doesn't take SwarmPlay's login any more · turn this off and on to fix it"
-msgstr "O Sunshine não aceita mais o login do SwarmPlay · desligue e ligue isto para corrigir"
+msgid "Sunshine doesn't take SwarmPlay's login any more"
+msgstr "O Sunshine não aceita mais o acesso do SwarmPlay"
 
 #: src/remote_ui.rs
-msgid "Sunshine isn't running · turn this off and on to start it again"
-msgstr "O Sunshine não está rodando · desligue e ligue isto para ligá-lo de novo"
+msgid "Sunshine from Flathub"
+msgstr "Sunshine do Flathub"
+
+#: src/remote_ui.rs
+msgid "Sunshine installed on this PC"
+msgstr "Sunshine instalado neste PC"
+
+#: src/remote_ui.rs
+msgid "Sunshine started again"
+msgstr "O Sunshine iniciou de novo"
+
+#: src/remote_ui.rs
+msgid "Sunshine won't start · restart this PC"
+msgstr "O Sunshine não inicia · reinicie este PC"
+
+#: src/remote_ui.rs
+msgid "Sunshine won't start: {e}"
+msgstr "O Sunshine não inicia: {e}"
+
+#: src/remote_ui.rs
+msgid "Sunshine's download couldn't be unpacked · check the free space and try again"
+msgstr "Não deu para descompactar o download do Sunshine · confira o espaço livre e tente de novo"
 
 #: src/remote_ui.rs
 msgid "Sunshine's web page"
 msgstr "Página web do Sunshine"
 
 #: src/remote_ui.rs
-msgid "Tailscale didn't start"
-msgstr "O Tailscale não ligou"
+msgid "Sunshine, the streaming part, isn't running"
+msgstr "O Sunshine, a parte que transmite, não está rodando"
 
 #: src/remote_ui.rs
-msgid "Tailscale isn't connected · turn this off and on to sign in"
-msgstr "O Tailscale não está conectado · desligue e ligue isto para entrar"
+msgid "Sunshine, the streaming part, keeps stopping · restart this PC"
+msgstr "O Sunshine, a parte que transmite, continua parando · reinicie este PC"
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, keeps stopping: {e}"
+msgstr "O Sunshine, a parte que transmite, continua parando: {e}"
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, stopped · starting it again…"
+msgstr "O Sunshine, a parte que transmite, parou · iniciando de novo…"
+
+#: src/remote_ui.rs
+msgid "SwarmPlay gives Sunshine a new login of its own · your paired devices stay"
+msgstr "O SwarmPlay dá ao Sunshine um novo acesso próprio · seus aparelhos pareados continuam"
+
+#: src/remote_ui.rs
+msgid "SwarmPlay is starting Sunshine again"
+msgstr "O SwarmPlay está iniciando o Sunshine de novo"
+
+#: src/remote_ui.rs
+msgid "SwarmPlay's own Sunshine {v}"
+msgstr "Sunshine do próprio SwarmPlay {v}"
+
+#: src/remote_ui.rs
+msgid "Tailscale didn't start · restart this PC and try again"
+msgstr "O Tailscale não iniciou · reinicie este PC e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Tailscale isn't signed in on this PC"
+msgstr "O Tailscale não está conectado a uma conta neste PC"
 
 #: src/remote_ui.rs src/tailnet.rs
 msgid "Tailscale's download couldn't be unpacked"
 msgstr "Não deu para abrir o download do Tailscale"
 
 #: src/remote_ui.rs
-msgid "Tailscale's sign-in didn't open"
-msgstr "O login do Tailscale não abriu"
+msgid "Tailscale's sign-in didn't open · check the internet connection and try again"
+msgstr "O login do Tailscale não abriu · confira a conexão com a internet e tente de novo"
 
 #: src/remote_ui.rs
 msgid "That isn't the PIN {name} shows · try again"
 msgstr "Esse não é o PIN que {name} mostra · tente de novo"
 
 #: src/remote_ui.rs
+msgid "The PC's addresses, Sunshine's own page, restarting Sunshine"
+msgstr "Os endereços do PC, a página do próprio Sunshine, reiniciar o Sunshine"
+
+#: src/remote_ui.rs
 msgid "The device's controller won't work until you allow it: {e}"
 msgstr "O controle do aparelho só funciona depois que você permitir: {e}"
 
 #: src/remote_ui.rs
-msgid "This PC hasn't let it share the screen · pressing asks again: say yes on this PC"
-msgstr "Este PC não deixou compartilhar a tela · apertar pede de novo: diga sim neste PC"
+msgid "This PC hasn't let Sunshine share the screen, so devices see nothing"
+msgstr "Este PC não deixou o Sunshine compartilhar a tela, então os aparelhos não veem nada"
 
 #: src/remote_ui.rs
-msgid "Through Tailscale, a free private network between your devices · works even when your internet provider blocks connections from outside · the device needs the Tailscale app too"
-msgstr "Pelo Tailscale, uma rede privada grátis entre seus aparelhos · funciona mesmo quando a operadora bloqueia conexões de fora · o aparelho também precisa do app Tailscale"
+msgid "This PC on Tailscale"
+msgstr "Este PC no Tailscale"
+
+#: src/remote_ui.rs
+msgid "Through Tailscale, a free private network between your devices · works even when your internet provider blocks connections from outside"
+msgstr "Pelo Tailscale, uma rede privada e gratuita entre seus aparelhos · funciona mesmo quando a operadora bloqueia conexões de fora"
+
+#: src/remote_ui.rs
+msgid "Turn on from your devices"
+msgstr "Ligar pelos seus aparelhos"
 
 #: src/remote_ui.rs
 msgid "Type the 4-digit PIN that {name} shows."
@@ -3998,6 +4211,18 @@ msgid "{ip} away from home"
 msgstr "{ip} fora de casa"
 
 #: src/remote_ui.rs
+msgid "{ip} · {n} of your devices online · on the device, sign in to the Tailscale app with the same account"
+msgstr "{ip} · {n} dos seus aparelhos online · no aparelho, entre no app do Tailscale com a mesma conta"
+
+#: src/remote_ui.rs
+msgid "{kind} · a device playing now is disconnected"
+msgstr "{kind} · um aparelho jogando agora é desconectado"
+
+#: src/remote_ui.rs
+msgid "{name} is paired"
+msgstr "{name} foi pareado"
+
+#: src/remote_ui.rs
 msgid "{name} is paired · choose SwarmPlay on it to play"
 msgstr "{name} está pareado · escolha SwarmPlay nele para jogar"
 
@@ -4008,6 +4233,10 @@ msgstr "{name} está esperando"
 #: src/remote_ui.rs
 msgid "{name} stopped waiting · choose this PC on it again"
 msgstr "{name} parou de esperar · escolha este PC nele de novo"
+
+#: src/remote_ui.rs
+msgid "{name} wants to pair"
+msgstr "{name} quer parear"
 
 #: src/remote_ui.rs
 msgid "{name} was removed · it has to pair again to play"
@@ -4224,10 +4453,6 @@ msgstr "Adicionar"
 #: src/settings.rs
 msgid "Adding…"
 msgstr "Adicionando…"
-
-#: src/settings.rs
-msgid "Advanced"
-msgstr "Avançado"
 
 #: src/settings.rs
 msgid "As your desktop's notifications, with Open to go there"
@@ -5688,7 +5913,7 @@ msgstr[1] "{n} compartilhando"
 #: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
 #: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
 #: ui/screens/profile.slint:561 ui/screens/profile.slint:703
-#: ui/screens/settings.slint:500
+#: ui/screens/settings.slint:553
 msgid "Select"
 msgstr "Selecionar"
 
@@ -5712,11 +5937,11 @@ msgstr "Trailer"
 
 #: ui/app.slint:177 ui/app.slint:178 ui/app.slint:180 ui/app.slint:181
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:299 ui/screens/game-library.slint:226
+#: ui/screens/control-center.slint:312 ui/screens/game-library.slint:226
 #: ui/screens/games.slint:114 ui/screens/media.slint:136
 #: ui/screens/media.slint:195 ui/screens/os-install.slint:312
 #: ui/screens/profile.slint:559 ui/screens/profile.slint:561
-#: ui/screens/profile.slint:703 ui/screens/settings.slint:502
+#: ui/screens/profile.slint:703 ui/screens/settings.slint:555
 msgid "Back"
 msgstr "Voltar"
 
@@ -5814,7 +6039,7 @@ msgid "Look up metadata"
 msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/control-center.slint:298
+#: ui/downloads.slint:520 ui/screens/control-center.slint:311
 #: ui/screens/keyboards.slint:146 ui/screens/menus.slint:59
 msgid "Done"
 msgstr "OK"
@@ -5890,11 +6115,11 @@ msgstr "Avançar"
 msgid "PLAYING"
 msgstr "JOGANDO"
 
-#: ui/overlay.slint:126 ui/screens/control-center.slint:156
+#: ui/overlay.slint:126 ui/screens/control-center.slint:161
 msgid "Back to game"
 msgstr "Voltar ao jogo"
 
-#: ui/overlay.slint:127 ui/screens/control-center.slint:156
+#: ui/overlay.slint:127 ui/screens/control-center.slint:161
 msgid "Close game"
 msgstr "Fechar jogo"
 
@@ -5906,7 +6131,7 @@ msgstr "Pressione de novo para fechar"
 msgid "ACTIVITY"
 msgstr "ATIVIDADE"
 
-#: ui/overlay.slint:145 ui/screens/control-center.slint:200
+#: ui/overlay.slint:145 ui/screens/control-center.slint:213
 msgid "DOWNLOADS"
 msgstr "DOWNLOADS"
 
@@ -5918,11 +6143,11 @@ msgstr "CRIAR"
 msgid "Capture and record"
 msgstr "Capturar e gravar"
 
-#: ui/overlay.slint:198 ui/screens/control-center.slint:249
+#: ui/overlay.slint:198 ui/screens/control-center.slint:262
 msgid "Home"
 msgstr "Início"
 
-#: ui/overlay.slint:199 ui/screens/control-center.slint:324
+#: ui/overlay.slint:199 ui/screens/control-center.slint:337
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -5938,11 +6163,11 @@ msgstr "Mic. ligado"
 msgid "No mic"
 msgstr "Sem mic."
 
-#: ui/overlay.slint:203 ui/screens/control-center.slint:252
+#: ui/overlay.slint:203 ui/screens/control-center.slint:265
 msgid "Settings"
 msgstr "Configurações"
 
-#: ui/overlay.slint:204 ui/screens/control-center.slint:254
+#: ui/overlay.slint:204 ui/screens/control-center.slint:267
 msgid "Power"
 msgstr "Energia"
 
@@ -6042,94 +6267,102 @@ msgstr "Pular e continuar"
 msgid "Start"
 msgstr "Iniciar"
 
-#: ui/screens/control-center.slint:148
+#: ui/screens/control-center.slint:153
 msgid "NOW PLAYING · {}"
 msgstr "JOGANDO AGORA · {}"
 
-#: ui/screens/control-center.slint:193
+#: ui/screens/control-center.slint:199
+msgid "REMOTE PLAY"
+msgstr "JOGO REMOTO"
+
+#: ui/screens/control-center.slint:200
+msgid "End remote play"
+msgstr "Encerrar jogo remoto"
+
+#: ui/screens/control-center.slint:206
 msgid "NOTIFICATIONS"
 msgstr "NOTIFICAÇÕES"
 
-#: ui/screens/control-center.slint:194
+#: ui/screens/control-center.slint:207
 msgid "Open notifications"
 msgstr "Abrir notificações"
 
-#: ui/screens/control-center.slint:208
+#: ui/screens/control-center.slint:221
 msgid "SOUND"
 msgstr "SOM"
 
-#: ui/screens/control-center.slint:210
+#: ui/screens/control-center.slint:223
 msgid "Turn it up or down"
 msgstr "Aumente ou diminua"
 
-#: ui/screens/control-center.slint:210 ui/screens/control-center.slint:298
+#: ui/screens/control-center.slint:223 ui/screens/control-center.slint:311
 msgid "Volume"
 msgstr "Volume"
 
-#: ui/screens/control-center.slint:217
+#: ui/screens/control-center.slint:230
 msgid "CONTROLLER"
 msgstr "CONTROLE"
 
-#: ui/screens/control-center.slint:218
+#: ui/screens/control-center.slint:231
 msgid "Battery"
 msgstr "Bateria"
 
-#: ui/screens/control-center.slint:218
+#: ui/screens/control-center.slint:231
 msgid "Charging"
 msgstr "Carregando"
 
-#: ui/screens/control-center.slint:226
+#: ui/screens/control-center.slint:239
 msgid "NETWORK"
 msgstr "REDE"
 
-#: ui/screens/control-center.slint:250
+#: ui/screens/control-center.slint:263
 msgid "Store"
 msgstr "Loja"
 
-#: ui/screens/control-center.slint:251 ui/screens/topbar.slint:15
+#: ui/screens/control-center.slint:264 ui/screens/topbar.slint:15
 msgid "Media"
 msgstr "Mídia"
 
-#: ui/screens/control-center.slint:253
+#: ui/screens/control-center.slint:266
 msgid "Controls"
 msgstr "Controles"
 
-#: ui/screens/control-center.slint:254
+#: ui/screens/control-center.slint:267
 msgid "Quit"
 msgstr "Sair"
 
-#: ui/screens/control-center.slint:299
+#: ui/screens/control-center.slint:312
 msgid "Hold for Home"
 msgstr "Segure para o Início"
 
-#: ui/screens/control-center.slint:332
+#: ui/screens/control-center.slint:345
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: ui/screens/control-center.slint:333
+#: ui/screens/control-center.slint:346
 msgid "Downloads, games ready to play and updates show up here."
 msgstr "Downloads, jogos prontos para jogar e atualizações aparecem aqui."
 
-#: ui/screens/control-center.slint:384
+#: ui/screens/control-center.slint:397
 msgid "Earlier"
 msgstr "Anteriores"
 
-#: ui/screens/control-center.slint:384
+#: ui/screens/control-center.slint:397
 msgid "Today"
 msgstr "Hoje"
 
-#: ui/screens/control-center.slint:429
+#: ui/screens/control-center.slint:442
 msgid "Clear all"
 msgstr "Limpar tudo"
 
-#: ui/screens/control-center.slint:438 ui/screens/games.slint:113
+#: ui/screens/control-center.slint:451 ui/screens/games.slint:113
 #: ui/screens/keyboards.slint:145 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr "Apagar"
 
-#: ui/screens/control-center.slint:438 ui/screens/menus.slint:355
-#: ui/screens/settings.slint:504
+#: ui/screens/control-center.slint:451 ui/screens/menus.slint:355
+#: ui/screens/settings.slint:557
 msgid "Open"
 msgstr "Abrir"
 
@@ -6240,7 +6473,7 @@ msgid "About"
 msgstr "Sobre"
 
 #: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
-#: ui/screens/settings.slint:496
+#: ui/screens/settings.slint:549
 msgid "Close"
 msgstr "Fechar"
 
@@ -6573,35 +6806,35 @@ msgstr "Nenhuma captura ainda · suas capturas de tela e vídeos aparecem aqui"
 msgid "Choose an avatar"
 msgstr "Escolha um avatar"
 
-#: ui/screens/remote.slint:97
+#: ui/screens/remote.slint:122
 msgid "Getting the sign-in page…"
 msgstr "Abrindo a página de login…"
 
-#: ui/screens/remote.slint:116
+#: ui/screens/remote.slint:141
 msgid "Waiting for you to sign in…"
 msgstr "Esperando você entrar…"
 
-#: ui/screens/remote.slint:129
+#: ui/screens/remote.slint:154
 msgid "Next"
 msgstr "A seguir"
 
-#: ui/screens/remote.slint:129
+#: ui/screens/remote.slint:154
 msgid "Pair"
 msgstr "Parear"
 
-#: ui/screens/settings.slint:361
+#: ui/screens/settings.slint:414
 msgid "Not set"
 msgstr "Não definido"
 
-#: ui/screens/settings.slint:471
+#: ui/screens/settings.slint:524
 msgid "Version {} · Linux"
 msgstr "Versão {} · Linux"
 
-#: ui/screens/settings.slint:472
+#: ui/screens/settings.slint:525
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr "Jogos de PS5 no KytyPS5 · jogos de PS4 no shadPS4"
 
-#: ui/screens/settings.slint:501
+#: ui/screens/settings.slint:554
 msgid "Remove"
 msgstr "Remover"
 
@@ -6632,6 +6865,60 @@ msgstr "NOVO"
 #: ui/widgets.slint:272
 msgid "● PLAYING"
 msgstr "● JOGANDO"
+
+#~ msgid "Connected as {name} · {n} of your devices online"
+#~ msgstr "Conectado como {name} · {n} dos seus aparelhos on-line"
+
+#~ msgid "Install Sunshine from your system's app store first"
+#~ msgstr "Instale primeiro o Sunshine pela loja de apps do sistema"
+
+#~ msgid "Install Tailscale from your system's app store first"
+#~ msgstr "Instale primeiro o Tailscale pela loja de apps do sistema"
+
+#~ msgid "On your phone, tablet, TV or other PC, open Moonlight and choose {host}. Its PIN goes here."
+#~ msgstr "No celular, tablet, TV ou outro PC, abra o Moonlight e escolha {host}. O PIN dele vai aqui."
+
+#~ msgid "On · in Moonlight, choose {host}"
+#~ msgstr "Ligado · no Moonlight, escolha {host}"
+
+#~ msgid "Only if the device doesn't find {host} by itself: add it in Moonlight with the + button"
+#~ msgstr "Só se o aparelho não achar {host} sozinho: adicione no Moonlight pelo botão +"
+
+#~ msgid "Open Moonlight on the device and choose {host}: the PIN it shows goes here"
+#~ msgstr "Abra o Moonlight no aparelho e escolha {host}: o PIN que ele mostrar vai aqui"
+
+#~ msgid "Paired · it can play on this PC"
+#~ msgstr "Pareado · pode jogar neste PC"
+
+#~ msgid "Play away from home"
+#~ msgstr "Jogar fora de casa"
+
+#~ msgid "Play on your phone, tablet, TV or another PC with the free Moonlight app · SwarmPlay sets up Sunshine, the streaming part, for you"
+#~ msgstr "Jogue no celular, tablet, TV ou outro PC com o app grátis Moonlight · o SwarmPlay configura o Sunshine, a parte da transmissão, para você"
+
+#~ msgid "Sunshine can't see the screen"
+#~ msgstr "O Sunshine não consegue ver a tela"
+
+#~ msgid "Sunshine doesn't take SwarmPlay's login any more · turn this off and on to fix it"
+#~ msgstr "O Sunshine não aceita mais o login do SwarmPlay · desligue e ligue isto para corrigir"
+
+#~ msgid "Sunshine isn't running · turn this off and on to start it again"
+#~ msgstr "O Sunshine não está rodando · desligue e ligue isto para ligá-lo de novo"
+
+#~ msgid "Tailscale didn't start"
+#~ msgstr "O Tailscale não ligou"
+
+#~ msgid "Tailscale isn't connected · turn this off and on to sign in"
+#~ msgstr "O Tailscale não está conectado · desligue e ligue isto para entrar"
+
+#~ msgid "Tailscale's sign-in didn't open"
+#~ msgstr "O login do Tailscale não abriu"
+
+#~ msgid "This PC hasn't let it share the screen · pressing asks again: say yes on this PC"
+#~ msgstr "Este PC não deixou compartilhar a tela · apertar pede de novo: diga sim neste PC"
+
+#~ msgid "Through Tailscale, a free private network between your devices · works even when your internet provider blocks connections from outside · the device needs the Tailscale app too"
+#~ msgstr "Pelo Tailscale, uma rede privada grátis entre seus aparelhos · funciona mesmo quando a operadora bloqueia conexões de fora · o aparelho também precisa do app Tailscale"
 
 #~ msgid "Hours played"
 #~ msgstr "Horas jogadas"
