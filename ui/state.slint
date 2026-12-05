@@ -326,6 +326,7 @@ export global AppState {
     in property <string> remote-url;
     in property <image> remote-qr;
     in property <string> remote-host;            // this PC's name, as devices list it
+    in property <bool> remote-over-settings;     // opened from Settings: Settings stays behind it
     // A device streaming SwarmPlay (src/remote_ui.rs): the Control Center's card.
     in property <bool> cc-remote-on;
     in property <string> cc-remote-title;

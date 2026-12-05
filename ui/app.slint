@@ -209,7 +209,7 @@ export component AppWindow inherits Window {
         // The whole screen, as a console's: first the sections as one list (Quit under them),
         // then a section's page (the sections on the left, its rows on the right). Also behind
         // the cards opened from it (Join Wi-Fi, Restart now?), so it's clear where they lead back.
-        if AppState.overlay == 2 || AppState.overlay == 12 || AppState.overlay == 13: SettingsScreen {}
+        if AppState.overlay == 2 || AppState.overlay == 12 || AppState.overlay == 13 || (AppState.overlay == 25 && AppState.remote-over-settings): SettingsScreen {}
 
         // ------------------------------------------------------------ BACKGROUND DOWNLOADS
         if AppState.overlay == 8: LibrarySortPicker {

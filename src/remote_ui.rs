@@ -578,6 +578,8 @@ impl App {
         let mut t = row(4, &tr!("Advanced"));
         t.value = if r.advanced { tr!("Hide") } else { tr!("Show") }.into();
         t.hint = tr!("The PC's addresses, Sunshine's own page, restarting Sunshine").into();
+        // A heading of its own: not part of Power above it.
+        t.group = tr!("More").into();
         rows.push((SId::RemoteAdvanced, t));
         if r.advanced {
             let mut t = row(4, &tr!("Address for Moonlight"));
@@ -1093,6 +1095,8 @@ impl App {
 
     fn remote_card_show(&mut self) {
         if self.overlay != Overlay::Remote {
+            // Paired from Settings, Settings stays behind the card (from Home, Home does).
+            self.ui().st().set_remote_over_settings(self.overlay == Overlay::Settings);
             self.push_overlay(Overlay::Remote, Z_REMOTE, 0);
             self.ui().invoke_focus_root();
         }
