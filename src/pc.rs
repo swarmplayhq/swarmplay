@@ -518,8 +518,25 @@ pub fn free_gb(dir: &Path) -> Option<f64> {
     crate::downloads::free_space(dir).map(|free| free as f64 / (1u64 << 30) as f64)
 }
 
+/// The processor is AMD's: Settings offers KytyPS5's AMD patches only then. Read once.
+pub fn cpu_is_amd() -> bool {
+    static AMD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AMD.get_or_init(|| std::fs::read_to_string("/proc/cpuinfo").is_ok_and(|text| amd_vendor(&text)))
+}
+
+fn amd_vendor(cpuinfo: &str) -> bool {
+    cpuinfo.lines().find(|l| l.starts_with("vendor_id")).is_some_and(|l| l.contains("AuthenticAMD"))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_amd_processor_is_told_by_its_vendor() {
+        assert!(super::amd_vendor("processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 7 5800X\n"));
+        assert!(!super::amd_vendor("processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: Intel(R) Core(TM) i5 with AMD graphics\n"));
+        assert!(!super::amd_vendor(""));
+    }
+
     use super::*;
 
     fn pc(cores: u32, threads: u32, v3: bool, ram: f32, gpus: Vec<Gpu>) -> Specs {

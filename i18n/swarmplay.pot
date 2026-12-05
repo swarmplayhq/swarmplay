@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-05 00:14+0000\n"
+"POT-Creation-Date: 2026-12-05 00:18+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -539,15 +539,18 @@ msgid "{} on {} · untested on Linux"
 msgstr ""
 
 #: src/config.rs
-msgid "Fifo (V-Sync)"
+msgctxt "Frame sync"
+msgid "Low latency"
 msgstr ""
 
 #: src/config.rs
-msgid "Immediate (uncapped)"
+msgctxt "Frame sync"
+msgid "Uncapped"
 msgstr ""
 
 #: src/config.rs
-msgid "Mailbox (low latency)"
+msgctxt "Frame sync"
+msgid "V-Sync"
 msgstr ""
 
 #: src/control_center.rs
@@ -566,8 +569,7 @@ msgstr ""
 msgid "Not available"
 msgstr ""
 
-#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/settings.rs
-#: src/storage.rs
+#: src/control_center.rs src/onboard.rs src/os/system_ui.rs src/storage.rs
 msgid "Not connected"
 msgstr ""
 
@@ -2279,7 +2281,7 @@ msgstr ""
 msgid "Notifications and updates"
 msgstr ""
 
-#: src/onboard.rs src/present.rs src/settings.rs
+#: src/onboard.rs src/present.rs
 msgid "Playing"
 msgstr ""
 
@@ -2739,10 +2741,6 @@ msgstr ""
 msgid "Strong"
 msgstr ""
 
-#: src/os/system_ui.rs src/settings.rs
-msgid "System"
-msgstr ""
-
 #: src/os/system_ui.rs
 msgid "Updates download by themselves and wait for a restart"
 msgstr ""
@@ -2773,6 +2771,10 @@ msgstr ""
 
 #: src/os/system_ui.rs
 msgid "{} · Up to date"
+msgstr ""
+
+#: src/os/wifi_join.rs src/search_keys.rs
+msgid "Clear"
 msgstr ""
 
 #: src/os/wifi_join.rs src/remote_ui.rs
@@ -2849,24 +2851,12 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"For the in-game overlay, install the GNOME helper: Settings → Playing → In-"
-"game overlay"
-msgstr ""
-
-#: src/overlay_ui.rs
-msgid ""
-"Full screen in Valve's game compositor: the overlay over the game, the game "
-"blurred behind it, and video capture · from the next game"
+"For the in-game overlay, install the GNOME helper: Settings → Overlay and "
+"captures → In-game overlay"
 msgstr ""
 
 #: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
-msgstr ""
-
-#: src/overlay_ui.rs
-msgid ""
-"Games in Gamescope: the last minutes are kept, to save from Create · on the "
-"graphics card, from the next game"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -2932,13 +2922,13 @@ msgid "Off"
 msgstr ""
 
 #: src/overlay_ui.rs
-msgid "Off · Settings → Playing"
+msgid "Off · Settings → Overlay and captures"
 msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
-"screenshot) · keyboard: bind swarmplay --overlay to a key"
+"PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a "
+"clip"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -2983,8 +2973,8 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid ""
-"Simple: the frame rate · Detailed: a line with the CPU, GPU and memory · "
-"Full: everything · in a game, PS → FPS changes it"
+"Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS "
+"changes it"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -3002,7 +2992,19 @@ msgid "The game stops under the panel (a few games' sound may stutter)"
 msgstr ""
 
 #: src/overlay_ui.rs
+msgid ""
+"The last minutes of games in Gamescope, to save from Create · from the next "
+"game"
+msgstr ""
+
+#: src/overlay_ui.rs
 msgid "The last {}"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid ""
+"Valve's game compositor: the overlay over your game and video capture · from "
+"the next game"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -4533,10 +4535,6 @@ msgid "Best matches"
 msgstr ""
 
 #: src/search_keys.rs
-msgid "Clear"
-msgstr ""
-
-#: src/search_keys.rs
 msgid "No matches"
 msgstr ""
 
@@ -4625,32 +4623,15 @@ msgid "Avatar colour"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Back to who's playing · everyone has their own name, avatar, theme, language "
-"and play history"
-msgstr ""
-
-#: src/settings.rs
 msgid "Bigger focus highlight"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Bigger words in Settings, cards and menus, for reading from across the room"
+msgid "Bigger words everywhere, for reading from the sofa"
 msgstr ""
 
 #: src/settings.rs
 msgid "Check again"
-msgstr ""
-
-#: src/settings.rs
-msgid "Check for new releases"
-msgstr ""
-
-#: src/settings.rs
-msgid ""
-"Checks by itself every 6 hours · the list is updated daily, with seeder "
-"counts from that day"
 msgstr ""
 
 #: src/settings.rs
@@ -4679,6 +4660,10 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Controller in PC games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Controllers"
 msgstr ""
 
 #: src/settings.rs
@@ -4722,12 +4707,15 @@ msgid "During games"
 msgstr ""
 
 #: src/settings.rs
+msgid "Everyone has their own name, avatar, theme, language and play history"
+msgstr ""
+
+#: src/settings.rs
 msgid "Extra KytyPS5 arguments"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Folders of your own, KytyPS5 location and video options, the game catalog"
+msgid "For PS5 games that stop at once on this AMD processor"
 msgstr ""
 
 #: src/settings.rs
@@ -4736,8 +4724,8 @@ msgstr ""
 
 #: src/settings.rs
 msgid ""
-"For games that see your controller twice, as PlayStation and as Xbox · "
-"Automatic follows the one connected"
+"For games that see your controller twice · Automatic follows the one "
+"connected"
 msgstr ""
 
 #. Rollbacks only when there is something to go back to.
@@ -4747,6 +4735,10 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Found"
+msgstr ""
+
+#: src/settings.rs
+msgid "Frame sync (PS5 games)"
 msgstr ""
 
 #: src/settings.rs
@@ -4782,7 +4774,11 @@ msgid "Hides your IP address from other players · uses your own VPN"
 msgstr ""
 
 #: src/settings.rs
-msgid "How games are downloaded and shared"
+msgid "Higher looks sharper · lower runs faster"
+msgstr ""
+
+#: src/settings.rs
+msgid "How games download and share, and your VPN"
 msgstr ""
 
 #: src/settings.rs
@@ -4790,7 +4786,7 @@ msgid "Important ones: failures, a game ready to play, a low battery"
 msgstr ""
 
 #: src/settings.rs
-msgid "Internet, Bluetooth and updates"
+msgid "Internet and Wi-Fi"
 msgstr ""
 
 #: src/settings.rs
@@ -4802,11 +4798,11 @@ msgid "KytyPS5 location"
 msgstr ""
 
 #: src/settings.rs
-msgid "Language, you, display and your game ratings"
+msgid "KytyPS5's own options, for PS5 games that need a hand"
 msgstr ""
 
 #: src/settings.rs
-msgid "Launcher"
+msgid "Language, updates and this PC"
 msgstr ""
 
 #: src/settings.rs
@@ -4824,6 +4820,16 @@ msgid "Moving to {label}: the launcher restarts there"
 msgstr ""
 
 #: src/settings.rs
+msgid "Network"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"New releases and seeder counts · SwarmPlay also checks by itself every 6 "
+"hours"
+msgstr ""
+
+#: src/settings.rs
 msgid "None"
 msgstr ""
 
@@ -4832,7 +4838,7 @@ msgid "Nothing new"
 msgstr ""
 
 #: src/settings.rs
-msgid "Nothing pops up but the important ones; the list keeps everything"
+msgid "Nothing pops up but the important ones · the list keeps everything"
 msgstr ""
 
 #: src/settings.rs
@@ -4840,23 +4846,19 @@ msgid "Nothing runnable at this path"
 msgstr ""
 
 #: src/settings.rs
+msgid "Off: SwarmPlay stays in the background after you play"
+msgstr ""
+
+#: src/settings.rs
+msgid "Off: this kind stops popping up · the list still keeps them"
+msgstr ""
+
+#: src/settings.rs
 msgid "On your avatar and the start screen"
 msgstr ""
 
 #: src/settings.rs
-msgid "Only for AMD processors"
-msgstr ""
-
-#: src/settings.rs
-msgid ""
-"Only for games that don't see your controller: shows it to them as an Xbox "
-"one · games made for PlayStation controllers work best with this off"
-msgstr ""
-
-#. No controller button opens Downloads (the top bar's icon does), so a controller player
-#. just presses this row; Ctrl+D is only worth showing to keyboard players.
-#: src/settings.rs
-msgid "Open downloads"
+msgid "Only for Windows games that don't see your controller"
 msgstr ""
 
 #: src/settings.rs
@@ -4864,11 +4866,23 @@ msgid "Open · Ctrl+D"
 msgstr ""
 
 #: src/settings.rs
+msgid "Overlay and captures"
+msgstr ""
+
+#: src/settings.rs
 msgid "PS5 and PS4 games {}"
 msgstr ""
 
 #: src/settings.rs
+msgid "PS5 and PS4 games · off: they open in a window"
+msgstr ""
+
+#: src/settings.rs
 msgid "PS5: {} · PS4: {}"
+msgstr ""
+
+#: src/settings.rs
+msgid "Play a sound"
 msgstr ""
 
 #: src/settings.rs
@@ -4884,7 +4898,7 @@ msgid "Pop-up notifications"
 msgstr ""
 
 #: src/settings.rs
-msgid "Present mode (PS5 games)"
+msgid "Press to connect"
 msgstr ""
 
 #: src/settings.rs
@@ -4928,7 +4942,7 @@ msgid "Restart to finish · {v}"
 msgstr ""
 
 #: src/settings.rs
-msgid "Return to the launcher when a game closes"
+msgid "Return to SwarmPlay when a game closes"
 msgstr ""
 
 #: src/settings.rs
@@ -4956,8 +4970,11 @@ msgid "Same as accent"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Screens, cards and highlights appear in place instead of sliding and growing"
+msgid "Screen and video"
+msgstr ""
+
+#: src/settings.rs
+msgid "Screens and highlights appear in place instead of sliding and growing"
 msgstr ""
 
 #: src/settings.rs
@@ -4983,9 +5000,7 @@ msgid "Show them for"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"Small cards at the top right · everything is kept in the list (Control "
-"Center)"
+msgid "Small cards at the top right · the Control Center keeps them all"
 msgstr ""
 
 #: src/settings.rs src/welcome.rs
@@ -5009,6 +5024,10 @@ msgid "Switch to official builds"
 msgstr ""
 
 #: src/settings.rs
+msgid "System"
+msgstr ""
+
+#: src/settings.rs
 msgid ""
 "Tells the emulator teams which games work on Linux · needs a free GitHub "
 "account"
@@ -5023,7 +5042,7 @@ msgid "The first-run setup: language, controller, look, sound, where games go"
 msgstr ""
 
 #: src/settings.rs
-msgid "The launcher and its emulators"
+msgid "The panel over your game, recent gameplay and the frame rate"
 msgstr ""
 
 #: src/settings.rs
@@ -5039,7 +5058,15 @@ msgid "This PC"
 msgstr ""
 
 #: src/settings.rs
-msgid "This app"
+msgid "This app · press to download and install it"
+msgstr ""
+
+#: src/settings.rs
+msgid "This app · press to look for a new version now"
+msgstr ""
+
+#: src/settings.rs
+msgid "This app · press to restart and finish"
 msgstr ""
 
 #: src/settings.rs
@@ -5063,15 +5090,19 @@ msgid "Update automatically"
 msgstr ""
 
 #: src/settings.rs
-msgid "Update to {l}"
+msgid "Update the Store"
 msgstr ""
 
-#: src/settings.rs src/toast.rs src/welcome.rs
-msgid "Updates"
+#: src/settings.rs
+msgid "Update to {l}"
 msgstr ""
 
 #: src/settings.rs
 msgid "Upload limit"
+msgstr ""
+
+#: src/settings.rs
+msgid "Users"
 msgstr ""
 
 #: src/settings.rs
@@ -5083,10 +5114,6 @@ msgid "Wallpaper and accent colour"
 msgstr ""
 
 #: src/settings.rs
-msgid "What happens when you start a game"
-msgstr ""
-
-#: src/settings.rs
 msgid "What lets you know, and when"
 msgstr ""
 
@@ -5095,11 +5122,19 @@ msgid "When SwarmPlay is in the background"
 msgstr ""
 
 #: src/settings.rs
+msgid "Where SwarmPlay and your games show · SwarmPlay restarts there"
+msgstr ""
+
+#: src/settings.rs
 msgid "Where games download and install, and the room left"
 msgstr ""
 
 #: src/settings.rs
-msgid "Where your games live"
+msgid "Which display, fullscreen and the picture of PS5 games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Works in games with no setup · open to see its buttons"
 msgstr ""
 
 #: src/settings.rs
@@ -5107,7 +5142,15 @@ msgid "Your VPN"
 msgstr ""
 
 #: src/settings.rs
-msgid "Your controller works in games with no setup"
+msgid "Your controller, its buttons and controllers in PC games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Your games, game folders and ratings"
+msgstr ""
+
+#: src/settings.rs
+msgid "Your name, avatar and who's playing"
 msgstr ""
 
 #: src/settings.rs
@@ -5143,6 +5186,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/settings.rs
+msgid "{n} user"
+msgid_plural "{n} users"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/settings.rs
 msgid "{ready} ready"
 msgstr ""
 
@@ -5163,9 +5212,7 @@ msgid "{} · the graphics check didn't finish"
 msgstr ""
 
 #: src/settings.rs
-msgid ""
-"{}'s name, avatar, theme and play history go · installed games and downloads "
-"stay"
+msgid "{}'s name, avatar and play history go · games and downloads stay"
 msgstr ""
 
 #: src/setup_ui.rs
@@ -5351,10 +5398,6 @@ msgid "shadPS4 updated"
 msgstr ""
 
 #: src/sound.rs
-msgid "A few of them in turn, at the volume set"
-msgstr ""
-
-#: src/sound.rs
 msgid "Calm music on Home and in the setup · it stops when a game starts"
 msgstr ""
 
@@ -5363,17 +5406,11 @@ msgid "Choose"
 msgstr ""
 
 #: src/sound.rs
-msgid "Hear the system sounds"
-msgstr ""
-
-#: src/sound.rs
 msgid "Home screen music"
 msgstr ""
 
 #: src/sound.rs
-msgid ""
-"Moving, selecting, opening and notifications · a little quieter over a game "
-"· ◂ ▸ change it"
+msgid "Moving, selecting and notifications · a little quieter over a game"
 msgstr ""
 
 #: src/sound.rs
@@ -5389,11 +5426,11 @@ msgid "System sounds"
 msgstr ""
 
 #: src/sound.rs
-msgid "The whole system's · ◂ ▸ change it"
+msgid "The whole PC's volume · ◂ ▸ change it"
 msgstr ""
 
 #: src/storage.rs
-msgid "A folder of your own instead of the drive chosen in Storage"
+msgid "A folder of your own instead of the drive chosen above"
 msgstr ""
 
 #: src/storage.rs
@@ -5406,8 +5443,8 @@ msgstr ""
 
 #: src/storage.rs
 msgid ""
-"Another drive (an SSD, a USB drive) or a folder on one: games can download "
-"and install there"
+"Another drive (an SSD, a USB drive) or a folder on one, for games and "
+"downloads"
 msgstr ""
 
 #: src/storage.rs
@@ -5707,6 +5744,10 @@ msgstr ""
 msgid "Until turned off"
 msgstr ""
 
+#: src/toast.rs src/welcome.rs
+msgid "Updates"
+msgstr ""
+
 #: src/toast.rs
 msgid "now"
 msgstr ""
@@ -5791,7 +5832,7 @@ msgid "Restart SwarmPlay to finish"
 msgstr ""
 
 #: src/update.rs
-msgid "Settings → Updates to get it"
+msgid "Settings → System to get it"
 msgstr ""
 
 #: src/update.rs
@@ -6109,7 +6150,7 @@ msgstr[1] ""
 #: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
 #: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
 #: ui/screens/profile.slint:561 ui/screens/profile.slint:703
-#: ui/screens/settings.slint:553
+#: ui/screens/settings.slint:570
 msgid "Select"
 msgstr ""
 
@@ -6137,7 +6178,7 @@ msgstr ""
 #: ui/screens/games.slint:114 ui/screens/media.slint:136
 #: ui/screens/media.slint:195 ui/screens/os-install.slint:312
 #: ui/screens/profile.slint:559 ui/screens/profile.slint:561
-#: ui/screens/profile.slint:703 ui/screens/settings.slint:555
+#: ui/screens/profile.slint:703 ui/screens/settings.slint:575
 msgid "Back"
 msgstr ""
 
@@ -6251,7 +6292,8 @@ msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
 #: ui/downloads.slint:520 ui/screens/control-center.slint:311
-#: ui/screens/keyboards.slint:146 ui/screens/menus.slint:59
+#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
+#: ui/screens/menus.slint:59
 msgid "Done"
 msgstr ""
 
@@ -6303,7 +6345,7 @@ msgid ""
 msgstr ""
 
 #: ui/downloads.slint:758 ui/screens/keyboards.slint:214
-#: ui/screens/menus.slint:238
+#: ui/screens/keyboards.slint:216 ui/screens/remote.slint:160
 msgid "Cancel"
 msgstr ""
 
@@ -6575,7 +6617,7 @@ msgid "Delete"
 msgstr ""
 
 #: ui/screens/control-center.slint:451 ui/screens/menus.slint:355
-#: ui/screens/settings.slint:557
+#: ui/screens/settings.slint:574
 msgid "Open"
 msgstr ""
 
@@ -6686,7 +6728,7 @@ msgid "About"
 msgstr ""
 
 #: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
-#: ui/screens/settings.slint:549
+#: ui/screens/settings.slint:568
 msgid "Close"
 msgstr ""
 
@@ -6710,7 +6752,7 @@ msgstr ""
 msgid "Your name"
 msgstr ""
 
-#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:215
+#: ui/screens/keyboards.slint:214 ui/screens/keyboards.slint:216
 msgid "Join"
 msgstr ""
 
@@ -6722,31 +6764,31 @@ msgstr ""
 msgid "Symbols"
 msgstr ""
 
-#: ui/screens/keyboards.slint:215
+#: ui/screens/keyboards.slint:216
 msgid "Hide password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:215
+#: ui/screens/keyboards.slint:216
 msgid "Show password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:250
+#: ui/screens/keyboards.slint:251
 msgid "Join {}"
 msgstr ""
 
-#: ui/screens/keyboards.slint:284
+#: ui/screens/keyboards.slint:285
 msgid "Password"
 msgstr ""
 
-#: ui/screens/keyboards.slint:314
+#: ui/screens/keyboards.slint:315
 msgid "Connecting to {}…"
 msgstr ""
 
-#: ui/screens/keyboards.slint:315
+#: ui/screens/keyboards.slint:316
 msgid "Choose the letters below"
 msgstr ""
 
-#: ui/screens/keyboards.slint:315
+#: ui/screens/keyboards.slint:316
 msgid "Type with your keyboard, or choose the letters below"
 msgstr ""
 
@@ -7046,19 +7088,19 @@ msgstr ""
 msgid "Pair"
 msgstr ""
 
-#: ui/screens/settings.slint:414
+#: ui/screens/settings.slint:433
 msgid "Not set"
 msgstr ""
 
-#: ui/screens/settings.slint:524
+#: ui/screens/settings.slint:544
 msgid "Version {} · Linux"
 msgstr ""
 
-#: ui/screens/settings.slint:525
+#: ui/screens/settings.slint:545
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr ""
 
-#: ui/screens/settings.slint:554
+#: ui/screens/settings.slint:571
 msgid "Remove"
 msgstr ""
 
@@ -7074,7 +7116,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: ui/state.slint:251
+#: ui/state.slint:253
 msgid "Starting with KytyPS5…"
 msgstr ""
 

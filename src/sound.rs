@@ -90,7 +90,7 @@ impl App {
             r.value = if s.muted { tr!("Muted").into() } else { format!("{v}%").into() };
             r.has_bar = true;
             r.bar = if s.muted { 0.0 } else { (v as f32 / 100.0).min(1.0) };
-            r.hint = tr!("The whole system's · ◂ ▸ change it").into();
+            r.help = tr!("The whole PC's volume · ◂ ▸ change it").into();
             rows.push((SId::SoundVolume, r));
             let mut r = row(2, &tr!("Mute"));
             r.on = s.muted;
@@ -105,15 +105,12 @@ impl App {
         r.value = if ui_volume == 0 { tr!("Off").into() } else { ui_volume.to_string().into() };
         r.has_bar = true;
         r.bar = ui_volume as f32 / crate::audio::MAX_VOLUME as f32;
-        r.hint = tr!("Moving, selecting, opening and notifications · a little quieter over a game · ◂ ▸ change it").into();
+        r.help = tr!("Moving, selecting and notifications · a little quieter over a game").into();
         rows.push((SId::Sounds, r));
         let mut r = row(2, &tr!("Home screen music"));
         r.on = music;
-        r.hint = tr!("Calm music on Home and in the setup · it stops when a game starts").into();
+        r.help = tr!("Calm music on Home and in the setup · it stops when a game starts").into();
         rows.push((SId::HomeMusic, r));
-        let mut r = row(4, &tr!("Hear the system sounds"));
-        r.hint = tr!("A few of them in turn, at the volume set").into();
-        rows.push((SId::SoundTest, r));
         rows
     }
 
@@ -131,16 +128,6 @@ impl App {
             _ if self.in_setup() => Some(crate::audio::Theme::Setup),
             _ => Some(crate::audio::Theme::Home),
         });
-    }
-
-    /// A few of the system sounds in turn (Hear the system sounds).
-    pub fn sound_test(&mut self) {
-        use crate::audio::Sound::*;
-        let tour = [(Move, -0.5), (Move, 0.0), (Tile, 0.5), (Select, 0.0), (Open, 0.0), (Notify, 0.0), (Close, 0.0), (Complete, 0.0)];
-        for (i, (s, pan)) in tour.into_iter().enumerate() {
-            let wait = [0u64, 180, 360, 700, 1150, 1700, 2500, 3100][i];
-            slint::Timer::single_shot(std::time::Duration::from_millis(wait), move || crate::audio::play_at(s, pan));
-        }
     }
 
     /// Left/right (or a press) on a Sound row. False: not one.

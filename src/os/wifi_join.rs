@@ -5,6 +5,7 @@
 //! joins, ○ cancels. Keyboard: typing leaves the highlight where it is; Enter right after typing
 //! joins, Enter after moving with the arrows presses the highlighted key. Esc cancels, Tab shows
 //! the password.
+//! The same card types a Settings row's text (a picture's path, KytyPS5's arguments): `field`.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -52,6 +53,9 @@ pub struct WifiJoin {
     /// The last input was typed on a keyboard (a character or Backspace), so Enter means "done".
     /// After moving with the arrows it presses the highlighted key instead.
     pub typed: bool,
+    /// Typing the text of Settings row `field` (not a password): shown as typed, Done keeps it.
+    /// The row by what it is, not where: Settings' rows can be rebuilt while the card is open.
+    pub field: Option<crate::settings::SId>,
 }
 
 impl WifiJoin {
@@ -62,7 +66,8 @@ impl WifiJoin {
     }
 
     fn type_char(&mut self, c: char) {
-        if self.text.chars().count() < 63 {
+        // A Wi-Fi password has at most 63 characters; a path or a command line, many more.
+        if self.text.chars().count() < if self.field.is_some() { 400 } else { 63 } {
             self.text.push(c);
         }
         self.error.clear();
@@ -127,6 +132,8 @@ impl WifiJoin {
             Action::Layer => self.next_layer(),
             Action::Space => self.type_char(' '),
             Action::Delete => self.delete(),
+            // Typing a row's text, where nothing is hidden: it clears the line instead.
+            Action::Show if self.field.is_some() => self.text.clear(),
             Action::Show => self.show = !self.show,
             Action::Join => return true,
         }
@@ -152,7 +159,9 @@ impl WifiJoin {
     /// (a sure "wrong password" after a long wait).
     fn not_ready(&self) -> Option<String> {
         let (n, min) = (self.text.chars().count(), if self.wep { 5 } else { 8 });
-        if n == 0 {
+        if self.field.is_some() {
+            None
+        } else if n == 0 {
             Some(tr!("Type the password first"))
         } else if n < min {
             Some(tr!("Wi-Fi passwords have at least {min} characters", min))
@@ -167,6 +176,15 @@ impl App {
     pub fn wifi_join_open(&mut self, ssid: &str, signal: &str, wep: bool) {
         audio::play(Sound::Select);
         self.wj = WifiJoin { ssid: ssid.into(), signal: signal.into(), wep, row: 1, ..Default::default() };
+        self.push_overlay(Overlay::WifiJoin, Z_WIFI_JOIN, 0);
+        self.wj_push();
+    }
+
+    /// Settings: a row whose value is typed (a picture's path, KytyPS5's arguments) opens this
+    /// card with its text, so a controller is all it takes; Done saves it as the row would.
+    pub fn text_card_open(&mut self, id: crate::settings::SId, title: &str, sub: &str, text: String) {
+        audio::play(Sound::Select);
+        self.wj = WifiJoin { ssid: title.into(), signal: sub.into(), text, show: true, field: Some(id), row: 1, ..Default::default() };
         self.push_overlay(Overlay::WifiJoin, Z_WIFI_JOIN, 0);
         self.wj_push();
     }
@@ -197,7 +215,7 @@ impl App {
         } else if k(Key::Backspace) {
             self.wj.key_backspace();
             self.wj_push();
-        } else if k(Key::Tab) {
+        } else if k(Key::Tab) && self.wj.field.is_none() {
             self.wj.show = !self.wj.show;
             self.wj_push();
         } else if k(Key::UpArrow) {
@@ -271,6 +289,12 @@ impl App {
             return self.wj_push();
         }
         audio::play(Sound::Select);
+        if let Some(id) = self.wj.field {
+            let text = std::mem::take(&mut self.wj.text);
+            if self.overlay == Overlay::WifiJoin { self.back(); }
+            if let Some(i) = self.settings_ids.iter().position(|s| *s == id) { self.settings_commit_text(i, text); }
+            return self.refresh_settings();
+        }
         self.wj.busy = true;
         self.wj.error.clear();
         self.wj_push();
@@ -305,7 +329,8 @@ impl App {
         let ui = self.ui();
         let w = &self.wj;
         ui.st().set_wj_ssid(w.ssid.clone().into());
-        ui.st().set_wj_sub(tr!("Secured · {}", w.signal).into());
+        ui.st().set_wj_text(w.field.is_some());
+        ui.st().set_wj_sub(if w.field.is_some() { w.signal.clone() } else { tr!("Secured · {}", w.signal) }.into());
         ui.st().set_wj_field(if w.show { w.text.clone() } else { "●".repeat(w.text.chars().count()) }.into());
         ui.st().set_wj_show(w.show);
         ui.st().set_wj_error(w.error.clone().into());
@@ -327,7 +352,9 @@ impl App {
                 Action::Layer => (match w.layer { 0 => tr!("Symbols"), 1 => "áç".into(), _ => "ABC".into() }, false, ""),
                 Action::Space => (tr!("Space"), false, ""),
                 Action::Delete => (tr!("Delete"), false, ""),
+                Action::Show if w.field.is_some() => (tr!("Clear"), false, ""),
                 Action::Show => (if w.show { tr!("Hide") } else { tr!("Show") }, w.show, if w.show { "eye-off" } else { "eye" }),
+                Action::Join if w.field.is_some() => (tr!("Done"), false, ""),
                 Action::Join => (tr!("Join"), false, ""),
             };
             key(&label, *width, w.row == 4 && w.col == i, *a == Action::Join, on, icon)

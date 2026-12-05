@@ -75,19 +75,20 @@ STEPS = [
     ("09-settings", ["Escape", "Escape", "Escape", "sleep:0.5", "s", "sleep:0.8"]),   # the first page: sections
     ("09b-settings-games", ["Return", "sleep:0.6"]),                                 # a section's page
     ("09b2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]),  # Rescan twice: the second takes the first one's place
-    # The first page is a grid of tiles, 5 a row: Games, Storage, Playing, Remote play, Sound /
-    # Notifications, Downloads, Updates, Theme, Accessibility / Launcher, Advanced, About; Quit under.
-    ("09c-settings-theme", ["Escape", "Down", "Right", "Right", "Right", "Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
+    # The first page is a grid of tiles, 5 a row: Games, Storage, Downloads, Screen and video, Sound /
+    # Controllers, Overlay and captures, Remote play, Notifications, Theme / Accessibility, Users,
+    # System, Advanced; Quit under.
+    ("09c-settings-theme", ["Escape", "Down", "Right", "Right", "Right", "Right", "Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
     ("09d-settings-themed", ["Escape", "sleep:0.6"]),                                # back on the first page, themed
-    ("09e-settings-sound", ["Up", "Right", "Return", "sleep:0.8"]),               # Sound: volume, mute, output
+    ("09e-settings-sound", ["Up", "Return", "sleep:0.8"]),                          # Sound: volume, mute, output
     ("09f-settings-storage", ["Escape", "sleep:0.5", "Left", "Left", "Left", "Return", "sleep:0.8"]),  # Storage: the places and their room
     ("09f2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),                   # Add a place: the drives
     ("09f3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),            # Home folder: its folders
     ("09f4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"]),              # Up, closed: Storage again
-    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Left", "Return", "sleep:0.8"]),
-    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Right", "Right", "Return", "sleep:0.8"]),  # Playing: controllers in games
-    # Remote play (SWARMPLAY_REMOTE_DEMO): on, two devices paired; another waiting opens its PIN card.
-    ("09i-settings-remote", ["Escape", "sleep:0.5", "Right", "Return", "sleep:0.4"]),
+    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Right", "Right", "Return", "sleep:0.8"]),
+    ("09h-settings-controllers", ["Escape", "sleep:0.5", "Left", "Left", "Left", "Return", "sleep:0.8"]),  # Controllers: in PC and Windows games
+    # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
+    ("09i-settings-remote", ["Escape", "sleep:0.5", "Right", "Right", "Return", "sleep:0.4"]),
     ("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
     ("09j2-remote-paired", ["3", "4", "sleep:0.5"]),                       # the last digit pairs: a tick
     ("09k-settings-remote-after", ["sleep:1.6"]),                          # the card goes by itself
@@ -95,13 +96,24 @@ STEPS = [
     ("09k3-remote-advanced", ["Down"] * 3 + ["Return", "sleep:0.4", "Down", "Down", "sleep:0.8"]),  # Advanced, unfolded
     ("09k4-remote-top", ["Up"] * 12 + ["sleep:0.8"]),
     ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 4 + ["sleep:0.8"]), # Quit, under the tiles
-    # The language switched live (Launcher → Language, its first row), then back.
-    ("10b-language-switched", ["Up", "Return", "sleep:0.6", "Right", "sleep:1"]),   # Launcher → Language
+    # The language switched live (System → Language, its first row), then back.
+    ("10b-language-switched", ["Up", "Right", "Right", "Return", "sleep:0.6", "Right", "sleep:1"]),
     ("10c-language-back", ["Left", "sleep:0.8", "Escape", "sleep:0.6"]),
     # Accessibility: Text size up to Largest, Bigger focus highlight on; then both back.
-    ("10d-settings-accessibility", ["Up", "Right", "Right", "Right", "Right", "Return", "sleep:0.8"]),
+    ("10d-settings-accessibility", ["Left", "Left", "Return", "sleep:0.8"]),
     ("10e-access-bigger", ["Down", "Return", "Return", "Down", "Return", "sleep:1"]),
     ("10f-access-back", ["Return", "Up", "Return", "sleep:0.6", "Escape", "sleep:0.6"]),
+    # Every other section's page, a row selected (its help under it).
+    ("10g-settings-users", ["Right", "Return", "sleep:0.8"]),
+    ("10h-settings-system", ["Escape", "sleep:0.5", "Right", "Return", "Down", "sleep:0.8"]),
+    ("10h2-settings-about", ["Down"] * 12 + ["sleep:0.9"]),                          # System's end: About
+    ("10i-settings-advanced", ["Escape", "sleep:0.5", "Right", "Return", "sleep:0.8"]),
+    ("10i2-text-card", ["Down", "Return", "sleep:0.9", "minus", "minus", "f", "sleep:0.4"]),  # Extra arguments: typed on the card
+    ("10i3-text-card-closed", ["Escape", "sleep:0.6"]),                              # cancelled: the row as it was
+    ("10j-settings-screen", ["Escape", "sleep:0.5", "Up", "Up", "Return", "Down", "sleep:0.8"]),
+    ("10k-settings-overlay", ["Escape", "sleep:0.5", "Down", "Left", "Left", "Return", "sleep:0.8"]),
+    ("10l-settings-downloads", ["Escape", "sleep:0.5", "Up", "Right", "Return", "Down", "sleep:0.8"]),
+    ("10m-settings-closing", ["Escape", "sleep:0.6"]),
     ("11-toasts", ["Escape", "sleep:0.5", "Home", "Down", "Right", "Right", "Right", "Return", "sleep:0.4",
                    "Up", "Right", "Right", "Down", "Return", "sleep:0.8"]),
     # The Control Center (F1 tapped): the strip of cards, the round buttons; then its Sound card

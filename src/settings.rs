@@ -120,7 +120,6 @@ pub enum SId {
     RemoveUser,
     Sounds,
     HomeMusic,
-    SoundTest,
     Share,
     // Advanced
     Emulator,
@@ -166,204 +165,100 @@ fn same_row(row: (SId, &str), rows: &[(SId, &str)]) -> Option<usize> {
 
 
 impl App {
-    /// Sections in the order players need them; expert options folded under Advanced.
+    /// Sections in the order a player looks for them (as a console's: games and storage first,
+    /// the system near the end); expert options folded under Advanced. Each row shows its value;
+    /// `help` says what it's for (under the row while it's selected), `hint` how it stands now.
     pub fn build_settings(&mut self) {
         let cfg = self.cfg.lock().unwrap().clone();
         let mut rows: Vec<(SId, SettingData)> = Vec::new();
         let header = |rows: &mut Vec<(SId, SettingData)>, label: &str| rows.push((SId::Header, row(0, label)));
 
-        rows.extend(self.system_rows());
+        // SwarmPlayOS: Internet and Bluetooth (src/os/system_ui.rs), each in the section a player
+        // looks in: Network, Controllers, and the system's update in System.
+        let system = self.system_rows();
+        let take = |ids: fn(&SId) -> bool| system.iter().filter(|(id, _)| ids(id)).cloned().collect::<Vec<_>>();
+        let network = take(|id| matches!(id, SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore));
+        let bluetooth = take(|id| matches!(id, SId::BtPair | SId::BtFound(_) | SId::BtDevice(_)));
+        let os_update = take(|id| matches!(id, SId::SystemUpdate));
+        if !network.is_empty() {
+            header(&mut rows, "NETWORK");
+            rows.extend(network);
+        }
+
         header(&mut rows, "GAMES");
         rows.extend(self.game_folder_rows());
+        let mut r = row(2, &tr!("Return to SwarmPlay when a game closes"));
+        r.on = cfg.return_on_exit;
+        r.help = tr!("Off: SwarmPlay stays in the background after you play").into();
+        rows.push((SId::ReturnOnExit, r));
+        let unshared = self.my_results.unshared().len();
+        let mut r = row(4, &tr!("Share your game ratings"));
+        (r.value, r.value_kind) = if unshared > 0 { (tr!("{unshared} to share", unshared).into(), 3) } else { (tr!("Nothing new").into(), 0) };
+        r.help = if self.my_results.games.is_empty() {
+            tr!("Rate a game from its Options menu after you play it, then share it here").into()
+        } else {
+            tr!("Tells the emulator teams which games work on Linux · needs a free GitHub account").into()
+        };
+        rows.push((SId::Share, r));
 
         header(&mut rows, "STORAGE");
         rows.extend(self.storage_rows().0);
+        rows.extend(self.storage_folder_rows());
 
-        header(&mut rows, "PLAYING");
+        header(&mut rows, "DOWNLOADS");
+        rows.extend(self.download_rows(&cfg));
+
+        header(&mut rows, "SCREEN");
+        let mut r = row(3, &tr!("Display"));
+        r.value = match self.monitors.iter().find(|m| m.name == cfg.monitor) {
+            Some(m) => format!("{} · {}×{}", m.name, m.w, m.h),
+            None => tr!("Primary display"),
+        }
+        .into();
+        r.help = tr!("Where SwarmPlay and your games show · SwarmPlay restarts there").into();
+        rows.push((SId::Display, r));
         let mut r = row(2, &tr!("Play games in fullscreen"));
         r.on = cfg.fullscreen;
+        r.help = tr!("PS5 and PS4 games · off: they open in a window").into();
         rows.push((SId::Fullscreen, r));
-        let mut r = row(2, &tr!("Return to the launcher when a game closes"));
-        r.on = cfg.return_on_exit;
-        rows.push((SId::ReturnOnExit, r));
+        rows.extend(self.gamescope_row(&cfg));
+        let mut r = row(3, &tr!("Resolution (PS5 games)"));
+        r.value = format!("{} × {}", cfg.width, cfg.height).into();
+        r.help = tr!("Higher looks sharper · lower runs faster").into();
+        rows.push((SId::Resolution, r));
+        let mut r = row(3, &tr!("Frame sync (PS5 games)"));
+        r.value = crate::config::present_label(&cfg.present_mode).into();
+        r.help = tr!("Try V-Sync if the picture tears").into();
+        rows.push((SId::Present, r));
+
+        header(&mut rows, "SOUND");
+        rows.extend(self.sound_rows());
+
+        header(&mut rows, "CONTROLLERS");
+        rows.extend(bluetooth);
         let connected = !crate::gamepad::connected().is_empty();
         let mut r = row(4, &tr!("Controller & keyboard"));
         r.value = crate::gamepad::status().into();
         r.value_kind = if connected { 1 } else { 0 };
-        r.hint = if connected { tr!("Your controller works in games with no setup") } else { tr!("Games play best with a controller · open to see the keyboard keys") }.into();
+        r.help = if connected { tr!("Works in games with no setup · open to see its buttons") } else { tr!("Games play best with a controller · open to see the keyboard keys") }.into();
         rows.push((SId::Controls, r));
-        let mut r = row(2, &tr!("Show controllers as Xbox ones in Windows games"));
-        r.on = cfg.wine_xinput_pads;
-        r.hint = tr!("Only for games that don't see your controller: shows it to them as an Xbox one · games made for PlayStation controllers work best with this off").into();
-        rows.push((SId::WineSdlPads, r));
         let mut r = row(3, &tr!("Controller in PC games"));
         r.value = crate::pc_pads::label(&cfg.pc_pad).into();
-        r.hint = tr!("For games that see your controller twice, as PlayStation and as Xbox · Automatic follows the one connected").into();
+        r.help = tr!("For games that see your controller twice · Automatic follows the one connected").into();
         rows.push((SId::PcPad, r));
-        rows.push((SId::ThisPc, self.this_pc_row()));
+        let mut r = row(2, &tr!("Show controllers as Xbox ones in Windows games"));
+        r.on = cfg.wine_xinput_pads;
+        r.help = tr!("Only for Windows games that don't see your controller").into();
+        rows.push((SId::WineSdlPads, r));
+
+        header(&mut rows, "OVERLAY");
         rows.extend(self.overlay_rows(&cfg));
 
         header(&mut rows, crate::remote_ui::SECTION);
         rows.extend(self.remote_rows(&cfg));
 
-        header(&mut rows, "SOUND");
-        rows.extend(self.sound_rows());
-
         header(&mut rows, "NOTIFICATIONS");
         rows.extend(self.notify_rows(&cfg));
-
-        header(&mut rows, "DOWNLOADS");
-        // VPN: the toggle keeps downloads off every other connection; the row below manages the
-        // VPN itself through NetworkManager, or just reports one that another app connected.
-        self.vpn_seen = vpn_signature();
-        let connected = crate::vpn::active(&cfg.vpn_interface);
-        let nm = crate::vpn::nm_available();
-        let saved = if nm { crate::vpn::nm_saved() } else { Vec::new() };
-        let mut r = row(2, &tr!("Download only through a VPN"));
-        r.on = cfg.vpn_only;
-        (r.hint, r.hint_kind) = match (&connected, cfg.vpn_only) {
-            (_, false) => (tr!("Hides your IP address from other players · uses your own VPN").into(), 0),
-            (Some(iface), true) => (tr!("Protected · downloads only use {iface}", iface).into(), 1),
-            (None, true) => (tr!("Downloads wait until your VPN is connected").into(), 2),
-        };
-        rows.push((SId::VpnOnly, r));
-        let mut r = row(4, &tr!("Your VPN"));
-        let active_saved = saved.iter().find(|v| v.active);
-        (r.value, r.value_kind, r.hint) = if !self.vpn_busy.is_empty() {
-            (self.vpn_busy.clone().into(), 0, "".into())
-        } else if let Some(v) = active_saved {
-            (tr!("{} · Connected", v.name).into(), 1, tr!("Press to disconnect").into())
-        } else if let Some(iface) = &connected {
-            (tr!("{} · Connected", iface).into(), 1, tr!("Connected by your VPN app").into())
-        } else if let Some(v) = saved.first() {
-            (tr!("{} · Connect", v.name).into(), 3, tr!("Not connected").into())
-        } else if nm {
-            (tr!("Add one").into(), 3, tr!("From your VPN provider: a WireGuard .conf or OpenVPN .ovpn file").into())
-        } else {
-            (tr!("None").into(), 0, tr!("Connect your VPN app, and downloads use it").into())
-        };
-        rows.push((SId::Vpn, r));
-        // Without a file dialog, its path is typed here (even for the first one).
-        let dialog = crate::vpn::has_file_dialog();
-        if nm && (!saved.is_empty() || !dialog) {
-            let mut r = row(if dialog { 4 } else { 1 }, &tr!("Add a VPN from a file"));
-            r.value = if dialog { "WireGuard .conf · OpenVPN .ovpn".into() } else { "".into() };
-            r.hint = if dialog { tr!("Download the file from your VPN provider's website") } else { tr!("Type the path of a WireGuard .conf or OpenVPN .ovpn file") }.into();
-            rows.push((SId::VpnAdd, r));
-        }
-        let mut r = row(2, &tr!("Keep sharing finished downloads"));
-        r.on = cfg.seed_after_download;
-        r.hint = tr!("Helps other players download faster").into();
-        rows.push((SId::SeedCompleted, r));
-        let mut r = row(3, &tr!("Upload limit"));
-        r.value = crate::downloads::upload_label(cfg.upload_limit_mb).into();
-        r.hint = tr!("Sending more makes downloads faster too · Unlimited uses all of your connection").into();
-        rows.push((SId::UploadLimit, r));
-        // No controller button opens Downloads (the top bar's icon does), so a controller player
-        // just presses this row; Ctrl+D is only worth showing to keyboard players.
-        let mut r = row(4, &tr!("Open downloads"));
-        r.value = if self.pad_hints { tr!("Open").into() } else { tr!("Open · Ctrl+D").into() };
-        rows.push((SId::Downloads, r));
-
-        header(&mut rows, "UPDATES");
-        // SwarmPlay
-        let cur = crate::update::current_version();
-        let latest = self.upd.latest.as_ref().map(|r| r.version.clone());
-        let mut r = row(4, "SwarmPlay");
-        r.hint = tr!("This app").into();
-        let (value, kind) = if let Some(v) = &self.upd.installed {
-            (tr!("Restart to finish · {v}", v), 3)
-        } else if self.upd.busy {
-            (from_version(&self.upd.progress, latest.as_deref()), 0)
-        } else if self.upd.checking {
-            (tr!("Checking…"), 0)
-        } else if self.app_update_available() {
-            (latest.map(|l| tr!("Update to {l}", l)).unwrap_or_default(), 3)
-        } else if latest.is_some() {
-            (tr!("{cur} · Up to date", cur), 1)
-        } else {
-            (cur.to_string(), 0)
-        };
-        (r.value, r.value_kind) = (value.into(), kind);
-        if !self.upd.error.is_empty() {
-            (r.hint, r.hint_kind) = (self.upd.error.clone().into(), 2);
-        }
-        rows.push((SId::AppUpdate, r));
-
-        // KytyPS5
-        let ok = cfg.emulator_ok();
-        let managed = self.kyty_managed();
-        let kyty_state = crate::kyty::load_state();
-        let mut r = row(4, "KytyPS5");
-        r.hint = tr!("Runs PS5 games").into();
-        let (value, kind) = if self.kyty.busy {
-            (from_version(&self.kyty.progress, self.kyty.latest.as_ref().map(|l| crate::kyty::pretty(&l.tag)).as_deref()), 0)
-        } else if self.kyty.checking {
-            (tr!("Checking…"), 0)
-        } else if !managed && !ok {
-            (tr!("Install"), 3)
-        } else if !managed {
-            r.hint = tr!("Runs PS5 games · you use your own build{} · switching keeps your saves",
-                self.kyty.version.strip_prefix("Self-built").map(|v| format!(" ({})", v.trim())).unwrap_or_default()).into();
-            (tr!("Switch to official builds"), 3)
-        } else if self.kyty_update_available() {
-            (self.kyty.latest.as_ref().map(|l| tr!("Update to {l}", l = crate::kyty::pretty(&l.tag))).unwrap_or_default(), 3)
-        } else if self.kyty.latest.is_some() {
-            (tr!("{cur} · Up to date", cur = crate::kyty::pretty(&kyty_state.installed)), 1)
-        } else {
-            (crate::kyty::pretty(&kyty_state.installed), 0)
-        };
-        (r.value, r.value_kind) = (value.into(), kind);
-        if !self.kyty.error.is_empty() {
-            (r.hint, r.hint_kind) = (self.kyty.error.clone().into(), 2);
-        }
-        rows.push((SId::KytyUpdate, r));
-
-        // shadPS4
-        let shad_state = crate::shad::load_state();
-        let shad_installed = crate::shad::installed();
-        let mut r = row(4, "shadPS4");
-        r.hint = if shad_installed {
-            tr!("Runs PS4 games")
-        } else if cfg.shad_auto_update {
-            tr!("Runs PS4 games · installs by itself in the background")
-        } else {
-            tr!("Runs PS4 games · installs when you first play one")
-        }
-        .into();
-        let (value, kind) = if self.shad.busy {
-            (self.shad.progress.clone(), 0)
-        } else if !shad_installed {
-            (tr!("Install"), 3)
-        } else if shad_state.latest == shad_state.installed {
-            (tr!("{cur} · Up to date", cur = crate::shad::pretty(&shad_state.installed)), 1)
-        } else {
-            (crate::shad::pretty(&shad_state.installed), 0)
-        };
-        (r.value, r.value_kind) = (value.into(), kind);
-        if !self.shad.error.is_empty() {
-            (r.hint, r.hint_kind) = (self.shad.error.clone().into(), 2);
-        }
-        rows.push((SId::ShadUpdate, r));
-
-        let mut r = row(2, &tr!("Update automatically"));
-        r.on = cfg.app_auto_update && cfg.kyty_auto_update && cfg.shad_auto_update;
-        r.hint = tr!("Checks every few hours · updates wait until you close your game").into();
-        rows.push((SId::AutoUpdate, r));
-        // Rollbacks only when there is something to go back to.
-        let mut rollback_hint = tr!("For when an update breaks a game");
-        if managed && !kyty_state.previous.is_empty() && crate::kyty::root().join("versions").join(&kyty_state.previous).is_dir() {
-            let mut r = row(4, &tr!("Go back to the previous KytyPS5"));
-            r.value = crate::kyty::pretty(&kyty_state.previous).into();
-            r.hint = std::mem::take(&mut rollback_hint).into();
-            rows.push((SId::KytyRollback, r));
-        }
-        if !shad_state.previous.is_empty() && crate::shad::root().join("versions").join(&shad_state.previous).is_dir() {
-            let mut r = row(4, &tr!("Go back to the previous shadPS4"));
-            r.value = crate::shad::pretty(&shad_state.previous).into();
-            r.hint = rollback_hint.into();
-            rows.push((SId::ShadRollback, r));
-        }
 
         header(&mut rows, "THEME");
         rows.extend(self.theme_rows());
@@ -371,96 +266,69 @@ impl App {
         header(&mut rows, "ACCESSIBILITY");
         let mut r = row(2, &tr!("Reduce motion"));
         r.on = cfg.reduce_motion;
-        r.hint = tr!("Screens, cards and highlights appear in place instead of sliding and growing").into();
+        r.help = tr!("Screens and highlights appear in place instead of sliding and growing").into();
         rows.push((SId::ReduceMotion, r));
         let mut r = row(3, &tr!("Text size"));
         r.value = crate::theme::text_size_label(cfg.text_size).into();
-        r.hint = tr!("Bigger words in Settings, cards and menus, for reading from across the room").into();
+        r.help = tr!("Bigger words everywhere, for reading from the sofa").into();
         rows.push((SId::TextSize, r));
         let mut r = row(2, &tr!("Bigger focus highlight"));
         r.on = cfg.big_focus;
-        r.hint = tr!("A thicker outline and a brighter glow around what's selected").into();
+        r.help = tr!("A thicker outline and a brighter glow around what's selected").into();
         rows.push((SId::BigFocus, r));
 
-        header(&mut rows, "LAUNCHER");
-        let mut r = row(3, &tr!("Language"));
-        r.value = crate::i18n::current().name().into();
-        rows.push((SId::Language, r));
+        header(&mut rows, "USERS");
         let mut r = row(4, &tr!("Your name"));
         r.value = self.player_name().into();
-        r.hint = tr!("On your avatar and the start screen").into();
+        r.help = tr!("On your avatar and the start screen").into();
         rows.push((SId::Name, r));
         let mut r = row(4, &tr!("Avatar"));
         r.value = if cfg.avatar_image.is_empty() { tr!("Your initial") } else { tr!("A picture") }.into();
-        r.hint = tr!("A game's art, your account's picture or one of yours").into();
+        r.help = tr!("A game's art, your account's picture or one of yours").into();
         rows.push((SId::Avatar, r));
         let mut r = row(3, &tr!("Avatar colour"));
         r.value = avatar_label(&cfg.avatar_color).into();
         rows.push((SId::AvatarColor, r));
-        let mut r = row(3, &tr!("Display"));
-        r.value = match self.monitors.iter().find(|m| m.name == cfg.monitor) {
-            Some(m) => format!("{} · {}×{}", m.name, m.w, m.h),
-            None => tr!("Primary display"),
-        }
-        .into();
-        rows.push((SId::Display, r));
-        let unshared = self.my_results.unshared().len();
-        let mut r = row(4, &tr!("Share your game ratings"));
-        (r.value, r.value_kind) = if unshared > 0 { (tr!("{unshared} to share", unshared).into(), 3) } else { (tr!("Nothing new").into(), 0) };
-        r.hint = if self.my_results.games.is_empty() {
-            tr!("Rate a game from its Options menu after you play it, then share it here").into()
-        } else {
-            tr!("Tells the emulator teams which games work on Linux · needs a free GitHub account").into()
-        };
-        rows.push((SId::Share, r));
         let mut r = row(4, &tr!("Switch user"));
-        r.hint = tr!("Back to who's playing · everyone has their own name, avatar, theme, language and play history").into();
+        r.value = tr!("{n} user" | "{n} users" % cfg.profiles.len().max(1)).into();
+        r.help = tr!("Everyone has their own name, avatar, theme, language and play history").into();
         rows.push((SId::SwitchUser, r));
         if cfg.profiles.len() > 1 {
             let mut r = row(4, &tr!("Remove this user"));
             r.danger = true;
-            r.hint = tr!("{}'s name, avatar, theme and play history go · installed games and downloads stay", self.player_name()).into();
+            r.help = tr!("{}'s name, avatar and play history go · games and downloads stay", self.player_name()).into();
             rows.push((SId::RemoveUser, r));
         }
+
+        header(&mut rows, "SYSTEM");
+        let mut r = row(3, &tr!("Language"));
+        r.value = crate::i18n::current().name().into();
+        rows.push((SId::Language, r));
+        rows.extend(self.update_rows(&cfg));
+        rows.extend(os_update);
+        rows.push((SId::ThisPc, self.this_pc_row()));
         let mut r = row(4, &tr!("Set up again"));
-        r.hint = tr!("The first-run setup: language, controller, look, sound, where games go").into();
+        r.help = tr!("The first-run setup: language, controller, look, sound, where games go").into();
         rows.push((SId::RunSetup, r));
 
         // Its own section: out of the way without a switch to show it.
         header(&mut rows, "ADVANCED");
-        rows.extend(self.storage_folder_rows());
-        {
-            let mut r = row(1, &tr!("KytyPS5 location"));
-            r.value = util::display_path(&cfg.emulator).into();
-            (r.hint, r.hint_kind) = if ok { (tr!("Found").into(), 1) } else { (tr!("Nothing runnable at this path").into(), 2) };
-            rows.push((SId::Emulator, r));
-            let mut r = row(3, &tr!("Resolution (PS5 games)"));
-            r.value = format!("{} × {}", cfg.width, cfg.height).into();
-            rows.push((SId::Resolution, r));
-            let mut r = row(3, &tr!("Present mode (PS5 games)"));
-            r.value = crate::config::present_label(&cfg.present_mode).into();
-            r.hint = tr!("Try V-Sync if the picture tears").into();
-            rows.push((SId::Present, r));
+        let ok = cfg.emulator_ok();
+        let mut r = row(1, &tr!("KytyPS5 location"));
+        r.value = util::display_path(&cfg.emulator).into();
+        (r.hint, r.hint_kind) = if ok { (tr!("Found").into(), 1) } else { (tr!("Nothing runnable at this path").into(), 2) };
+        rows.push((SId::Emulator, r));
+        // Only an AMD processor has a use for these (or one that's turned on already, to undo).
+        if cfg.amd_cpu || crate::pc::cpu_is_amd() {
             let mut r = row(2, &tr!("AMD CPU patches (PS5 games)"));
             r.on = cfg.amd_cpu;
-            r.hint = tr!("Only for AMD processors").into();
+            r.help = tr!("For PS5 games that stop at once on this AMD processor").into();
             rows.push((SId::Amd, r));
-            let mut r = row(1, &tr!("Extra KytyPS5 arguments"));
-            r.value = cfg.extra_args.clone().into();
-            r.hint = tr!("For example --vblank-frequency 60 --tessellation").into();
-            rows.push((SId::Extra, r));
-
-            let mut r = row(4, &tr!("Check for new releases"));
-            r.value = if self.syncing {
-                tr!("Reloading…").into()
-            } else {
-                let snapshot = self.games.first().map(|game| util::fmt_date(util::parse_iso_date(&game.g.peers_observed))).unwrap_or_default();
-                let snapshot = if snapshot.is_empty() { tr!("date unknown") } else { snapshot };
-                tr!("{n} release · {date}" | "{n} releases · {date}" % self.games.len(), date = snapshot).into()
-            };
-            r.hint = tr!("Checks by itself every 6 hours · the list is updated daily, with seeder counts from that day").into();
-            rows.push((SId::Refresh, r));
         }
+        let mut r = row(1, &tr!("Extra KytyPS5 arguments"));
+        r.value = cfg.extra_args.clone().into();
+        r.help = tr!("For example --vblank-frequency 60 --tessellation").into();
+        rows.push((SId::Extra, r));
 
         header(&mut rows, "");
         if crate::os::system::on_os() {
@@ -486,7 +354,7 @@ impl App {
             }
             r.section = cur;
         }
-        titles.push("ABOUT".into());
+        self.settings_about = titles.iter().position(|t| t == "SYSTEM").map_or(-1, |i| i as i32);
         self.settings_sections = titles.iter().map(|t| self.section_info(t)).collect();
         self.settings_headers = titles;
         self.settings_section = self.settings_section.min(self.settings_sections.len() - 1);
@@ -501,6 +369,190 @@ impl App {
         }
         self.settings_ids = rows.iter().map(|(id, _)| *id).collect();
         self.settings_rows = rows.into_iter().map(|(_, r)| r).collect();
+    }
+
+    /// Settings → Downloads: the list itself, the VPN, sharing and the Store's list.
+    fn download_rows(&mut self, cfg: &crate::config::Config) -> Vec<(SId, SettingData)> {
+        let mut rows = Vec::new();
+        // No controller button opens Downloads (the top bar's icon does), so a controller player
+        // just presses this row; Ctrl+D is only worth showing to keyboard players.
+        let active = self.downloads.snapshot().iter().filter(|j| j.state.active()).count();
+        let mut r = row(4, &tr!("Downloads"));
+        (r.value, r.value_kind) = match (active, self.pad_hints) {
+            (0, true) => (tr!("Open").into(), 0),
+            (0, false) => (tr!("Open · Ctrl+D").into(), 0),
+            (n, _) => (tr!("{active} active", active = n).into(), 1),
+        };
+        rows.push((SId::Downloads, r));
+        // VPN: the toggle keeps downloads off every other connection; the row below manages the
+        // VPN itself through NetworkManager, or just reports one that another app connected.
+        self.vpn_seen = vpn_signature();
+        let connected = crate::vpn::active(&cfg.vpn_interface);
+        let nm = crate::vpn::nm_available();
+        let saved = if nm { crate::vpn::nm_saved() } else { Vec::new() };
+        let mut r = row(2, &tr!("Download only through a VPN"));
+        r.on = cfg.vpn_only;
+        match (&connected, cfg.vpn_only) {
+            (_, false) => r.help = tr!("Hides your IP address from other players · uses your own VPN").into(),
+            (Some(iface), true) => (r.hint, r.hint_kind) = (tr!("Protected · downloads only use {iface}", iface).into(), 1),
+            (None, true) => (r.hint, r.hint_kind) = (tr!("Downloads wait until your VPN is connected").into(), 2),
+        }
+        rows.push((SId::VpnOnly, r));
+        let mut r = row(4, &tr!("Your VPN"));
+        let active_saved = saved.iter().find(|v| v.active);
+        if !self.vpn_busy.is_empty() {
+            r.value = self.vpn_busy.clone().into();
+            r.busy = true;
+        } else if let Some(v) = active_saved {
+            (r.value, r.value_kind, r.help) = (tr!("{} · Connected", v.name).into(), 1, tr!("Press to disconnect").into());
+        } else if let Some(iface) = &connected {
+            (r.value, r.value_kind, r.hint) = (tr!("{} · Connected", iface).into(), 1, tr!("Connected by your VPN app").into());
+        } else if let Some(v) = saved.first() {
+            (r.value, r.value_kind, r.help) = (tr!("{} · Connect", v.name).into(), 3, tr!("Press to connect").into());
+        } else if nm {
+            (r.value, r.value_kind, r.help) = (tr!("Add one").into(), 3, tr!("From your VPN provider: a WireGuard .conf or OpenVPN .ovpn file").into());
+        } else {
+            (r.value, r.help) = (tr!("None").into(), tr!("Connect your VPN app, and downloads use it").into());
+        }
+        rows.push((SId::Vpn, r));
+        // Without a file dialog, its path is typed here (even for the first one).
+        let dialog = crate::vpn::has_file_dialog();
+        if nm && (!saved.is_empty() || !dialog) {
+            let mut r = row(if dialog { 4 } else { 1 }, &tr!("Add a VPN from a file"));
+            r.value = if dialog { "WireGuard .conf · OpenVPN .ovpn".into() } else { "".into() };
+            r.help = if dialog { tr!("Download the file from your VPN provider's website") } else { tr!("Type the path of a WireGuard .conf or OpenVPN .ovpn file") }.into();
+            rows.push((SId::VpnAdd, r));
+        }
+        let mut r = row(2, &tr!("Keep sharing finished downloads"));
+        r.on = cfg.seed_after_download;
+        r.help = tr!("Helps other players download faster").into();
+        rows.push((SId::SeedCompleted, r));
+        let mut r = row(3, &tr!("Upload limit"));
+        r.value = crate::downloads::upload_label(cfg.upload_limit_mb).into();
+        r.help = tr!("Sending more makes downloads faster too · Unlimited uses all of your connection").into();
+        rows.push((SId::UploadLimit, r));
+        let mut r = row(4, &tr!("Update the Store"));
+        if self.syncing {
+            (r.value, r.busy) = (tr!("Reloading…").into(), true);
+        } else {
+            let snapshot = self.games.first().map(|game| util::fmt_date(util::parse_iso_date(&game.g.peers_observed))).unwrap_or_default();
+            let snapshot = if snapshot.is_empty() { tr!("date unknown") } else { snapshot };
+            r.value = tr!("{n} release · {date}" | "{n} releases · {date}" % self.games.len(), date = snapshot).into();
+        }
+        r.help = tr!("New releases and seeder counts · SwarmPlay also checks by itself every 6 hours").into();
+        rows.push((SId::Refresh, r));
+        rows
+    }
+
+    /// Settings → System: SwarmPlay and its emulators, kept up to date.
+    fn update_rows(&self, cfg: &crate::config::Config) -> Vec<(SId, SettingData)> {
+        let mut rows = Vec::new();
+        // SwarmPlay
+        let cur = crate::update::current_version();
+        let latest = self.upd.latest.as_ref().map(|r| r.version.clone());
+        let mut r = row(4, "SwarmPlay");
+        let (value, kind) = if let Some(v) = &self.upd.installed {
+            (tr!("Restart to finish · {v}", v), 3)
+        } else if self.upd.busy {
+            r.busy = true;
+            (from_version(&self.upd.progress, latest.as_deref()), 0)
+        } else if self.upd.checking {
+            r.busy = true;
+            (tr!("Checking…"), 0)
+        } else if self.app_update_available() {
+            (latest.map(|l| tr!("Update to {l}", l)).unwrap_or_default(), 3)
+        } else if latest.is_some() {
+            (tr!("{cur} · Up to date", cur), 1)
+        } else {
+            (cur.to_string(), 0)
+        };
+        (r.value, r.value_kind) = (value.into(), kind);
+        r.help = if self.upd.installed.is_some() { tr!("This app · press to restart and finish") }
+            else if self.app_update_available() { tr!("This app · press to download and install it") }
+            else { tr!("This app · press to look for a new version now") }.into();
+        if !self.upd.error.is_empty() {
+            (r.hint, r.hint_kind) = (self.upd.error.clone().into(), 2);
+        }
+        rows.push((SId::AppUpdate, r));
+
+        // KytyPS5
+        let ok = cfg.emulator_ok();
+        let managed = self.kyty_managed();
+        let kyty_state = crate::kyty::load_state();
+        let mut r = row(4, "KytyPS5");
+        r.help = tr!("Runs PS5 games").into();
+        let (value, kind) = if self.kyty.busy {
+            r.busy = true;
+            (from_version(&self.kyty.progress, self.kyty.latest.as_ref().map(|l| crate::kyty::pretty(&l.tag)).as_deref()), 0)
+        } else if self.kyty.checking {
+            r.busy = true;
+            (tr!("Checking…"), 0)
+        } else if !managed && !ok {
+            (tr!("Install"), 3)
+        } else if !managed {
+            r.help = tr!("Runs PS5 games · you use your own build{} · switching keeps your saves",
+                self.kyty.version.strip_prefix("Self-built").map(|v| format!(" ({})", v.trim())).unwrap_or_default()).into();
+            (tr!("Switch to official builds"), 3)
+        } else if self.kyty_update_available() {
+            (self.kyty.latest.as_ref().map(|l| tr!("Update to {l}", l = crate::kyty::pretty(&l.tag))).unwrap_or_default(), 3)
+        } else if self.kyty.latest.is_some() {
+            (tr!("{cur} · Up to date", cur = crate::kyty::pretty(&kyty_state.installed)), 1)
+        } else {
+            (crate::kyty::pretty(&kyty_state.installed), 0)
+        };
+        (r.value, r.value_kind) = (value.into(), kind);
+        if !self.kyty.error.is_empty() {
+            (r.hint, r.hint_kind) = (self.kyty.error.clone().into(), 2);
+        }
+        rows.push((SId::KytyUpdate, r));
+
+        // shadPS4
+        let shad_state = crate::shad::load_state();
+        let shad_installed = crate::shad::installed();
+        let mut r = row(4, "shadPS4");
+        r.help = if shad_installed {
+            tr!("Runs PS4 games")
+        } else if cfg.shad_auto_update {
+            tr!("Runs PS4 games · installs by itself in the background")
+        } else {
+            tr!("Runs PS4 games · installs when you first play one")
+        }
+        .into();
+        let (value, kind) = if self.shad.busy {
+            r.busy = true;
+            (self.shad.progress.clone(), 0)
+        } else if !shad_installed {
+            (tr!("Install"), 3)
+        } else if shad_state.latest == shad_state.installed {
+            (tr!("{cur} · Up to date", cur = crate::shad::pretty(&shad_state.installed)), 1)
+        } else {
+            (crate::shad::pretty(&shad_state.installed), 0)
+        };
+        (r.value, r.value_kind) = (value.into(), kind);
+        if !self.shad.error.is_empty() {
+            (r.hint, r.hint_kind) = (self.shad.error.clone().into(), 2);
+        }
+        rows.push((SId::ShadUpdate, r));
+
+        let mut r = row(2, &tr!("Update automatically"));
+        r.on = cfg.app_auto_update && cfg.kyty_auto_update && cfg.shad_auto_update;
+        r.help = tr!("Checks every few hours · updates wait until you close your game").into();
+        rows.push((SId::AutoUpdate, r));
+        // Rollbacks only when there is something to go back to.
+        let rollback_help = tr!("For when an update breaks a game");
+        if managed && !kyty_state.previous.is_empty() && crate::kyty::root().join("versions").join(&kyty_state.previous).is_dir() {
+            let mut r = row(4, &tr!("Go back to the previous KytyPS5"));
+            r.value = crate::kyty::pretty(&kyty_state.previous).into();
+            r.help = rollback_help.clone().into();
+            rows.push((SId::KytyRollback, r));
+        }
+        if !shad_state.previous.is_empty() && crate::shad::root().join("versions").join(&shad_state.previous).is_dir() {
+            let mut r = row(4, &tr!("Go back to the previous shadPS4"));
+            r.value = crate::shad::pretty(&shad_state.previous).into();
+            r.help = rollback_help.into();
+            rows.push((SId::ShadRollback, r));
+        }
+        rows
     }
 
     /// Row `i` by what it is (its id and name), to find it again after the rows are rebuilt.
@@ -526,41 +578,45 @@ impl App {
     /// A section's name in the left column, what it's for, and a note beside it (what needs you).
     fn section_info(&self, header: &str) -> SettingSection {
         let label = section_title(header);
+        let none = || (String::new(), 0);
         let (sub, (note, note_kind)) = match header {
-            "SYSTEM" => (tr!("Internet, Bluetooth and updates"), (String::new(), 0)),
-            "GAMES" => (tr!("Where your games live"), (String::new(), 0)),
-            "PLAYING" => (tr!("What happens when you start a game"), match crate::gamepad::connected().first() {
-                Some(name) => (name.clone(), 0),
-                None => (String::new(), 0),
-            }),
-            "DOWNLOADS" => (tr!("How games are downloaded and shared"), {
-                let active = self.downloads.snapshot().iter().filter(|j| j.state.active()).count();
-                if active > 0 { (tr!("{active} active", active), 1) } else { (String::new(), 0) }
-            }),
-            "UPDATES" => (tr!("The launcher and its emulators"), {
-                let ready = [self.app_update_available(), self.kyty_update_available()].iter().filter(|r| **r).count();
-                // Installed and waiting: a restart is what's needed.
-                if self.upd.installed.is_some() { (tr!("Restart"), 2) }
-                else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { (String::new(), 0) }
-            }),
-            "THEME" => (tr!("Wallpaper and accent colour"), (String::new(), 0)),
-            "ACCESSIBILITY" => (tr!("Motion, text size and the focus highlight"), (String::new(), 0)),
-            "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
+            "NETWORK" => (tr!("Internet and Wi-Fi"), none()),
+            "GAMES" => (tr!("Your games, game folders and ratings"), none()),
             "STORAGE" => (tr!("Where games download and install, and the room left"), match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
-                _ => (String::new(), 0),
+                _ => none(),
             }),
-            "NOTIFICATIONS" => (tr!("What lets you know, and when"), if cfg_dnd(self) { (tr!("Do not disturb"), 2) } else { (String::new(), 0) }),
+            "DOWNLOADS" => (tr!("How games download and share, and your VPN"), {
+                let active = self.downloads.snapshot().iter().filter(|j| j.state.active()).count();
+                if active > 0 { (tr!("{active} active", active), 1) } else { none() }
+            }),
+            "SCREEN" => (tr!("Which display, fullscreen and the picture of PS5 games"), none()),
             "SOUND" => (tr!("Volume and where sound goes"), if self.sound.muted { (tr!("Muted"), 2) } else { (self.sound.volume.map(|v| format!("{v}%")).unwrap_or_default(), 0) }),
-            "LAUNCHER" => (tr!("Language, you, display and your game ratings"), (String::new(), 0)),
-            "ADVANCED" => (tr!("Folders of your own, KytyPS5 location and video options, the game catalog"), (String::new(), 0)),
-            _ => (String::new(), (String::new(), 0)),
+            "CONTROLLERS" => (tr!("Your controller, its buttons and controllers in PC games"), match crate::gamepad::connected().first() {
+                Some(name) => (name.clone(), 0),
+                None => none(),
+            }),
+            "OVERLAY" => (tr!("The panel over your game, recent gameplay and the frame rate"), none()),
+            "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
+            "NOTIFICATIONS" => (tr!("What lets you know, and when"), if cfg_dnd(self) { (tr!("Do not disturb"), 2) } else { none() }),
+            "THEME" => (tr!("Wallpaper and accent colour"), none()),
+            "ACCESSIBILITY" => (tr!("Motion, text size and the focus highlight"), none()),
+            "USERS" => (tr!("Your name, avatar and who's playing"), (self.player_name(), 0)),
+            "SYSTEM" => (tr!("Language, updates and this PC"), {
+                let ready = [self.app_update_available(), self.kyty_update_available()].iter().filter(|r| **r).count();
+                let os_staged = self.sys.update.as_ref().is_some_and(|u| u.staged.is_some());
+                // Installed and waiting: a restart is what's needed.
+                if self.upd.installed.is_some() || os_staged { (tr!("Restart"), 2) }
+                else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { none() }
+            }),
+            "ADVANCED" => (tr!("KytyPS5's own options, for PS5 games that need a hand"), none()),
+            _ => (String::new(), none()),
         };
-        let sub = if header == "ABOUT" { format!("SwarmPlay {}", crate::update::current_version()) } else { sub };
         // Its icon on the first page (ui/theme.slint Icons.get).
         let icon = match header {
-            "SYSTEM" => "wifi", "GAMES" => "grid", "PLAYING" => "gamepad", "STORAGE" => "disk", "SOUND" => "sound", "NOTIFICATIONS" => "bell", "DOWNLOADS" => "download", "REMOTE PLAY" => "cast",
-            "UPDATES" => "retry", "THEME" => "palette", "ACCESSIBILITY" => "eye", "LAUNCHER" => "gear", "ADVANCED" => "log", _ => "info",
+            "NETWORK" => "wifi", "GAMES" => "grid", "STORAGE" => "disk", "DOWNLOADS" => "download", "SCREEN" => "tv",
+            "SOUND" => "sound", "CONTROLLERS" => "gamepad", "OVERLAY" => "camera", "REMOTE PLAY" => "cast", "NOTIFICATIONS" => "bell",
+            "THEME" => "palette", "ACCESSIBILITY" => "eye", "USERS" => "user", "SYSTEM" => "gear", "ADVANCED" => "log", _ => "info",
         };
         SettingSection { label: label.into(), sub: sub.into(), note: note.into(), note_kind, icon: icon.into() }
     }
@@ -583,6 +639,12 @@ impl App {
     fn section_rows(&self) -> Vec<usize> {
         let s = self.settings_section as i32;
         self.settings_rows.iter().enumerate().filter(|(_, r)| r.kind != 0 && r.section == s).map(|(i, _)| i).collect()
+    }
+
+    /// A section by its key (or one an older version saved: see section_key).
+    pub fn settings_section_of(&self, key: &str) -> Option<usize> {
+        let key = section_key(key);
+        self.settings_headers.iter().position(|h| h == key)
     }
 
     /// Focus a row, showing its section.
@@ -739,6 +801,7 @@ impl App {
         ui.st().set_settings_sections(model(self.settings_sections.clone()));
         ui.st().set_settings_footer(model(footer));
         ui.st().set_settings_version(self.version_line().into());
+        ui.st().set_settings_about(self.settings_about);
         ui.st().set_edit_index(self.edit_index);
         self.push_settings_nav();
     }
@@ -765,9 +828,14 @@ impl App {
             if !row.group.is_empty() { y += 26.0 + 22.0 * r; }
             // A status card (remote_ui.rs): its title, a line or two, room around them.
             if row.kind == 7 { y += 64.0 + (34.0 + hint_lines * 22.0) * r + 10.0; continue; }
-            let h = 32.0 + 26.0 * r + if hint_lines > 0.0 { 5.0 + hint_lines * 22.0 * r } else { 0.0 } + if self.edit_index == i as i32 { 60.0 * r } else { 0.0 };
+            // What the row is for shows under it while it's selected (one line, mostly).
+            let help_lines = if i as i32 == self.idx { row.help.chars().count().div_ceil(per_line) as f32 } else { 0.0 };
+            let lines = |n: f32| if n > 0.0 { 5.0 + n * 22.0 * r } else { 0.0 };
+            let h = 32.0 + 26.0 * r + lines(hint_lines) + lines(help_lines) + if self.edit_index == i as i32 { 60.0 * r } else { 0.0 };
             y += f32::max(h, 84.0) + 10.0;
         }
+        // System's page ends with About (its card).
+        if self.settings_section as i32 == self.settings_about { y += 130.0 + 3.0 * 22.0 * r; }
         // The rows' window on the sheet (as tall as the window allows): under the title, above
         // the button hints. A little room to spare at the end, as the heights are estimates.
         let (_, h) = self.logical_size();
@@ -1029,11 +1097,10 @@ impl App {
                     SId::Extra => cfg.extra_args,
                     _ => String::new(),
                 };
-                audio::play(Sound::Select);
-                self.edit_index = i as i32;
-                let ui = self.ui();
-                ui.st().set_edit_text(text.into());
-                ui.st().set_edit_index(i as i32);
+                // Typed on the on-screen keyboard's card (a keyboard types straight in too).
+                let r = &self.settings_rows[i];
+                let (label, help) = (r.label.to_string(), r.help.to_string());
+                self.text_card_open(id, &label, &help, text);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
                 | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus => {
@@ -1045,7 +1112,6 @@ impl App {
             SId::SoundVolume => self.settings_change(i, 1),
             // A press turns it up, and round to off after 10.
             SId::Sounds => self.settings_change(i, 2),
-            SId::SoundTest => self.sound_test(),
             SId::KytyUpdate => {
                 audio::play(Sound::Select);
                 if self.kyty.busy || self.kyty.checking {
@@ -1207,13 +1273,10 @@ impl App {
             return;
         }
         if !crate::vpn::has_file_dialog() {
-            // Typed on Add a VPN from a file (pressed on Your VPN: there, just below).
+            // Typed for Add a VPN from a file (pressed on Your VPN: that row, just below).
             let Some(i) = self.settings_ids.iter().position(|s| *s == SId::VpnAdd) else { return };
             self.focus_setting_row(i);
-            self.edit_index = i as i32;
-            let ui = self.ui();
-            ui.st().set_edit_text("~/Downloads/".into());
-            ui.st().set_edit_index(i as i32);
+            self.text_card_open(SId::VpnAdd, &tr!("Add a VPN from a file"), &tr!("Type the path of a WireGuard .conf or OpenVPN .ovpn file"), "~/Downloads/".into());
             return;
         }
         // Said on the row pressed: Add a VPN, or Your VPN when there's none yet.
@@ -1312,12 +1375,34 @@ mod tests {
 
     #[test]
     fn every_section_has_a_title() {
-        for key in ["SYSTEM", "GAMES", "STORAGE", "PLAYING", "REMOTE PLAY", "SOUND", "NOTIFICATIONS", "DOWNLOADS", "UPDATES", "THEME", "ACCESSIBILITY", "LAUNCHER", "ADVANCED", "ABOUT"] {
+        for key in SECTIONS {
             let t = section_title(key);
             assert!(!t.is_empty());
-            // In English the title is the key, written as a title.
-            assert_eq!(t.to_uppercase(), key);
+            // In English the title is the key, written as a title (two keys are shorter).
+            match key {
+                "SCREEN" => assert_eq!(t, "Screen and video"),
+                "OVERLAY" => assert_eq!(t, "Overlay and captures"),
+                _ => assert_eq!(t.to_uppercase(), key),
+            }
         }
+    }
+
+    #[test]
+    fn old_section_names_still_lead_somewhere() {
+        // Notifications saved by an older version name sections that were merged since.
+        assert_eq!(section_key("UPDATES"), "SYSTEM");
+        assert_eq!(section_key("LAUNCHER"), "SYSTEM");
+        assert_eq!(section_key("ABOUT"), "SYSTEM");
+        assert_eq!(section_key("PLAYING"), "CONTROLLERS");
+        assert_eq!(section_key("STORAGE"), "STORAGE");
+        for key in SECTIONS { assert_eq!(section_key(key), key); }
+    }
+
+    #[test]
+    fn the_first_page_fits_three_rows_of_tiles() {
+        // 14 tiles, 15 on SwarmPlayOS (Network): never a fourth row under the third.
+        assert!(SECTIONS.len() <= 3 * SETTINGS_COLS);
+        assert_eq!(SECTIONS.iter().collect::<std::collections::HashSet<_>>().len(), SECTIONS.len(), "no section twice");
     }
 }
 
@@ -1366,24 +1451,40 @@ fn note_row(noted: SId, noted_label: &str, id: SId, label: &str) -> bool {
 /// section_info, the icons and deep links match on).
 fn section_title(key: &str) -> String {
     match key {
-        "SYSTEM" => tr!("System"),
+        "NETWORK" => tr!("Network"),
         "GAMES" => tr!("Games"),
         "STORAGE" => tr!("Storage"),
-        "PLAYING" => tr!("Playing"),
-        "REMOTE PLAY" => tr!("Remote play"),
-        "SOUND" => tr!("Sound"),
-        "NOTIFICATIONS" => tr!("Notifications"),
         "DOWNLOADS" => tr!("Downloads"),
-        "UPDATES" => tr!("Updates"),
+        "SCREEN" => tr!("Screen and video"),
+        "SOUND" => tr!("Sound"),
+        "CONTROLLERS" => tr!("Controllers"),
+        "OVERLAY" => tr!("Overlay and captures"),
+        "REMOTE PLAY" => tr!("Remote play"),
+        "NOTIFICATIONS" => tr!("Notifications"),
         "THEME" => tr!("Theme"),
         "ACCESSIBILITY" => tr!("Accessibility"),
-        "LAUNCHER" => tr!("Launcher"),
+        "USERS" => tr!("Users"),
+        "SYSTEM" => tr!("System"),
         "ADVANCED" => tr!("Advanced"),
-        "ABOUT" => tr!("About"),
         other => {
             let mut chars = other.chars();
             chars.next().into_iter().chain(chars.flat_map(|c| c.to_lowercase())).collect()
         }
+    }
+}
+
+/// Every section, in the order of the first page (Network only on SwarmPlayOS).
+#[cfg(test)]
+const SECTIONS: [&str; 15] = ["NETWORK", "GAMES", "STORAGE", "DOWNLOADS", "SCREEN", "SOUND", "CONTROLLERS", "OVERLAY",
+    crate::remote_ui::SECTION, "NOTIFICATIONS", "THEME", "ACCESSIBILITY", "USERS", "SYSTEM", "ADVANCED"];
+
+/// A section's key as it is now, from one an older version saved in a notification ("UPDATES"
+/// went into System).
+pub fn section_key(key: &str) -> &str {
+    match key {
+        "UPDATES" | "LAUNCHER" | "ABOUT" => "SYSTEM",
+        "PLAYING" => "CONTROLLERS",
+        other => other,
     }
 }
 
@@ -1399,32 +1500,33 @@ impl App {
         let mut rows = Vec::new();
         let mut r = row(2, &tr!("Pop-up notifications"));
         r.on = cfg.notify_popups;
-        r.hint = tr!("Small cards at the top right · everything is kept in the list (Control Center)").into();
+        r.help = tr!("Small cards at the top right · the Control Center keeps them all").into();
         rows.push((SId::NotifPopups, r));
         let mut r = row(3, &tr!("Show them for"));
         r.value = crate::toast::duration_label(cfg.notify_secs).into();
         rows.push((SId::NotifSecs, r));
-        let mut r = row(2, &tr!("Sound"));
+        let mut r = row(2, &tr!("Play a sound"));
         r.on = cfg.notify_sound;
         rows.push((SId::NotifSound, r));
         let mut r = row(3, &tr!("During games"));
         r.value = crate::toast::during_games_label(&cfg.notify_games).into();
-        r.hint = tr!("Important ones: failures, a game ready to play, a low battery").into();
+        r.help = tr!("Important ones: failures, a game ready to play, a low battery").into();
         rows.push((SId::NotifGames, r));
         let mut r = row(2, &tr!("When SwarmPlay is in the background"));
         r.on = cfg.notify_desktop;
-        r.hint = tr!("As your desktop's notifications, with Open to go there").into();
+        r.help = tr!("As your desktop's notifications, with Open to go there").into();
         rows.push((SId::NotifDesktop, r));
         let mut r = row(3, &tr!("Do not disturb"));
         let now = crate::util::now_secs();
         r.value = if cfg.notify_dnd_until <= now { crate::toast::dnd_label(DND[0]).into() }
             else if cfg.notify_dnd_until >= f64::MAX / 2.0 { crate::toast::dnd_label(DND[3]).into() }
             else { tr!("Until {}", crate::util::fmt_clock_at(cfg.notify_dnd_until)).into() };
-        r.hint = tr!("Nothing pops up but the important ones; the list keeps everything").into();
+        r.help = tr!("Nothing pops up but the important ones · the list keeps everything").into();
         rows.push((SId::NotifDnd, r));
         for (i, (_, name)) in CATS.iter().enumerate() {
             let mut r = row(2, &crate::toast::cat_label(name));
             r.on = !cfg.notify_off.iter().any(|o| o == name);
+            r.help = tr!("Off: this kind stops popping up · the list still keeps them").into();
             rows.push((SId::NotifCat(i as u8), r));
         }
         rows

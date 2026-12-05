@@ -162,9 +162,9 @@ impl App {
                         "stop" => app.stop_game(None),
                         "downloads" => { let key = app.ring_key.clone(); app.open_downloads(key.as_deref()) }
                         "notifications" => app.open_notifications(None),
-                        "pad" => app.run_note_action(&crate::toast::Action::Settings("PLAYING".into())),
+                        "pad" => app.run_note_action(&crate::toast::Action::Settings("CONTROLLERS".into())),
                         "remote" => app.open_remote_menu(),
-                        "network" => app.run_note_action(&crate::toast::Action::Settings("SYSTEM".into())),
+                        "network" => app.run_note_action(&crate::toast::Action::Settings("NETWORK".into())),
                         "home" => app.switch_view(0, true),
                         "store" => app.switch_view(1, true),
                         "media" => app.open_media(),

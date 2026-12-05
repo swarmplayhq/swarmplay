@@ -102,6 +102,7 @@ export global Icons {
     out property <image> play: @image-url("../assets/icons/play.svg");
     out property <image> film: @image-url("../assets/icons/film.svg");
     out property <image> camera: @image-url("../assets/icons/camera.svg");
+    out property <image> tv: @image-url("../assets/icons/tv.svg");
     out property <image> record: @image-url("../assets/icons/record.svg");
     out property <image> gallery: @image-url("../assets/icons/gallery.svg");
     out property <image> info: @image-url("../assets/icons/info.svg");
@@ -153,7 +154,7 @@ export global Icons {
     out property <image> none;
 
     public pure function get(name: string) -> image {
-        return name == "play" ? play : name == "stop" ? stop : name == "film" ? film : name == "camera" ? camera : name == "record" ? record : name == "gallery" ? gallery : name == "info" ? info
+        return name == "play" ? play : name == "stop" ? stop : name == "film" ? film : name == "camera" ? camera : name == "tv" ? tv : name == "record" ? record : name == "gallery" ? gallery : name == "info" ? info
             : name == "grid" ? grid : name == "web" ? web : name == "disk" ? disk : name == "cal" ? cal
             : name == "user" ? user : name == "tag" ? tag : name == "star" ? star : name == "bag" ? bag
             : name == "power" ? power : name == "search" ? search : name == "gear" ? gear
@@ -389,8 +390,9 @@ export struct SettingData {
     label: string,
     value: string,
     on: bool,
-    hint: string,
+    hint: string,     // how it stands now (always shown)
     hint-kind: int,   // 0 dim, 1 good, 2 bad
+    help: string,     // what it's for: one line, under the row while it's selected
     secret: bool,
     danger: bool,
     value-kind: int,  // 0 dim, 1 good, 2 bad, 3 call to action

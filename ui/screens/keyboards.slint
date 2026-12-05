@@ -211,7 +211,8 @@ export component WifiJoinScreen inherits Rectangle {
         // None of them does anything while connecting (it can't be cancelled), so they fade out.
         hints-shown: !AppState.wj-busy;
         hints: AppState.pad-hints
-            ? [{ key: "□", what: @tr("Delete") }, { key: "△", what: @tr("Space") }, { key: "L1", what: @tr("Shift") }, { key: "R1", what: @tr("Symbols") }, { key: "R2", what: @tr("Join") }, { key: "○", what: @tr("Cancel") }]
+            ? [{ key: "□", what: @tr("Delete") }, { key: "△", what: @tr("Space") }, { key: "L1", what: @tr("Shift") }, { key: "R1", what: @tr("Symbols") }, { key: "R2", what: AppState.wj-text ? @tr("Done") : @tr("Join") }, { key: "○", what: @tr("Cancel") }]
+            : AppState.wj-text ? [{ key: "Enter", what: AppState.wj-enter-joins ? @tr("Done") : @tr("Press the key") }, { key: "Esc", what: @tr("Cancel") }]
             : [{ key: "Enter", what: AppState.wj-enter-joins ? @tr("Join") : @tr("Press the key") }, { key: "Tab", what: AppState.wj-show ? @tr("Hide password") : @tr("Show password") }, { key: "Esc", what: @tr("Cancel") }];
         key(r, c) => { AppState.click(Zone.wifi-join, r * 100 + c); }
     }
@@ -242,17 +243,17 @@ export component WifiJoinScreen inherits Rectangle {
                     height: self.width;
                     border-radius: (16px * S.k);
                     background: Theme.accent.with-alpha(0.16);
-                    Image { source: Icons.wifi; colorize: #8fb6ff; width: (30px * S.k); height: self.width; }
+                    Image { source: AppState.wj-text ? Icons.folder : Icons.wifi; colorize: #8fb6ff; width: (30px * S.k); height: self.width; }
                 }
                 VerticalLayout {
                     alignment: center;
                     spacing: (4px * S.k);
-                    Text { text: @tr("Join {}", AppState.wj-ssid); font-size: (30px * S.t); font-weight: 700; color: Theme.text; overflow: elide; }
-                    HorizontalLayout {
+                    Text { text: AppState.wj-text ? AppState.wj-ssid : @tr("Join {}", AppState.wj-ssid); font-size: (30px * S.t); font-weight: 700; color: Theme.text; overflow: elide; }
+                    if AppState.wj-sub != "": HorizontalLayout {
                         spacing: (6px * S.k);
                         alignment: start;
-                        Image { source: Icons.lock; colorize: Theme.hint; width: (16px * S.k); height: self.width; y: (2px * S.k); }
-                        Text { text: AppState.wj-sub; font-size: (18px * S.t); color: Theme.hint; }
+                        if !AppState.wj-text: Image { source: Icons.lock; colorize: Theme.hint; width: (16px * S.k); height: self.width; y: (2px * S.k); }
+                        Text { text: AppState.wj-sub; font-size: (18px * S.t); color: Theme.hint; wrap: word-wrap; }
                     }
                 }
             }
@@ -281,7 +282,7 @@ export component WifiJoinScreen inherits Rectangle {
                         opacity: mod(root.t, 1.0) < 0.55 ? 1 : 0;
                     }
                     if AppState.wj-field == "": Text {
-                        text: @tr("Password");
+                        text: AppState.wj-text ? "" : @tr("Password");
                         font-size: (22px * S.t);
                         color: Theme.text3;
                         vertical-alignment: center;

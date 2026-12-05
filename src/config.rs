@@ -216,7 +216,7 @@ impl Default for Config {
 
 pub const RESOLUTIONS: [(u32, u32); 5] = [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)];
 pub const PRESENT_MODES: [(&str, &str); 3] =
-    [("Mailbox", "Mailbox (low latency)"), ("Fifo", "Fifo (V-Sync)"), ("Immediate", "Immediate (uncapped)")];
+    [("Mailbox", "Low latency"), ("Fifo", "V-Sync"), ("Immediate", "Uncapped")];
 
 /// A present mode (the config's key, PRESENT_MODES' first column) as Settings shows it; an
 /// unknown one, as it is.
@@ -226,9 +226,9 @@ pub fn present_label(key: &str) -> String {
 
 fn present_text(key: &str) -> Option<String> {
     Some(match key {
-        "Mailbox" => tr::tr!("Mailbox (low latency)"),
-        "Fifo" => tr::tr!("Fifo (V-Sync)"),
-        "Immediate" => tr::tr!("Immediate (uncapped)"),
+        "Mailbox" => tr::tr!("Frame sync" => "Low latency"),
+        "Fifo" => tr::tr!("Frame sync" => "V-Sync"),
+        "Immediate" => tr::tr!("Frame sync" => "Uncapped"),
         _ => return None,
     })
 }

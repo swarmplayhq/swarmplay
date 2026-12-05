@@ -145,7 +145,7 @@ impl App {
                 match res {
                     Ok(()) => {
                         app.notify(crate::toast::Cat::Updates, crate::toast::DONE, "check", &tr!("shadPS4 updated"), &crate::shad::pretty(&crate::shad::load_state().installed),
-                            crate::toast::Action::Settings("UPDATES".into()), "shad-update", false);
+                            crate::toast::Action::Settings("SYSTEM".into()), "shad-update", false);
                         // The version shows in Settings → Updates; a game waiting for it starts.
                         if let Some(id) = launch_after.or(app.shad.launch_after.take()) {
                             app.shad.launch_after = None;

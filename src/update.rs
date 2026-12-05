@@ -277,9 +277,9 @@ impl App {
                         if app.app_update_available() && app.upd.told != rel.version {
                             app.upd.told = rel.version.clone();
                             let auto = app.cfg.lock().unwrap().app_auto_update;
-                            let sub = if auto { tr::tr!("Downloading it now") } else { tr::tr!("Settings → Updates to get it") };
+                            let sub = if auto { tr::tr!("Downloading it now") } else { tr::tr!("Settings → System to get it") };
                             app.notify(crate::toast::Cat::Updates, crate::toast::INFO, "download", &tr::tr!("SwarmPlay {} is out", rel.version), &sub,
-                                crate::toast::Action::Settings("UPDATES".into()), "app-update", false);
+                                crate::toast::Action::Settings("SYSTEM".into()), "app-update", false);
                         }
                         // Otherwise Settings says it: "Update to …" on the row and "1 ready"
                         // beside Updates, or "Up to date".
@@ -403,10 +403,10 @@ impl App {
                 crate::audio::play(crate::audio::Sound::Select);
                 self.app_update_install(rel);
             }
-            // Getting it already: Settings → Updates shows how it goes.
+            // Getting it already: Settings → System shows how it goes.
             _ => {
                 self.open_settings();
-                if let Some(i) = self.settings_headers.iter().position(|h| h == "UPDATES") {
+                if let Some(i) = self.settings_section_of("SYSTEM") {
                     self.set_settings_root(false);
                     self.focus_settings_nav(i);
                 }

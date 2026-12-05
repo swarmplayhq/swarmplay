@@ -407,22 +407,22 @@ impl App {
             }
         }
         let mut r = row(4, &tr!("Add a place"));
-        r.hint = tr!("Another drive (an SSD, a USB drive) or a folder on one: games can download and install there").into();
+        r.help = tr!("Another drive (an SSD, a USB drive) or a folder on one, for games and downloads").into();
         rows.push((SId::StorageAdd, r));
         (rows, places)
     }
 
-    /// Under Advanced: one folder for new games, or for downloads, rather than a drive's own
-    /// (pressing a drive in Storage sets both, as a console's single choice).
+    /// Under the drives: one folder for new games, or for downloads, rather than a drive's own
+    /// (pressing a drive sets both, as a console's single choice).
     pub fn storage_folder_rows(&self) -> Vec<(SId, SettingData)> {
         let cfg = self.cfg.lock().unwrap().clone();
         let row = |kind: i32, label: &str| SettingData { kind, label: label.into(), ..Default::default() };
         let mut r = row(4, &tr!("Install new games to"));
         r.value = util::display_path(&cfg.install_dir).into();
-        r.hint = tr!("A folder of your own instead of the drive chosen in Storage").into();
+        r.help = tr!("A folder of your own instead of the drive chosen above").into();
         let mut d = row(4, &tr!("Save downloads to"));
         d.value = util::display_path(&cfg.download_dir).into();
-        d.hint = tr!("Each download gets its own folder").into();
+        d.help = tr!("Each download gets its own folder").into();
         vec![(SId::InstallDir, r), (SId::DownloadDir, d)]
     }
 
@@ -436,7 +436,7 @@ impl App {
         // As a console's Storage → Games: every game, biggest first, to delete or move.
         let mut r = row(4, &tr!("Installed games"));
         r.value = tr!("{n} game" | "{n} games" % self.locals.len()).into();
-        r.hint = tr!("Delete games, or move them to another drive").into();
+        r.help = tr!("Delete games, or move them to another drive").into();
         rows.push((SId::InstalledGames, r));
         for (i, d) in cfg.game_dirs.iter().enumerate() {
             let path = util::expand_home(d);
@@ -453,10 +453,10 @@ impl App {
             rows.push((SId::GameDir(i as u16), r));
         }
         let mut r = row(4, &tr!("Add a game folder"));
-        r.hint = tr!("A folder on any drive with games already installed in it").into();
+        r.help = tr!("A folder on any drive with games already installed in it").into();
         rows.push((SId::GameDirAdd, r));
         let mut r = row(4, &tr!("Look for games now"));
-        r.hint = tr!("SwarmPlay also looks by itself when a folder changes or a drive is plugged in").into();
+        r.help = tr!("SwarmPlay also looks by itself when a folder changes or a drive is plugged in").into();
         rows.push((SId::Rescan, r));
         rows
     }

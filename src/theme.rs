@@ -136,7 +136,7 @@ impl App {
         let mut rows = Vec::new();
         let mut r = row(3, &tr!("Wallpaper"));
         r.value = wallpaper_label(&cfg.theme_wallpaper).into();
-        r.hint = tr!("On Welcome and behind Settings · a game always shows its own art").into();
+        r.help = tr!("On Welcome and behind Settings · a game always shows its own art").into();
         rows.push((SId::ThemeWallpaper, r));
         if cfg.theme_wallpaper == WALLPAPERS[YOUR_IMAGE] {
             let mut r = row(1, &tr!("Your image"));
@@ -149,7 +149,7 @@ impl App {
         }
         let mut r = row(3, &tr!("Accent colour"));
         r.value = accent_label(&cfg.theme_accent).into();
-        r.hint = tr!("Buttons, highlights and the focus glow").into();
+        r.help = tr!("Buttons, highlights and the focus glow").into();
         rows.push((SId::ThemeAccent, r));
         rows
     }

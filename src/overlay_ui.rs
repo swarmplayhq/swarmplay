@@ -175,7 +175,7 @@ impl App {
             // No way above the game here: the launcher comes up, its Control Center open.
             (_, h) => {
                 if matches!(h, Helper::Missing | Helper::NeedsLogin) {
-                    let body = if h == Helper::Missing { tr!("For the in-game overlay, install the GNOME helper: Settings → Playing → In-game overlay") }
+                    let body = if h == Helper::Missing { tr!("For the in-game overlay, install the GNOME helper: Settings → Overlay and captures → In-game overlay") }
                         else { tr!("Log out and in once to finish setting up the in-game overlay") };
                     let _ = std::process::Command::new("notify-send").args(["SwarmPlay", body.as_str()]).spawn();
                 }
@@ -379,7 +379,7 @@ impl App {
     fn replay_words(&self) -> (bool, String) {
         let secs = self.cfg.lock().unwrap().replay_secs;
         if self.gs_pid().is_none() { return (false, tr!("Needs the game in Gamescope")); }
-        if secs == 0 { return (false, tr!("Off · Settings → Playing")); }
+        if secs == 0 { return (false, tr!("Off · Settings → Overlay and captures")); }
         if !crate::gamescope::can_keep_recent() { return (false, tr!("Needs a graphics card encoder")); }
         (true, tr!("The last {}", crate::util::fmt_duration_words(secs as f64)))
     }
@@ -705,22 +705,25 @@ impl App {
         }).flatten()
     }
 
-    /// Settings → Playing: the overlay's rows.
+    /// Settings → Screen and video: games in Gamescope, where SwarmPlay isn't in Gamescope
+    /// already.
+    pub fn gamescope_row(&self, cfg: &crate::config::Config) -> Option<(SId, SettingData)> {
+        if matches!(overlay::desktop(), Desktop::Gamescope | Desktop::SteamGameMode) { return None; }
+        let mut r = SettingData { kind: 2, label: tr!("Play games in Gamescope").into(), ..Default::default() };
+        r.on = cfg.game_gamescope && crate::gamescope::installed();
+        if crate::gamescope::installed() {
+            r.help = tr!("Valve's game compositor: the overlay over your game and video capture · from the next game").into();
+        } else {
+            r.hint = tr!("Install Gamescope from your system's software store for the best overlay and video capture").into();
+        }
+        Some((SId::GameGamescope, r))
+    }
+
+    /// Settings → Overlay and captures.
     pub fn overlay_rows(&self, cfg: &crate::config::Config) -> Vec<(SId, SettingData)> {
         let row = |kind: i32, label: &str| SettingData { kind, label: label.into(), ..Default::default() };
         let desk = overlay::desktop();
         let mut rows = Vec::new();
-        // Games in Gamescope: where SwarmPlay isn't in Gamescope already.
-        if !matches!(desk, Desktop::Gamescope | Desktop::SteamGameMode) {
-            let mut r = row(2, &tr!("Play games in Gamescope"));
-            r.on = cfg.game_gamescope && crate::gamescope::installed();
-            r.hint = if crate::gamescope::installed() {
-                tr!("Full screen in Valve's game compositor: the overlay over the game, the game blurred behind it, and video capture · from the next game")
-            } else {
-                tr!("Install Gamescope from your system's software store for the best overlay and video capture")
-            }.into();
-            rows.push((SId::GameGamescope, r));
-        }
         let mut r = row(4, &tr!("In-game overlay"));
         (r.value, r.value_kind) = match self.ov_helper {
             _ if cfg.game_gamescope && crate::gamescope::usable() => (tr!("Ready").into(), 1),
@@ -730,27 +733,27 @@ impl App {
             Helper::Steam => (tr!("Steam's overlay is used").into(), 0),
             Helper::Unsupported => (tr!("Not on {}", desk.label()).into(), 0),
         };
-        r.hint = tr!("PS in a game: the panel over it · hold PS: Home · Share: Create (held: a screenshot) · keyboard: bind swarmplay --overlay to a key").into();
+        r.help = tr!("PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip").into();
         rows.push((SId::OverlayHelper, r));
         let mut r = row(2, &tr!("Pause the game while the overlay is open"));
         r.on = cfg.overlay_pause;
-        r.hint = tr!("The game stops under the panel (a few games' sound may stutter)").into();
+        r.help = tr!("The game stops under the panel (a few games' sound may stutter)").into();
         rows.push((SId::OverlayPause, r));
         let mut r = row(3, &tr!("Save recent gameplay"));
         r.value = replay_label(cfg.replay_secs).into();
-        r.hint = if crate::gamescope::can_keep_recent() {
-            tr!("Games in Gamescope: the last minutes are kept, to save from Create · on the graphics card, from the next game")
+        if crate::gamescope::can_keep_recent() {
+            r.help = tr!("The last minutes of games in Gamescope, to save from Create · from the next game").into();
         } else {
-            tr!("Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)")
-        }.into();
+            r.hint = tr!("Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)").into();
+        }
         rows.push((SId::ReplayLength, r));
         let mut r = row(3, &tr!("Performance overlay"));
         if crate::perf_hud::available() {
             r.value = crate::perf_hud::label(&cfg.perf_hud).into();
-            r.hint = tr!("Simple: the frame rate · Detailed: a line with the CPU, GPU and memory · Full: everything · in a game, PS → FPS changes it").into();
+            r.help = tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS changes it").into();
         } else {
             (r.value, r.value_kind) = (tr!("Install MangoHud").into(), 3);
-            r.hint = tr!("SwarmPlay shows the frame rate with MangoHud: install it from your system's software store").into();
+            r.help = tr!("SwarmPlay shows the frame rate with MangoHud: install it from your system's software store").into();
         }
         rows.push((SId::PerfHud, r));
         rows
