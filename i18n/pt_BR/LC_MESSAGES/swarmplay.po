@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-05 00:18+0000\n"
+"POT-Creation-Date: 2026-12-05 00:52+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -422,6 +422,16 @@ msgstr "a imagem não pôde ser lida"
 msgid "the picture isn't ready yet"
 msgstr "a imagem ainda não carregou"
 
+#. Once a run: closing the window didn't close SwarmPlay, and how to get it back.
+#: src/background.rs
+msgid "Downloads and sharing go on. Press the PS button, or open SwarmPlay again, to bring it back."
+msgstr "Os downloads e o compartilhamento continuam. Pressione o botão PS ou abra o SwarmPlay de novo para trazê-lo de volta."
+
+#. Once a run: closing the window didn't close SwarmPlay, and how to get it back.
+#: src/background.rs
+msgid "SwarmPlay is still running"
+msgstr "O SwarmPlay continua em execução"
+
 #: src/boot.rs
 msgid "All set"
 msgstr "Tudo pronto"
@@ -543,6 +553,10 @@ msgstr "Cabo"
 msgid "Checking…"
 msgstr "Verificando…"
 
+#: src/control_center.rs src/os/power.rs
+msgid "Enter rest mode"
+msgstr "Entrar no modo de descanso"
+
 #: src/control_center.rs src/overlay_ui.rs src/settings.rs src/sound.rs
 msgid "Muted"
 msgstr "Sem som"
@@ -555,7 +569,7 @@ msgstr "Indisponível"
 msgid "Not connected"
 msgstr "Não conectado"
 
-#: src/control_center.rs src/settings.rs
+#: src/control_center.rs src/settings.rs src/tray.rs
 msgid "Quit SwarmPlay"
 msgstr "Sair do SwarmPlay"
 
@@ -581,12 +595,20 @@ msgid "Restart SwarmPlay"
 msgstr "Reiniciar o SwarmPlay"
 
 #: src/control_center.rs
+msgid "Restart the PC"
+msgstr "Reiniciar o PC"
+
+#: src/control_center.rs
 msgid "Set up Internet"
 msgstr "Configurar a Internet"
 
-#: src/control_center.rs
+#: src/control_center.rs src/os/power.rs
 msgid "Turn off"
 msgstr "Desligar"
+
+#: src/control_center.rs
+msgid "Turn off the PC"
+msgstr "Desligar o PC"
 
 #: src/control_center.rs
 msgid "Wi-Fi"
@@ -1012,7 +1034,7 @@ msgstr "Aguardando para instalar"
 msgid "Yesterday"
 msgstr "Ontem"
 
-#: src/download_ui.rs
+#: src/download_ui.rs src/tray.rs
 msgid "{n} download"
 msgid_plural "{n} downloads"
 msgstr[0] "{n} download"
@@ -2413,12 +2435,32 @@ msgid "A game is running: close it first, so its progress is saved"
 msgstr "Um jogo está aberto: feche-o antes, para salvar o progresso"
 
 #: src/os/power.rs
+msgid "Couldn't enter rest mode"
+msgstr "Não foi possível entrar no modo de descanso"
+
+#: src/os/power.rs
 msgid "Couldn't restart"
 msgstr "Não foi possível reiniciar"
 
 #: src/os/power.rs
 msgid "Couldn't shut down"
 msgstr "Não foi possível desligar"
+
+#: src/os/power.rs
+msgid "Enter rest mode?"
+msgstr "Entrar no modo de descanso?"
+
+#: src/os/power.rs
+msgid "Entering rest mode…"
+msgstr "Entrando no modo de descanso…"
+
+#: src/os/power.rs
+msgid "Every app closes and the PC starts again."
+msgstr "Todos os apps serão fechados e o PC vai reiniciar."
+
+#: src/os/power.rs
+msgid "Every app closes and the PC turns off."
+msgstr "Todos os apps serão fechados e o PC será desligado."
 
 #: src/os/power.rs
 msgid "It didn't happen. Try again in a moment."
@@ -2445,6 +2487,10 @@ msgid "Restart now?"
 msgstr "Reiniciar agora?"
 
 #: src/os/power.rs
+msgid "Restart the PC?"
+msgstr "Reiniciar o PC?"
+
+#: src/os/power.rs
 msgid "Restarting SwarmPlay…"
 msgstr "Reiniciando o SwarmPlay…"
 
@@ -2460,6 +2506,7 @@ msgstr "Até logo."
 msgid "Shut down"
 msgstr "Desligar"
 
+#. SwarmPlayOS's own words, with the game's note.
 #: src/os/power.rs
 msgid "Shut down now?"
 msgstr "Desligar agora?"
@@ -2489,12 +2536,37 @@ msgid "The PC restarts and comes back here."
 msgstr "O PC reinicia e volta para cá."
 
 #: src/os/power.rs
+msgid "The PC sleeps. Its power button wakes it."
+msgstr "O PC entra em suspensão. O botão de energia o desperta."
+
+#: src/os/power.rs
+msgid "The PC starts again in a moment."
+msgstr "O PC volta em instantes."
+
+#. SwarmPlayOS's own words, with the game's note.
+#: src/os/power.rs
 msgid "The PC turns off. Its power button turns it on again."
 msgstr "O PC será desligado. O botão de energia liga de novo."
 
 #: src/os/power.rs
 msgid "The game being installed stops and has to install again from the start."
 msgstr "O jogo que está sendo instalado para e terá que ser instalado de novo do começo."
+
+#: src/os/power.rs
+msgid "The game closes first, so its progress is saved."
+msgstr "Antes, o jogo é fechado para que o progresso seja salvo."
+
+#: src/os/power.rs
+msgid "The game didn't close. Close it, then try again."
+msgstr "O jogo não fechou. Feche o jogo e tente novamente."
+
+#: src/os/power.rs
+msgid "Turn off the PC?"
+msgstr "Desligar o PC?"
+
+#: src/os/power.rs
+msgid "Turning off…"
+msgstr "Desligando…"
 
 #: src/os/power.rs
 msgid "{n} download pauses and picks up again by itself after."
@@ -4485,6 +4557,10 @@ msgid "Choose the file…"
 msgstr "Escolha o arquivo…"
 
 #: src/settings.rs
+msgid "Closing the window leaves downloads and sharing going · Power → Quit SwarmPlay closes it for good"
+msgstr "Fechar a janela mantém os downloads e o compartilhamento · Energia → Sair do SwarmPlay fecha de vez"
+
+#: src/settings.rs
 msgid "Connect your VPN app, and downloads use it"
 msgstr "Conecte o app da sua VPN e os downloads passam a usá-la"
 
@@ -4628,6 +4704,10 @@ msgstr "As importantes: falhas, um jogo pronto para jogar, bateria fraca"
 #: src/settings.rs
 msgid "Internet and Wi-Fi"
 msgstr "Internet e Wi-Fi"
+
+#: src/settings.rs
+msgid "Keep running when closed"
+msgstr "Continuar em execução ao fechar"
 
 #: src/settings.rs
 msgid "Keep sharing finished downloads"
@@ -4837,9 +4917,17 @@ msgstr "Mostrar por"
 msgid "Small cards at the top right · the Control Center keeps them all"
 msgstr "Pequenos cartões no canto superior direito · a Central de controle guarda todos"
 
+#: src/settings.rs
+msgid "Start with the computer"
+msgstr "Iniciar com o computador"
+
 #: src/settings.rs src/welcome.rs
 msgid "Storage"
 msgstr "Armazenamento"
+
+#: src/settings.rs
+msgid "SwarmPlay starts in the background when you log in · the PS button brings it up"
+msgstr "O SwarmPlay inicia em segundo plano quando você entra na sessão · o botão PS o traz de volta"
 
 #: src/settings.rs
 msgid "SwarmPlay {cur} · restart to update"
@@ -5617,6 +5705,10 @@ msgstr "Este libmpv não consegue exibir vídeo no SwarmPlay"
 #: src/trailer.rs
 msgid "Trailers need libmpv (install mpv)"
 msgstr "Os trailers precisam do libmpv (instale o mpv)"
+
+#: src/tray.rs
+msgid "Open SwarmPlay"
+msgstr "Abrir o SwarmPlay"
 
 #: src/update.rs
 msgid "Can't update automatically: {e}"
