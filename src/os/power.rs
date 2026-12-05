@@ -2,8 +2,9 @@
 //! update" row), and restarting SwarmPlay itself into a new version, asked first: a
 //! controller's ✕ is pressed by habit, and turning the TV's PC off by mistake isn't something
 //! to undo with ○. The card opens on Cancel; once confirmed it shows what's happening and takes
-//! no more input until the PC goes. Rest mode goes at once, as a console's. A game SwarmPlay
-//! started is closed first (its progress saved), then the PC goes; on a desktop as on
+//! no more input until the PC goes. Rest mode goes at once, as a console's, a running game kept
+//! as it was. For turning off or restarting, a game SwarmPlay started is closed first (its
+//! progress saved), then the PC goes; on a desktop as on
 //! SwarmPlayOS, through systemd (os/system.rs `power`). If the PC doesn't go, a notification says
 //! why.
 
@@ -68,8 +69,9 @@ impl App {
         if matches!(what, Power::Update | Power::App) && !self.live.is_empty() {
             return self.note_setting(power_row(what), &tr!("A game is running: close it first, so its progress is saved"), 2);
         }
-        // Rest mode at once, as a console's; asked only when a game has to close first.
-        if what == Power::Rest && self.live.is_empty() {
+        // Rest mode at once, as a console's, a game and all: suspending keeps it where it was, and
+        // it carries on when the PC wakes (nothing is closed for it).
+        if what == Power::Rest {
             audio::play(Sound::PowerOff);
             self.power = PowerAsk { what: Some(what), ..Default::default() };
             return self.power_go(what);
