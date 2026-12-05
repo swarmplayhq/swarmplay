@@ -85,11 +85,15 @@ STEPS = [
     ("09f3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),            # Home folder: its folders
     ("09f4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"]),              # Up, closed: Storage again
     ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Left", "Return", "sleep:0.8"]),
-    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Right", "Return", "sleep:0.8"]),  # Playing: controllers in games
-    # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
+    ("09h-settings-playing", ["Escape", "sleep:0.5", "Up", "Right", "Right", "Return", "sleep:0.8"]),  # Playing: controllers in games
+    # Remote play (SWARMPLAY_REMOTE_DEMO): on, two devices paired; another waiting opens its PIN card.
     ("09i-settings-remote", ["Escape", "sleep:0.5", "Right", "Return", "sleep:0.4"]),
     ("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
-    ("09k-settings-remote-after", ["Escape", "sleep:0.8"]),
+    ("09j2-remote-paired", ["3", "4", "sleep:0.5"]),                       # the last digit pairs: a tick
+    ("09k-settings-remote-after", ["sleep:1.6"]),                          # the card goes by itself
+    ("09k2-remote-outside-home", ["Down"] * 5 + ["sleep:0.8"]),             # Outside home, Power
+    ("09k3-remote-advanced", ["Down"] * 3 + ["Return", "sleep:0.4", "Down", "Down", "sleep:0.8"]),  # Advanced, unfolded
+    ("09k4-remote-top", ["Up"] * 12 + ["sleep:0.8"]),
     ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 4 + ["sleep:0.8"]), # Quit, under the tiles
     # The language switched live (Launcher → Language, its first row), then back.
     ("10b-language-switched", ["Up", "Return", "sleep:0.6", "Right", "sleep:1"]),   # Launcher → Language
@@ -105,6 +109,12 @@ STEPS = [
     ("11b-control-center", ["Escape", "Escape", "sleep:0.6", "F1", "sleep:1.4"]),
     ("11c-cc-sound", ["Right", "Right", "sleep:0.8"]),
     ("11d-cc-buttons", ["Down", "Right", "Right", "Right", "sleep:0.8"]),
+    # A device starts streaming SwarmPlay (what Sunshine runs): a notification, then its card in
+    # the Control Center, which ends it.
+    ("11e-remote-stream", ["Escape", "sleep:0.6", "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote", "sleep:1.2"]),
+    ("11f-cc-remote", ["F1", "sleep:1.4"]),
+    ("11g-cc-remote-menu", ["Return", "sleep:0.8"]),
+    ("11h-remote-ended", ["Return", "sleep:1.2"]),
     ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Return", "sleep:0.7"]),
