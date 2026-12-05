@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { applicableUpstreamFiles, localDocuments, normalizeExpression, safeRelative, selectPackages } from './package-licenses.mjs';
+import { LICENSE_TEXT, applicableUpstreamFiles, localDocuments, normalizeExpression, safeRelative, selectPackages } from './package-licenses.mjs';
 
 test('retain SPDX AND; normalize only legacy Cargo alternatives', () => {
   assert.equal(normalizeExpression('MIT/Apache-2.0'), 'MIT OR Apache-2.0');
@@ -56,5 +56,16 @@ test('local traversal preserves nested native notices byte-for-byte and rejects 
     await fs.writeFile(path.join(dir, 'outside.txt'), 'outside');
     await fs.symlink('../outside.txt', path.join(root, 'LICENSE'));
     await assert.rejects(localDocuments(root), /escapes package/);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+test('the Unlicense\'s own file counts as the license text', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ps5-license-test-'));
+  try {
+    await fs.writeFile(path.join(dir, 'UNLICENSE'), 'This is free and unencumbered software released into the public domain.');
+    await fs.writeFile(path.join(dir, 'README.md'), 'not a licensing document');
+    const documents = await localDocuments(dir);
+    assert.deepEqual(documents.map(d => d.relative), ['UNLICENSE']);
+    assert.ok(LICENSE_TEXT.test('UNLICENSE') && LICENSE_TEXT.test('LICENSE-MIT') && LICENSE_TEXT.test('COPYING'));
+    assert.ok(!LICENSE_TEXT.test('NOTICE'));
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
