@@ -435,12 +435,15 @@ impl App {
         let Ok(exe) = std::env::current_exe() else { return };
         // current_exe() of a replaced binary reads "…/swarmplay (deleted)": use the path itself.
         let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)"));
-        // Drop --monitor: after a display change the saved setting must win.
+        // Drop --monitor: after a display change the saved setting must win. Drop --background
+        // too: a SwarmPlay started with the computer and restarted from its screen comes back on it.
         let mut args: Vec<String> = Vec::new();
         let mut it = std::env::args().skip(1);
         while let Some(a) = it.next() {
             if a == "--monitor" {
                 it.next();
+            } else if a == "--background" {
+                continue;
             } else {
                 args.push(a);
             }

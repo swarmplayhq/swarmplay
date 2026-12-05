@@ -118,6 +118,10 @@ pub enum SId {
     /// Who's playing (src/profiles.rs).
     SwitchUser,
     RemoveUser,
+    /// System: start in the background when someone logs in, and closing only hides the window
+    /// (src/background.rs). Not on SwarmPlayOS.
+    StartWithPc,
+    KeepRunning,
     Sounds,
     HomeMusic,
     Share,
@@ -307,6 +311,17 @@ impl App {
         rows.extend(self.update_rows(&cfg));
         rows.extend(os_update);
         rows.push((SId::ThisPc, self.this_pc_row()));
+        // On a desktop only: SwarmPlayOS's session starts the launcher, and its window never closes.
+        if !crate::os::system::on_os() {
+            let mut r = row(2, &tr!("Start with the computer"));
+            r.on = crate::background::autostart();
+            r.help = tr!("SwarmPlay starts in the background when you log in · the PS button brings it up").into();
+            rows.push((SId::StartWithPc, r));
+            let mut r = row(2, &tr!("Keep running when closed"));
+            r.on = cfg.keep_running;
+            r.help = tr!("Closing the window leaves downloads and sharing going · Power → Quit SwarmPlay closes it for good").into();
+            rows.push((SId::KeepRunning, r));
+        }
         let mut r = row(4, &tr!("Set up again"));
         r.help = tr!("The first-run setup: language, controller, look, sound, where games go").into();
         rows.push((SId::RunSetup, r));
@@ -1033,9 +1048,16 @@ impl App {
                 self.save_cfg(|c| c.text_size = next);
                 self.apply_access();
             }
-            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus => {
+            SId::StartWithPc => {
+                if let Err(e) = crate::background::set_autostart(dir > 0) {
+                    audio::play(Sound::Error);
+                    return self.note_setting(SId::StartWithPc, &tr!("Couldn't change it: {error}", error = e), 2);
+                }
+            }
+            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus | SId::KeepRunning => {
                 let on = dir > 0;
                 self.save_cfg(|c| match id {
+                    SId::KeepRunning => c.keep_running = on,
                     SId::ReduceMotion => c.reduce_motion = on,
                     SId::BigFocus => c.big_focus = on,
                     SId::WineSdlPads => c.wine_xinput_pads = on,
@@ -1103,7 +1125,8 @@ impl App {
                 self.text_card_open(id, &label, &help, text);
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
-                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus => {
+                | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus
+                | SId::StartWithPc | SId::KeepRunning => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }

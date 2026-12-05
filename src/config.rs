@@ -31,6 +31,9 @@ pub struct Config {
     /// Calm music on Home and in the setup (src/music.rs).
     pub home_music: bool,
     pub return_on_exit: bool,
+    /// Settings → System → Keep running when closed: the window's close button hides it and
+    /// SwarmPlay goes on in the background (src/background.rs).
+    pub keep_running: bool,
     /// Output name (e.g. "DP-2"); empty = primary display.
     pub monitor: String,
     /// Keep the launcher-managed KytyPS5 on the latest official build.
@@ -167,6 +170,7 @@ impl Default for Config {
             sounds_volume: None,
             home_music: true,
             return_on_exit: true,
+            keep_running: true,
             monitor: String::new(),
             kyty_auto_update: true,
             shad_auto_update: true,
@@ -516,6 +520,13 @@ mod tests {
         c.set_ui_volume(99);
         assert_eq!(c.ui_volume(), 10);
         assert!(Config::default().home_music);
+    }
+
+    #[test]
+    fn keep_running_when_closed_is_on_even_for_settings_from_before_it() {
+        assert!(Config::default().keep_running);
+        assert!(serde_json::from_str::<Config>(r#"{"home_music":true}"#).unwrap().keep_running);
+        assert!(!serde_json::from_str::<Config>(r#"{"keep_running":false}"#).unwrap().keep_running);
     }
 
     #[test]

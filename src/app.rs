@@ -668,6 +668,15 @@ pub struct App {
     /// The status filters lead `genre_list`: All, Installed, Playable (on Linux) and, with
     /// more than one console, "PS5 games only" and "PS4 games only". Genres follow.
     pub status_count: usize,
+    /// The window is hidden: SwarmPlay runs in the background (src/background.rs).
+    pub hidden: bool,
+    /// "SwarmPlay is still running" was said this run.
+    pub told_hidden: bool,
+    /// The display the window goes on and whether it's windowed: put back each time it's shown.
+    pub window_place: (Option<Monitor>, bool),
+    /// The icon in the desktop's top bar (src/tray.rs), and what its menu last said.
+    pub tray: Option<crate::tray::Handle>,
+    pub tray_key: String,
 }
 
 thread_local! {
@@ -805,7 +814,7 @@ pub fn watch_exit_signals() {
 
 // ====================================================================== startup
 
-pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor>, windowed: bool) {
+pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor>, windowed: bool, background: bool) {
     let cfg = Arc::new(Mutex::new(Config::load()));
     // Folders on a drive mounted somewhere else since go along with it, before anything is looked
     // for in them (src/storage.rs).
@@ -1047,6 +1056,11 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         consoles: Vec::new(),
         status_count: 4,
         compat_checked: 0.0,
+        hidden: false,
+        told_hidden: false,
+        window_place: (target_monitor.clone(), windowed),
+        tray: None,
+        tray_key: String::new(),
     };
     // Deletes that were still going when the launcher last closed.
     {
@@ -1074,9 +1088,13 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     }
     app.resume_after_restart();
     app.repack_scan();
+    // Started with the computer (`--background`): no window until the PS button, unless there's
+    // something to do first (the first-run setup, the USB stick's welcome) or no desktop to hide
+    // it from (SwarmPlayOS).
+    let background = background && !app.needs_setup && !crate::os::system::on_os() && !crate::os::system::on_usb();
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(move |app| {
-        app.intro_begin();
+        if background { app.start_hidden(); } else { app.intro_begin(); }
         // From the SwarmPlayOS USB stick: first the choice to try SwarmPlayOS or install it. The launcher
         // sets itself up (catalog, artwork, emulators) only when it's tried.
         if crate::os::system::on_usb() {
@@ -1094,6 +1112,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     crate::ipc::listen(|command| post(move |app| match { crate::log!("command: {command}"); command.as_str() } {
         "overlay" => app.ov_ps(true),
         "home" => app.ov_home(),
+        c if c == crate::ipc::SHOW => app.show_window(true),
         "record" => app.ov_record(),
         c if c == crate::ipc::REMOTE_END => app.stream_end(true),
         c if c.starts_with(crate::ipc::REMOTE_START) => app.stream_begin(c[crate::ipc::REMOTE_START.len()..].trim()),
@@ -1110,16 +1129,24 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         slint::Timer::single_shot(Duration::from_millis(ms), || { std::thread::spawn(crate::sessions::claim_screen); });
     }
 
-    // The window's close button (or Alt+F4) quits like Ctrl+Q, so never on SwarmPlayOS.
+    // The window's close button (or Alt+F4): into the background while Keep running when closed
+    // is on, else it quits like Ctrl+Q; never on SwarmPlayOS (src/background.rs).
     ui.window().on_close_requested(|| {
-        if quit("window closed") { slint::CloseRequestResponse::HideWindow } else { slint::CloseRequestResponse::KeepWindowShown }
+        if with_app_ret(|app| app.close_requested()) { slint::CloseRequestResponse::HideWindow } else { slint::CloseRequestResponse::KeepWindowShown }
     });
-    ui.show().expect("could not open window");
-    // SwarmPlayOS's session waits for this line to know something is on screen, whichever screen comes
-    // first (its watchdog starts the launcher again otherwise; docs/SWARMPLAYOS.md).
-    crate::log!("window shown");
-    crate::display::place_window(&ui, target_monitor.as_ref(), windowed);
-    slint::run_event_loop().expect("event loop failed");
+    // The icon in the top bar, on a desktop (src/tray.rs).
+    if !crate::os::system::on_os() {
+        with_app(|app| crate::tray::start(app.tray_line()));
+    }
+    if !background {
+        ui.show().expect("could not open window");
+        // SwarmPlayOS's session waits for this line to know something is on screen, whichever screen comes
+        // first (its watchdog starts the launcher again otherwise; docs/SWARMPLAYOS.md).
+        crate::log!("window shown");
+        crate::display::place_window(&ui, target_monitor.as_ref(), windowed);
+    }
+    // Until quit_event_loop (src/app.rs `quit`): a hidden window doesn't end it.
+    slint::run_event_loop_until_quit().expect("event loop failed");
     drop(tick);
     with_app(|app| {
         // A lookup the panel was showing is forgotten as if it were closed.
@@ -1127,6 +1154,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         app.installer.shutdown();
         app.downloads.shutdown();
         crate::trailer::close();
+        // The top bar icon goes with it.
+        if let Some(t) = app.tray.take() { t.shutdown(); }
     });
 }
 
@@ -2363,6 +2392,12 @@ impl App {
             if self.live.is_empty() {
                 self.kyty_games_closed();
                 self.shad_games_closed();
+                // The window was closed while playing: back on screen as the game ends, as
+                // "Return to SwarmPlay when a game closes" says (not when the PC is going off).
+                let back = self.cfg.lock().unwrap().return_on_exit;
+                if back && self.hidden && !self.power.busy {
+                    self.show_window(false);
+                }
             }
         }
     }
@@ -2374,7 +2409,9 @@ impl App {
         self.storage_watch();
         self.games_tick();
         self.lib_tick();
-        self.discover_tick();
+        // The Store's carousel turns only where it's seen.
+        if !self.hidden { self.discover_tick(); }
+        self.tray_push();
         self.record_check();
         self.gs_tick();
         if self.recording.is_some() && self.ov_open { self.ov_push(); }
@@ -2422,6 +2459,15 @@ impl App {
     }
 
     pub fn on_pad(&mut self, p: Pad) {
+        // Hidden in the background: only the PS button, which brings SwarmPlay up; a game it
+        // started keeps its own (src/background.rs).
+        if self.hidden && !self.ov_open {
+            match crate::background::hidden_pad(p, !self.live.is_empty()) {
+                crate::background::Hidden::Show => return self.show_window(true),
+                crate::background::Hidden::Ignore => return,
+                crate::background::Hidden::AsInGame => {}
+            }
+        }
         // PS: in a game, the overlay over it (src/overlay_ui.rs); else the Control Center. Held:
         // Home. Share: in a game the Create menu, held a screenshot; else the Media gallery.
         match p {
@@ -2440,7 +2486,7 @@ impl App {
             };
             return self.ov_act(a);
         }
-        if !crate::display::window_has_focus(&self.ui()) {
+        if !self.window_focused() {
             return;
         }
         if !self.pad_hints {
@@ -2488,6 +2534,8 @@ impl App {
     }
 
     pub fn on_key(&mut self, text: &str, ctrl: bool, alt: bool, repeat: bool) -> bool {
+        // Hidden in the background: keys are the desktop's.
+        if self.hidden { return false; }
         if self.pad_hints {
             self.pad_hints = false;
             self.ui().st().set_pad_hints(false);
@@ -2563,8 +2611,9 @@ impl App {
         }
         if is_quit_key(text, ctrl) {
             // Not on SwarmPlayOS (see `quit`): there a Ctrl held a moment too long while typing
-            // "w" would leave a black TV.
-            quit(&format!("Ctrl+{} pressed", text.to_uppercase()));
+            // "w" would leave a black TV. Ctrl+W closes the window as its close button does (into
+            // the background while Keep running when closed is on); Ctrl+Q quits.
+            if text.eq_ignore_ascii_case("w") { self.close_window_key(); } else { quit(&format!("Ctrl+{} pressed", text.to_uppercase())); }
             return true;
         }
         if ctrl && text == "d" && !self.boot.active && !self.in_setup() {

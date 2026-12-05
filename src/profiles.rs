@@ -56,7 +56,7 @@ impl App {
     }
 
     /// Someone chose themself (or Add user).
-    fn boot_choose(&mut self, pick: i32) {
+    pub(crate) fn boot_choose(&mut self, pick: i32) {
         if pick == 0 {
             return self.add_user();
         }

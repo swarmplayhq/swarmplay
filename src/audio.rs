@@ -104,6 +104,9 @@ static LEVEL: AtomicU32 = AtomicU32::new(0x3f4c_cccd); // 0.8
 /// The overlay is up over a game: a little quieter, not to fight the game's own sound.
 static OVER_GAME: AtomicBool = AtomicBool::new(false);
 const OVER_GAME_GAIN: f32 = 0.7;
+/// The window is hidden (SwarmPlay in the background, src/background.rs): no system sounds, unless
+/// the in-game overlay is up over a game (OVER_GAME), which still sounds as it does in a game.
+static HIDDEN: AtomicBool = AtomicBool::new(false);
 /// The music wanted: 0 none, else a Theme's number.
 static MUSIC: AtomicU8 = AtomicU8::new(0);
 /// Every sound asked for, heard or not (App::act tells a move that did nothing by it).
@@ -125,6 +128,15 @@ pub fn set_over_game(on: bool) {
     OVER_GAME.store(on, Ordering::Relaxed);
 }
 
+pub fn set_hidden(on: bool) {
+    HIDDEN.store(on, Ordering::Relaxed);
+}
+
+/// Whether a system sound is heard now: never while hidden in the background, except over a game.
+fn audible(hidden: bool, over_game: bool) -> bool {
+    !hidden || over_game
+}
+
 /// The music to play now (None: let it fade out). Asking again for the one playing does nothing.
 pub fn set_music(theme: Option<Theme>) {
     let n = theme.map_or(0, |t| t as u8 + 1);
@@ -142,7 +154,9 @@ fn send(s: Sound, take: Option<usize>, pan: f32) {
     ASKED.fetch_add(1, Ordering::Relaxed);
     let mut gain = f32::from_bits(LEVEL.load(Ordering::Relaxed));
     if gain <= 0.0 { return; }
-    if OVER_GAME.load(Ordering::Relaxed) { gain *= OVER_GAME_GAIN; }
+    let over_game = OVER_GAME.load(Ordering::Relaxed);
+    if !audible(HIDDEN.load(Ordering::Relaxed), over_game) { return; }
+    if over_game { gain *= OVER_GAME_GAIN; }
     if let Some(tx) = TX.get() {
         let _ = tx.send(Msg::Play(s, take, gain, pan.clamp(-1.0, 1.0)));
     }
@@ -978,5 +992,12 @@ mod tests {
         assert_eq!(p.voices.last().unwrap().take, 7);
         for _ in 0..20 { p.start(Sound::Select, None, 1.0, 0.0); }
         assert_eq!(p.voices.len(), MAX_VOICES);
+    }
+
+    #[test]
+    fn hidden_in_the_background_it_is_silent_except_over_a_game() {
+        assert!(audible(false, false));
+        assert!(!audible(true, false), "hidden: no moves, no notifications, no controller chimes");
+        assert!(audible(true, true), "the overlay over a game sounds as it does in a game");
     }
 }

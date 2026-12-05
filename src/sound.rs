@@ -122,7 +122,7 @@ impl App {
         let on = { let c = self.cfg.lock().unwrap(); c.home_music && c.ui_volume() > 0 };
         let quiet = !on || !self.live.is_empty() || self.intro.covering()
             || matches!(self.overlay, Overlay::Launch | Overlay::Trailer)
-            || !crate::display::window_has_focus(&self.ui());
+            || !self.window_focused();
         crate::audio::set_music(match () {
             _ if quiet => None,
             _ if self.in_setup() => Some(crate::audio::Theme::Setup),

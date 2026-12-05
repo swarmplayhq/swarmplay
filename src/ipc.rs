@@ -1,12 +1,17 @@
 //! Commands to the SwarmPlay that's running, from `swarmplay --overlay` (and --home,
 //! --screenshot): a desktop keyboard shortcut runs one of those, since a program on Wayland can't
-//! catch keys while a game has focus. A Unix socket in the runtime folder.
+//! catch keys while a game has focus. A plain `swarmplay` (the app grid's icon) sends `show` first:
+//! one running, even hidden in the background, comes up instead of a second one starting. A Unix
+//! socket in the runtime folder.
 
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 
-pub const COMMANDS: [&str; 4] = ["overlay", "home", "screenshot", "record"];
+pub const COMMANDS: [&str; 5] = ["overlay", "home", "screenshot", "record", SHOW];
+
+/// From a second `swarmplay`: the running one's window up (out of the background too), as it was.
+pub const SHOW: &str = "show";
 
 /// From Sunshine (src/remote.rs): a device started streaming SwarmPlay ("remote-start <its
 /// name>"), or quit it ("remote-end").
@@ -25,6 +30,11 @@ fn socket() -> PathBuf {
 /// Hand `command` to the running SwarmPlay. False: none is running.
 pub fn send(command: &str) -> bool {
     UnixStream::connect(socket()).and_then(|mut s| s.write_all(command.as_bytes())).is_ok()
+}
+
+/// Whether a SwarmPlay answers on the socket (nothing is sent).
+pub fn running() -> bool {
+    UnixStream::connect(socket()).is_ok()
 }
 
 /// Listen for commands; `handle` gets each one (on this thread: it posts to the UI).
@@ -57,5 +67,11 @@ mod tests {
         assert!(known("remote-end"));
         assert!(!known("remote-startx"));
         assert!(!known("quit"));
+    }
+
+    #[test]
+    fn a_second_start_asks_the_running_one_to_show_itself() {
+        assert!(known(SHOW));
+        assert!(!known("show me"));
     }
 }
