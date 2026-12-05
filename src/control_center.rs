@@ -182,12 +182,8 @@ impl App {
 impl App {
     /// Power, as a console's: a small card of choices by the corner, not straight off.
     pub fn open_power_menu(&mut self) {
-        let mk = |id: &'static str, label: &str| ActionDef { id, label: label.into(), icon: "power", primary: false, danger: false, round: false };
-        self.menu_actions = if crate::os::system::on_os() {
-            vec![mk("power_off", &tr::tr!("Turn off")), mk("power_restart", &tr::tr!("Restart")), mk("app_restart", &tr::tr!("Restart SwarmPlay"))]
-        } else {
-            vec![mk("app_restart", &tr::tr!("Restart SwarmPlay")), mk("quit", &tr::tr!("Quit SwarmPlay"))]
-        };
+        let mk = |(id, label): (&'static str, String)| ActionDef { id, label: label.into(), icon: "power", primary: false, danger: false, round: false };
+        self.menu_actions = power_menu(crate::os::system::on_os()).into_iter().map(mk).collect();
         self.menu_target = None;
         audio::play(Sound::Select);
         self.ui().st().set_menu_anchor(2);
@@ -211,11 +207,26 @@ impl App {
         match id {
             "remote_end" => { audio::play(Sound::Select); self.stream_stop() }
             "remote_settings" => self.run_note_action(&crate::toast::Action::Settings(crate::remote_ui::SECTION.into())),
+            "power_rest" => self.power_ask(crate::os::power::Power::Rest),
             "power_off" => self.power_ask(crate::os::power::Power::ShutDown),
             "power_restart" => self.power_ask(crate::os::power::Power::Restart),
             "app_restart" => self.power_ask(crate::os::power::Power::App),
+            // For real, even while Keep running when closed is on (closing the window only hides it).
             _ => { crate::app::quit("Power → Quit SwarmPlay"); }
         }
+    }
+}
+
+/// The Power menu's choices, as a PS5's: rest mode, the PC off or restarted, then SwarmPlay's own.
+/// SwarmPlayOS keeps its list (the launcher is the whole screen: nothing to quit to).
+pub(crate) fn power_menu(on_os: bool) -> Vec<(&'static str, String)> {
+    use tr::tr;
+    if on_os {
+        vec![("power_rest", tr!("Enter rest mode")), ("power_off", tr!("Turn off")), ("power_restart", tr!("Restart")),
+            ("app_restart", tr!("Restart SwarmPlay"))]
+    } else {
+        vec![("power_rest", tr!("Enter rest mode")), ("power_off", tr!("Turn off the PC")), ("power_restart", tr!("Restart the PC")),
+            ("app_restart", tr!("Restart SwarmPlay")), ("quit", tr!("Quit SwarmPlay"))]
     }
 }
 
@@ -234,7 +245,7 @@ pub(crate) fn step(len: usize, top: usize, i: usize, a: Act) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{items, step};
+    use super::{items, power_menu, step};
     use crate::app::Act;
 
     #[test]
@@ -266,5 +277,14 @@ mod tests {
         let (none, top) = items(false, false, false);
         assert_eq!(&none[..top], ["notifications", "downloads", "sound", "network"], "no game, no battery: Notifications first");
         assert_eq!(none.len() - top, 6, "the round buttons are always there");
+    }
+
+    #[test]
+    fn the_power_menu_turns_a_desktop_pc_off_as_a_console_does() {
+        let ids = |os| power_menu(os).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+        assert_eq!(ids(false), ["power_rest", "power_off", "power_restart", "app_restart", "quit"]);
+        assert_eq!(power_menu(false).iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>(),
+            ["Enter rest mode", "Turn off the PC", "Restart the PC", "Restart SwarmPlay", "Quit SwarmPlay"]);
+        assert_eq!(ids(true), ["power_rest", "power_off", "power_restart", "app_restart"], "SwarmPlayOS: nothing to quit to");
     }
 }

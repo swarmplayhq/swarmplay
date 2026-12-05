@@ -1,8 +1,11 @@
-//! Restart and shut down (Settings → SYSTEM, and its "Restart to update" row), and restarting
-//! SwarmPlay itself into a new version, asked first: a
+//! Restart and shut down (the Power menu, SwarmPlayOS's Settings → SYSTEM and its "Restart to
+//! update" row), and restarting SwarmPlay itself into a new version, asked first: a
 //! controller's ✕ is pressed by habit, and turning the TV's PC off by mistake isn't something
 //! to undo with ○. The card opens on Cancel; once confirmed it shows what's happening and takes
-//! no more input until the PC goes.
+//! no more input until the PC goes. Rest mode goes at once, as a console's. A game SwarmPlay
+//! started is closed first (its progress saved), then the PC goes; on a desktop as on
+//! SwarmPlayOS, through systemd (os/system.rs `power`). If the PC doesn't go, a notification says
+//! why.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -14,6 +17,8 @@ use tr::tr;
 pub enum Power {
     Restart,
     ShutDown,
+    /// Rest mode: the PC sleeps.
+    Rest,
     /// Restart into the downloaded system update.
     Update,
     /// Not the PC's: delete installed games (src/games.rs, what `games_view.doomed` holds). The
@@ -30,7 +35,7 @@ pub enum Power {
 /// The Settings row that asks for it.
 fn power_row(what: Power) -> SId {
     match what {
-        Power::Restart => SId::Restart,
+        Power::Restart | Power::Rest => SId::Restart,
         Power::ShutDown => SId::ShutDown,
         Power::Update => SId::SystemUpdate,
         Power::Delete => SId::Rescan,
@@ -56,11 +61,18 @@ fn cancel_at(app: &App) -> usize {
 }
 
 impl App {
-    /// Ask before restarting or shutting down. A running game is closed first, so its progress
-    /// is saved: the card doesn't open while one runs.
+    /// Ask before restarting or shutting down. A game that's running is closed first, so its
+    /// progress is saved (the card says so); SwarmPlay restarting or the system updating wait for
+    /// it to be closed.
     pub fn power_ask(&mut self, what: Power) {
-        if !matches!(what, Power::Delete | Power::Repack) && !self.live.is_empty() {
+        if matches!(what, Power::Update | Power::App) && !self.live.is_empty() {
             return self.note_setting(power_row(what), &tr!("A game is running: close it first, so its progress is saved"), 2);
+        }
+        // Rest mode at once, as a console's; asked only when a game has to close first.
+        if what == Power::Rest && self.live.is_empty() {
+            audio::play(Sound::PowerOff);
+            self.power = PowerAsk { what: Some(what), ..Default::default() };
+            return self.power_go(what);
         }
         // A card asking first: Repack's is a choice, the others a question.
         audio::play(if what == Power::Repack { Sound::Open } else { Sound::Warning });
@@ -117,6 +129,10 @@ impl App {
         audio::play(if what == Power::App { Sound::Select } else { Sound::PowerOff });
         self.power.busy = true;
         self.power_push();
+        if what != Power::App && !self.live.is_empty() {
+            self.stop_game(None);
+            return self.power_after_game(what, 0);
+        }
         if what == Power::App {
             // A moment for "Restarting…" to show: stopping the downloads holds the window up.
             return slint::Timer::single_shot(std::time::Duration::from_millis(120), || with_app(|app| {
@@ -126,31 +142,65 @@ impl App {
                 if app.overlay == Overlay::Power { app.back(); }
             }));
         }
-        let restart = what != Power::ShutDown;
+        self.power_go(what);
+    }
+
+    /// The game was asked to close (sessions.rs saves it on the way): the PC goes once it has,
+    /// or, if it hasn't after 20 s, the screen comes back with why.
+    fn power_after_game(&mut self, what: Power, tries: u32) {
+        slint::Timer::single_shot(std::time::Duration::from_millis(500), move || with_app(move |app| {
+            if !app.power.busy { return; }
+            if app.live.is_empty() { return app.power_go(what); }
+            if tries >= 40 { return app.power_failed(what, &tr!("The game didn't close. Close it, then try again.")); }
+            app.power_after_game(what, tries + 1);
+        }));
+    }
+
+    /// Restart, turn off or rest now (systemd, in the background: it can take a moment).
+    fn power_go(&mut self, what: Power) {
+        let pc = match what {
+            Power::ShutDown => system::PcPower::Off,
+            Power::Rest => system::PcPower::Rest,
+            _ => system::PcPower::Restart,
+        };
+        crate::log!("power: {pc:?}");
         std::thread::spawn(move || {
-            let result = if restart { system::restart() } else { system::shut_down() };
+            let result = system::power(pc);
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
-                Err(e) => app.power_failed(restart, &e),
+                Err(e) => app.power_failed(what, &e),
+                // Rest mode: asleep in a moment, and back here as it was when woken.
+                Ok(()) if what == Power::Rest => {
+                    app.power.busy = false;
+                    if app.overlay == Overlay::Power { app.back(); }
+                }
                 // The session ends within moments. If the PC is still here long after, something
                 // held it up: give the screen back rather than leave it waiting forever.
                 Ok(()) => slint::Timer::single_shot(std::time::Duration::from_secs(30), move || with_app(move |app| {
                     if app.power.busy {
-                        app.power_failed(restart, &tr!("It didn't happen. Try again in a moment."));
+                        app.power_failed(what, &tr!("It didn't happen. Try again in a moment."));
                     }
                 })),
             }));
         });
     }
 
-    fn power_failed(&mut self, restart: bool, why: &str) {
+    /// It didn't happen: the screen back, and a notification saying why (on SwarmPlayOS, on the
+    /// Settings row that asked too).
+    fn power_failed(&mut self, what: Power, why: &str) {
+        crate::log!("power: {what:?} failed: {why}");
         self.power.busy = false;
         if self.overlay == Overlay::Power {
             self.back();
         }
-        let what = if restart { tr!("Couldn't restart") } else { tr!("Couldn't shut down") };
-        // On the row that was pressed (Restart to update is a System row).
-        let id = self.power.what.map(power_row).unwrap_or(if restart { SId::Restart } else { SId::ShutDown });
-        self.note_setting(id, &format!("{what}: {why}"), 2);
+        let title = match what {
+            Power::ShutDown => tr!("Couldn't shut down"),
+            Power::Rest => tr!("Couldn't enter rest mode"),
+            _ => tr!("Couldn't restart"),
+        };
+        if matches!(what, Power::Restart | Power::ShutDown | Power::Update) && system::on_os() {
+            self.note_setting(power_row(what), &format!("{title}: {why}"), 2);
+        }
+        self.toast(&title, why, "power", crate::toast::FAILED);
     }
 
     /// What restarting SwarmPlay does to what's going on: downloads pause and go on by themselves
@@ -165,18 +215,18 @@ impl App {
         let ui = self.ui();
         let p = &self.power;
         let delete = (p.what == Some(Power::Delete)).then(|| self.delete_words());
-        let (title, text, yes) = match (p.what, p.busy) {
+        let pc = p.what.and_then(|w| pc_words(w, p.busy, system::on_os(), !self.live.is_empty()));
+        let (title, text, yes) = if let Some(words) = pc { words } else { match (p.what, p.busy) {
             (Some(Power::Delete), _) => { let (t, x) = delete.unwrap_or_default(); (t, x, tr!("Delete")) }
             (Some(Power::Repack), _) => { let (t, x) = self.repack_card_words(); (t, x, String::new()) }
             (Some(Power::App), false) => (tr!("Restart SwarmPlay?"), self.app_restart_words(), tr!("Restart")),
             (Some(Power::App), true) => (tr!("Restarting SwarmPlay…"), tr!("It's back in a moment."), String::new()),
-            (Some(Power::ShutDown), false) => (tr!("Shut down now?"), tr!("The PC turns off. Its power button turns it on again."), tr!("Shut down")),
             (Some(Power::ShutDown), true) => (tr!("Shutting down…"), tr!("See you soon."), String::new()),
             (Some(Power::Update), false) => (tr!("Restart and update?"),
                 tr!("SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here.", p.next), tr!("Restart and update")),
             (_, false) => (tr!("Restart now?"), tr!("The PC restarts and comes back here."), tr!("Restart")),
             (_, true) => (tr!("Restarting…"), tr!("The PC comes back here in a moment."), String::new()),
-        };
+        } };
         ui.st().set_power_title(title.into());
         ui.st().set_power_text(text.into());
         let buttons: Vec<slint::SharedString> = if p.what == Some(Power::Repack) {
@@ -192,6 +242,24 @@ impl App {
     }
 }
 
+/// A desktop's restart and turn off, and rest mode anywhere: the card's title, words and button.
+/// None: the card's other words (SwarmPlayOS's restart and shut down, the others).
+fn pc_words(what: Power, busy: bool, on_os: bool, game: bool) -> Option<(String, String, String)> {
+    let first = if game && !busy { format!(" {}", tr!("The game closes first, so its progress is saved.")) } else { String::new() };
+    Some(match (what, busy) {
+        (Power::Rest, false) => (tr!("Enter rest mode?"), tr!("The PC sleeps. Its power button wakes it.") + &first, tr!("Enter rest mode")),
+        (Power::Rest, true) => (tr!("Entering rest mode…"), tr!("See you soon."), String::new()),
+        (Power::ShutDown, false) if !on_os => (tr!("Turn off the PC?"), tr!("Every app closes and the PC turns off.") + &first, tr!("Turn off")),
+        (Power::ShutDown, true) if !on_os => (tr!("Turning off…"), tr!("See you soon."), String::new()),
+        (Power::Restart, false) if !on_os => (tr!("Restart the PC?"), tr!("Every app closes and the PC starts again.") + &first, tr!("Restart")),
+        (Power::Restart, true) if !on_os => (tr!("Restarting…"), tr!("The PC starts again in a moment."), String::new()),
+        // SwarmPlayOS's own words, with the game's note.
+        (Power::ShutDown, false) => (tr!("Shut down now?"), tr!("The PC turns off. Its power button turns it on again.") + &first, tr!("Shut down")),
+        (Power::Restart, false) => (tr!("Restart now?"), tr!("The PC restarts and comes back here.") + &first, tr!("Restart")),
+        _ => return None,
+    })
+}
+
 fn restart_words(version: &str, downloads: usize, installing: bool) -> String {
     let mut words = vec![if version.is_empty() { tr!("SwarmPlay closes and opens again in a moment.") }
         else { tr!("SwarmPlay {} is installed: it closes and opens again in the new version.", version) }];
@@ -205,6 +273,18 @@ fn restart_words(version: &str, downloads: usize, installing: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_desktop_turns_the_pc_off_in_its_own_words_and_says_a_game_closes_first() {
+        let (title, text, yes) = pc_words(Power::ShutDown, false, false, false).unwrap();
+        assert_eq!((title.as_str(), yes.as_str()), ("Turn off the PC?", "Turn off"));
+        assert!(!text.contains("game"));
+        assert!(pc_words(Power::Restart, false, false, true).unwrap().1.ends_with("The game closes first, so its progress is saved."));
+        assert_eq!(pc_words(Power::Rest, false, true, false).unwrap().2, "Enter rest mode", "rest mode on SwarmPlayOS too");
+        assert_eq!(pc_words(Power::ShutDown, false, true, false).unwrap().0, "Shut down now?", "SwarmPlayOS keeps its words");
+        assert!(pc_words(Power::Restart, true, true, false).is_none(), "SwarmPlayOS's restarting card as before");
+        assert!(pc_words(Power::App, false, false, true).is_none() && pc_words(Power::Delete, false, false, false).is_none());
+    }
 
     #[test]
     fn restarting_says_what_stops() {
