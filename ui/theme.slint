@@ -407,6 +407,9 @@ export struct SettingData {
     value2: string,
     dot: int,
     removable: bool,  // □ takes it off the list
+    // Kind 7: a status card (Remote play's top): `icon` in a disc tinted by `value-kind` (0 off,
+    // 1 good, 2 needs you), `label` big, `hint` under it, a switch (`on`), `busy` a spinner.
+    group: string,    // a heading above the row, starting a group (Remote play's Devices…)
 }
 
 // A line of the drive and folder picker (src/folder_pick.rs): kind 0 a drive, 1 "Use this

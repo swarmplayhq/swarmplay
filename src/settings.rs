@@ -38,14 +38,21 @@ pub enum SId {
     Controls,
     ThisPc,
     // Remote play (src/remote_ui.rs)
+    /// The section's top card: how remote play stands, and its switch.
     RemotePlay,
-    RemoteScreen,
+    /// The one thing to do when it needs you.
+    RemoteFix,
     RemotePair,
     /// A paired device.
     RemoteDevice(u16),
     RemoteAway,
+    RemoteTailnet,
+    /// Wake-on-LAN (src/remote_wake.rs).
+    RemoteWake,
+    RemoteAdvanced,
     RemoteAddress,
     RemoteWeb,
+    RemoteRestart,
     // Downloads
     VpnOnly,
     Vpn,
@@ -698,6 +705,7 @@ impl App {
             Act::Trailer => match self.settings_ids.get(self.idx.max(0) as usize).copied() {
                 Some(SId::StoragePlace(n)) => self.storage_remove(n as usize),
                 Some(SId::GameDir(n)) => self.game_dir_remove(n as usize),
+                Some(SId::RemoteDevice(n)) => self.remote_remove(n as usize),
                 _ => {}
             },
             _ => {}
@@ -753,6 +761,10 @@ impl App {
             // A drive (its bar) and its legend's lines have heights of their own (storage.rs).
             if row.kind == 5 { y += 80.0 + 48.0 * r + 4.0; continue; }
             if row.kind == 6 { y += if row.hint.is_empty() { 62.0 } else { 46.0 + 42.0 * r } + 4.0; continue; }
+            // A group's heading above the row (Remote play's Devices, Outside home…).
+            if !row.group.is_empty() { y += 26.0 + 22.0 * r; }
+            // A status card (remote_ui.rs): its title, a line or two, room around them.
+            if row.kind == 7 { y += 64.0 + (34.0 + hint_lines * 22.0) * r + 10.0; continue; }
             let h = 32.0 + 26.0 * r + if hint_lines > 0.0 { 5.0 + hint_lines * 22.0 * r } else { 0.0 } + if self.edit_index == i as i32 { 60.0 * r } else { 0.0 };
             y += f32::max(h, 84.0) + 10.0;
         }
