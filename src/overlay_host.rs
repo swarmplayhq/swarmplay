@@ -229,7 +229,14 @@ fn say(e: &Event) {
 pub fn run() {
     std::env::remove_var("WAYLAND_DISPLAY");
     if std::env::var_os("SLINT_SCALE_FACTOR").is_none() { std::env::set_var("SLINT_SCALE_FACTOR", "1"); }
-    if std::env::var_os("SLINT_BACKEND").is_none() { std::env::set_var("SLINT_BACKEND", "winit-femtovg"); }
+    // Drawn by the processor, not the graphics card: a heavy game can fill the card's memory
+    // (The Last of Us Part II took 6.8 of 8 GB, 10 MB left), and the panel's OpenGL window then
+    // stays empty: the game looked frozen behind an invisible panel. The panel is simple and still
+    // between its slides, so the processor draws it easily, and it takes nothing from the game's
+    // memory. (The launcher's own SLINT_BACKEND is inherited: always set here.)
+    // SWARMPLAY_OVERLAY_GL=1 brings the OpenGL one back.
+    let gl = std::env::var_os("SWARMPLAY_OVERLAY_GL").is_some_and(|v| v == "1");
+    std::env::set_var("SLINT_BACKEND", if gl { "winit-femtovg" } else { "winit-software" });
     let w = match OverlayWindow::new() {
         Ok(w) => w,
         Err(e) => { eprintln!("overlay helper: no window: {e}"); std::process::exit(1); }
