@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SwarmPlay\n"
-"POT-Creation-Date: 2026-12-04 20:39+0000\n"
+"POT-Creation-Date: 2026-12-05 00:18+0000\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -12,8 +12,7 @@ msgstr ""
 
 #: src/app.rs
 msgid "A PKG package: PS5 games install from extracted releases only."
-msgstr ""
-"Um pacote PKG: jogos de PS5 só são instalados a partir de versões extraídas."
+msgstr "Um pacote PKG: jogos de PS5 só são instalados a partir de versões extraídas."
 
 #: src/app.rs
 msgid "Action"
@@ -52,12 +51,8 @@ msgid "Checking for new releases…"
 msgstr "Procurando novos lançamentos…"
 
 #: src/app.rs
-msgid ""
-"Closed right after starting · it may need something this PC doesn't have "
-"(Wine, a library)"
-msgstr ""
-"Fechou logo ao iniciar · pode precisar de algo que este PC não tem (Wine, "
-"uma biblioteca)"
+msgid "Closed right after starting · it may need something this PC doesn't have (Wine, a library)"
+msgstr "Fechou logo ao iniciar · pode precisar de algo que este PC não tem (Wine, uma biblioteca)"
 
 #: src/app.rs
 msgid "Closed right after starting · {emulator} may not support it yet"
@@ -89,9 +84,7 @@ msgstr "Não foi possível alternar para ele"
 
 #: src/app.rs
 msgid "Couldn't switch to it: its window wasn't found (Resume needs xdotool)"
-msgstr ""
-"Não foi possível alternar para ele: a janela não foi encontrada (Retomar "
-"precisa do xdotool)"
+msgstr "Não foi possível alternar para ele: a janela não foi encontrada (Retomar precisa do xdotool)"
 
 #: src/app.rs src/compat.rs
 msgid "Doesn't start"
@@ -156,20 +149,15 @@ msgstr "Saiu com o código {code} · abra o log"
 
 #: src/app.rs
 msgid "It's moving to {}: wait for it, or cancel the move"
-msgstr ""
-"Ele está sendo transferido para {}: aguarde ou cancele a transferência."
+msgstr "Ele está sendo transferido para {}: aguarde ou cancele a transferência."
 
 #: src/app.rs
 msgid "KytyPS5 compatibility list"
 msgstr "Lista de compatibilidade do KytyPS5"
 
 #: src/app.rs
-msgid ""
-"Look for a release of this game that is a folder, an archive or an exFAT "
-"image."
-msgstr ""
-"Procure uma versão deste jogo que seja uma pasta, um arquivo compactado ou "
-"uma imagem exFAT."
+msgid "Look for a release of this game that is a folder, an archive or an exFAT image."
+msgstr "Procure uma versão deste jogo que seja uma pasta, um arquivo compactado ou uma imagem exFAT."
 
 #: src/app.rs
 msgid "Main menu, but not gameplay"
@@ -200,25 +188,14 @@ msgid "Not now"
 msgstr "Agora não"
 
 #: src/app.rs
-msgid ""
-"Nothing new to share: rate a game from its Options menu after playing it"
-msgstr ""
-"Nada novo para compartilhar: avalie um jogo pelo menu Opções depois de jogá-"
-"lo"
+msgid "Nothing new to share: rate a game from its Options menu after playing it"
+msgstr "Nada novo para compartilhar: avalie um jogo pelo menu Opções depois de jogá-lo"
 
 #: src/app.rs
-msgid ""
-"Opened {n} report in your browser: check it, drag in its log from the folder "
-"that opened (named after the game), and submit."
-msgid_plural ""
-"Opened {n} reports in your browser: check each one, drag in its log from the "
-"folder that opened (named after the game), and submit."
-msgstr[0] ""
-"{n} relatório foi aberto no navegador: confira, arraste o log da pasta que "
-"abriu (com o nome do jogo) e envie."
-msgstr[1] ""
-"{n} relatórios foram abertos no navegador: confira cada um, arraste o log da "
-"pasta que abriu (com o nome do jogo) e envie."
+msgid "Opened {n} report in your browser: check it, drag in its log from the folder that opened (named after the game), and submit."
+msgid_plural "Opened {n} reports in your browser: check each one, drag in its log from the folder that opened (named after the game), and submit."
+msgstr[0] "{n} relatório foi aberto no navegador: confira, arraste o log da pasta que abriu (com o nome do jogo) e envie."
+msgstr[1] "{n} relatórios foram abertos no navegador: confira cada um, arraste o log da pasta que abriu (com o nome do jogo) e envie."
 
 #: src/app.rs src/storage.rs
 msgid "Other"
@@ -269,12 +246,8 @@ msgid "Rate how it runs"
 msgstr "Avaliar como ele roda"
 
 #: src/app.rs
-msgid ""
-"Rated: {} on Linux · it goes to {emulator} when you share your ratings in "
-"Settings"
-msgstr ""
-"Avaliado: {} no Linux · vai para o {emulator} quando você compartilhar suas "
-"avaliações em Configurações"
+msgid "Rated: {} on Linux · it goes to {emulator} when you share your ratings in Settings"
+msgstr "Avaliado: {} no Linux · vai para o {emulator} quando você compartilhar suas avaliações em Configurações"
 
 #: src/app.rs
 msgid "Release date"
@@ -345,12 +318,8 @@ msgid "Survival"
 msgstr "Sobrevivência"
 
 #: src/app.rs
-msgid ""
-"This game has another release that isn't a PKG: switch to it with the "
-"release selector."
-msgstr ""
-"Este jogo tem outra versão que não é PKG: troque para ela no seletor de "
-"versões."
+msgid "This game has another release that isn't a PKG: switch to it with the release selector."
+msgstr "Este jogo tem outra versão que não é PKG: troque para ela no seletor de versões."
 
 #: src/app.rs
 msgid "Top rated"
@@ -389,12 +358,8 @@ msgid "shadPS4 compatibility list"
 msgstr "Lista de compatibilidade do shadPS4"
 
 #: src/app.rs
-msgid ""
-"shadPS4 only accepts reports for games dumped from a copy you own, "
-"unmodified."
-msgstr ""
-"O shadPS4 só aceita relatórios de jogos extraídos de uma cópia sua, sem "
-"modificações."
+msgid "shadPS4 only accepts reports for games dumped from a copy you own, unmodified."
+msgstr "O shadPS4 só aceita relatórios de jogos extraídos de uma cópia sua, sem modificações."
 
 #: src/app.rs
 msgid "{name} is running: stop it first, or Resume it from Home"
@@ -484,11 +449,8 @@ msgid "Ready"
 msgstr "Pronto"
 
 #: src/boot.rs
-msgid ""
-"This only happens once. Skip anytime — downloads continue in the background."
-msgstr ""
-"Isso só acontece uma vez. Pule quando quiser — os downloads continuam em "
-"segundo plano."
+msgid "This only happens once. Skip anytime — downloads continue in the background."
+msgstr "Isso só acontece uma vez. Pule quando quiser — os downloads continuam em segundo plano."
 
 #: src/boot.rs
 msgid "Using the saved list"
@@ -577,7 +539,7 @@ msgstr "V-Sync"
 msgid "Cable"
 msgstr "Cabo"
 
-#: src/control_center.rs src/settings.rs
+#: src/control_center.rs src/remote_ui.rs src/settings.rs
 msgid "Checking…"
 msgstr "Verificando…"
 
@@ -596,6 +558,18 @@ msgstr "Não conectado"
 #: src/control_center.rs src/settings.rs
 msgid "Quit SwarmPlay"
 msgstr "Sair do SwarmPlay"
+
+#: src/control_center.rs src/settings.rs
+msgid "Remote play"
+msgstr "Jogo remoto"
+
+#: src/control_center.rs
+msgid "Remote play settings"
+msgstr "Configurações do jogo remoto"
+
+#: src/control_center.rs
+msgid "Remote play · {device}"
+msgstr "Jogo remoto · {device}"
 
 #. Installed and waiting: a restart is what's needed.
 #: src/control_center.rs src/os/install.rs src/os/power.rs src/settings.rs
@@ -752,9 +726,7 @@ msgstr "Fazendo download"
 
 #: src/download_ui.rs
 msgid "Few people share this version · another one for {} has {} sharing · {}"
-msgstr ""
-"Poucas pessoas compartilham esta versão · outra para {} tem {} "
-"compartilhando · {}"
+msgstr "Poucas pessoas compartilham esta versão · outra para {} tem {} compartilhando · {}"
 
 #: src/download_ui.rs
 msgid "Files moved"
@@ -773,12 +745,8 @@ msgid "Frees {}. It leaves the Library and this list."
 msgstr "Libera {}. Ele sai da Biblioteca e desta lista."
 
 #: src/download_ui.rs
-msgid ""
-"Frees {}. The download stays and keeps sharing, and Install puts the game "
-"back."
-msgstr ""
-"Libera {}. O download fica e continua compartilhando, e Instalar traz o jogo "
-"de volta."
+msgid "Frees {}. The download stays and keeps sharing, and Install puts the game back."
+msgstr "Libera {}. O download fica e continua compartilhando, e Instalar traz o jogo de volta."
 
 #: src/download_ui.rs
 msgid "Frees {}. The download stays, and Install puts the game back."
@@ -852,8 +820,7 @@ msgstr "O download foi excluído; o jogo estava em execução, então ele fica"
 
 #: src/download_ui.rs
 msgid "Its download isn't where it was: find it to share it again"
-msgstr ""
-"O download não está mais onde estava: encontre-o para compartilhar de novo."
+msgstr "O download não está mais onde estava: encontre-o para compartilhar de novo."
 
 #: src/download_ui.rs
 msgid "Its files were moved"
@@ -867,7 +834,7 @@ msgstr "A pasta dele sumiu: confira as Pastas de jogos nas Configurações"
 msgid "Keeps every file. It just leaves this list."
 msgstr "Mantém todos os arquivos. Ele só sai desta lista."
 
-#: src/download_ui.rs
+#: src/download_ui.rs src/remote_ui.rs
 msgid "Needs you"
 msgstr "Precisa de você"
 
@@ -1121,8 +1088,7 @@ msgstr "Escolha uma pasta de download com caminho completo (ou um caminho ~/)"
 
 #: src/downloads.rs
 msgid "Choose an absolute install folder (or a ~/ path)"
-msgstr ""
-"Escolha uma pasta de instalação com caminho completo (ou um caminho ~/)"
+msgstr "Escolha uma pasta de instalação com caminho completo (ou um caminho ~/)"
 
 #: src/downloads.rs src/setup_ui.rs
 msgid "Choose at least one file"
@@ -1150,14 +1116,11 @@ msgstr "Não foi possível ler a lista de arquivos ({})."
 
 #: src/downloads.rs
 msgid "Its file list couldn't be read. Retry looks it up again."
-msgstr ""
-"Não foi possível ler a lista de arquivos. Tentar novamente busca de novo."
+msgstr "Não foi possível ler a lista de arquivos. Tentar novamente busca de novo."
 
 #: src/downloads.rs
-msgid ""
-"Its file list is gone. Remove it from Downloads, then press Download again."
-msgstr ""
-"A lista de arquivos sumiu. Remova-o de Downloads e faça o download de novo."
+msgid "Its file list is gone. Remove it from Downloads, then press Download again."
+msgstr "A lista de arquivos sumiu. Remova-o de Downloads e faça o download de novo."
 
 #: src/downloads.rs
 msgid "Its file list is missing. Retry looks it up again."
@@ -1169,8 +1132,7 @@ msgstr "A busca parou inesperadamente; tente novamente"
 
 #: src/downloads.rs
 msgid "Metadata lookup timed out; no reachable peers. Retry later."
-msgstr ""
-"A busca demorou demais; nenhum jogador respondeu. Tente novamente mais tarde."
+msgstr "A busca demorou demais; nenhum jogador respondeu. Tente novamente mais tarde."
 
 #: src/downloads.rs
 msgid "Not deleted: {}"
@@ -1181,12 +1143,8 @@ msgid "Not enough free space in the download folder"
 msgstr "Não há espaço livre suficiente na pasta de download"
 
 #: src/downloads.rs
-msgid ""
-"Nothing in this release can be downloaded: it only holds programs a console "
-"game never needs."
-msgstr ""
-"Nada nesta versão pode ser baixado: ela só tem programas de que um jogo de "
-"console nunca precisa."
+msgid "Nothing in this release can be downloaded: it only holds programs a console game never needs."
+msgstr "Nada nesta versão pode ser baixado: ela só tem programas de que um jogo de console nunca precisa."
 
 #: src/downloads.rs
 msgid "Refusing to delete {}: it isn't this download's own folder"
@@ -1201,24 +1159,16 @@ msgid "Remove an old transfer first (maximum {max})"
 msgstr "Remova um download antigo primeiro (máximo de {max})"
 
 #: src/downloads.rs
-msgid ""
-"SwarmPlay can't install this release: {why}. Nothing was downloaded; choose "
-"another release of this game."
-msgstr ""
-"O SwarmPlay não consegue instalar esta versão: {why}. Nada foi baixado; "
-"escolha outra versão deste jogo."
+msgid "SwarmPlay can't install this release: {why}. Nothing was downloaded; choose another release of this game."
+msgstr "O SwarmPlay não consegue instalar esta versão: {why}. Nada foi baixado; escolha outra versão deste jogo."
 
 #: src/downloads.rs
 msgid "That file can't be downloaded"
 msgstr "Não é possível fazer download desse arquivo"
 
 #: src/downloads.rs
-msgid ""
-"The downloaded files were moved, changed or deleted, so this download can't "
-"seed. Remove it, or download it again."
-msgstr ""
-"Os arquivos baixados foram movidos, alterados ou excluídos, então este "
-"download não pode ser compartilhado. Remova-o ou faça o download de novo."
+msgid "The downloaded files were moved, changed or deleted, so this download can't seed. Remove it, or download it again."
+msgstr "Os arquivos baixados foram movidos, alterados ou excluídos, então este download não pode ser compartilhado. Remova-o ou faça o download de novo."
 
 #: src/downloads.rs
 msgid "This download has already started"
@@ -1241,11 +1191,8 @@ msgid "Unlimited"
 msgstr "Ilimitado"
 
 #: src/downloads.rs
-msgid ""
-"Waiting for your VPN: downloads only run through it (Settings → Downloads)"
-msgstr ""
-"Aguardando sua VPN: os downloads só acontecem por ela (Configurações → "
-"Downloads)"
+msgid "Waiting for your VPN: downloads only run through it (Settings → Downloads)"
+msgstr "Aguardando sua VPN: os downloads só acontecem por ela (Configurações → Downloads)"
 
 #: src/downloads.rs
 msgid "{} isn't this download's own folder, so it's left alone"
@@ -1256,17 +1203,12 @@ msgid "Not an exFAT image"
 msgstr "Não é uma imagem exFAT"
 
 #: src/exfat.rs
-msgid ""
-"The exFAT image is shorter than its header says; wait until the download is "
-"complete"
-msgstr ""
-"A imagem exFAT é menor do que o cabeçalho indica; espere o download terminar"
+msgid "The exFAT image is shorter than its header says; wait until the download is complete"
+msgstr "A imagem exFAT é menor do que o cabeçalho indica; espere o download terminar"
 
 #: src/exfat.rs
 msgid "exFAT folder entry checksum mismatch; the image is damaged"
-msgstr ""
-"A soma de verificação de uma pasta exFAT não confere; a imagem está "
-"danificada"
+msgstr "A soma de verificação de uma pasta exFAT não confere; a imagem está danificada"
 
 #: src/folder_pick.rs src/storage.rs
 msgid "Add a game folder"
@@ -1313,20 +1255,12 @@ msgid "Games and downloads go in {}"
 msgstr "Jogos e downloads vão para {}"
 
 #: src/folder_pick.rs
-msgid ""
-"Games can go on any of these. A drive plugged in but not mounted is mounted "
-"when chosen."
-msgstr ""
-"Os jogos podem ficar em qualquer uma destas. Uma unidade conectada mas não "
-"montada é montada ao ser escolhida."
+msgid "Games can go on any of these. A drive plugged in but not mounted is mounted when chosen."
+msgstr "Os jogos podem ficar em qualquer uma destas. Uma unidade conectada mas não montada é montada ao ser escolhida."
 
 #: src/folder_pick.rs
-msgid ""
-"Go to the folder its files were moved to. A drive plugged in but not mounted "
-"is mounted when chosen."
-msgstr ""
-"Vá até a pasta para onde os arquivos foram movidos. Uma unidade conectada "
-"mas não montada é montada ao ser escolhida."
+msgid "Go to the folder its files were moved to. A drive plugged in but not mounted is mounted when chosen."
+msgstr "Vá até a pasta para onde os arquivos foram movidos. Uma unidade conectada mas não montada é montada ao ser escolhida."
 
 #. The first drive is always the home folder (drives()); its name is translated.
 #: src/folder_pick.rs
@@ -1358,11 +1292,8 @@ msgid "Not changed: {e}"
 msgstr "Não mudou: {e}"
 
 #: src/folder_pick.rs
-msgid ""
-"Not here: its folder is named torrent-{}…, in this folder or one inside it"
-msgstr ""
-"Não está aqui: a pasta dele se chama torrent-{}…, nesta pasta ou em uma "
-"dentro dela."
+msgid "Not here: its folder is named torrent-{}…, in this folder or one inside it"
+msgstr "Não está aqui: a pasta dele se chama torrent-{}…, nesta pasta ou em uma dentro dela."
 
 #: src/folder_pick.rs
 msgid "Not mounted · {} · ✕ mounts it"
@@ -1385,8 +1316,7 @@ msgid "SwarmPlay finds the games in it and in the folders inside"
 msgstr "O SwarmPlay encontra os jogos nela e nas pastas dentro dela"
 
 #: src/folder_pick.rs
-msgid ""
-"SwarmPlay looks for the download's folder here and in the folders inside"
+msgid "SwarmPlay looks for the download's folder here and in the folders inside"
 msgstr "O SwarmPlay procura a pasta do download aqui e nas pastas dentro dela"
 
 #: src/folder_pick.rs
@@ -1396,8 +1326,7 @@ msgstr "Jogos e downloads do SwarmPlay"
 #. Already a place: a folder on it becomes where new games go instead.
 #: src/folder_pick.rs
 msgid "That drive is already in the list: press it to put new games there"
-msgstr ""
-"Essa unidade já está na lista: pressione-a para colocar os novos jogos nela."
+msgstr "Essa unidade já está na lista: pressione-a para colocar os novos jogos nela."
 
 #: src/folder_pick.rs
 msgid "The files are here"
@@ -1473,7 +1402,7 @@ msgstr "Ainda não jogado"
 msgid "Play time"
 msgstr "Tempo de jogo"
 
-#: src/game_library.rs src/present.rs src/profile_page.rs
+#: src/game_library.rs src/present.rs src/profile_page.rs src/remote_ui.rs
 msgid "Playing now"
 msgstr "Jogando agora"
 
@@ -1571,8 +1500,7 @@ msgstr "Sem espaço suficiente em {}"
 
 #: src/games.rs
 msgid "They leave your games. Download or install them again to play them."
-msgstr ""
-"Eles saem dos seus jogos. Faça o download ou instale de novo para jogar."
+msgstr "Eles saem dos seus jogos. Faça o download ou instale de novo para jogar."
 
 #: src/games.rs
 msgid "To {} · you can keep playing other games"
@@ -1627,12 +1555,8 @@ msgid "nothing was captured"
 msgstr "nada foi capturado"
 
 #: src/gamescope.rs
-msgid ""
-"recording needs GStreamer and a video encoder (nvh264enc, vah264enc or "
-"x264enc)"
-msgstr ""
-"gravar precisa do GStreamer e de um codificador de vídeo (nvh264enc, "
-"vah264enc ou x264enc)"
+msgid "recording needs GStreamer and a video encoder (nvh264enc, vah264enc or x264enc)"
+msgstr "gravar precisa do GStreamer e de um codificador de vídeo (nvh264enc, vah264enc ou x264enc)"
 
 #: src/gamescope.rs
 msgid "saving a video needs ffmpeg"
@@ -1700,28 +1624,20 @@ msgstr "Não foi possível instalar: {}"
 
 #: src/install_ui.rs
 msgid "Its files aren't where they were downloaded ({}): press Find the files"
-msgstr ""
-"Os arquivos não estão onde foram baixados ({}): pressione Encontrar os "
-"arquivos."
+msgstr "Os arquivos não estão onde foram baixados ({}): pressione Encontrar os arquivos."
 
 #: src/install_ui.rs
 msgid "The download isn't finished"
 msgstr "O download não terminou"
 
 #: src/install_ui.rs
-msgid ""
-"The drive for new games isn't connected ({}): connect it, or choose another "
-"in Settings → Storage"
-msgstr ""
-"A unidade para novos jogos não está conectada ({}): conecte-a ou escolha "
-"outra em Configurações → Armazenamento."
+msgid "The drive for new games isn't connected ({}): connect it, or choose another in Settings → Storage"
+msgstr "A unidade para novos jogos não está conectada ({}): conecte-a ou escolha outra em Configurações → Armazenamento."
 
 #. Its row says "Waiting to install".
 #: src/install_ui.rs
 msgid "Waiting to install: it starts once the game installing now is done"
-msgstr ""
-"Aguardando para instalar: começa quando o jogo que está sendo instalado "
-"terminar"
+msgstr "Aguardando para instalar: começa quando o jogo que está sendo instalado terminar"
 
 #: src/installer.rs
 msgid "A game of this download wasn't installed: {}"
@@ -1729,14 +1645,11 @@ msgstr "Um jogo deste download não foi instalado: {}"
 
 #: src/installer.rs
 msgid "Absolute or drive-qualified archive path is forbidden"
-msgstr ""
-"Caminhos absolutos ou com unidade no arquivo compactado não são permitidos"
+msgstr "Caminhos absolutos ou com unidade no arquivo compactado não são permitidos"
 
 #: src/installer.rs
 msgid "Ambiguous source filename (backslash separators are archive-only)"
-msgstr ""
-"Nome de arquivo ambíguo (barras invertidas só valem dentro de arquivos "
-"compactados)"
+msgstr "Nome de arquivo ambíguo (barras invertidas só valem dentro de arquivos compactados)"
 
 #: src/installer.rs
 msgid "Another installation is active"
@@ -1760,8 +1673,7 @@ msgstr "Hardlinks em arquivos compactados não têm suporte"
 
 #: src/installer.rs
 msgid "Archive has unknown uncompressed size; cannot safely install"
-msgstr ""
-"O tamanho descompactado é desconhecido; não dá para instalar com segurança"
+msgstr "O tamanho descompactado é desconhecido; não dá para instalar com segurança"
 
 #: src/installer.rs
 msgid "Archive headers changed since inspection"
@@ -1784,10 +1696,8 @@ msgid "Archive truncated since inspection"
 msgstr "O arquivo compactado ficou incompleto depois da verificação"
 
 #: src/installer.rs
-msgid ""
-"Atomic publication refused (existing destination is never overwritten): {}"
-msgstr ""
-"Instalação final recusada (um destino existente nunca é substituído): {}"
+msgid "Atomic publication refused (existing destination is never overwritten): {}"
+msgstr "Instalação final recusada (um destino existente nunca é substituído): {}"
 
 #: src/installer.rs
 msgid "Cancelled; source files retained"
@@ -1900,8 +1810,7 @@ msgstr "A pasta de instalação dele não foi registrada"
 
 #: src/installer.rs
 msgid "Missing eboot.bin; an update/PKG is not a complete extracted game"
-msgstr ""
-"Falta o eboot.bin; uma atualização ou PKG não é um jogo extraído completo"
+msgstr "Falta o eboot.bin; uma atualização ou PKG não é um jogo extraído completo"
 
 #: src/installer.rs
 msgid "Missing multipart volume {}; all volumes must be complete"
@@ -1909,43 +1818,27 @@ msgstr "Falta o volume {}; todos os volumes precisam estar completos"
 
 #: src/installer.rs
 msgid "Multiple independent archives found; choose a single release folder"
-msgstr ""
-"Há vários arquivos compactados independentes; escolha uma única pasta de "
-"versão"
+msgstr "Há vários arquivos compactados independentes; escolha uma única pasta de versão"
 
 #: src/installer.rs
 msgid "Multiple valid game roots found; install one complete game at a time"
 msgstr "Há mais de um jogo aqui; instale um jogo completo por vez"
 
 #: src/installer.rs
-msgid ""
-"No valid extracted game found; require bounded sce_sys/param.json (PS5) or "
-"param.sfo (PS4) with a title ID and nonempty eboot.bin. {}"
-msgstr ""
-"Nenhum jogo extraído válido foi encontrado; é preciso um sce_sys/param.json "
-"(PS5) ou param.sfo (PS4) com ID do título e um eboot.bin não vazio. {}"
+msgid "No valid extracted game found; require bounded sce_sys/param.json (PS5) or param.sfo (PS4) with a title ID and nonempty eboot.bin. {}"
+msgstr "Nenhum jogo extraído válido foi encontrado; é preciso um sce_sys/param.json (PS5) ou param.sfo (PS4) com ID do título e um eboot.bin não vazio. {}"
 
 #: src/installer.rs
-msgid ""
-"Not enough destination disk space: need {required} bytes including staging "
-"overhead; available {free}"
-msgstr ""
-"Espaço insuficiente no destino: são necessários {required} bytes, incluindo "
-"a área temporária; disponíveis {free}"
+msgid "Not enough destination disk space: need {required} bytes including staging overhead; available {free}"
+msgstr "Espaço insuficiente no destino: são necessários {required} bytes, incluindo a área temporária; disponíveis {free}"
 
 #: src/installer.rs
-msgid ""
-"Nothing in this release can start the game: no start script, Linux program, "
-"AppImage or Windows .exe was found"
-msgstr ""
-"Nada nesta versão inicia o jogo: não há script de início, programa Linux, "
-"AppImage nem .exe do Windows"
+msgid "Nothing in this release can start the game: no start script, Linux program, AppImage or Windows .exe was found"
+msgstr "Nada nesta versão inicia o jogo: não há script de início, programa Linux, AppImage nem .exe do Windows"
 
 #: src/installer.rs
-msgid ""
-"Open archive (unsupported format, missing volume, or password protection)"
-msgstr ""
-"Abrir o arquivo compactado (formato sem suporte, volume ausente ou senha)"
+msgid "Open archive (unsupported format, missing volume, or password protection)"
+msgstr "Abrir o arquivo compactado (formato sem suporte, volume ausente ou senha)"
 
 #: src/installer.rs
 msgid "Open exFAT disk image"
@@ -1988,10 +1881,8 @@ msgid "Source and destination trees must be separate"
 msgstr "A origem e o destino precisam ser pastas separadas"
 
 #: src/installer.rs
-msgid ""
-"Source changed after inspection: {path}; wait until download is complete"
-msgstr ""
-"A origem mudou depois da verificação: {path}; espere o download terminar"
+msgid "Source changed after inspection: {path}; wait until download is complete"
+msgstr "A origem mudou depois da verificação: {path}; espere o download terminar"
 
 #: src/installer.rs
 msgid "Source changed during copy"
@@ -2019,66 +1910,43 @@ msgstr "O link simbólico {path} aponta para fora do jogo"
 
 #: src/installer.rs
 msgid "Symlinks, hardlinks and special source entries are forbidden: {path}"
-msgstr ""
-"Links simbólicos, hardlinks e arquivos especiais não são permitidos: {path}"
+msgstr "Links simbólicos, hardlinks e arquivos especiais não são permitidos: {path}"
 
 #: src/installer.rs
 msgid "Symlinks, hardlinks and special source files are forbidden"
 msgstr "Links simbólicos, hardlinks e arquivos especiais não são permitidos"
 
 #: src/installer.rs
-msgid ""
-"System libarchive missing; install your distribution's libarchive runtime "
-"(libarchive13 on Debian/Ubuntu). No external extraction fallback is used"
-msgstr ""
-"A libarchive do sistema não foi encontrada; instale a libarchive da sua "
-"distribuição (libarchive13 no Debian/Ubuntu). Nenhuma outra ferramenta de "
-"extração é usada"
+msgid "System libarchive missing; install your distribution's libarchive runtime (libarchive13 on Debian/Ubuntu). No external extraction fallback is used"
+msgstr "A libarchive do sistema não foi encontrada; instale a libarchive da sua distribuição (libarchive13 no Debian/Ubuntu). Nenhuma outra ferramenta de extração é usada"
 
 #: src/installer.rs
-msgid ""
-"The archive inside {} starts {} KiB in; only the first {} KiB can be searched"
-msgstr ""
-"O arquivo compactado dentro de {} começa em {} KiB; só os primeiros {} KiB "
-"podem ser procurados"
+msgid "The archive inside {} starts {} KiB in; only the first {} KiB can be searched"
+msgstr "O arquivo compactado dentro de {} começa em {} KiB; só os primeiros {} KiB podem ser procurados"
 
 #: src/installer.rs
-msgid ""
-"This download has both an archive and a disk image; choose a single release "
-"folder"
-msgstr ""
-"Este download tem um arquivo compactado e uma imagem de disco; escolha uma "
-"única pasta de versão"
+msgid "This download has both an archive and a disk image; choose a single release folder"
+msgstr "Este download tem um arquivo compactado e uma imagem de disco; escolha uma única pasta de versão"
 
 #: src/installer.rs
-msgid ""
-"This download has no game PKG, only add-ons; install the game itself first"
-msgstr ""
-"Este download não tem o PKG do jogo, só complementos; instale o jogo primeiro"
+msgid "This download has no game PKG, only add-ons; install the game itself first"
+msgstr "Este download não tem o PKG do jogo, só complementos; instale o jogo primeiro"
 
 #: src/installer.rs
-msgid ""
-"This download has no game PKG, only an update; install the game itself first"
-msgstr ""
-"Este download não tem o PKG do jogo, só uma atualização; instale o jogo "
-"primeiro"
+msgid "This download has no game PKG, only an update; install the game itself first"
+msgstr "Este download não tem o PKG do jogo, só uma atualização; instale o jogo primeiro"
 
 #: src/installer.rs
 msgid "This download has two game PKGs of {id}; install one at a time"
 msgstr "Este download tem dois PKGs de jogo de {id}; instale um por vez"
 
 #: src/installer.rs
-msgid ""
-"This download has {} disk images; install supports one game image at a time"
-msgstr ""
-"Este download tem {} imagens de disco; a instalação aceita uma imagem de "
-"jogo por vez"
+msgid "This download has {} disk images; install supports one game image at a time"
+msgstr "Este download tem {} imagens de disco; a instalação aceita uma imagem de jogo por vez"
 
 #: src/installer.rs
-msgid ""
-"This download is already installed; existing games are never overwritten"
-msgstr ""
-"Este download já está instalado; jogos existentes nunca são substituídos"
+msgid "This download is already installed; existing games are never overwritten"
+msgstr "Este download já está instalado; jogos existentes nunca são substituídos"
 
 #: src/installer.rs
 msgid "This game wasn't installed by SwarmPlay"
@@ -2105,12 +1973,8 @@ msgid "Unsafe path in disk image: {}"
 msgstr "Caminho inseguro na imagem de disco: {}"
 
 #: src/installer.rs
-msgid ""
-"Unsupported PKG package; provide an already extracted game with sce_sys/"
-"param.json and eboot.bin"
-msgstr ""
-"Pacote PKG sem suporte; use um jogo já extraído, com sce_sys/param.json e "
-"eboot.bin"
+msgid "Unsupported PKG package; provide an already extracted game with sce_sys/param.json and eboot.bin"
+msgstr "Pacote PKG sem suporte; use um jogo já extraído, com sce_sys/param.json e eboot.bin"
 
 #: src/installer.rs
 msgid "Validating"
@@ -2133,12 +1997,8 @@ msgid "unsupported format or missing volume"
 msgstr "formato sem suporte ou volume ausente"
 
 #: src/installer.rs
-msgid ""
-"{action}: {error} [{version}]; verify all volumes, format support and that "
-"the archive is not password-protected"
-msgstr ""
-"{action}: {error} [{version}]; confira se todos os volumes estão presentes, "
-"se o formato tem suporte e se o arquivo não tem senha"
+msgid "{action}: {error} [{version}]; verify all volumes, format support and that the archive is not password-protected"
+msgstr "{action}: {error} [{version}]; confira se todos os volumes estão presentes, se o formato tem suporte e se o arquivo não tem senha"
 
 #: src/installer.rs
 msgid "{path}: no title ID in its PKG header"
@@ -2214,9 +2074,7 @@ msgstr "KytyPS5 {} · atualizado"
 
 #: src/kyty_ui.rs
 msgid "Official build {} is out · switch to get it, and updates from then on"
-msgstr ""
-"A versão oficial {} saiu · mude para recebê-la, e as atualizações a partir "
-"daí"
+msgstr "A versão oficial {} saiu · mude para recebê-la, e as atualizações a partir daí"
 
 #: src/kyty_ui.rs src/shad_ui.rs
 msgid "Rolled back to {}"
@@ -2323,12 +2181,8 @@ msgid "Games, their pictures and updates come from the internet"
 msgstr "Os jogos, as imagens e as atualizações vêm da internet"
 
 #: src/onboard.rs
-msgid ""
-"Games, their pictures and updates come from the internet · connect in your "
-"system's settings, SwarmPlay notices"
-msgstr ""
-"Os jogos, as imagens e as atualizações vêm da internet · conecte nas "
-"configurações do sistema, o SwarmPlay percebe sozinho"
+msgid "Games, their pictures and updates come from the internet · connect in your system's settings, SwarmPlay notices"
+msgstr "Os jogos, as imagens e as atualizações vêm da internet · conecte nas configurações do sistema, o SwarmPlay percebe sozinho"
 
 #: src/onboard.rs
 msgid "Here's what you chose · everything can be changed in Settings"
@@ -2351,12 +2205,8 @@ msgid "Language"
 msgstr "Idioma"
 
 #: src/onboard.rs
-msgid ""
-"New games and downloads go here · more places can be added in Settings → "
-"Storage"
-msgstr ""
-"Jogos novos e downloads vão para cá · dá para adicionar mais lugares em "
-"Configurações → Armazenamento"
+msgid "New games and downloads go here · more places can be added in Settings → Storage"
+msgstr "Jogos novos e downloads vão para cá · dá para adicionar mais lugares em Configurações → Armazenamento"
 
 #: src/onboard.rs
 msgid "New games go to"
@@ -2371,20 +2221,12 @@ msgid "Playing"
 msgstr "Jogando"
 
 #: src/onboard.rs
-msgid ""
-"Plug it in with a cable, or hold its PS and Share buttons until the light "
-"flashes and pair it here"
-msgstr ""
-"Conecte com um cabo, ou segure os botões PS e Share até a luz piscar e "
-"pareie aqui"
+msgid "Plug it in with a cable, or hold its PS and Share buttons until the light flashes and pair it here"
+msgstr "Conecte com um cabo, ou segure os botões PS e Share até a luz piscar e pareie aqui"
 
 #: src/onboard.rs
-msgid ""
-"Plug it in with a cable, or pair it in your system's Bluetooth settings. A "
-"keyboard works too."
-msgstr ""
-"Conecte com um cabo, ou pareie nas configurações de Bluetooth do sistema. Um "
-"teclado também serve."
+msgid "Plug it in with a cable, or pair it in your system's Bluetooth settings. A keyboard works too."
+msgstr "Conecte com um cabo, ou pareie nas configurações de Bluetooth do sistema. Um teclado também serve."
 
 #: src/onboard.rs
 msgid "Skip"
@@ -2496,8 +2338,7 @@ msgid "No disk to install on"
 msgstr "Nenhum disco para instalar"
 
 #: src/os/install.rs
-msgid ""
-"Remove the USB stick, then restart: the PC starts straight into SwarmPlayOS."
+msgid "Remove the USB stick, then restart: the PC starts straight into SwarmPlayOS."
 msgstr "Remova o pendrive e reinicie: o PC vai iniciar direto no SwarmPlayOS."
 
 #: src/os/install.rs
@@ -2514,12 +2355,8 @@ msgid "SwarmPlayOS is installed: restart without the USB stick"
 msgstr "O SwarmPlayOS está instalado: reinicie sem o pendrive"
 
 #: src/os/install.rs
-msgid ""
-"SwarmPlayOS needs a disk of 40 GB or more (not the USB stick). Connect one, "
-"then try again."
-msgstr ""
-"O SwarmPlayOS precisa de um disco de 40 GB ou mais (que não seja o "
-"pendrive). Conecte um e tente novamente."
+msgid "SwarmPlayOS needs a disk of 40 GB or more (not the USB stick). Connect one, then try again."
+msgstr "O SwarmPlayOS precisa de um disco de 40 GB ou mais (que não seja o pendrive). Conecte um e tente novamente."
 
 #: src/os/install.rs
 msgid "SwarmPlayOS replaces everything on this disk."
@@ -2527,12 +2364,8 @@ msgstr "O SwarmPlayOS substitui tudo o que há neste disco."
 
 #. With the key screen, its panel says what the driver needs instead.
 #: src/os/install.rs
-msgid ""
-"This PC has an NVIDIA graphics card: its driver downloads by itself the "
-"first time the PC is online, then asks for a restart."
-msgstr ""
-"Este PC tem uma placa de vídeo NVIDIA: o driver é baixado sozinho na "
-"primeira vez que o PC ficar on-line e depois pede para reiniciar."
+msgid "This PC has an NVIDIA graphics card: its driver downloads by itself the first time the PC is online, then asks for a restart."
+msgstr "Este PC tem uma placa de vídeo NVIDIA: o driver é baixado sozinho na primeira vez que o PC ficar on-line e depois pede para reiniciar."
 
 #: src/os/install.rs
 msgid "This can't be undone."
@@ -2552,8 +2385,7 @@ msgstr "Tentar novamente"
 
 #: src/os/install.rs
 msgid "Try again, or keep trying SwarmPlayOS from the USB stick."
-msgstr ""
-"Tente novamente, ou continue experimentando o SwarmPlayOS pelo pendrive."
+msgstr "Tente novamente, ou continue experimentando o SwarmPlayOS pelo pendrive."
 
 #: src/os/install.rs
 msgid "Welcome to SwarmPlayOS"
@@ -2573,12 +2405,8 @@ msgid "Windows is on it"
 msgstr "Tem Windows"
 
 #: src/os/install.rs
-msgid ""
-"You're running it from the USB stick, and nothing on this PC has changed. "
-"Try it as long as you like, or install it so the PC starts straight into it."
-msgstr ""
-"Você está usando pelo pendrive, e nada neste PC mudou. Experimente o quanto "
-"quiser, ou instale para o PC já iniciar nele."
+msgid "You're running it from the USB stick, and nothing on this PC has changed. Try it as long as you like, or install it so the PC starts straight into it."
+msgstr "Você está usando pelo pendrive, e nada neste PC mudou. Experimente o quanto quiser, ou instale para o PC já iniciar nele."
 
 #: src/os/power.rs
 msgid "A game is running: close it first, so its progress is saved"
@@ -2645,14 +2473,11 @@ msgid "SwarmPlay closes and opens again in a moment."
 msgstr "O SwarmPlay fecha e abre de novo em um instante."
 
 #: src/os/power.rs
-msgid ""
-"SwarmPlay {} is installed: it closes and opens again in the new version."
-msgstr ""
-"O SwarmPlay {} está instalado: ele fecha e abre de novo na versão nova."
+msgid "SwarmPlay {} is installed: it closes and opens again in the new version."
+msgstr "O SwarmPlay {} está instalado: ele fecha e abre de novo na versão nova."
 
 #: src/os/power.rs
-msgid ""
-"SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here."
+msgid "SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here."
 msgstr "O SwarmPlayOS {} foi baixado. O PC reinicia nele e volta para cá."
 
 #: src/os/power.rs
@@ -2669,9 +2494,7 @@ msgstr "O PC será desligado. O botão de energia liga de novo."
 
 #: src/os/power.rs
 msgid "The game being installed stops and has to install again from the start."
-msgstr ""
-"O jogo que está sendo instalado para e terá que ser instalado de novo do "
-"começo."
+msgstr "O jogo que está sendo instalado para e terá que ser instalado de novo do começo."
 
 #: src/os/power.rs
 msgid "{n} download pauses and picks up again by itself after."
@@ -2741,17 +2564,13 @@ msgstr "Não foi possível esquecer: {e}"
 msgid "Couldn't pair: {e}"
 msgstr "Não foi possível parear: {e}"
 
-#: src/os/system_ui.rs
+#: src/os/system_ui.rs src/remote_ui.rs
 msgid "Didn't change: {e}"
 msgstr "Não mudou: {e}"
 
 #: src/os/system_ui.rs
-msgid ""
-"DualSense: hold PS and Create until the light flashes · Xbox: hold the pair "
-"button"
-msgstr ""
-"DualSense: segure PS e Create até a luz piscar · Xbox: segure o botão de "
-"parear"
+msgid "DualSense: hold PS and Create until the light flashes · Xbox: hold the pair button"
+msgstr "DualSense: segure PS e Create até a luz piscar · Xbox: segure o botão de parear"
 
 #: src/os/system_ui.rs
 msgid "Forgetting…"
@@ -2783,8 +2602,7 @@ msgstr "Não há neste PC"
 
 #: src/os/system_ui.rs
 msgid "Nothing found: put the controller in pairing mode, then search again"
-msgstr ""
-"Nada encontrado: coloque o controle no modo de pareamento e procure de novo"
+msgstr "Nada encontrado: coloque o controle no modo de pareamento e procure de novo"
 
 #: src/os/system_ui.rs
 msgid "Open · no password"
@@ -2804,8 +2622,7 @@ msgstr "Pressione uma rede para conectar"
 
 #: src/os/system_ui.rs
 msgid "Press a network to join · the cable is used while it's plugged in"
-msgstr ""
-"Pressione uma rede para conectar · o cabo é usado enquanto estiver ligado"
+msgstr "Pressione uma rede para conectar · o cabo é usado enquanto estiver ligado"
 
 #: src/os/system_ui.rs
 msgid "Press again to forget it"
@@ -2857,20 +2674,12 @@ msgid "Wi-Fi isn't available: {e}"
 msgstr "Wi-Fi indisponível: {e}"
 
 #: src/os/system_ui.rs
-msgid ""
-"Wired controllers work as they are · a USB Bluetooth adapter adds wireless "
-"ones"
-msgstr ""
-"Controles com fio funcionam assim mesmo · um adaptador Bluetooth USB permite "
-"os sem fio"
+msgid "Wired controllers work as they are · a USB Bluetooth adapter adds wireless ones"
+msgstr "Controles com fio funcionam assim mesmo · um adaptador Bluetooth USB permite os sem fio"
 
 #: src/os/system_ui.rs
-msgid ""
-"You're running SwarmPlayOS from the USB stick · installing erases the disk "
-"you choose"
-msgstr ""
-"Você está usando o SwarmPlayOS pelo pendrive · instalar apaga o disco "
-"escolhido"
+msgid "You're running SwarmPlayOS from the USB stick · installing erases the disk you choose"
+msgstr "Você está usando o SwarmPlayOS pelo pendrive · instalar apaga o disco escolhido"
 
 #: src/os/system_ui.rs src/overlay_ui.rs
 msgid "{} more"
@@ -2884,7 +2693,7 @@ msgstr "{} · Atualizado"
 msgid "Clear"
 msgstr "Limpar"
 
-#: src/os/wifi_join.rs
+#: src/os/wifi_join.rs src/remote_ui.rs
 msgid "Hide"
 msgstr "Ocultar"
 
@@ -2892,7 +2701,7 @@ msgstr "Ocultar"
 msgid "Secured · {}"
 msgstr "Protegida · {}"
 
-#: src/os/wifi_join.rs src/store.rs
+#: src/os/wifi_join.rs src/remote_ui.rs src/store.rs
 msgid "Show"
 msgstr "Mostrar"
 
@@ -2926,8 +2735,7 @@ msgstr "não foi possível ativar"
 
 #: src/overlay.rs
 msgid "log out and in once to finish updating the GNOME helper"
-msgstr ""
-"saia e entre na sessão uma vez para terminar de atualizar o auxiliar do GNOME"
+msgstr "saia e entre na sessão uma vez para terminar de atualizar o auxiliar do GNOME"
 
 #: src/overlay.rs
 msgid "no home folder"
@@ -2958,12 +2766,8 @@ msgid "Couldn't install it: {e}"
 msgstr "Não foi possível instalar: {e}"
 
 #: src/overlay_ui.rs
-msgid ""
-"For the in-game overlay, install the GNOME helper: Settings → Overlay and "
-"captures → In-game overlay"
-msgstr ""
-"Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → "
-"Sobreposição e capturas → Sobreposição no jogo"
+msgid "For the in-game overlay, install the GNOME helper: Settings → Overlay and captures → In-game overlay"
+msgstr "Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → Sobreposição e capturas → Sobreposição no jogo"
 
 #: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
@@ -2978,12 +2782,8 @@ msgid "In-game overlay"
 msgstr "Sobreposição no jogo"
 
 #: src/overlay_ui.rs
-msgid ""
-"Install Gamescope from your system's software store for the best overlay and "
-"video capture"
-msgstr ""
-"Instale o Gamescope pela loja de programas do sistema para a melhor "
-"sobreposição e captura de vídeo"
+msgid "Install Gamescope from your system's software store for the best overlay and video capture"
+msgstr "Instale o Gamescope pela loja de programas do sistema para a melhor sobreposição e captura de vídeo"
 
 #: src/overlay_ui.rs
 msgid "Install MangoHud"
@@ -2995,8 +2795,7 @@ msgstr "Instalar o auxiliar do GNOME"
 
 #: src/overlay_ui.rs
 msgid "Installed · log out and in once, then press PS in a game"
-msgstr ""
-"Instalado · saia e entre na sessão uma vez, depois pressione PS num jogo"
+msgstr "Instalado · saia e entre na sessão uma vez, depois pressione PS num jogo"
 
 #: src/overlay_ui.rs
 msgid "Last: {name}"
@@ -3004,9 +2803,7 @@ msgstr "Última: {name}"
 
 #: src/overlay_ui.rs
 msgid "Log out and in once to finish setting up the in-game overlay"
-msgstr ""
-"Saia e entre de novo na sessão uma vez para terminar de configurar a "
-"sobreposição no jogo"
+msgstr "Saia e entre de novo na sessão uma vez para terminar de configurar a sobreposição no jogo"
 
 #: src/overlay_ui.rs
 msgid "Log out and in to finish"
@@ -3014,9 +2811,7 @@ msgstr "Saia e entre na sessão para terminar"
 
 #: src/overlay_ui.rs
 msgid "Needs Gamescope, GStreamer and a graphics card encoder (NVENC, VA-API)"
-msgstr ""
-"Precisa do Gamescope, do GStreamer e de um codificador na placa de vídeo "
-"(NVENC, VA-API)"
+msgstr "Precisa do Gamescope, do GStreamer e de um codificador na placa de vídeo (NVENC, VA-API)"
 
 #: src/overlay_ui.rs
 msgid "Needs a graphics card encoder"
@@ -3043,12 +2838,8 @@ msgid "Off · Settings → Overlay and captures"
 msgstr "Desativado · Configurações → Sobreposição e capturas"
 
 #: src/overlay_ui.rs
-msgid ""
-"PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a "
-"clip"
-msgstr ""
-"PS no jogo: o painel por cima dele · segurar PS: Início · Criar: uma captura "
-"de tela ou um clipe"
+msgid "PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip"
+msgstr "PS no jogo: o painel por cima dele · segurar PS: Início · Criar: uma captura de tela ou um clipe"
 
 #: src/overlay_ui.rs
 msgid "Pause the game while the overlay is open"
@@ -3091,54 +2882,36 @@ msgid "Screenshots and recordings"
 msgstr "Capturas de tela e gravações"
 
 #: src/overlay_ui.rs
-msgid ""
-"Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS "
-"changes it"
-msgstr ""
-"Simples: a taxa de quadros · Detalhada: CPU, GPU e memória · no jogo, PS → "
-"FPS muda"
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS changes it"
+msgstr "Simples: a taxa de quadros · Detalhada: CPU, GPU e memória · no jogo, PS → FPS muda"
 
 #: src/overlay_ui.rs
 msgid "Steam's overlay is used"
 msgstr "Usa a sobreposição do Steam"
 
 #: src/overlay_ui.rs
-msgid ""
-"SwarmPlay shows the frame rate with MangoHud: install it from your system's "
-"software store"
-msgstr ""
-"O SwarmPlay mostra a taxa de quadros com o MangoHud: instale-o pela loja de "
-"programas do seu sistema"
+msgid "SwarmPlay shows the frame rate with MangoHud: install it from your system's software store"
+msgstr "O SwarmPlay mostra a taxa de quadros com o MangoHud: instale-o pela loja de programas do seu sistema"
 
 #: src/overlay_ui.rs
 msgid "The game stops under the panel (a few games' sound may stutter)"
 msgstr "O jogo para sob o painel (o som de alguns jogos pode falhar)"
 
 #: src/overlay_ui.rs
-msgid ""
-"The last minutes of games in Gamescope, to save from Create · from the next "
-"game"
-msgstr ""
-"Os últimos minutos dos jogos no Gamescope, para salvar pelo Criar · a partir "
-"do próximo jogo"
+msgid "The last minutes of games in Gamescope, to save from Create · from the next game"
+msgstr "Os últimos minutos dos jogos no Gamescope, para salvar pelo Criar · a partir do próximo jogo"
 
 #: src/overlay_ui.rs
 msgid "The last {}"
 msgstr "Últimos {}"
 
 #: src/overlay_ui.rs
-msgid ""
-"Valve's game compositor: the overlay over your game and video capture · from "
-"the next game"
-msgstr ""
-"O compositor de jogos da Valve: a sobreposição por cima do jogo e a gravação "
-"de vídeo · a partir do próximo jogo"
+msgid "Valve's game compositor: the overlay over your game and video capture · from the next game"
+msgstr "O compositor de jogos da Valve: a sobreposição por cima do jogo e a gravação de vídeo · a partir do próximo jogo"
 
 #: src/overlay_ui.rs
 msgid "{} has no way to show it over games: PS brings SwarmPlay up instead"
-msgstr ""
-"O {} não consegue mostrá-la por cima dos jogos: o PS traz o SwarmPlay para a "
-"frente"
+msgstr "O {} não consegue mostrá-la por cima dos jogos: o PS traz o SwarmPlay para a frente"
 
 #: src/overlay_ui.rs
 msgid "{} played"
@@ -3185,12 +2958,8 @@ msgid "it's a LÖVE game file without the LÖVE runtime"
 msgstr "é um arquivo de jogo LÖVE sem o LÖVE para rodá-lo"
 
 #: src/package.rs
-msgid ""
-"it's a PS5 PKG package; PS5 games install from extracted folders, archives "
-"and exFAT or PFS (.ffpfsc) images"
-msgstr ""
-"é um pacote PKG de PS5; jogos de PS5 são instalados a partir de pastas "
-"extraídas, arquivos compactados e imagens exFAT ou PFS (.ffpfsc)"
+msgid "it's a PS5 PKG package; PS5 games install from extracted folders, archives and exFAT or PFS (.ffpfsc) images"
+msgstr "é um pacote PKG de PS5; jogos de PS5 são instalados a partir de pastas extraídas, arquivos compactados e imagens exFAT ou PFS (.ffpfsc)"
 
 #: src/package.rs
 msgid "it's a disc image, which SwarmPlay doesn't mount"
@@ -3234,12 +3003,8 @@ msgid "Automatic"
 msgstr "Automático"
 
 #: src/pc_ui.rs
-msgid ""
-"Games need a graphics card with Vulkan 1.3: update the graphics driver, or "
-"the card is too old"
-msgstr ""
-"Os jogos precisam de uma placa de vídeo com Vulkan 1.3: atualize o driver de "
-"vídeo, ou a placa é antiga demais"
+msgid "Games need a graphics card with Vulkan 1.3: update the graphics driver, or the card is too old"
+msgstr "Os jogos precisam de uma placa de vídeo com Vulkan 1.3: atualize o driver de vídeo, ou a placa é antiga demais"
 
 #: src/pc_ui.rs
 msgid "It may run slowly on this PC. {}."
@@ -3247,26 +3012,19 @@ msgstr "Pode ficar lento neste PC. {}."
 
 #: src/pc_ui.rs
 msgid "No graphics driver found: install the driver for your graphics card"
-msgstr ""
-"Nenhum driver de vídeo encontrado: instale o driver da sua placa de vídeo"
+msgstr "Nenhum driver de vídeo encontrado: instale o driver da sua placa de vídeo"
 
 #: src/pc_ui.rs
 msgid "Older version {this}: {newest} is under Choose another release"
 msgstr "Versão antiga {this}: a {newest} está em Escolher outra versão"
 
 #: src/pc_ui.rs
-msgid ""
-"On Linux this NVIDIA card runs on the open-source NVK driver, which keeps "
-"GTX 600–1000 series cards at a low clock speed, so games run slowly"
-msgstr ""
-"No Linux, esta placa NVIDIA usa o driver de código aberto NVK, que mantém as "
-"placas GTX das séries 600–1000 em frequência baixa, então os jogos ficam "
-"lentos"
+msgid "On Linux this NVIDIA card runs on the open-source NVK driver, which keeps GTX 600–1000 series cards at a low clock speed, so games run slowly"
+msgstr "No Linux, esta placa NVIDIA usa o driver de código aberto NVK, que mantém as placas GTX das séries 600–1000 em frequência baixa, então os jogos ficam lentos"
 
 #: src/pc_ui.rs
 msgid "PS4 games need a processor from 2013 or later (with AVX2)"
-msgstr ""
-"Jogos de PS4 precisam de um processador de 2013 ou mais novo (com AVX2)"
+msgstr "Jogos de PS4 precisam de um processador de 2013 ou mais novo (com AVX2)"
 
 #: src/pc_ui.rs
 msgid "This PC can't run {} games yet. {}."
@@ -3281,12 +3039,8 @@ msgid "Version {this}: {newest} is out, but nobody is sharing it"
 msgstr "Versão {this}: a {newest} já saiu, mas ninguém está compartilhando"
 
 #: src/pc_ui.rs
-msgid ""
-"Your graphics card lacks Vulkan features {} needs: update its driver, or the "
-"card is too old"
-msgstr ""
-"Faltam à sua placa de vídeo recursos do Vulkan de que o {} precisa: atualize "
-"o driver, ou a placa é antiga demais"
+msgid "Your graphics card lacks Vulkan features {} needs: update its driver, or the card is too old"
+msgstr "Faltam à sua placa de vídeo recursos do Vulkan de que o {} precisa: atualize o driver, ou a placa é antiga demais"
 
 #: src/pc_ui.rs
 msgid "goes to {shown}"
@@ -3301,16 +3055,12 @@ msgid "then it installs by itself"
 msgstr "depois instala sozinho"
 
 #: src/pc_ui.rs
-msgid ""
-"{console} games run best on a graphics card; built-in graphics may be slow"
-msgstr ""
-"Jogos de {console} rodam melhor numa placa de vídeo; o vídeo integrado pode "
-"ser lento"
+msgid "{console} games run best on a graphics card; built-in graphics may be slow"
+msgstr "Jogos de {console} rodam melhor numa placa de vídeo; o vídeo integrado pode ser lento"
 
 #: src/pc_ui.rs
 msgid "{console} games run best on {cores} or more processor cores"
-msgstr ""
-"Jogos de {console} rodam melhor com {cores} ou mais núcleos de processador"
+msgstr "Jogos de {console} rodam melhor com {cores} ou mais núcleos de processador"
 
 #: src/pc_ui.rs
 msgid "{console} games run best with {gb} GB of RAM"
@@ -3353,17 +3103,12 @@ msgid "Not a PFS image"
 msgstr "Não é uma imagem PFS"
 
 #: src/pfs.rs
-msgid ""
-"The PFS image is shorter than its header says; wait until the download is "
-"complete"
-msgstr ""
-"A imagem PFS é menor do que o cabeçalho indica; espere o download terminar"
+msgid "The PFS image is shorter than its header says; wait until the download is complete"
+msgstr "A imagem PFS é menor do que o cabeçalho indica; espere o download terminar"
 
 #: src/pfs.rs
 msgid "This PFS image is encrypted; only decrypted images can be installed"
-msgstr ""
-"Esta imagem PFS está criptografada; só imagens descriptografadas podem ser "
-"instaladas"
+msgstr "Esta imagem PFS está criptografada; só imagens descriptografadas podem ser instaladas"
 
 #: src/pfs.rs
 msgid "Unsupported PFS image (fragmented file)"
@@ -3374,12 +3119,8 @@ msgid "Unsupported PFS image (signed or 64-bit inodes)"
 msgstr "Imagem PFS sem suporte (assinada ou com inodes de 64 bits)"
 
 #: src/pfs.rs
-msgid ""
-"Unsupported PFS image: only one holding a single exFAT game image can be "
-"installed"
-msgstr ""
-"Imagem PFS sem suporte: só uma que contenha uma única imagem de jogo exFAT "
-"pode ser instalada"
+msgid "Unsupported PFS image: only one holding a single exFAT game image can be installed"
+msgstr "Imagem PFS sem suporte: só uma que contenha uma única imagem de jogo exFAT pode ser instalada"
 
 #: src/pkgx.rs
 msgid "could not run the PKG extractor: {e}"
@@ -3394,12 +3135,8 @@ msgid "the PKG extractor does not run on this system"
 msgstr "o extrator de PKG não roda neste sistema"
 
 #: src/pkgx.rs
-msgid ""
-"the PKG extractor ran without its write guard, so its files can't be "
-"trusted; nothing was installed"
-msgstr ""
-"o extrator de PKG rodou sem a proteção de escrita, então os arquivos dele "
-"não são confiáveis; nada foi instalado"
+msgid "the PKG extractor ran without its write guard, so its files can't be trusted; nothing was installed"
+msgstr "o extrator de PKG rodou sem a proteção de escrita, então os arquivos dele não são confiáveis; nada foi instalado"
 
 #: src/pkgx.rs
 msgid "the PKG extractor stopped after {done} of {files} files"
@@ -3523,8 +3260,7 @@ msgstr "Em {} · mover ou excluir"
 
 #: src/present.rs
 msgid "Installed locally. A Windows game, run with Proton or Wine."
-msgstr ""
-"Instalado localmente. Um jogo de Windows, executado com o Proton ou o Wine."
+msgstr "Instalado localmente. Um jogo de Windows, executado com o Proton ou o Wine."
 
 #: src/present.rs
 msgid "Installed locally. Launches with the {} emulator."
@@ -3776,11 +3512,8 @@ msgid "Waiting to download"
 msgstr "Aguardando para baixar"
 
 #: src/present.rs
-msgid ""
-"What's new in the catalog and what's shared the most: download, install and "
-"play."
-msgstr ""
-"As novidades do catálogo e os mais compartilhados: baixe, instale e jogue."
+msgid "What's new in the catalog and what's shared the most: download, install and play."
+msgstr "As novidades do catálogo e os mais compartilhados: baixe, instale e jogue."
 
 #: src/present.rs
 msgid "Windows only on Steam"
@@ -3799,12 +3532,8 @@ msgid "Your SwarmPlay at a glance"
 msgstr "Seu SwarmPlay num relance"
 
 #: src/present.rs
-msgid ""
-"Your games, apart from the catalog: what's installed and what's on its way. "
-"Play them, move them to another drive or delete them."
-msgstr ""
-"Seus jogos, separados do catálogo: o que está instalado e o que está a "
-"caminho. Jogue, transfira para outra unidade ou exclua."
+msgid "Your games, apart from the catalog: what's installed and what's on its way. Play them, move them to another drive or delete them."
+msgstr "Seus jogos, separados do catálogo: o que está instalado e o que está a caminho. Jogue, transfira para outra unidade ou exclua."
 
 #: src/present.rs
 msgid "Your play time shows here"
@@ -3815,12 +3544,8 @@ msgid "Your result on this PC: {}"
 msgstr "Seu resultado neste PC: {}"
 
 #: src/present.rs
-msgid ""
-"Your screenshots and recordings show here: in a game, Create (or Share) "
-"takes one."
-msgstr ""
-"Suas capturas de tela e gravações aparecem aqui: num jogo, Criar (ou Share) "
-"faz uma."
+msgid "Your screenshots and recordings show here: in a game, Create (or Share) takes one."
+msgstr "Suas capturas de tela e gravações aparecem aqui: num jogo, Criar (ou Share) faz uma."
 
 #: src/present.rs
 msgid "Your screenshots and recordings, newest first."
@@ -3988,9 +3713,7 @@ msgstr "Abrir o arquivo RAR"
 
 #: src/rar.rs
 msgid "RAR needs a {} GiB dictionary; more memory than an install may take"
-msgstr ""
-"O RAR precisa de um dicionário de {} GiB; mais memória do que uma instalação "
-"pode usar"
+msgstr "O RAR precisa de um dicionário de {} GiB; mais memória do que uma instalação pode usar"
 
 #: src/rar.rs
 msgid "Read RAR data"
@@ -4001,13 +3724,8 @@ msgid "Read RAR header"
 msgstr "Ler o cabeçalho do RAR"
 
 #: src/rar.rs
-msgid ""
-"This build of the launcher can't read RAR archives ({e}): its C++ compiler "
-"left unrar's start-up code out. Rebuild it with the system compiler (CXX=c++)"
-msgstr ""
-"Esta compilação do SwarmPlay não lê arquivos RAR ({e}): o compilador C++ "
-"deixou de fora o código de início do unrar. Compile de novo com o compilador "
-"do sistema (CXX=c++)"
+msgid "This build of the launcher can't read RAR archives ({e}): its C++ compiler left unrar's start-up code out. Rebuild it with the system compiler (CXX=c++)"
+msgstr "Esta compilação do SwarmPlay não lê arquivos RAR ({e}): o compilador C++ deixou de fora o código de início do unrar. Compile de novo com o compilador do sistema (CXX=c++)"
 
 #: src/rar.rs
 msgid "a volume is missing or can't be opened"
@@ -4065,7 +3783,7 @@ msgstr "O Sunshine não está rodando"
 msgid "Sunshine took too long to save the login"
 msgstr "O Sunshine demorou demais para salvar o login"
 
-#: src/remote.rs src/remote_ui.rs
+#: src/remote.rs
 msgid "Sunshine's download couldn't be unpacked"
 msgstr "Não deu para abrir o download do Sunshine"
 
@@ -4077,13 +3795,25 @@ msgstr "Não dá para ler a lista de apps do Sunshine"
 msgid "Sunshine's list of apps can't be read: {e}"
 msgstr "Não dá para ler a lista de apps do Sunshine: {e}"
 
-#: src/remote.rs src/tailnet.rs
+#: src/remote.rs src/remote_wake.rs src/tailnet.rs
 msgid "The password wasn't given"
 msgstr "A senha não foi digitada"
 
 #: src/remote_ui.rs
 msgid "Address for Moonlight"
 msgstr "Endereço para o Moonlight"
+
+#: src/remote_ui.rs src/settings.rs
+msgid "Advanced"
+msgstr "Avançado"
+
+#: src/remote_ui.rs
+msgid "Allow"
+msgstr "Permitir"
+
+#: src/remote_ui.rs
+msgid "Another device"
+msgstr "Outro aparelho"
 
 #: src/remote_ui.rs
 msgid "Asking again…"
@@ -4098,8 +3828,16 @@ msgid "Asking for your password, so the device's controller works…"
 msgstr "Pedindo sua senha para o controle do aparelho funcionar…"
 
 #: src/remote_ui.rs
-msgid "Connected as {name} · {n} of your devices online"
-msgstr "Conectado como {name} · {n} dos seus aparelhos on-line"
+msgid "Choose SwarmPlay on it to play."
+msgstr "Escolha o SwarmPlay nele para jogar."
+
+#: src/remote_ui.rs
+msgid "Connect this PC to the router with a network cable first"
+msgstr "Primeiro ligue este PC ao roteador com um cabo de rede"
+
+#: src/remote_ui.rs
+msgid "Devices"
+msgstr "Aparelhos"
 
 #: src/remote_ui.rs
 msgid "Didn't remove it: {e}"
@@ -4118,20 +3856,48 @@ msgid "Downloading {what}… {pct}%"
 msgstr "Baixando {what}… {pct}%"
 
 #: src/remote_ui.rs
+msgid "End it from the Control Center"
+msgstr "Encerre pela Central de controle"
+
+#: src/remote_ui.rs
 msgid "Fix"
 msgstr "Corrigir"
+
+#: src/remote_ui.rs
+msgid "If it keeps stopping, restart this PC"
+msgstr "Se continuar parando, reinicie este PC"
 
 #: src/remote_ui.rs
 msgid "In Moonlight: the + at the top, then this address"
 msgstr "No Moonlight: o + no topo, depois este endereço"
 
 #: src/remote_ui.rs
-msgid "Install Sunshine from your system's app store first"
-msgstr "Instale primeiro o Sunshine pela loja de apps do sistema"
+msgid "In SwarmPlay Link or Moonlight, choose {host} · at home"
+msgstr "No SwarmPlay Link ou no Moonlight, escolha {host} · em casa"
 
 #: src/remote_ui.rs
-msgid "Install Tailscale from your system's app store first"
-msgstr "Instale primeiro o Tailscale pela loja de apps do sistema"
+msgid "In SwarmPlay Link or Moonlight, choose {host} · at home and away"
+msgstr "No SwarmPlay Link ou no Moonlight, escolha {host} · em casa e fora de casa"
+
+#: src/remote_ui.rs
+msgid "Install Sunshine from your system's app store, then try again"
+msgstr "Instale o Sunshine pela loja de apps do sistema e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Install Tailscale from your system's app store, then try again"
+msgstr "Instale o Tailscale pela loja de apps do sistema e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Last played {age}"
+msgstr "Jogou pela última vez: {age}"
+
+#: src/remote_ui.rs
+msgid "Let Sunshine share the screen"
+msgstr "Deixar o Sunshine compartilhar a tela"
+
+#: src/remote_ui.rs
+msgid "Lets SwarmPlay Link and Moonlight wake {host} at home when it's asleep or off · Wake on LAN has to be allowed in its BIOS too"
+msgstr "Deixa o SwarmPlay Link e o Moonlight acordarem {host} em casa quando ele estiver em repouso ou desligado · o Wake on LAN também precisa estar ativado na BIOS"
 
 #: src/remote_ui.rs
 msgid "Look at this PC's screen in a few seconds and allow sharing it"
@@ -4146,44 +3912,60 @@ msgid "Looking for Tailscale…"
 msgstr "Procurando o Tailscale…"
 
 #: src/remote_ui.rs
+msgid "Needs a cable"
+msgstr "Precisa de cabo"
+
+#: src/remote_ui.rs
 msgid "On"
 msgstr "Ligado"
 
 #: src/remote_ui.rs
-msgid ""
-"On your phone, tablet, TV or other PC, open Moonlight and choose {host}. Its "
-"PIN goes here."
-msgstr ""
-"No celular, tablet, TV ou outro PC, abra o Moonlight e escolha {host}. O PIN "
-"dele vai aqui."
+msgid "On the device: install Tailscale, sign in with the same account, and SwarmPlay Link finds this PC"
+msgstr "No aparelho: instale o Tailscale, entre com a mesma conta e o SwarmPlay Link encontra este PC"
 
 #: src/remote_ui.rs
-msgid "On · in Moonlight, choose {host}"
-msgstr "Ligado · no Moonlight, escolha {host}"
+msgid "On your phone, tablet, TV or other PC, open SwarmPlay Link or Moonlight and choose this PC. The PIN it shows goes here."
+msgstr "No celular, tablet, TV ou outro PC, abra o SwarmPlay Link ou o Moonlight e escolha este PC. O PIN que aparecer lá você digita aqui."
 
 #: src/remote_ui.rs
-msgid ""
-"Only if the device doesn't find {host} by itself: add it in Moonlight with "
-"the + button"
-msgstr ""
-"Só se o aparelho não achar {host} sozinho: adicione no Moonlight pelo botão +"
+msgid "On · SwarmPlay Link and Moonlight can wake {host} at home · Wake on LAN has to be allowed in its BIOS too"
+msgstr "Ligado · o SwarmPlay Link e o Moonlight podem acordar {host} em casa · o Wake on LAN também precisa estar ativado na BIOS"
 
 #: src/remote_ui.rs
-msgid ""
-"Open Moonlight on the device and choose {host}: the PIN it shows goes here"
-msgstr ""
-"Abra o Moonlight no aparelho e escolha {host}: o PIN que ele mostrar vai aqui"
+msgid "On · if it doesn't wake, turn on Wake on LAN in the BIOS"
+msgstr "Ligado · se ele não acordar, ative o Wake on LAN na BIOS"
 
 #: src/remote_ui.rs
-msgid ""
-"Opened in your browser · it warns about the certificate: Sunshine makes its "
-"own"
-msgstr ""
-"Aberto no navegador · ele avisa do certificado: o Sunshine faz o próprio"
+msgid "On · your devices find {host} by themselves, at home or away"
+msgstr "Ligado · seus aparelhos encontram {host} sozinhos, em casa ou fora"
+
+#: src/remote_ui.rs
+msgid "Only a PC connected to the router with a network cable can be woken from your devices"
+msgstr "Só um PC ligado ao roteador por cabo de rede pode ser acordado pelos seus aparelhos"
+
+#: src/remote_ui.rs
+msgid "Only if a device doesn't find {host} by itself: add it in Moonlight with the + button"
+msgstr "Só se um aparelho não encontrar {host} sozinho: adicione no Moonlight pelo botão +"
+
+#: src/remote_ui.rs
+msgid "Open SwarmPlay Link or Moonlight on the device and choose {host}: type the PIN it shows here"
+msgstr "Abra o SwarmPlay Link ou o Moonlight no aparelho e escolha {host}: digite aqui o PIN que aparecer"
+
+#: src/remote_ui.rs
+msgid "Open to type the PIN it shows"
+msgstr "Abra para digitar o PIN que aparece nele"
+
+#: src/remote_ui.rs
+msgid "Opened in your browser · it warns about the certificate: Sunshine makes its own"
+msgstr "Aberto no navegador · ele avisa do certificado: o Sunshine faz o próprio"
 
 #: src/remote_ui.rs
 msgid "Opening Tailscale's sign-in…"
 msgstr "Abrindo o login do Tailscale…"
+
+#: src/remote_ui.rs
+msgid "Outside home"
+msgstr "Fora de casa"
 
 #: src/remote_ui.rs
 msgid "Pair a device"
@@ -4194,45 +3976,97 @@ msgid "Pair {name}?"
 msgstr "Parear {name}?"
 
 #: src/remote_ui.rs
-msgid "Paired · it can play on this PC"
-msgstr "Pareado · pode jogar neste PC"
+msgid "Paired · hasn't played yet"
+msgstr "Pareado · ainda não jogou"
 
+#. Outside home.
 #: src/remote_ui.rs
-msgid "Play away from home"
+msgid "Play outside home"
 msgstr "Jogar fora de casa"
 
 #: src/remote_ui.rs
-msgid ""
-"Play on your phone, tablet, TV or another PC with the free Moonlight app · "
-"SwarmPlay sets up Sunshine, the streaming part, for you"
-msgstr ""
-"Jogue no celular, tablet, TV ou outro PC com o app grátis Moonlight · o "
-"SwarmPlay configura o Sunshine, a parte da transmissão, para você"
+msgid "Play your games on your phone, tablet, TV or another PC · turn it on and SwarmPlay sets everything up"
+msgstr "Jogue no celular, tablet, TV ou em outro PC · ative e o SwarmPlay configura tudo"
+
+#: src/remote_ui.rs
+msgid "Playing remotely"
+msgstr "Jogando remotamente"
+
+#: src/remote_ui.rs
+msgid "Playing remotely on {device}"
+msgstr "Jogando remotamente no {device}"
 
 #: src/remote_ui.rs
 msgid "Press again to remove"
 msgstr "Aperte de novo para remover"
 
-#: src/remote_ui.rs src/settings.rs
-msgid "Remote play"
-msgstr "Jogo remoto"
+#: src/remote_ui.rs
+msgid "Pressing asks again: say yes on this PC's screen"
+msgstr "Ao apertar, ele pergunta de novo: aceite na tela deste PC"
 
 #: src/remote_ui.rs
-msgid ""
-"Scan this with your phone, or open the address on any device, and sign in. "
-"It's free; use the same account on every device."
-msgstr ""
-"Escaneie com o celular, ou abra o endereço em qualquer aparelho, e entre. É "
-"grátis; use a mesma conta em todos os aparelhos."
+msgid "Ready for remote play"
+msgstr "Pronto para o jogo remoto"
+
+#: src/remote_ui.rs
+msgid "Remote play didn't end"
+msgstr "O jogo remoto não foi encerrado"
+
+#: src/remote_ui.rs
+msgid "Remote play ended"
+msgstr "Jogo remoto encerrado"
+
+#: src/remote_ui.rs
+msgid "Remote play is off"
+msgstr "Jogo remoto desativado"
+
+#: src/remote_ui.rs
+msgid "Remote play is on"
+msgstr "Jogo remoto ativado"
+
+#: src/remote_ui.rs
+msgid "Remote play needs you"
+msgstr "O jogo remoto precisa de você"
+
+#: src/remote_ui.rs
+msgid "Remote play stopped"
+msgstr "O jogo remoto parou"
+
+#: src/remote_ui.rs
+msgid "Restart Sunshine"
+msgstr "Reiniciar o Sunshine"
+
+#: src/remote_ui.rs
+msgid "Scan this with your phone, or open the address on any device, and sign in. It's free; use the same account on every device."
+msgstr "Escaneie com o celular, ou abra o endereço em qualquer aparelho, e entre. É grátis; use a mesma conta em todos os aparelhos."
+
+#: src/remote_ui.rs
+msgid "Set up the login again"
+msgstr "Configurar o acesso de novo"
+
+#: src/remote_ui.rs
+msgid "Setting up remote play…"
+msgstr "Configurando o jogo remoto…"
+
+#: src/remote_ui.rs
+msgid "Shows a code to scan with your phone · it's free"
+msgstr "Mostra um código para escanear com o celular · é grátis"
+
+#: src/remote_ui.rs
+msgid "Sign in"
+msgstr "Entrar"
 
 #: src/remote_ui.rs
 msgid "Sign in to Tailscale"
 msgstr "Entrar no Tailscale"
 
 #: src/remote_ui.rs
-msgid ""
-"Signed in · now sign in on the device's Tailscale app with the same account"
+msgid "Signed in · now sign in on the device's Tailscale app with the same account"
 msgstr "Conectado · agora entre no app Tailscale do aparelho com a mesma conta"
+
+#: src/remote_ui.rs
+msgid "Start Sunshine again"
+msgstr "Iniciar o Sunshine de novo"
 
 #: src/remote_ui.rs
 msgid "Starting Sunshine…"
@@ -4247,71 +4081,120 @@ msgid "Stopping Sunshine…"
 msgstr "Desligando o Sunshine…"
 
 #: src/remote_ui.rs
-msgid "Sunshine can't see the screen"
-msgstr "O Sunshine não consegue ver a tela"
+msgid "Sunshine didn't start · restart this PC and try again"
+msgstr "O Sunshine não iniciou · reinicie este PC e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Sunshine didn't start: {e} · restart this PC"
+msgstr "O Sunshine não iniciou: {e} · reinicie este PC"
 
 #: src/remote_ui.rs
 msgid "Sunshine didn't stop: {e}"
 msgstr "O Sunshine não desligou: {e}"
 
 #: src/remote_ui.rs
-msgid ""
-"Sunshine doesn't take SwarmPlay's login any more · turn this off and on to "
-"fix it"
-msgstr ""
-"O Sunshine não aceita mais o login do SwarmPlay · desligue e ligue isto para "
-"corrigir"
+msgid "Sunshine doesn't take SwarmPlay's login any more"
+msgstr "O Sunshine não aceita mais o acesso do SwarmPlay"
 
 #: src/remote_ui.rs
-msgid "Sunshine isn't running · turn this off and on to start it again"
-msgstr ""
-"O Sunshine não está rodando · desligue e ligue isto para ligá-lo de novo"
+msgid "Sunshine from Flathub"
+msgstr "Sunshine do Flathub"
+
+#: src/remote_ui.rs
+msgid "Sunshine installed on this PC"
+msgstr "Sunshine instalado neste PC"
+
+#: src/remote_ui.rs
+msgid "Sunshine started again"
+msgstr "O Sunshine iniciou de novo"
+
+#: src/remote_ui.rs
+msgid "Sunshine won't start · restart this PC"
+msgstr "O Sunshine não inicia · reinicie este PC"
+
+#: src/remote_ui.rs
+msgid "Sunshine won't start: {e}"
+msgstr "O Sunshine não inicia: {e}"
+
+#: src/remote_ui.rs
+msgid "Sunshine's download couldn't be unpacked · check the free space and try again"
+msgstr "Não deu para descompactar o download do Sunshine · confira o espaço livre e tente de novo"
 
 #: src/remote_ui.rs
 msgid "Sunshine's web page"
 msgstr "Página web do Sunshine"
 
 #: src/remote_ui.rs
-msgid "Tailscale didn't start"
-msgstr "O Tailscale não ligou"
+msgid "Sunshine, the streaming part, isn't running"
+msgstr "O Sunshine, a parte que transmite, não está rodando"
 
 #: src/remote_ui.rs
-msgid "Tailscale isn't connected · turn this off and on to sign in"
-msgstr "O Tailscale não está conectado · desligue e ligue isto para entrar"
+msgid "Sunshine, the streaming part, keeps stopping · restart this PC"
+msgstr "O Sunshine, a parte que transmite, continua parando · reinicie este PC"
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, keeps stopping: {e}"
+msgstr "O Sunshine, a parte que transmite, continua parando: {e}"
+
+#: src/remote_ui.rs
+msgid "Sunshine, the streaming part, stopped · starting it again…"
+msgstr "O Sunshine, a parte que transmite, parou · iniciando de novo…"
+
+#: src/remote_ui.rs
+msgid "SwarmPlay gives Sunshine a new login of its own · your paired devices stay"
+msgstr "O SwarmPlay dá ao Sunshine um novo acesso próprio · seus aparelhos pareados continuam"
+
+#: src/remote_ui.rs
+msgid "SwarmPlay is starting Sunshine again"
+msgstr "O SwarmPlay está iniciando o Sunshine de novo"
+
+#: src/remote_ui.rs
+msgid "SwarmPlay's own Sunshine {v}"
+msgstr "Sunshine do próprio SwarmPlay {v}"
+
+#: src/remote_ui.rs
+msgid "Tailscale didn't start · restart this PC and try again"
+msgstr "O Tailscale não iniciou · reinicie este PC e tente de novo"
+
+#: src/remote_ui.rs
+msgid "Tailscale isn't signed in on this PC"
+msgstr "O Tailscale não está conectado a uma conta neste PC"
 
 #: src/remote_ui.rs src/tailnet.rs
 msgid "Tailscale's download couldn't be unpacked"
 msgstr "Não deu para abrir o download do Tailscale"
 
 #: src/remote_ui.rs
-msgid "Tailscale's sign-in didn't open"
-msgstr "O login do Tailscale não abriu"
+msgid "Tailscale's sign-in didn't open · check the internet connection and try again"
+msgstr "O login do Tailscale não abriu · confira a conexão com a internet e tente de novo"
 
 #: src/remote_ui.rs
 msgid "That isn't the PIN {name} shows · try again"
 msgstr "Esse não é o PIN que {name} mostra · tente de novo"
 
 #: src/remote_ui.rs
+msgid "The PC's addresses, Sunshine's own page, restarting Sunshine"
+msgstr "Os endereços do PC, a página do próprio Sunshine, reiniciar o Sunshine"
+
+#: src/remote_ui.rs
 msgid "The device's controller won't work until you allow it: {e}"
 msgstr "O controle do aparelho só funciona depois que você permitir: {e}"
 
 #: src/remote_ui.rs
-msgid ""
-"This PC hasn't let it share the screen · pressing asks again: say yes on "
-"this PC"
-msgstr ""
-"Este PC não deixou compartilhar a tela · apertar pede de novo: diga sim "
-"neste PC"
+msgid "This PC hasn't let Sunshine share the screen, so devices see nothing"
+msgstr "Este PC não deixou o Sunshine compartilhar a tela, então os aparelhos não veem nada"
 
 #: src/remote_ui.rs
-msgid ""
-"Through Tailscale, a free private network between your devices · works even "
-"when your internet provider blocks connections from outside · the device "
-"needs the Tailscale app too"
-msgstr ""
-"Pelo Tailscale, uma rede privada grátis entre seus aparelhos · funciona "
-"mesmo quando a operadora bloqueia conexões de fora · o aparelho também "
-"precisa do app Tailscale"
+msgid "This PC on Tailscale"
+msgstr "Este PC no Tailscale"
+
+#: src/remote_ui.rs
+msgid "Through Tailscale, a free private network between your devices · works even when your internet provider blocks connections from outside"
+msgstr "Pelo Tailscale, uma rede privada e gratuita entre seus aparelhos · funciona mesmo quando a operadora bloqueia conexões de fora"
+
+#: src/remote_ui.rs
+msgid "Turn on from your devices"
+msgstr "Ligar pelos seus aparelhos"
 
 #: src/remote_ui.rs
 msgid "Type the 4-digit PIN that {name} shows."
@@ -4330,6 +4213,18 @@ msgid "{ip} away from home"
 msgstr "{ip} fora de casa"
 
 #: src/remote_ui.rs
+msgid "{ip} · {n} of your devices online · on the device, sign in to the Tailscale app with the same account"
+msgstr "{ip} · {n} dos seus aparelhos online · no aparelho, entre no app do Tailscale com a mesma conta"
+
+#: src/remote_ui.rs
+msgid "{kind} · a device playing now is disconnected"
+msgstr "{kind} · um aparelho jogando agora é desconectado"
+
+#: src/remote_ui.rs
+msgid "{name} is paired"
+msgstr "{name} foi pareado"
+
+#: src/remote_ui.rs
 msgid "{name} is paired · choose SwarmPlay on it to play"
 msgstr "{name} está pareado · escolha SwarmPlay nele para jogar"
 
@@ -4342,6 +4237,10 @@ msgid "{name} stopped waiting · choose this PC on it again"
 msgstr "{name} parou de esperar · escolha este PC nele de novo"
 
 #: src/remote_ui.rs
+msgid "{name} wants to pair"
+msgstr "{name} quer parear"
+
+#: src/remote_ui.rs
 msgid "{name} was removed · it has to pair again to play"
 msgstr "{name} foi removido · precisa parear de novo para jogar"
 
@@ -4351,20 +4250,15 @@ msgstr "Não foi possível abrir o instalador: {e}"
 
 #: src/repack.rs
 msgid "Install umu-launcher (Proton) or Wine to install Windows games"
-msgstr ""
-"Instale o umu-launcher (Proton) ou o Wine para instalar jogos de Windows"
+msgstr "Instale o umu-launcher (Proton) ou o Wine para instalar jogos de Windows"
 
 #: src/repack.rs
 msgid "Installed, but no program to start was found in {}"
 msgstr "Instalado, mas nenhum programa para iniciar foi encontrado em {}"
 
 #: src/repack.rs
-msgid ""
-"Not enough space on {}: the installed game needs about {}, and {} is free. "
-"Free up space, or install on another drive."
-msgstr ""
-"Não há espaço suficiente em {}: o jogo instalado precisa de cerca de {}, e "
-"há {} livres. Libere espaço ou instale em outra unidade."
+msgid "Not enough space on {}: the installed game needs about {}, and {} is free. Free up space, or install on another drive."
+msgstr "Não há espaço suficiente em {}: o jogo instalado precisa de cerca de {}, e há {} livres. Libere espaço ou instale em outra unidade."
 
 #: src/repack.rs
 msgid "The repack couldn't be unpacked (see {})"
@@ -4383,12 +4277,8 @@ msgid "A repack on {} · on Home"
 msgstr "Um repack em {} · no Início"
 
 #: src/repack_ui.rs
-msgid ""
-"A repack on {}. Install checks its files, then installs it without its "
-"installer's windows, like copying a disc."
-msgstr ""
-"Um repack em {}. Instalar confere os arquivos e instala sem as janelas do "
-"instalador, como copiar um disco."
+msgid "A repack on {}. Install checks its files, then installs it without its installer's windows, like copying a disc."
+msgstr "Um repack em {}. Instalar confere os arquivos e instala sem as janelas do instalador, como copiar um disco."
 
 #: src/repack_ui.rs
 msgid "Already installed at {}"
@@ -4431,12 +4321,8 @@ msgid "Installed from its repack"
 msgstr "Instalado a partir do repack"
 
 #: src/repack_ui.rs
-msgid ""
-"It installs on its own: its installer runs out of sight. You can keep using "
-"SwarmPlay, even play."
-msgstr ""
-"Ele se instala sozinho: o instalador roda escondido. Você pode continuar "
-"usando o SwarmPlay, até jogar."
+msgid "It installs on its own: its installer runs out of sight. You can keep using SwarmPlay, even play."
+msgstr "Ele se instala sozinho: o instalador roda escondido. Você pode continuar usando o SwarmPlay, até jogar."
 
 #: src/repack_ui.rs
 msgid "It needs about {} free"
@@ -4463,19 +4349,12 @@ msgid "Repack"
 msgstr "Repack"
 
 #: src/repack_ui.rs
-msgid ""
-"SwarmPlay checks its files, then installs it out of sight: no installer "
-"windows."
-msgstr ""
-"O SwarmPlay confere os arquivos e instala escondido: sem janelas de "
-"instalador."
+msgid "SwarmPlay checks its files, then installs it out of sight: no installer windows."
+msgstr "O SwarmPlay confere os arquivos e instala escondido: sem janelas de instalador."
 
 #: src/repack_ui.rs
-msgid ""
-"The download stays where it is; the game is installed on the drive you "
-"choose."
-msgstr ""
-"O download fica onde está; o jogo é instalado na unidade que você escolher."
+msgid "The download stays where it is; the game is installed on the drive you choose."
+msgstr "O download fica onde está; o jogo é instalado na unidade que você escolher."
 
 #: src/repack_ui.rs
 msgid "{} is installing"
@@ -4522,12 +4401,8 @@ msgid "This game's manifest is missing; install it again"
 msgstr "O manifesto deste jogo está faltando; instale-o novamente"
 
 #: src/sessions.rs
-msgid ""
-"This is a Windows game: install umu-launcher (runs it with Proton) or Wine "
-"to play it"
-msgstr ""
-"Este é um jogo de Windows: instale o umu-launcher (que o executa com o "
-"Proton) ou o Wine para jogá-lo"
+msgid "This is a Windows game: install umu-launcher (runs it with Proton) or Wine to play it"
+msgstr "Este é um jogo de Windows: instale o umu-launcher (que o executa com o Proton) ou o Wine para jogá-lo"
 
 #: src/sessions.rs
 msgid "Unknown game"
@@ -4555,9 +4430,7 @@ msgstr "Uma imagem"
 
 #: src/settings.rs
 msgid "A thicker outline and a brighter glow around what's selected"
-msgstr ""
-"Um contorno mais grosso e um brilho mais forte em volta do que está "
-"selecionado"
+msgstr "Um contorno mais grosso e um brilho mais forte em volta do que está selecionado"
 
 #: src/settings.rs
 msgid "AMD CPU patches (PS5 games)"
@@ -4578,10 +4451,6 @@ msgstr "Adicionar"
 #: src/settings.rs
 msgid "Adding…"
 msgstr "Adicionando…"
-
-#: src/settings.rs
-msgid "Advanced"
-msgstr "Avançado"
 
 #: src/settings.rs
 msgid "As your desktop's notifications, with Open to go there"
@@ -4609,8 +4478,7 @@ msgstr "Verificar de novo"
 
 #: src/settings.rs
 msgid "Checks every few hours · updates wait until you close your game"
-msgstr ""
-"Verifica a cada poucas horas · as atualizações esperam você fechar o jogo"
+msgstr "Verifica a cada poucas horas · as atualizações esperam você fechar o jogo"
 
 #: src/settings.rs
 msgid "Choose the file…"
@@ -4697,12 +4565,8 @@ msgid "For example --vblank-frequency 60 --tessellation"
 msgstr "Por exemplo --vblank-frequency 60 --tessellation"
 
 #: src/settings.rs
-msgid ""
-"For games that see your controller twice · Automatic follows the one "
-"connected"
-msgstr ""
-"Para jogos que veem seu controle duas vezes · Automático segue o que estiver "
-"conectado"
+msgid "For games that see your controller twice · Automatic follows the one connected"
+msgstr "Para jogos que veem seu controle duas vezes · Automático segue o que estiver conectado"
 
 #. Rollbacks only when there is something to go back to.
 #: src/settings.rs
@@ -4719,8 +4583,7 @@ msgstr "Sincronização de quadros (jogos de PS5)"
 
 #: src/settings.rs
 msgid "From your VPN provider: a WireGuard .conf or OpenVPN .ovpn file"
-msgstr ""
-"Do seu provedor de VPN: um arquivo .conf do WireGuard ou .ovpn do OpenVPN"
+msgstr "Do seu provedor de VPN: um arquivo .conf do WireGuard ou .ovpn do OpenVPN"
 
 #: src/settings.rs
 msgid "Game folders scanned"
@@ -4728,8 +4591,7 @@ msgstr "Pastas de jogos verificadas"
 
 #: src/settings.rs
 msgid "Games play best with a controller · open to see the keyboard keys"
-msgstr ""
-"Os jogos ficam melhores com um controle · abra para ver as teclas do teclado"
+msgstr "Os jogos ficam melhores com um controle · abra para ver as teclas do teclado"
 
 #: src/settings.rs
 msgid "Gamescope isn't installed"
@@ -4788,12 +4650,8 @@ msgid "Motion, text size and the focus highlight"
 msgstr "Movimento, tamanho do texto e destaque de seleção"
 
 #: src/settings.rs
-msgid ""
-"Moves to {label} after your game: the launcher can't restart while one is "
-"running"
-msgstr ""
-"Vai para {label} depois do seu jogo: o SwarmPlay não pode reiniciar com um "
-"jogo aberto"
+msgid "Moves to {label} after your game: the launcher can't restart while one is running"
+msgstr "Vai para {label} depois do seu jogo: o SwarmPlay não pode reiniciar com um jogo aberto"
 
 #: src/settings.rs src/update.rs
 msgid "Moving to {label}: the launcher restarts there"
@@ -4804,12 +4662,8 @@ msgid "Network"
 msgstr "Rede"
 
 #: src/settings.rs
-msgid ""
-"New releases and seeder counts · SwarmPlay also checks by itself every 6 "
-"hours"
-msgstr ""
-"Lançamentos novos e número de seeders · o SwarmPlay também confere sozinho a "
-"cada 6 horas"
+msgid "New releases and seeder counts · SwarmPlay also checks by itself every 6 hours"
+msgstr "Lançamentos novos e número de seeders · o SwarmPlay também confere sozinho a cada 6 horas"
 
 #: src/settings.rs
 msgid "None"
@@ -4945,9 +4799,7 @@ msgstr "Roda jogos de PS5"
 
 #: src/settings.rs
 msgid "Runs PS5 games · you use your own build{} · switching keeps your saves"
-msgstr ""
-"Roda jogos de PS5 · você usa uma versão própria{} · trocar mantém seus jogos "
-"salvos"
+msgstr "Roda jogos de PS5 · você usa uma versão própria{} · trocar mantém seus jogos salvos"
 
 #: src/settings.rs
 msgid "Same as accent"
@@ -4962,12 +4814,8 @@ msgid "Screens and highlights appear in place instead of sliding and growing"
 msgstr "Telas e destaques aparecem no lugar, sem deslizar nem crescer"
 
 #: src/settings.rs
-msgid ""
-"Sending more makes downloads faster too · Unlimited uses all of your "
-"connection"
-msgstr ""
-"Enviar mais também deixa seus downloads mais rápidos · Ilimitado usa toda a "
-"sua conexão"
+msgid "Sending more makes downloads faster too · Unlimited uses all of your connection"
+msgstr "Enviar mais também deixa seus downloads mais rápidos · Ilimitado usa toda a sua conexão"
 
 #: src/settings.rs
 msgid "Set up again"
@@ -4987,9 +4835,7 @@ msgstr "Mostrar por"
 
 #: src/settings.rs
 msgid "Small cards at the top right · the Control Center keeps them all"
-msgstr ""
-"Pequenos cartões no canto superior direito · a Central de controle guarda "
-"todos"
+msgstr "Pequenos cartões no canto superior direito · a Central de controle guarda todos"
 
 #: src/settings.rs src/welcome.rs
 msgid "Storage"
@@ -5016,12 +4862,8 @@ msgid "System"
 msgstr "Sistema"
 
 #: src/settings.rs
-msgid ""
-"Tells the emulator teams which games work on Linux · needs a free GitHub "
-"account"
-msgstr ""
-"Conta às equipes dos emuladores quais jogos funcionam no Linux · precisa de "
-"uma conta gratuita do GitHub"
+msgid "Tells the emulator teams which games work on Linux · needs a free GitHub account"
+msgstr "Conta às equipes dos emuladores quais jogos funcionam no Linux · precisa de uma conta gratuita do GitHub"
 
 #: src/settings.rs
 msgid "Text size"
@@ -5029,8 +4871,7 @@ msgstr "Tamanho do texto"
 
 #: src/settings.rs
 msgid "The first-run setup: language, controller, look, sound, where games go"
-msgstr ""
-"A configuração inicial: idioma, controle, visual, som, onde ficam os jogos"
+msgstr "A configuração inicial: idioma, controle, visual, som, onde ficam os jogos"
 
 #: src/settings.rs
 msgid "The panel over your game, recent gameplay and the frame rate"
@@ -5204,9 +5045,7 @@ msgstr "{} · a verificação de vídeo não terminou"
 
 #: src/settings.rs
 msgid "{}'s name, avatar and play history go · games and downloads stay"
-msgstr ""
-"O nome, o avatar e o histórico de jogo de {} são apagados · jogos e "
-"downloads ficam"
+msgstr "O nome, o avatar e o histórico de jogo de {} são apagados · jogos e downloads ficam"
 
 #: src/setup_ui.rs
 msgid "Can't download right now"
@@ -5261,32 +5100,20 @@ msgid "No VPN: other players can see your IP address"
 msgstr "Sem VPN: outros jogadores podem ver seu endereço IP"
 
 #: src/setup_ui.rs
-msgid ""
-"No other player answered, or this PC is offline. Keep trying, or close and "
-"pick a release with more players in the Game Hub."
-msgstr ""
-"Nenhum outro jogador respondeu, ou este PC está sem internet. Continue "
-"tentando, ou feche e escolha no Hub do jogo uma versão com mais jogadores."
+msgid "No other player answered, or this PC is offline. Keep trying, or close and pick a release with more players in the Game Hub."
+msgstr "Nenhum outro jogador respondeu, ou este PC está sem internet. Continue tentando, ou feche e escolha no Hub do jogo uma versão com mais jogadores."
 
 #: src/setup_ui.rs
 msgid "Not enough space"
 msgstr "Espaço insuficiente"
 
 #: src/setup_ui.rs
-msgid ""
-"Not enough space on {} for the download. Free up {}, or choose another "
-"folder."
-msgstr ""
-"Não há espaço suficiente em {} para o download. Libere {} ou escolha outra "
-"pasta."
+msgid "Not enough space on {} for the download. Free up {}, or choose another folder."
+msgstr "Não há espaço suficiente em {} para o download. Libere {} ou escolha outra pasta."
 
 #: src/setup_ui.rs
-msgid ""
-"Not enough space on {} for the installed game. Free up {}, or install to "
-"another drive."
-msgstr ""
-"Não há espaço suficiente em {} para o jogo instalado. Libere {} ou instale "
-"em outra unidade."
+msgid "Not enough space on {} for the installed game. Free up {}, or install to another drive."
+msgstr "Não há espaço suficiente em {} para o jogo instalado. Libere {} ou instale em outra unidade."
 
 #: src/setup_ui.rs
 msgid "The file list didn't arrive"
@@ -5325,23 +5152,14 @@ msgid "Without {name} the game probably won't install."
 msgstr "Sem {name}, o jogo provavelmente não será instalado."
 
 #: src/setup_ui.rs
-msgid ""
-"{name} was left out. It's a Windows program, and {console} games never need "
-"one."
-msgstr ""
-"{name} ficou de fora. É um programa do Windows, e jogos de {console} nunca "
-"precisam de um."
+msgid "{name} was left out. It's a Windows program, and {console} games never need one."
+msgstr "{name} ficou de fora. É um programa do Windows, e jogos de {console} nunca precisam de um."
 
 #: src/setup_ui.rs
 msgid "{n} Windows program was left out. {console} games never need them."
-msgid_plural ""
-"{n} Windows programs were left out. {console} games never need them."
-msgstr[0] ""
-"{n} programa do Windows ficou de fora. Jogos de {console} nunca precisam "
-"deles."
-msgstr[1] ""
-"{n} programas do Windows ficaram de fora. Jogos de {console} nunca precisam "
-"deles."
+msgid_plural "{n} Windows programs were left out. {console} games never need them."
+msgstr[0] "{n} programa do Windows ficou de fora. Jogos de {console} nunca precisam deles."
+msgstr[1] "{n} programas do Windows ficaram de fora. Jogos de {console} nunca precisam deles."
 
 #: src/setup_ui.rs
 msgid "{} free on {}"
@@ -5387,9 +5205,7 @@ msgstr "compressão de zip sem suporte"
 
 #: src/shad_ui.rs
 msgid "Couldn't get PS4 support: {e}. Check your connection and try again."
-msgstr ""
-"Não foi possível obter o suporte a PS4: {e}. Verifique sua conexão e tente "
-"novamente."
+msgstr "Não foi possível obter o suporte a PS4: {e}. Verifique sua conexão e tente novamente."
 
 #: src/shad_ui.rs
 msgid "Couldn't install PS4 support: {e}"
@@ -5398,9 +5214,7 @@ msgstr "Não foi possível instalar o suporte a PS4: {e}"
 #. Its progress shows in the status line.
 #: src/shad_ui.rs
 msgid "Getting PS4 support first (once, about 35 MB), then it starts"
-msgstr ""
-"Obtendo o suporte a PS4 primeiro (uma vez, cerca de 35 MB); depois o jogo "
-"inicia"
+msgstr "Obtendo o suporte a PS4 primeiro (uma vez, cerca de 35 MB); depois o jogo inicia"
 
 #: src/shad_ui.rs
 msgid "shadPS4 updated"
@@ -5408,8 +5222,7 @@ msgstr "shadPS4 atualizado"
 
 #: src/sound.rs
 msgid "Calm music on Home and in the setup · it stops when a game starts"
-msgstr ""
-"Uma música tranquila no Início e na configuração · para quando um jogo começa"
+msgstr "Uma música tranquila no Início e na configuração · para quando um jogo começa"
 
 #: src/sound.rs
 msgid "Choose"
@@ -5421,8 +5234,7 @@ msgstr "Música da tela inicial"
 
 #: src/sound.rs
 msgid "Moving, selecting and notifications · a little quieter over a game"
-msgstr ""
-"Navegar, selecionar e notificações · um pouco mais baixos durante um jogo"
+msgstr "Navegar, selecionar e notificações · um pouco mais baixos durante um jogo"
 
 #: src/sound.rs
 msgid "Mute"
@@ -5453,11 +5265,8 @@ msgid "Added · press it in the list to put new games there"
 msgstr "Adicionado · pressione-o na lista para colocar os jogos novos lá"
 
 #: src/storage.rs
-msgid ""
-"Another drive (an SSD, a USB drive) or a folder on one, for games and "
-"downloads"
-msgstr ""
-"Outra unidade (um SSD, um pendrive) ou uma pasta nela, para jogos e downloads"
+msgid "Another drive (an SSD, a USB drive) or a folder on one, for games and downloads"
+msgstr "Outra unidade (um SSD, um pendrive) ou uma pasta nela, para jogos e downloads"
 
 #: src/storage.rs
 msgid "Can't use it: {e}"
@@ -5510,8 +5319,7 @@ msgstr "Os jogos novos vão para cá · {}"
 
 #: src/storage.rs
 msgid "New games go here: put them on another drive in Storage first"
-msgstr ""
-"Os novos jogos vão para cá: escolha outra unidade em Armazenamento primeiro."
+msgstr "Os novos jogos vão para cá: escolha outra unidade em Armazenamento primeiro."
 
 #: src/storage.rs
 msgid "Not added: can't write there ({e})"
@@ -5530,11 +5338,8 @@ msgid "Size: {}"
 msgstr "Tamanho: {}"
 
 #: src/storage.rs
-msgid ""
-"SwarmPlay also looks by itself when a folder changes or a drive is plugged in"
-msgstr ""
-"O SwarmPlay também procura sozinho quando uma pasta muda ou uma unidade é "
-"conectada"
+msgid "SwarmPlay also looks by itself when a folder changes or a drive is plugged in"
+msgstr "O SwarmPlay também procura sozinho quando uma pasta muda ou uma unidade é conectada"
 
 #: src/storage.rs
 msgid "Taken off the list"
@@ -5655,9 +5460,7 @@ msgstr "Normal"
 
 #: src/theme.rs
 msgid "On Welcome and behind Settings · a game always shows its own art"
-msgstr ""
-"Nas Boas-vindas e atrás das Configurações · um jogo sempre mostra a própria "
-"arte"
+msgstr "Nas Boas-vindas e atrás das Configurações · um jogo sempre mostra a própria arte"
 
 #: src/theme.rs
 msgid "Orange"
@@ -5836,11 +5639,8 @@ msgid "Finish your game first"
 msgstr "Termine seu jogo primeiro"
 
 #: src/update.rs
-msgid ""
-"Finish your game first: the launcher can restart once no game is running"
-msgstr ""
-"Termine seu jogo primeiro: o SwarmPlay pode reiniciar quando nenhum jogo "
-"estiver aberto"
+msgid "Finish your game first: the launcher can restart once no game is running"
+msgstr "Termine seu jogo primeiro: o SwarmPlay pode reiniciar quando nenhum jogo estiver aberto"
 
 #: src/update.rs
 msgid "Installing SwarmPlay {}…"
@@ -5888,8 +5688,7 @@ msgstr "nenhuma saída"
 
 #: src/update.rs
 msgid "running from a source build (update with git pull + ./install.sh)"
-msgstr ""
-"rodando a partir do código-fonte (atualize com git pull + ./install.sh)"
+msgstr "rodando a partir do código-fonte (atualize com git pull + ./install.sh)"
 
 #: src/update.rs
 msgid "the new version does not run on this system ({})"
@@ -5900,12 +5699,8 @@ msgid "this release has no Linux build yet"
 msgstr "esta versão ainda não tem build para Linux"
 
 #: src/update.rs
-msgid ""
-"{} is not writable (installed system-wide? re-run the install command with "
-"sudo)"
-msgstr ""
-"não é possível gravar em {} (instalado para o sistema todo? rode o comando "
-"de instalação de novo com sudo)"
+msgid "{} is not writable (installed system-wide? re-run the install command with sudo)"
+msgstr "não é possível gravar em {} (instalado para o sistema todo? rode o comando de instalação de novo com sudo)"
 
 #: src/util.rs
 msgid "{h} hr"
@@ -6172,7 +5967,7 @@ msgstr[1] "{n} compartilhando"
 #: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
 #: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
 #: ui/screens/profile.slint:561 ui/screens/profile.slint:703
-#: ui/screens/settings.slint:517
+#: ui/screens/settings.slint:570
 msgid "Select"
 msgstr "Selecionar"
 
@@ -6196,11 +5991,11 @@ msgstr "Trailer"
 
 #: ui/app.slint:177 ui/app.slint:178 ui/app.slint:180 ui/app.slint:181
 #: ui/onboard.slint:259 ui/onboard.slint:260
-#: ui/screens/control-center.slint:299 ui/screens/game-library.slint:226
+#: ui/screens/control-center.slint:312 ui/screens/game-library.slint:226
 #: ui/screens/games.slint:114 ui/screens/media.slint:136
 #: ui/screens/media.slint:195 ui/screens/os-install.slint:312
 #: ui/screens/profile.slint:559 ui/screens/profile.slint:561
-#: ui/screens/profile.slint:703 ui/screens/settings.slint:522
+#: ui/screens/profile.slint:703 ui/screens/settings.slint:575
 msgid "Back"
 msgstr "Voltar"
 
@@ -6217,12 +6012,8 @@ msgid "No downloads"
 msgstr "Nenhum download"
 
 #: ui/downloads.slint:162
-msgid ""
-"Pick a game in the Library and press Download. It installs by itself when "
-"it's done."
-msgstr ""
-"Escolha um jogo na Biblioteca e pressione Fazer download. Ele se instala "
-"sozinho quando terminar."
+msgid "Pick a game in the Library and press Download. It installs by itself when it's done."
+msgstr "Escolha um jogo na Biblioteca e pressione Fazer download. Ele se instala sozinho quando terminar."
 
 #: ui/downloads.slint:162
 msgid "Switch filters with L1 and R1."
@@ -6242,11 +6033,8 @@ msgid "Delete {}?"
 msgstr "Excluir {}?"
 
 #: ui/downloads.slint:374
-msgid ""
-"Deleted files can't be brought back. Downloading again is always possible."
-msgstr ""
-"Arquivos excluídos não podem ser recuperados. Sempre é possível fazer o "
-"download de novo."
+msgid "Deleted files can't be brought back. Downloading again is always possible."
+msgstr "Arquivos excluídos não podem ser recuperados. Sempre é possível fazer o download de novo."
 
 #: ui/downloads.slint:397
 msgid "Cancel never deletes what you've downloaded"
@@ -6273,37 +6061,16 @@ msgid "Set up a download"
 msgstr "Configurar um download"
 
 #: ui/downloads.slint:442
-msgid ""
-"Extract or copy this completed download into your game library. Installation "
-"runs in the background, checks free space and validates the game folder "
-"before publishing it. Existing games are never overwritten; original "
-"downloads are kept."
-msgstr ""
-"Extraia ou copie este download concluído para a sua biblioteca de jogos. A "
-"instalação roda em segundo plano, confere o espaço livre e valida a pasta do "
-"jogo antes de publicá-la. Jogos existentes nunca são sobrescritos; os "
-"downloads originais são mantidos."
+msgid "Extract or copy this completed download into your game library. Installation runs in the background, checks free space and validates the game folder before publishing it. Existing games are never overwritten; original downloads are kept."
+msgstr "Extraia ou copie este download concluído para a sua biblioteca de jogos. A instalação roda em segundo plano, confere o espaço livre e valida a pasta do jogo antes de publicá-la. Jogos existentes nunca são sobrescritos; os downloads originais são mantidos."
 
 #: ui/downloads.slint:442
-msgid ""
-"Looking up this magnet contacts trackers, DHT and peers and reveals your IP "
-"address, even before its private flag is known."
-msgstr ""
-"Buscar este magnet contata trackers, DHT e outros usuários e revela o seu "
-"endereço IP, mesmo antes de se saber se ele é privado."
+msgid "Looking up this magnet contacts trackers, DHT and peers and reveals your IP address, even before its private flag is known."
+msgstr "Buscar este magnet contata trackers, DHT e outros usuários e revela o seu endereço IP, mesmo antes de se saber se ele é privado."
 
 #: ui/downloads.slint:442
-msgid ""
-"Only download content you are authorized to obtain and share. {} Transfers "
-"upload pieces, up to the limit in Settings. After completion, seeding "
-"continues by default while the launcher is open; switch it off in Settings "
-"or stop an individual seed in Downloads."
-msgstr ""
-"Só faça download de conteúdo que você tem permissão para obter e "
-"compartilhar. {} As transferências enviam partes, até o limite definido em "
-"Configurações. Depois de concluído, o compartilhamento (seed) continua por "
-"padrão enquanto o SwarmPlay estiver aberto; desative em Configurações ou "
-"pare um compartilhamento em Downloads."
+msgid "Only download content you are authorized to obtain and share. {} Transfers upload pieces, up to the limit in Settings. After completion, seeding continues by default while the launcher is open; switch it off in Settings or stop an individual seed in Downloads."
+msgstr "Só faça download de conteúdo que você tem permissão para obter e compartilhar. {} As transferências enviam partes, até o limite definido em Configurações. Depois de concluído, o compartilhamento (seed) continua por padrão enquanto o SwarmPlay estiver aberto; desative em Configurações ou pare um compartilhamento em Downloads."
 
 #: ui/downloads.slint:448
 msgid "Destination · an owned subfolder will be created here"
@@ -6314,12 +6081,8 @@ msgid "Game library destination · confirm where the game will be installed"
 msgstr "Destino na biblioteca · confirme onde o jogo será instalado"
 
 #: ui/downloads.slint:460
-msgid ""
-"First: retrieve metadata only. Then: review the file list and size and "
-"choose Start download. Installation is a separate explicit step."
-msgstr ""
-"Primeiro: só os metadados são buscados. Depois: revise a lista de arquivos e "
-"o tamanho e escolha Iniciar download. A instalação é uma etapa separada."
+msgid "First: retrieve metadata only. Then: review the file list and size and choose Start download. Installation is a separate explicit step."
+msgstr "Primeiro: só os metadados são buscados. Depois: revise a lista de arquivos e o tamanho e escolha Iniciar download. A instalação é uma etapa separada."
 
 #: ui/downloads.slint:465
 msgid "Install"
@@ -6330,7 +6093,7 @@ msgid "Look up metadata"
 msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/control-center.slint:298
+#: ui/downloads.slint:520 ui/screens/control-center.slint:311
 #: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
 #: ui/screens/menus.slint:59
 msgid "Done"
@@ -6378,15 +6141,11 @@ msgid "Install to"
 msgstr "Instalar em"
 
 #: ui/downloads.slint:738
-msgid ""
-"Only download games you're allowed to. The download stays after installing, "
-"so other players can get it too."
-msgstr ""
-"Só faça download de jogos que você tem permissão para baixar. O download "
-"continua depois de instalar, para que outros jogadores também possam obtê-lo."
+msgid "Only download games you're allowed to. The download stays after installing, so other players can get it too."
+msgstr "Só faça download de jogos que você tem permissão para baixar. O download continua depois de instalar, para que outros jogadores também possam obtê-lo."
 
 #: ui/downloads.slint:758 ui/screens/keyboards.slint:214
-#: ui/screens/keyboards.slint:216 ui/screens/remote.slint:135
+#: ui/screens/keyboards.slint:216 ui/screens/remote.slint:160
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -6411,11 +6170,11 @@ msgstr "Avançar"
 msgid "PLAYING"
 msgstr "JOGANDO"
 
-#: ui/overlay.slint:126 ui/screens/control-center.slint:156
+#: ui/overlay.slint:126 ui/screens/control-center.slint:161
 msgid "Back to game"
 msgstr "Voltar ao jogo"
 
-#: ui/overlay.slint:127 ui/screens/control-center.slint:156
+#: ui/overlay.slint:127 ui/screens/control-center.slint:161
 msgid "Close game"
 msgstr "Fechar jogo"
 
@@ -6427,7 +6186,7 @@ msgstr "Pressione de novo para fechar"
 msgid "ACTIVITY"
 msgstr "ATIVIDADE"
 
-#: ui/overlay.slint:145 ui/screens/control-center.slint:200
+#: ui/overlay.slint:145 ui/screens/control-center.slint:213
 msgid "DOWNLOADS"
 msgstr "DOWNLOADS"
 
@@ -6439,11 +6198,11 @@ msgstr "CRIAR"
 msgid "Capture and record"
 msgstr "Capturar e gravar"
 
-#: ui/overlay.slint:198 ui/screens/control-center.slint:249
+#: ui/overlay.slint:198 ui/screens/control-center.slint:262
 msgid "Home"
 msgstr "Início"
 
-#: ui/overlay.slint:199 ui/screens/control-center.slint:324
+#: ui/overlay.slint:199 ui/screens/control-center.slint:337
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -6459,11 +6218,11 @@ msgstr "Mic. ligado"
 msgid "No mic"
 msgstr "Sem mic."
 
-#: ui/overlay.slint:203 ui/screens/control-center.slint:252
+#: ui/overlay.slint:203 ui/screens/control-center.slint:265
 msgid "Settings"
 msgstr "Configurações"
 
-#: ui/overlay.slint:204 ui/screens/control-center.slint:254
+#: ui/overlay.slint:204 ui/screens/control-center.slint:267
 msgid "Power"
 msgstr "Energia"
 
@@ -6563,94 +6322,102 @@ msgstr "Pular e continuar"
 msgid "Start"
 msgstr "Iniciar"
 
-#: ui/screens/control-center.slint:148
+#: ui/screens/control-center.slint:153
 msgid "NOW PLAYING · {}"
 msgstr "JOGANDO AGORA · {}"
 
-#: ui/screens/control-center.slint:193
+#: ui/screens/control-center.slint:199
+msgid "REMOTE PLAY"
+msgstr "JOGO REMOTO"
+
+#: ui/screens/control-center.slint:200
+msgid "End remote play"
+msgstr "Encerrar jogo remoto"
+
+#: ui/screens/control-center.slint:206
 msgid "NOTIFICATIONS"
 msgstr "NOTIFICAÇÕES"
 
-#: ui/screens/control-center.slint:194
+#: ui/screens/control-center.slint:207
 msgid "Open notifications"
 msgstr "Abrir notificações"
 
-#: ui/screens/control-center.slint:208
+#: ui/screens/control-center.slint:221
 msgid "SOUND"
 msgstr "SOM"
 
-#: ui/screens/control-center.slint:210
+#: ui/screens/control-center.slint:223
 msgid "Turn it up or down"
 msgstr "Aumente ou diminua"
 
-#: ui/screens/control-center.slint:210 ui/screens/control-center.slint:298
+#: ui/screens/control-center.slint:223 ui/screens/control-center.slint:311
 msgid "Volume"
 msgstr "Volume"
 
-#: ui/screens/control-center.slint:217
+#: ui/screens/control-center.slint:230
 msgid "CONTROLLER"
 msgstr "CONTROLE"
 
-#: ui/screens/control-center.slint:218
+#: ui/screens/control-center.slint:231
 msgid "Battery"
 msgstr "Bateria"
 
-#: ui/screens/control-center.slint:218
+#: ui/screens/control-center.slint:231
 msgid "Charging"
 msgstr "Carregando"
 
-#: ui/screens/control-center.slint:226
+#: ui/screens/control-center.slint:239
 msgid "NETWORK"
 msgstr "REDE"
 
-#: ui/screens/control-center.slint:250
+#: ui/screens/control-center.slint:263
 msgid "Store"
 msgstr "Loja"
 
-#: ui/screens/control-center.slint:251 ui/screens/topbar.slint:15
+#: ui/screens/control-center.slint:264 ui/screens/topbar.slint:15
 msgid "Media"
 msgstr "Mídia"
 
-#: ui/screens/control-center.slint:253
+#: ui/screens/control-center.slint:266
 msgid "Controls"
 msgstr "Controles"
 
-#: ui/screens/control-center.slint:254
+#: ui/screens/control-center.slint:267
 msgid "Quit"
 msgstr "Sair"
 
-#: ui/screens/control-center.slint:299
+#: ui/screens/control-center.slint:312
 msgid "Hold for Home"
 msgstr "Segure para o Início"
 
-#: ui/screens/control-center.slint:332
+#: ui/screens/control-center.slint:345
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: ui/screens/control-center.slint:333
+#: ui/screens/control-center.slint:346
 msgid "Downloads, games ready to play and updates show up here."
 msgstr "Downloads, jogos prontos para jogar e atualizações aparecem aqui."
 
-#: ui/screens/control-center.slint:384
+#: ui/screens/control-center.slint:397
 msgid "Earlier"
 msgstr "Anteriores"
 
-#: ui/screens/control-center.slint:384
+#: ui/screens/control-center.slint:397
 msgid "Today"
 msgstr "Hoje"
 
-#: ui/screens/control-center.slint:429
+#: ui/screens/control-center.slint:442
 msgid "Clear all"
 msgstr "Limpar tudo"
 
-#: ui/screens/control-center.slint:438 ui/screens/games.slint:113
+#: ui/screens/control-center.slint:451 ui/screens/games.slint:113
 #: ui/screens/keyboards.slint:145 ui/screens/media.slint:135
 #: ui/screens/media.slint:194
 msgid "Delete"
 msgstr "Apagar"
 
-#: ui/screens/control-center.slint:438 ui/screens/menus.slint:355
-#: ui/screens/settings.slint:521
+#: ui/screens/control-center.slint:451 ui/screens/menus.slint:355
+#: ui/screens/settings.slint:574
 msgid "Open"
 msgstr "Abrir"
 
@@ -6761,7 +6528,7 @@ msgid "About"
 msgstr "Sobre"
 
 #: ui/screens/keyboards.slint:145 ui/screens/keyboards.slint:146
-#: ui/screens/settings.slint:515
+#: ui/screens/settings.slint:568
 msgid "Close"
 msgstr "Fechar"
 
@@ -6831,9 +6598,7 @@ msgstr "Nenhum controle conectado: você vai jogar com o teclado."
 
 #: ui/screens/launch.slint:72
 msgid "Games play best with a controller. Connect one before starting a game."
-msgstr ""
-"Os jogos funcionam melhor com um controle. Conecte um antes de iniciar um "
-"jogo."
+msgstr "Os jogos funcionam melhor com um controle. Conecte um antes de iniciar um jogo."
 
 #: ui/screens/launch.slint:79 ui/screens/launch.slint:81
 msgid "Arrows"
@@ -6931,29 +6696,19 @@ msgid "Left Shift  /  Left Ctrl"
 msgstr "Shift esquerdo  /  Ctrl esquerdo"
 
 #: ui/screens/launch.slint:271
-msgid ""
-"F7 turns the mouse into the right stick (press it again to release the "
-"mouse)."
-msgstr ""
-"F7 transforma o mouse no analógico direito (pressione de novo para soltar o "
-"mouse)."
+msgid "F7 turns the mouse into the right stick (press it again to release the mouse)."
+msgstr "F7 transforma o mouse no analógico direito (pressione de novo para soltar o mouse)."
 
 #: ui/screens/launch.slint:271
-msgid ""
-"shadPS4 keeps its key layout in its own settings file; these are its "
-"defaults."
-msgstr ""
-"O shadPS4 guarda o mapa de teclas no próprio arquivo de configurações; estes "
-"são os padrões dele."
+msgid "shadPS4 keeps its key layout in its own settings file; these are its defaults."
+msgstr "O shadPS4 guarda o mapa de teclas no próprio arquivo de configurações; estes são os padrões dele."
 
 #: ui/screens/launch.slint:273
 msgid ""
-"Games play best with a controller: DualSense, DualShock 4, Xbox and most "
-"others work\n"
+"Games play best with a controller: DualSense, DualShock 4, Xbox and most others work\n"
 "over USB or Bluetooth with no setup. Connect it before starting a game."
 msgstr ""
-"Os jogos funcionam melhor com um controle: DualSense, DualShock 4, Xbox e a "
-"maioria dos outros funcionam\n"
+"Os jogos funcionam melhor com um controle: DualSense, DualShock 4, Xbox e a maioria dos outros funcionam\n"
 "por USB ou Bluetooth sem configuração. Conecte-o antes de iniciar um jogo."
 
 #: ui/screens/library.slint:172
@@ -7013,20 +6768,12 @@ msgid "No video clips yet"
 msgstr "Nenhum clipe de vídeo ainda"
 
 #: ui/screens/media.slint:66
-msgid ""
-"In a game, press Create for screenshots and recordings · hold it for a "
-"screenshot at once"
-msgstr ""
-"Num jogo, aperte Criar para capturas de tela e gravações · segure para "
-"capturar a tela na hora"
+msgid "In a game, press Create for screenshots and recordings · hold it for a screenshot at once"
+msgstr "Num jogo, aperte Criar para capturas de tela e gravações · segure para capturar a tela na hora"
 
 #: ui/screens/media.slint:67
-msgid ""
-"In a game: swarmplay --screenshot and swarmplay --record, bound to keys in "
-"your desktop's settings"
-msgstr ""
-"Num jogo: swarmplay --screenshot e swarmplay --record, associados a teclas "
-"nas configurações do seu desktop"
+msgid "In a game: swarmplay --screenshot and swarmplay --record, bound to keys in your desktop's settings"
+msgstr "Num jogo: swarmplay --screenshot e swarmplay --record, associados a teclas nas configurações do seu desktop"
 
 #: ui/screens/media.slint:116
 msgid "Delete?"
@@ -7067,12 +6814,8 @@ msgid "Before you restart"
 msgstr "Antes de reiniciar"
 
 #: ui/screens/os-install.slint:219
-msgid ""
-"A blue screen comes up once after the restart. On it, use a keyboard's arrow "
-"keys and Enter:"
-msgstr ""
-"Uma tela azul aparece uma vez depois de reiniciar. Nela, use as setas e o "
-"Enter de um teclado:"
+msgid "A blue screen comes up once after the restart. On it, use a keyboard's arrow keys and Enter:"
+msgstr "Uma tela azul aparece uma vez depois de reiniciar. Nela, use as setas e o Enter de um teclado:"
 
 #: ui/screens/os-install.slint:227
 msgid "Choose "
@@ -7083,12 +6826,8 @@ msgid "Type the password "
 msgstr "Digite a senha "
 
 #: ui/screens/os-install.slint:249
-msgid ""
-"This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still "
-"starts; the PC asks again later."
-msgstr ""
-"Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O SwarmPlayOS "
-"inicia mesmo assim; o PC pergunta de novo depois."
+msgid "This lets NVIDIA's graphics driver start. Skipped it? SwarmPlayOS still starts; the PC asks again later."
+msgstr "Isso permite que o driver de vídeo da NVIDIA inicie. Pulou? O SwarmPlayOS inicia mesmo assim; o PC pergunta de novo depois."
 
 #: ui/screens/profile.slint:53 ui/screens/profile.slint:433
 msgid "Trophies"
@@ -7108,8 +6847,7 @@ msgstr "Jogados recentemente"
 
 #: ui/screens/profile.slint:317
 msgid "Nothing played yet · the games you play show here, with your hours"
-msgstr ""
-"Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
+msgstr "Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
 
 #: ui/screens/profile.slint:374
 msgid "Captures"
@@ -7123,35 +6861,35 @@ msgstr "Nenhuma captura ainda · suas capturas de tela e vídeos aparecem aqui"
 msgid "Choose an avatar"
 msgstr "Escolha um avatar"
 
-#: ui/screens/remote.slint:97
+#: ui/screens/remote.slint:122
 msgid "Getting the sign-in page…"
 msgstr "Abrindo a página de login…"
 
-#: ui/screens/remote.slint:116
+#: ui/screens/remote.slint:141
 msgid "Waiting for you to sign in…"
 msgstr "Esperando você entrar…"
 
-#: ui/screens/remote.slint:129
+#: ui/screens/remote.slint:154
 msgid "Next"
 msgstr "A seguir"
 
-#: ui/screens/remote.slint:129
+#: ui/screens/remote.slint:154
 msgid "Pair"
 msgstr "Parear"
 
-#: ui/screens/settings.slint:380
+#: ui/screens/settings.slint:433
 msgid "Not set"
 msgstr "Não definido"
 
-#: ui/screens/settings.slint:491
+#: ui/screens/settings.slint:544
 msgid "Version {} · Linux"
 msgstr "Versão {} · Linux"
 
-#: ui/screens/settings.slint:492
+#: ui/screens/settings.slint:545
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"
 msgstr "Jogos de PS5 no KytyPS5 · jogos de PS4 no shadPS4"
 
-#: ui/screens/settings.slint:518
+#: ui/screens/settings.slint:571
 msgid "Remove"
 msgstr "Remover"
 
@@ -7183,379 +6921,68 @@ msgstr "NOVO"
 msgid "● PLAYING"
 msgstr "● JOGANDO"
 
-#: src/overlay_ui.rs
-msgid ""
-"For the in-game overlay, install the GNOME helper: Settings → Playing → In-"
-"game overlay"
-msgstr ""
-"Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → "
-"Jogando → Sobreposição no jogo"
-
-#: src/overlay_ui.rs
-msgid "Off · Settings → Playing"
-msgstr "Desativado · Configurações → Jogando"
-
-#: src/update.rs
-msgid "Settings → Updates to get it"
-msgstr "Configurações → Atualizações para baixar"
-
-#: src/control_center.rs
-msgid "Remote play settings"
-msgstr "Configurações do jogo remoto"
-
-#: src/control_center.rs
-msgid "Remote play · {device}"
-msgstr "Jogo remoto · {device}"
-
-#: src/remote_ui.rs
-msgid "Allow"
-msgstr "Permitir"
-
-#: src/remote_ui.rs
-msgid "Another device"
-msgstr "Outro aparelho"
-
-#: src/remote_ui.rs
-msgid "Choose SwarmPlay on it to play."
-msgstr "Escolha o SwarmPlay nele para jogar."
-
-#: src/remote_ui.rs
-msgid "Connect this PC to the router with a network cable first"
-msgstr "Primeiro ligue este PC ao roteador com um cabo de rede"
-
-#: src/remote_ui.rs
-msgid "Devices"
-msgstr "Aparelhos"
-
-#: src/remote_ui.rs
-msgid "End it from the Control Center"
-msgstr "Encerre pela Central de controle"
-
-#: src/remote_ui.rs
-msgid "If it keeps stopping, restart this PC"
-msgstr "Se continuar parando, reinicie este PC"
-
-#: src/remote_ui.rs
-msgid "In SwarmPlay Link or Moonlight, choose {host} · at home"
-msgstr "No SwarmPlay Link ou no Moonlight, escolha {host} · em casa"
-
-#: src/remote_ui.rs
-msgid "In SwarmPlay Link or Moonlight, choose {host} · at home and away"
-msgstr ""
-"No SwarmPlay Link ou no Moonlight, escolha {host} · em casa e fora de casa"
-
-#: src/remote_ui.rs
-msgid "Install Sunshine from your system's app store, then try again"
-msgstr "Instale o Sunshine pela loja de apps do sistema e tente de novo"
-
-#: src/remote_ui.rs
-msgid "Install Tailscale from your system's app store, then try again"
-msgstr "Instale o Tailscale pela loja de apps do sistema e tente de novo"
-
-#: src/remote_ui.rs
-msgid "Last played {age}"
-msgstr "Jogou pela última vez: {age}"
-
-#: src/remote_ui.rs
-msgid "Let Sunshine share the screen"
-msgstr "Deixar o Sunshine compartilhar a tela"
-
-#: src/remote_ui.rs
-msgid ""
-"Lets SwarmPlay Link and Moonlight wake {host} at home when it's asleep or "
-"off · Wake on LAN has to be allowed in its BIOS too"
-msgstr ""
-"Deixa o SwarmPlay Link e o Moonlight acordarem {host} em casa quando ele "
-"estiver em repouso ou desligado · o Wake on LAN também precisa estar ativado "
-"na BIOS"
-
-#: src/remote_ui.rs
-msgid "Needs a cable"
-msgstr "Precisa de cabo"
-
-#: src/remote_ui.rs
-msgid ""
-"On the device: install Tailscale, sign in with the same account, and "
-"SwarmPlay Link finds this PC"
-msgstr ""
-"No aparelho: instale o Tailscale, entre com a mesma conta e o SwarmPlay Link "
-"encontra este PC"
-
-#: src/remote_ui.rs
-msgid ""
-"On your phone, tablet, TV or other PC, open SwarmPlay Link or Moonlight and "
-"choose this PC. The PIN it shows goes here."
-msgstr ""
-"No celular, tablet, TV ou outro PC, abra o SwarmPlay Link ou o Moonlight e "
-"escolha este PC. O PIN que aparecer lá você digita aqui."
-
-#: src/remote_ui.rs
-msgid ""
-"On · SwarmPlay Link and Moonlight can wake {host} at home · Wake on LAN has "
-"to be allowed in its BIOS too"
-msgstr ""
-"Ligado · o SwarmPlay Link e o Moonlight podem acordar {host} em casa · o "
-"Wake on LAN também precisa estar ativado na BIOS"
-
-#: src/remote_ui.rs
-msgid "On · if it doesn't wake, turn on Wake on LAN in the BIOS"
-msgstr "Ligado · se ele não acordar, ative o Wake on LAN na BIOS"
-
-#: src/remote_ui.rs
-msgid "On · your devices find {host} by themselves, at home or away"
-msgstr "Ligado · seus aparelhos encontram {host} sozinhos, em casa ou fora"
-
-#: src/remote_ui.rs
-msgid ""
-"Only a PC connected to the router with a network cable can be woken from "
-"your devices"
-msgstr ""
-"Só um PC ligado ao roteador por cabo de rede pode ser acordado pelos seus "
-"aparelhos"
-
-#: src/remote_ui.rs
-msgid ""
-"Only if a device doesn't find {host} by itself: add it in Moonlight with the "
-"+ button"
-msgstr ""
-"Só se um aparelho não encontrar {host} sozinho: adicione no Moonlight pelo "
-"botão +"
-
-#: src/remote_ui.rs
-msgid ""
-"Open SwarmPlay Link or Moonlight on the device and choose {host}: type the "
-"PIN it shows here"
-msgstr ""
-"Abra o SwarmPlay Link ou o Moonlight no aparelho e escolha {host}: digite "
-"aqui o PIN que aparecer"
-
-#: src/remote_ui.rs
-msgid "Open to type the PIN it shows"
-msgstr "Abra para digitar o PIN que aparece nele"
-
-#: src/remote_ui.rs
-msgid "Outside home"
-msgstr "Fora de casa"
-
-#: src/remote_ui.rs
-msgid "Paired · hasn't played yet"
-msgstr "Pareado · ainda não jogou"
-
-#. Outside home.
-#: src/remote_ui.rs
-msgid "Play outside home"
-msgstr "Jogar fora de casa"
-
-#: src/remote_ui.rs
-msgid ""
-"Play your games on your phone, tablet, TV or another PC · turn it on and "
-"SwarmPlay sets everything up"
-msgstr ""
-"Jogue no celular, tablet, TV ou em outro PC · ative e o SwarmPlay configura "
-"tudo"
-
-#: src/remote_ui.rs
-msgid "Playing remotely"
-msgstr "Jogando remotamente"
-
-#: src/remote_ui.rs
-msgid "Playing remotely on {device}"
-msgstr "Jogando remotamente no {device}"
-
-#: src/remote_ui.rs
-msgid "Pressing asks again: say yes on this PC's screen"
-msgstr "Ao apertar, ele pergunta de novo: aceite na tela deste PC"
-
-#: src/remote_ui.rs
-msgid "Ready for remote play"
-msgstr "Pronto para o jogo remoto"
-
-#: src/remote_ui.rs
-msgid "Remote play didn't end"
-msgstr "O jogo remoto não foi encerrado"
-
-#: src/remote_ui.rs
-msgid "Remote play ended"
-msgstr "Jogo remoto encerrado"
-
-#: src/remote_ui.rs
-msgid "Remote play is off"
-msgstr "Jogo remoto desativado"
-
-#: src/remote_ui.rs
-msgid "Remote play is on"
-msgstr "Jogo remoto ativado"
-
-#: src/remote_ui.rs
-msgid "Remote play needs you"
-msgstr "O jogo remoto precisa de você"
-
-#: src/remote_ui.rs
-msgid "Remote play stopped"
-msgstr "O jogo remoto parou"
-
-#: src/remote_ui.rs
-msgid "Restart Sunshine"
-msgstr "Reiniciar o Sunshine"
-
-#: src/remote_ui.rs
-msgid "Set up the login again"
-msgstr "Configurar o acesso de novo"
-
-#: src/remote_ui.rs
-msgid "Setting up remote play…"
-msgstr "Configurando o jogo remoto…"
-
-#: src/remote_ui.rs
-msgid "Shows a code to scan with your phone · it's free"
-msgstr "Mostra um código para escanear com o celular · é grátis"
-
-#: src/remote_ui.rs
-msgid "Sign in"
-msgstr "Entrar"
-
-#: src/remote_ui.rs
-msgid "Start Sunshine again"
-msgstr "Iniciar o Sunshine de novo"
-
-#: src/remote_ui.rs
-msgid "Sunshine didn't start · restart this PC and try again"
-msgstr "O Sunshine não iniciou · reinicie este PC e tente de novo"
-
-#: src/remote_ui.rs
-msgid "Sunshine didn't start: {e} · restart this PC"
-msgstr "O Sunshine não iniciou: {e} · reinicie este PC"
-
-#: src/remote_ui.rs
-msgid "Sunshine doesn't take SwarmPlay's login any more"
-msgstr "O Sunshine não aceita mais o acesso do SwarmPlay"
-
-#: src/remote_ui.rs
-msgid "Sunshine from Flathub"
-msgstr "Sunshine do Flathub"
-
-#: src/remote_ui.rs
-msgid "Sunshine installed on this PC"
-msgstr "Sunshine instalado neste PC"
-
-#: src/remote_ui.rs
-msgid "Sunshine started again"
-msgstr "O Sunshine iniciou de novo"
-
-#: src/remote_ui.rs
-msgid "Sunshine won't start · restart this PC"
-msgstr "O Sunshine não inicia · reinicie este PC"
-
-#: src/remote_ui.rs
-msgid "Sunshine won't start: {e}"
-msgstr "O Sunshine não inicia: {e}"
-
-#: src/remote_ui.rs
-msgid ""
-"Sunshine's download couldn't be unpacked · check the free space and try again"
-msgstr ""
-"Não deu para descompactar o download do Sunshine · confira o espaço livre e "
-"tente de novo"
-
-#: src/remote_ui.rs
-msgid "Sunshine, the streaming part, isn't running"
-msgstr "O Sunshine, a parte que transmite, não está rodando"
-
-#: src/remote_ui.rs
-msgid "Sunshine, the streaming part, keeps stopping · restart this PC"
-msgstr "O Sunshine, a parte que transmite, continua parando · reinicie este PC"
-
-#: src/remote_ui.rs
-msgid "Sunshine, the streaming part, keeps stopping: {e}"
-msgstr "O Sunshine, a parte que transmite, continua parando: {e}"
-
-#: src/remote_ui.rs
-msgid "Sunshine, the streaming part, stopped · starting it again…"
-msgstr "O Sunshine, a parte que transmite, parou · iniciando de novo…"
-
-#: src/remote_ui.rs
-msgid ""
-"SwarmPlay gives Sunshine a new login of its own · your paired devices stay"
-msgstr ""
-"O SwarmPlay dá ao Sunshine um novo acesso próprio · seus aparelhos pareados "
-"continuam"
-
-#: src/remote_ui.rs
-msgid "SwarmPlay is starting Sunshine again"
-msgstr "O SwarmPlay está iniciando o Sunshine de novo"
-
-#: src/remote_ui.rs
-msgid "SwarmPlay's own Sunshine {v}"
-msgstr "Sunshine do próprio SwarmPlay {v}"
-
-#: src/remote_ui.rs
-msgid "Tailscale didn't start · restart this PC and try again"
-msgstr "O Tailscale não iniciou · reinicie este PC e tente de novo"
-
-#: src/remote_ui.rs
-msgid "Tailscale isn't signed in on this PC"
-msgstr "O Tailscale não está conectado a uma conta neste PC"
-
-#: src/remote_ui.rs
-msgid ""
-"Tailscale's sign-in didn't open · check the internet connection and try again"
-msgstr ""
-"O login do Tailscale não abriu · confira a conexão com a internet e tente de "
-"novo"
-
-#: src/remote_ui.rs
-msgid "The PC's addresses, Sunshine's own page, restarting Sunshine"
-msgstr "Os endereços do PC, a página do próprio Sunshine, reiniciar o Sunshine"
-
-#: src/remote_ui.rs
-msgid "This PC hasn't let Sunshine share the screen, so devices see nothing"
-msgstr ""
-"Este PC não deixou o Sunshine compartilhar a tela, então os aparelhos não "
-"veem nada"
-
-#: src/remote_ui.rs
-msgid "This PC on Tailscale"
-msgstr "Este PC no Tailscale"
-
-#: src/remote_ui.rs
-msgid ""
-"Through Tailscale, a free private network between your devices · works even "
-"when your internet provider blocks connections from outside"
-msgstr ""
-"Pelo Tailscale, uma rede privada e gratuita entre seus aparelhos · funciona "
-"mesmo quando a operadora bloqueia conexões de fora"
-
-#: src/remote_ui.rs
-msgid "Turn on from your devices"
-msgstr "Ligar pelos seus aparelhos"
-
-#: src/remote_ui.rs
-msgid ""
-"{ip} · {n} of your devices online · on the device, sign in to the Tailscale "
-"app with the same account"
-msgstr ""
-"{ip} · {n} dos seus aparelhos online · no aparelho, entre no app do "
-"Tailscale com a mesma conta"
-
-#: src/remote_ui.rs
-msgid "{kind} · a device playing now is disconnected"
-msgstr "{kind} · um aparelho jogando agora é desconectado"
-
-#: src/remote_ui.rs
-msgid "{name} is paired"
-msgstr "{name} foi pareado"
-
-#: src/remote_ui.rs
-msgid "{name} wants to pair"
-msgstr "{name} quer parear"
-
-#: ui/screens/control-center.slint:199
-msgid "REMOTE PLAY"
-msgstr "JOGO REMOTO"
-
-#: ui/screens/control-center.slint:200
-msgid "End remote play"
-msgstr "Encerrar jogo remoto"
+#~ msgid "Connected as {name} · {n} of your devices online"
+#~ msgstr "Conectado como {name} · {n} dos seus aparelhos on-line"
+
+#~ msgid "Install Sunshine from your system's app store first"
+#~ msgstr "Instale primeiro o Sunshine pela loja de apps do sistema"
+
+#~ msgid "Install Tailscale from your system's app store first"
+#~ msgstr "Instale primeiro o Tailscale pela loja de apps do sistema"
+
+#~ msgid "On your phone, tablet, TV or other PC, open Moonlight and choose {host}. Its PIN goes here."
+#~ msgstr "No celular, tablet, TV ou outro PC, abra o Moonlight e escolha {host}. O PIN dele vai aqui."
+
+#~ msgid "On · in Moonlight, choose {host}"
+#~ msgstr "Ligado · no Moonlight, escolha {host}"
+
+#~ msgid "Only if the device doesn't find {host} by itself: add it in Moonlight with the + button"
+#~ msgstr "Só se o aparelho não achar {host} sozinho: adicione no Moonlight pelo botão +"
+
+#~ msgid "Open Moonlight on the device and choose {host}: the PIN it shows goes here"
+#~ msgstr "Abra o Moonlight no aparelho e escolha {host}: o PIN que ele mostrar vai aqui"
+
+#~ msgid "Paired · it can play on this PC"
+#~ msgstr "Pareado · pode jogar neste PC"
+
+#~ msgid "Play away from home"
+#~ msgstr "Jogar fora de casa"
+
+#~ msgid "Play on your phone, tablet, TV or another PC with the free Moonlight app · SwarmPlay sets up Sunshine, the streaming part, for you"
+#~ msgstr "Jogue no celular, tablet, TV ou outro PC com o app grátis Moonlight · o SwarmPlay configura o Sunshine, a parte da transmissão, para você"
+
+#~ msgid "Sunshine can't see the screen"
+#~ msgstr "O Sunshine não consegue ver a tela"
+
+#~ msgid "Sunshine doesn't take SwarmPlay's login any more · turn this off and on to fix it"
+#~ msgstr "O Sunshine não aceita mais o login do SwarmPlay · desligue e ligue isto para corrigir"
+
+#~ msgid "Sunshine isn't running · turn this off and on to start it again"
+#~ msgstr "O Sunshine não está rodando · desligue e ligue isto para ligá-lo de novo"
+
+#~ msgid "Tailscale didn't start"
+#~ msgstr "O Tailscale não ligou"
+
+#~ msgid "Tailscale isn't connected · turn this off and on to sign in"
+#~ msgstr "O Tailscale não está conectado · desligue e ligue isto para entrar"
+
+#~ msgid "Tailscale's sign-in didn't open"
+#~ msgstr "O login do Tailscale não abriu"
+
+#~ msgid "This PC hasn't let it share the screen · pressing asks again: say yes on this PC"
+#~ msgstr "Este PC não deixou compartilhar a tela · apertar pede de novo: diga sim neste PC"
+
+#~ msgid "Through Tailscale, a free private network between your devices · works even when your internet provider blocks connections from outside · the device needs the Tailscale app too"
+#~ msgstr "Pelo Tailscale, uma rede privada grátis entre seus aparelhos · funciona mesmo quando a operadora bloqueia conexões de fora · o aparelho também precisa do app Tailscale"
+
+#~ msgid "For the in-game overlay, install the GNOME helper: Settings → Playing → In-game overlay"
+#~ msgstr "Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → Jogando → Sobreposição no jogo"
+
+#~ msgid "Off · Settings → Playing"
+#~ msgstr "Desativado · Configurações → Jogando"
+
+#~ msgid "Settings → Updates to get it"
+#~ msgstr "Configurações → Atualizações para baixar"
 
 #~ msgid "Fifo (V-Sync)"
 #~ msgstr "Fifo (V-Sync)"
@@ -7566,71 +6993,35 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Mailbox (low latency)"
 #~ msgstr "Mailbox (baixa latência)"
 
-#~ msgid ""
-#~ "Full screen in Valve's game compositor: the overlay over the game, the "
-#~ "game blurred behind it, and video capture · from the next game"
-#~ msgstr ""
-#~ "Tela cheia no compositor de jogos da Valve: a sobreposição por cima do "
-#~ "jogo, o jogo desfocado atrás dela e a captura de vídeo · a partir do "
-#~ "próximo jogo"
+#~ msgid "Full screen in Valve's game compositor: the overlay over the game, the game blurred behind it, and video capture · from the next game"
+#~ msgstr "Tela cheia no compositor de jogos da Valve: a sobreposição por cima do jogo, o jogo desfocado atrás dela e a captura de vídeo · a partir do próximo jogo"
 
-#~ msgid ""
-#~ "Games in Gamescope: the last minutes are kept, to save from Create · on "
-#~ "the graphics card, from the next game"
-#~ msgstr ""
-#~ "Jogos no Gamescope: os últimos minutos ficam guardados para salvar em "
-#~ "Criar · na placa de vídeo, a partir do próximo jogo"
+#~ msgid "Games in Gamescope: the last minutes are kept, to save from Create · on the graphics card, from the next game"
+#~ msgstr "Jogos no Gamescope: os últimos minutos ficam guardados para salvar em Criar · na placa de vídeo, a partir do próximo jogo"
 
-#~ msgid ""
-#~ "PS in a game: the panel over it · hold PS: Home · Share: Create (held: a "
-#~ "screenshot) · keyboard: bind swarmplay --overlay to a key"
-#~ msgstr ""
-#~ "PS num jogo: o painel por cima · segure PS: Início · Share: Criar "
-#~ "(segurado: uma captura de tela) · teclado: associe swarmplay --overlay a "
-#~ "uma tecla"
+#~ msgid "PS in a game: the panel over it · hold PS: Home · Share: Create (held: a screenshot) · keyboard: bind swarmplay --overlay to a key"
+#~ msgstr "PS num jogo: o painel por cima · segure PS: Início · Share: Criar (segurado: uma captura de tela) · teclado: associe swarmplay --overlay a uma tecla"
 
-#~ msgid ""
-#~ "Simple: the frame rate · Detailed: a line with the CPU, GPU and memory · "
-#~ "Full: everything · in a game, PS → FPS changes it"
-#~ msgstr ""
-#~ "Simples: a taxa de quadros · Detalhada: uma linha com CPU, GPU e memória "
-#~ "· Completa: tudo · no jogo, PS → FPS muda"
+#~ msgid "Simple: the frame rate · Detailed: a line with the CPU, GPU and memory · Full: everything · in a game, PS → FPS changes it"
+#~ msgstr "Simples: a taxa de quadros · Detalhada: uma linha com CPU, GPU e memória · Completa: tudo · no jogo, PS → FPS muda"
 
-#~ msgid ""
-#~ "Back to who's playing · everyone has their own name, avatar, theme, "
-#~ "language and play history"
-#~ msgstr ""
-#~ "Volta para quem está jogando · cada um tem seu nome, avatar, tema, idioma "
-#~ "e histórico de jogo"
+#~ msgid "Back to who's playing · everyone has their own name, avatar, theme, language and play history"
+#~ msgstr "Volta para quem está jogando · cada um tem seu nome, avatar, tema, idioma e histórico de jogo"
 
-#~ msgid ""
-#~ "Bigger words in Settings, cards and menus, for reading from across the "
-#~ "room"
-#~ msgstr ""
-#~ "Letras maiores nas Configurações, nos cartões e nos menus, para ler do "
-#~ "outro lado da sala"
+#~ msgid "Bigger words in Settings, cards and menus, for reading from across the room"
+#~ msgstr "Letras maiores nas Configurações, nos cartões e nos menus, para ler do outro lado da sala"
 
 #~ msgid "Check for new releases"
 #~ msgstr "Procurar lançamentos novos"
 
-#~ msgid ""
-#~ "Checks by itself every 6 hours · the list is updated daily, with seeder "
-#~ "counts from that day"
-#~ msgstr ""
-#~ "Verifica sozinho a cada 6 horas · a lista é atualizada todo dia, com a "
-#~ "contagem de seeders daquele dia"
+#~ msgid "Checks by itself every 6 hours · the list is updated daily, with seeder counts from that day"
+#~ msgstr "Verifica sozinho a cada 6 horas · a lista é atualizada todo dia, com a contagem de seeders daquele dia"
 
-#~ msgid ""
-#~ "Folders of your own, KytyPS5 location and video options, the game catalog"
-#~ msgstr ""
-#~ "Pastas suas, local do KytyPS5, opções de vídeo e o catálogo de jogos"
+#~ msgid "Folders of your own, KytyPS5 location and video options, the game catalog"
+#~ msgstr "Pastas suas, local do KytyPS5, opções de vídeo e o catálogo de jogos"
 
-#~ msgid ""
-#~ "For games that see your controller twice, as PlayStation and as Xbox · "
-#~ "Automatic follows the one connected"
-#~ msgstr ""
-#~ "Para jogos que veem seu controle duas vezes, como PlayStation e como Xbox "
-#~ "· Automático segue o que estiver conectado"
+#~ msgid "For games that see your controller twice, as PlayStation and as Xbox · Automatic follows the one connected"
+#~ msgstr "Para jogos que veem seu controle duas vezes, como PlayStation e como Xbox · Automático segue o que estiver conectado"
 
 #~ msgid "How games are downloaded and shared"
 #~ msgstr "Como os jogos são baixados e compartilhados"
@@ -7650,13 +7041,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Only for AMD processors"
 #~ msgstr "Só para processadores AMD"
 
-#~ msgid ""
-#~ "Only for games that don't see your controller: shows it to them as an "
-#~ "Xbox one · games made for PlayStation controllers work best with this off"
-#~ msgstr ""
-#~ "Só para jogos que não enxergam o seu controle: mostra-o a eles como um de "
-#~ "Xbox · jogos feitos para controles PlayStation funcionam melhor com isto "
-#~ "desligado"
+#~ msgid "Only for games that don't see your controller: shows it to them as an Xbox one · games made for PlayStation controllers work best with this off"
+#~ msgstr "Só para jogos que não enxergam o seu controle: mostra-o a eles como um de Xbox · jogos feitos para controles PlayStation funcionam melhor com isto desligado"
 
 #~ msgid "Open downloads"
 #~ msgstr "Abrir downloads"
@@ -7667,18 +7053,11 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Return to the launcher when a game closes"
 #~ msgstr "Voltar ao SwarmPlay quando um jogo fechar"
 
-#~ msgid ""
-#~ "Screens, cards and highlights appear in place instead of sliding and "
-#~ "growing"
-#~ msgstr ""
-#~ "Telas, cards e destaques aparecem no lugar em vez de deslizar e crescer"
+#~ msgid "Screens, cards and highlights appear in place instead of sliding and growing"
+#~ msgstr "Telas, cards e destaques aparecem no lugar em vez de deslizar e crescer"
 
-#~ msgid ""
-#~ "Small cards at the top right · everything is kept in the list (Control "
-#~ "Center)"
-#~ msgstr ""
-#~ "Pequenos cartões no canto superior direito · tudo fica guardado na lista "
-#~ "(Central de controle)"
+#~ msgid "Small cards at the top right · everything is kept in the list (Control Center)"
+#~ msgstr "Pequenos cartões no canto superior direito · tudo fica guardado na lista (Central de controle)"
 
 #~ msgid "The launcher and its emulators"
 #~ msgstr "O SwarmPlay e seus emuladores"
@@ -7695,12 +7074,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Your controller works in games with no setup"
 #~ msgstr "Seu controle funciona nos jogos sem configurar nada"
 
-#~ msgid ""
-#~ "{}'s name, avatar, theme and play history go · installed games and "
-#~ "downloads stay"
-#~ msgstr ""
-#~ "O nome, avatar, tema e histórico de jogo de {} saem · os jogos instalados "
-#~ "e os downloads ficam"
+#~ msgid "{}'s name, avatar, theme and play history go · installed games and downloads stay"
+#~ msgstr "O nome, avatar, tema e histórico de jogo de {} saem · os jogos instalados e os downloads ficam"
 
 #~ msgid "A few of them in turn, at the volume set"
 #~ msgstr "Alguns deles em sequência, no volume escolhido"
@@ -7708,12 +7083,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Hear the system sounds"
 #~ msgstr "Ouvir os sons do sistema"
 
-#~ msgid ""
-#~ "Moving, selecting, opening and notifications · a little quieter over a "
-#~ "game · ◂ ▸ change it"
-#~ msgstr ""
-#~ "Mover, selecionar, abrir e notificações · um pouco mais baixos sobre um "
-#~ "jogo · ◂ ▸ para mudar"
+#~ msgid "Moving, selecting, opening and notifications · a little quieter over a game · ◂ ▸ change it"
+#~ msgstr "Mover, selecionar, abrir e notificações · um pouco mais baixos sobre um jogo · ◂ ▸ para mudar"
 
 #~ msgid "The whole system's · ◂ ▸ change it"
 #~ msgstr "O do sistema todo · ◂ ▸ mudam"
@@ -7721,12 +7092,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "A folder of your own instead of the drive chosen in Storage"
 #~ msgstr "Uma pasta sua em vez da unidade escolhida em Armazenamento"
 
-#~ msgid ""
-#~ "Another drive (an SSD, a USB drive) or a folder on one: games can "
-#~ "download and install there"
-#~ msgstr ""
-#~ "Outra unidade (um SSD, um pen drive) ou uma pasta nela: os jogos podem "
-#~ "ser baixados e instalados lá"
+#~ msgid "Another drive (an SSD, a USB drive) or a folder on one: games can download and install there"
+#~ msgstr "Outra unidade (um SSD, um pen drive) ou uma pasta nela: os jogos podem ser baixados e instalados lá"
 
 #~ msgid "Hours played"
 #~ msgstr "Horas jogadas"
@@ -7758,12 +7125,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "It needs more than {} free"
 #~ msgstr "Ele precisa de mais de {} livres"
 
-#~ msgid ""
-#~ "PS in a game: the panel over it · hold PS: Home · Share: a screenshot · "
-#~ "keyboard: bind swarmplay --overlay to a key"
-#~ msgstr ""
-#~ "PS num jogo: o painel por cima · segurar PS: Início · Share: uma captura "
-#~ "de tela · teclado: associe swarmplay --overlay a uma tecla"
+#~ msgid "PS in a game: the panel over it · hold PS: Home · Share: a screenshot · keyboard: bind swarmplay --overlay to a key"
+#~ msgstr "PS num jogo: o painel por cima · segurar PS: Início · Share: uma captura de tela · teclado: associe swarmplay --overlay a uma tecla"
 
 #~ msgid "Saved in Pictures → SwarmPlay"
 #~ msgstr "Salvas em Imagens → SwarmPlay"
@@ -7774,12 +7137,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Share takes one in a game"
 #~ msgstr "O botão Share tira uma num jogo"
 
-#~ msgid ""
-#~ "Back to who's playing · everyone has their own name, avatar, theme and "
-#~ "language"
-#~ msgstr ""
-#~ "Volta para quem está jogando · cada um tem nome, avatar, tema e idioma "
-#~ "próprios"
+#~ msgid "Back to who's playing · everyone has their own name, avatar, theme and language"
+#~ msgstr "Volta para quem está jogando · cada um tem nome, avatar, tema e idioma próprios"
 
 #~ msgid "{}'s name, avatar and theme go · games and downloads stay"
 #~ msgstr "O nome, o avatar e o tema de {} saem · jogos e downloads ficam"
@@ -7824,8 +7183,7 @@ msgstr "Encerrar jogo remoto"
 #~ msgstr "Sons da interface"
 
 #~ msgid "The launcher's clicks and chimes · a little quieter over a game"
-#~ msgstr ""
-#~ "Os cliques e toques do SwarmPlay · um pouco mais baixos sobre um jogo"
+#~ msgstr "Os cliques e toques do SwarmPlay · um pouco mais baixos sobre um jogo"
 
 #~ msgid "This download has {} game PKGs; install one game at a time"
 #~ msgstr "Este download tem {} PKGs de jogo; instale um jogo por vez"
@@ -7833,28 +7191,14 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Controller in Windows games"
 #~ msgstr "Controle em jogos de Windows"
 
-#~ msgid ""
-#~ "Shows any controller (DualShock, DualSense…) to Windows games as an Xbox "
-#~ "one · takes effect at the next start"
-#~ msgstr ""
-#~ "Mostra qualquer controle (DualShock, DualSense…) aos jogos de Windows "
-#~ "como um de Xbox · vale a partir do próximo início"
+#~ msgid "Shows any controller (DualShock, DualSense…) to Windows games as an Xbox one · takes effect at the next start"
+#~ msgstr "Mostra qualquer controle (DualShock, DualSense…) aos jogos de Windows como um de Xbox · vale a partir do próximo início"
 
-#~ msgid ""
-#~ "Only download content you are authorized to obtain and share. {} "
-#~ "Transfers upload pieces, capped at 128 KiB/s. After completion, seeding "
-#~ "continues by default while the launcher is open; switch it off in "
-#~ "Settings or stop an individual seed in Downloads."
-#~ msgstr ""
-#~ "Só faça download de conteúdo que você tem permissão para obter e "
-#~ "compartilhar. {} As transferências enviam partes, até o limite definido "
-#~ "em Configurações. Depois de concluído, o compartilhamento (seed) continua "
-#~ "por padrão enquanto o SwarmPlay estiver aberto; desative em Configurações "
-#~ "ou pare um compartilhamento em Downloads."
+#~ msgid "Only download content you are authorized to obtain and share. {} Transfers upload pieces, capped at 128 KiB/s. After completion, seeding continues by default while the launcher is open; switch it off in Settings or stop an individual seed in Downloads."
+#~ msgstr "Só faça download de conteúdo que você tem permissão para obter e compartilhar. {} As transferências enviam partes, até o limite definido em Configurações. Depois de concluído, o compartilhamento (seed) continua por padrão enquanto o SwarmPlay estiver aberto; desative em Configurações ou pare um compartilhamento em Downloads."
 
 #~ msgid "Helps other players download faster · uploads at most 128 KiB/s"
-#~ msgstr ""
-#~ "Ajuda outros jogadores a baixar mais rápido · envia no máximo 128 KiB/s"
+#~ msgstr "Ajuda outros jogadores a baixar mais rápido · envia no máximo 128 KiB/s"
 
 #~ msgid "All set · pick a game in the Library to play"
 #~ msgstr "Tudo pronto · escolha um jogo na Biblioteca para jogar"
@@ -7887,12 +7231,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Nothing here yet · download a game from the Library"
 #~ msgstr "Nada aqui ainda · faça o download de um jogo na Biblioteca"
 
-#~ msgid ""
-#~ "Browse every PS5 game in the catalog. Search, filter by genre and sort by "
-#~ "date, name, rating or size."
-#~ msgstr ""
-#~ "Explore todos os jogos de PS5 do catálogo. Pesquise, filtre por gênero e "
-#~ "ordene por data, nome, avaliação ou tamanho."
+#~ msgid "Browse every PS5 game in the catalog. Search, filter by genre and sort by date, name, rating or size."
+#~ msgstr "Explore todos os jogos de PS5 do catálogo. Pesquise, filtre por gênero e ordene por data, nome, avaliação ou tamanho."
 
 #~ msgid "Open Library"
 #~ msgstr "Abrir Biblioteca"
@@ -7903,12 +7243,8 @@ msgstr "Encerrar jogo remoto"
 #~ msgid "Open folder"
 #~ msgstr "Abrir pasta"
 
-#~ msgid ""
-#~ "That drive is already in the list · use Install new games to for a folder "
-#~ "on it"
-#~ msgstr ""
-#~ "Essa unidade já está na lista · use Instalar jogos novos em para uma "
-#~ "pasta nela"
+#~ msgid "That drive is already in the list · use Install new games to for a folder on it"
+#~ msgstr "Essa unidade já está na lista · use Instalar jogos novos em para uma pasta nela"
 
 # Settings, theme, sound, notifications, storage, updates (fork: settings).
 #~ msgid "Game folders"
@@ -7925,14 +7261,10 @@ msgstr "Encerrar jogo remoto"
 #~ msgstr[0] "{n} jogo instalado encontrado"
 #~ msgstr[1] "{n} jogos instalados encontrados"
 
-#~ msgid ""
-#~ "{n} installed game found · more than one folder? Put a ; between them"
-#~ msgid_plural ""
-#~ "{n} installed games found · more than one folder? Put a ; between them"
+#~ msgid "{n} installed game found · more than one folder? Put a ; between them"
+#~ msgid_plural "{n} installed games found · more than one folder? Put a ; between them"
 #~ msgstr[0] "{n} jogo instalado encontrado · mais de uma pasta? Separe com ;"
-#~ msgstr[1] ""
-#~ "{n} jogos instalados encontrados · mais de uma pasta? Separe com ;"
+#~ msgstr[1] "{n} jogos instalados encontrados · mais de uma pasta? Separe com ;"
 
 #~ msgid "Downloaded games are set up here when you press Install"
-#~ msgstr ""
-#~ "Os jogos baixados são instalados aqui quando você pressiona Instalar"
+#~ msgstr "Os jogos baixados são instalados aqui quando você pressiona Instalar"
