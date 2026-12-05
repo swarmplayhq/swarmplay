@@ -1070,7 +1070,15 @@ impl App {
     fn stream_changed(&mut self) {
         let st = self.remote.stream.clone();
         let ui = self.ui();
-        ui.st().set_cc_remote_on(st.is_some());
+        // The Control Center open: its card comes or goes before the others, so the focus moves
+        // along with the card it was on.
+        let (was, now) = (ui.st().get_cc_remote_on(), st.is_some());
+        if self.overlay == Overlay::ControlCenter && self.zone == Z_CONTROL_CENTER && was != now {
+            let o = if self.live.is_empty() { 0 } else { 2 };
+            if now && self.idx >= o { self.set_focus(Z_CONTROL_CENTER, self.idx + 1); }
+            if !now && self.idx > o { self.set_focus(Z_CONTROL_CENTER, self.idx - 1); }
+        }
+        ui.st().set_cc_remote_on(now);
         ui.st().set_cc_remote_title(st.map(|s| if s.device.is_empty() { tr!("Another device") } else { s.device }).unwrap_or_default().into());
         if self.overlay == Overlay::ControlCenter { self.cc_push(); }
         self.remote_rows_changed();
