@@ -129,7 +129,10 @@ STEPS = [
     ("11h-remote-ended", ["Return", "sleep:1.2"]),
     ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
-    ("12a-restart-card", ["Return", "sleep:0.7"]),
+    ("12a-restart-card", ["Down", "Down", "Down", "Return", "sleep:0.7"]),      # Restart SwarmPlay (after rest mode and the PC's own)
+    # Turn off the PC: the card, on Cancel (systemctl is a stand-in here anyway).
+    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6",
+                            "Down", "Return", "sleep:0.7"]),
     ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Return", "sleep:0.9"]),  # Control Center → the list
     ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
     # F1 held: Home, from the list.
@@ -138,6 +141,13 @@ STEPS = [
     # (Up from anywhere on Home reaches the tabs).
     ("12c-media-home", ["Escape", "sleep:0.6", "Escape", "sleep:0.6", "Up", "Up", "Up", "Up", "Right", "Return", "sleep:1.5"]),
     ("12d-media-capture", ["Right", "sleep:1.2"]),
+    # Settings → System: Start with the computer, Keep running when closed (from Home, on their own).
+    ("14a-system-background", ["Escape", "sleep:0.4", "Escape", "sleep:0.4", "Escape", "sleep:0.6", "s", "sleep:0.8", "Down", "Down", "Right", "Right",
+                               "Return", "sleep:0.6"] + ["Down"] * 16 + ["Up"] * 2 + ["sleep:0.8"]),   # up from Set up again, the last row
+    ("14b-keep-running", ["Down", "sleep:0.8"]),
+    # Ctrl+W with Keep running on: the window goes, SwarmPlay stays; a second start brings it up (Home coming in).
+    ("14c-hidden", ["Escape", "sleep:0.5", "Escape", "sleep:0.8", "ctrl+w", "sleep:1.5"]),
+    ("14d-shown-again", ["run:timeout 20 {bin}", "sleep:1.2"]),
     # The in-game overlay, over a stand-in game: Play, then the overlay as a keyboard shortcut opens
     # it, then a screenshot (the panel goes, a notification shows over the game).
     ("13-to-play", ["run:touch $HOME/.play", "Escape", "sleep:0.4", "Escape", "sleep:0.4", "Up", "Up", "Left", "Return", "sleep:0.6",
@@ -281,7 +291,8 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     # No browsers or players may pop up; pretend to be an old version so the update notification shows.
     stubs = work / "stubs"
     stubs.mkdir()
-    for tool in ("xdg-open", "mpv", "vlc", "ffplay", "firefox"):
+    # systemctl too: the Power menu's rest mode, turn off and restart must never reach the real PC.
+    for tool in ("xdg-open", "mpv", "vlc", "ffplay", "firefox", "systemctl", "notify-send"):
         (stubs / tool).write_text("#!/bin/sh\nexit 0\n")
         (stubs / tool).chmod(0o755)
     # A stand-in sound server for Settings → Sound (the box has none): 62%, not muted, two outputs.

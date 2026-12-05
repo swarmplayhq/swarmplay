@@ -349,12 +349,38 @@ pub fn install(disk: &str, mut each: impl FnMut(InstallEvent)) -> InstallEvent {
 
 // ------------------------------------------------------------------ power and updates
 
-pub fn restart() -> Result<(), String> {
-    run("systemctl", &["reboot"]).map(|_| ())
+/// What the Power menu can do to the PC (SwarmPlayOS's, and a desktop's too).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PcPower {
+    /// Rest mode: the PC sleeps (suspend to RAM), its power button wakes it.
+    Rest,
+    Off,
+    Restart,
 }
 
-pub fn shut_down() -> Result<(), String> {
-    run("systemctl", &["poweroff"]).map(|_| ())
+/// The command for each: systemd's, which logind lets the active local user run (polkit's
+/// allow_active; with someone else logged in too it may ask for a password).
+pub fn power_command(what: PcPower) -> (&'static str, &'static [&'static str]) {
+    match what {
+        PcPower::Rest => ("systemctl", &["suspend"]),
+        PcPower::Off => ("systemctl", &["poweroff"]),
+        PcPower::Restart => ("systemctl", &["reboot"]),
+    }
+}
+
+/// Run `what` through `run` (the real one runs the command; tests hand a stand-in).
+pub fn power_with(what: PcPower, run: impl Fn(&str, &[&str]) -> Result<String, String>) -> Result<(), String> {
+    let (program, args) = power_command(what);
+    run(program, args).map(|_| ())
+}
+
+/// Do it. A minute at most: polkit may ask for a password first.
+pub fn power(what: PcPower) -> Result<(), String> {
+    power_with(what, |program, args| run_for(60, program, args))
+}
+
+pub fn restart() -> Result<(), String> {
+    power(PcPower::Restart)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -383,6 +409,19 @@ fn parse_update(json: &str) -> Option<Update> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_power_choice_runs_systemds_command_and_says_why_it_failed() {
+        // A stand-in runs nothing: it remembers what it was asked and answers as told.
+        let asked = std::cell::RefCell::new(Vec::new());
+        let ok = |p: &str, a: &[&str]| { asked.borrow_mut().push(format!("{p} {}", a.join(" "))); Ok(String::new()) };
+        for what in [PcPower::Rest, PcPower::Off, PcPower::Restart] {
+            assert_eq!(power_with(what, ok), Ok(()));
+        }
+        assert_eq!(*asked.borrow(), ["systemctl suspend", "systemctl poweroff", "systemctl reboot"]);
+        let refused = |_: &str, _: &[&str]| Err("Operation inhibited by \"GNOME Shell\"".to_string());
+        assert_eq!(power_with(PcPower::Off, refused), Err("Operation inhibited by \"GNOME Shell\"".into()));
+    }
 
     #[test]
     fn reads_networkmanager() {

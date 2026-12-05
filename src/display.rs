@@ -56,6 +56,21 @@ pub fn place_window(ui: &crate::AppWindow, target: Option<&Monitor>, windowed: b
     attempt(ui.as_weak(), target.cloned(), windowed, 25);
 }
 
+/// The same for a window shown again: on X11 the window manager drops the full-screen state of a
+/// window it unmapped while winit still remembers it as full screen, so once the window is mapped
+/// again (a moment later: asked before that, the window manager ignores it) it's cleared and asked
+/// for again. On Wayland the window is a new one, never full screen yet.
+pub fn place_window_again(ui: &crate::AppWindow, target: Option<&Monitor>, windowed: bool) {
+    let (weak, target) = (ui.as_weak(), target.cloned());
+    slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if !windowed {
+            ui.window().with_winit_window(|w: &winit::window::Window| w.set_fullscreen(None));
+        }
+        place_window(&ui, target.as_ref(), windowed);
+    });
+}
+
 /// Returns true once the window exists and is in the requested state.
 fn place_now(ui: &crate::AppWindow, target: Option<&Monitor>, windowed: bool) -> bool {
     let name = target.map(|m| m.name.clone());
@@ -83,6 +98,20 @@ fn place_now(ui: &crate::AppWindow, target: Option<&Monitor>, windowed: bool) ->
         windowed
     })
     .unwrap_or(false)
+}
+
+/// Ask for the window to come to the front, once it exists (a window shown again on Wayland is a
+/// new one, made a moment later). On X11 winit raises and focuses it; on Wayland winit can't
+/// (see src/background.rs for what's done there instead).
+pub fn raise(ui: &crate::AppWindow) {
+    fn attempt(weak: slint::Weak<crate::AppWindow>, tries: u32) {
+        let Some(ui) = weak.upgrade() else { return };
+        let done = ui.window().with_winit_window(|w: &winit::window::Window| w.focus_window()).is_some();
+        if !done && tries > 0 {
+            slint::Timer::single_shot(std::time::Duration::from_millis(120), move || attempt(weak, tries - 1));
+        }
+    }
+    attempt(ui.as_weak(), 25);
 }
 
 pub fn window_has_focus(ui: &crate::AppWindow) -> bool {

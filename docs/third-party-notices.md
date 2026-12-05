@@ -13,7 +13,7 @@ selection among alternatives. An `AND` must not be read as `OR`.
 
 ## Preserved documents and provenance
 
-- `licenses/crates/` retains upstream LICENSE, NOTICE, COPYING, COPYRIGHT,
+- `licenses/crates/` retains upstream LICENSE, UNLICENSE, NOTICE, COPYING, COPYRIGHT,
   AUTHORS and license-directory documents discovered recursively in cached
   source packages, including vendored native libraries. Texts are not rewritten.
 - Where a published crate omits its license documents, the helper retrieves

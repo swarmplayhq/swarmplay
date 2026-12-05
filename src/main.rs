@@ -2,6 +2,7 @@
 
 mod app;
 mod audio;
+mod background;
 mod battery;
 mod boot;
 mod catalog;
@@ -32,6 +33,7 @@ mod control_center;
 mod welcome;
 mod theme;
 mod toast;
+mod tray;
 mod sound;
 mod storage;
 mod folder_pick;
@@ -101,6 +103,9 @@ USAGE:
 
 OPTIONS:
     --windowed          Open in a normal window instead of fullscreen
+    --background        Start without a window: downloads, sharing and controllers go on,
+                        and the PS button brings SwarmPlay up (what starting with the
+                        computer runs)
     --monitor <NAME>    Display to use (e.g. DP-2); overrides Settings
     --sync              Reload the local RuTracker catalog on start
     --catalog <PATH>    Use an English RuTracker PS5 JSON snapshot
@@ -156,10 +161,12 @@ fn main() {
     let mut windowed = false;
     let mut monitor: Option<String> = None;
     let mut force_sync = false;
+    let mut background = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--windowed" => windowed = true,
+            "--background" => background = true,
             "--monitor" => monitor = args.next(),
             "--catalog" => {
                 let Some(path) = args.next().filter(|value| !value.starts_with("--")) else {
@@ -209,6 +216,17 @@ fn main() {
             }
         }
     }
+    // One SwarmPlay at a time: the app grid's icon (or a second `swarmplay`) brings the running
+    // one up, even from the background, and this one ends. A second `--background` (the session
+    // starting it again) leaves it be.
+    if background && crate::ipc::running() {
+        eprintln!("SwarmPlay is already running");
+        return;
+    }
+    if !background && crate::ipc::send(crate::ipc::SHOW) {
+        eprintln!("SwarmPlay is already running: brought it up");
+        return;
+    }
     // A real start (not `--version`, which an older SwarmPlay runs to check an update while it's
     // still open), before anything reads the settings: the folders still named after Azrak
     // Launcher become SwarmPlay's.
@@ -244,7 +262,7 @@ fn main() {
     }
     ui.st().set_app_version(env!("CARGO_PKG_VERSION").into());
     frame_stats::watch(&ui);
-    app::run(ui, mons, target, windowed);
+    app::run(ui, mons, target, windowed, background);
 }
 
 #[cfg(test)]

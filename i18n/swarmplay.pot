@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-05 00:18+0000\n"
+"POT-Creation-Date: 2026-12-05 01:12+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -439,6 +439,18 @@ msgstr ""
 msgid "the picture isn't ready yet"
 msgstr ""
 
+#. Once a run: closing the window didn't close SwarmPlay, and how to get it back.
+#: src/background.rs
+msgid ""
+"Downloads and sharing go on. Press the PS button, or open SwarmPlay again, "
+"to bring it back."
+msgstr ""
+
+#. Once a run: closing the window didn't close SwarmPlay, and how to get it back.
+#: src/background.rs
+msgid "SwarmPlay is still running"
+msgstr ""
+
 #: src/boot.rs
 msgid "All set"
 msgstr ""
@@ -561,6 +573,10 @@ msgstr ""
 msgid "Checking…"
 msgstr ""
 
+#: src/control_center.rs src/os/power.rs
+msgid "Enter rest mode"
+msgstr ""
+
 #: src/control_center.rs src/overlay_ui.rs src/settings.rs src/sound.rs
 msgid "Muted"
 msgstr ""
@@ -573,7 +589,7 @@ msgstr ""
 msgid "Not connected"
 msgstr ""
 
-#: src/control_center.rs src/settings.rs
+#: src/control_center.rs src/settings.rs src/tray.rs
 msgid "Quit SwarmPlay"
 msgstr ""
 
@@ -599,11 +615,19 @@ msgid "Restart SwarmPlay"
 msgstr ""
 
 #: src/control_center.rs
-msgid "Set up Internet"
+msgid "Restart the PC"
 msgstr ""
 
 #: src/control_center.rs
+msgid "Set up Internet"
+msgstr ""
+
+#: src/control_center.rs src/os/power.rs
 msgid "Turn off"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Turn off the PC"
 msgstr ""
 
 #: src/control_center.rs
@@ -1032,7 +1056,7 @@ msgstr ""
 msgid "Yesterday"
 msgstr ""
 
-#: src/download_ui.rs
+#: src/download_ui.rs src/tray.rs
 msgid "{n} download"
 msgid_plural "{n} downloads"
 msgstr[0] ""
@@ -2489,11 +2513,31 @@ msgid "A game is running: close it first, so its progress is saved"
 msgstr ""
 
 #: src/os/power.rs
+msgid "Couldn't enter rest mode"
+msgstr ""
+
+#: src/os/power.rs
 msgid "Couldn't restart"
 msgstr ""
 
 #: src/os/power.rs
 msgid "Couldn't shut down"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Enter rest mode?"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Entering rest mode…"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Every app closes and the PC starts again."
+msgstr ""
+
+#: src/os/power.rs
+msgid "Every app closes and the PC turns off."
 msgstr ""
 
 #: src/os/power.rs
@@ -2521,6 +2565,10 @@ msgid "Restart now?"
 msgstr ""
 
 #: src/os/power.rs
+msgid "Restart the PC?"
+msgstr ""
+
+#: src/os/power.rs
 msgid "Restarting SwarmPlay…"
 msgstr ""
 
@@ -2536,6 +2584,7 @@ msgstr ""
 msgid "Shut down"
 msgstr ""
 
+#. SwarmPlayOS's own words, with the game's note.
 #: src/os/power.rs
 msgid "Shut down now?"
 msgstr ""
@@ -2567,11 +2616,36 @@ msgid "The PC restarts and comes back here."
 msgstr ""
 
 #: src/os/power.rs
+msgid "The PC sleeps. Its power button wakes it."
+msgstr ""
+
+#: src/os/power.rs
+msgid "The PC starts again in a moment."
+msgstr ""
+
+#. SwarmPlayOS's own words, with the game's note.
+#: src/os/power.rs
 msgid "The PC turns off. Its power button turns it on again."
 msgstr ""
 
 #: src/os/power.rs
 msgid "The game being installed stops and has to install again from the start."
+msgstr ""
+
+#: src/os/power.rs
+msgid "The game closes first, so its progress is saved."
+msgstr ""
+
+#: src/os/power.rs
+msgid "The game didn't close. Close it, then try again."
+msgstr ""
+
+#: src/os/power.rs
+msgid "Turn off the PC?"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Turning off…"
 msgstr ""
 
 #: src/os/power.rs
@@ -4643,6 +4717,12 @@ msgid "Choose the file…"
 msgstr ""
 
 #: src/settings.rs
+msgid ""
+"Closing the window leaves downloads and sharing going · Power → Quit "
+"SwarmPlay closes it for good"
+msgstr ""
+
+#: src/settings.rs
 msgid "Connect your VPN app, and downloads use it"
 msgstr ""
 
@@ -4787,6 +4867,10 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Internet and Wi-Fi"
+msgstr ""
+
+#: src/settings.rs
+msgid "Keep running when closed"
 msgstr ""
 
 #: src/settings.rs
@@ -5003,8 +5087,18 @@ msgstr ""
 msgid "Small cards at the top right · the Control Center keeps them all"
 msgstr ""
 
+#: src/settings.rs
+msgid "Start with the computer"
+msgstr ""
+
 #: src/settings.rs src/welcome.rs
 msgid "Storage"
+msgstr ""
+
+#: src/settings.rs
+msgid ""
+"SwarmPlay starts in the background when you log in · the PS button brings it "
+"up"
 msgstr ""
 
 #: src/settings.rs
@@ -5796,6 +5890,10 @@ msgstr ""
 
 #: src/trailer.rs
 msgid "Trailers need libmpv (install mpv)"
+msgstr ""
+
+#: src/tray.rs
+msgid "Open SwarmPlay"
 msgstr ""
 
 #: src/update.rs

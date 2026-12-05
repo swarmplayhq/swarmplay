@@ -249,7 +249,7 @@ impl App {
         self.notes.save();
         self.toast_seq += 1;
         let in_game = self.in_game();
-        let background = !in_game && !crate::display::window_has_focus(&self.ui());
+        let background = !in_game && !self.window_focused();
         let show = route(&self.rules(), &note, now, in_game, background);
         crate::log!("notification: {title} · {:?}", show);
         let sound = self.cfg.lock().unwrap().notify_sound;
@@ -422,7 +422,7 @@ impl App {
             let Ok(out) = cmd.output() else { return };
             if String::from_utf8_lossy(&out.stdout).trim() == "open" {
                 let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
-                    std::thread::spawn(|| { crate::overlay::focus_main(); });
+                    if app.hidden { app.show_window(false); } else { std::thread::spawn(|| { crate::overlay::focus_main(); }); }
                     app.run_note_action(&n.action);
                 }));
             }

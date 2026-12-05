@@ -50,7 +50,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `;
-const DOCUMENT = /^(?:licen[cs]es?|notices?|copying|copyright|authors|ofl)(?:[._-]|$)/i;
+// UNLICENSE: the Unlicense's own file name (ksni ships only that).
+const DOCUMENT = /^(?:licen[cs]es?|unlicen[cs]e|notices?|copying|copyright|authors|ofl)(?:[._-]|$)/i;
+// A file that holds the license's own text (not only a notice).
+export const LICENSE_TEXT = /^(?:licen[cs]e|unlicen[cs]e|copying)/i;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const key = p => `${p.name}@${p.version}`;
 
@@ -169,7 +172,7 @@ async function upstreamDocuments(pkg, allowUpstream, cache) {
   const listing = await request(treeUrl, true);
   if (listing.truncated || !Array.isArray(listing.tree)) throw new Error('Incomplete upstream notice listing');
   const entries = applicableUpstreamFiles(listing.tree, packagePath, pkg.license, repo);
-  if (!entries.some(e => /^(?:licen[cs]e|copying)/i.test(path.posix.basename(e.path)))) {
+  if (!entries.some(e => LICENSE_TEXT.test(path.posix.basename(e.path)))) {
     throw new Error(`${key(pkg)} has no upstream LICENSE text`);
   }
   async function content(entry, seen = new Set()) {
@@ -265,7 +268,7 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
         record.documents.push(await store(`crates/${key(pkg)}/LICENSE-MIT.txt`,
           Buffer.from(MIT_TEXT((pkg.authors ?? []).join(', '))), 'standard MIT text, holders from the crate\'s authors'));
         record.statementOnly = 'No license text published; the README states the license (reviewed).';
-      } else if (!own.some(d => /^(?:licen[cs]e|copying)/i.test(path.posix.basename(d.relative))) || expression.includes(ROYALTY)) {
+      } else if (!own.some(d => LICENSE_TEXT.test(path.posix.basename(d.relative))) || expression.includes(ROYALTY)) {
         const fallback = await upstreamDocuments(pkg, allowUpstream, cache);
         for (const document of fallback.documents) record.documents.push(await store(
           `crates/${key(pkg)}/${document.relative}`, document.bytes, document.source));

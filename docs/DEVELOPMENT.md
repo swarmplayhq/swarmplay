@@ -23,7 +23,7 @@ from `target/release/` only tells you about new releases; update it with `git pu
 
 | Command | What it does |
 |---|---|
-| `./install.sh --autostart` | Also start the launcher when you log in (console-style) |
+| `./install.sh --autostart` | Also start the launcher in the background when you log in (console-style; Settings → System → Start with the computer does the same) |
 | `./install.sh --uninstall` | Remove the launcher (keeps your settings and cache) |
 | `PREFIX=/usr/local sudo -E ./install.sh` | Install for all users |
 

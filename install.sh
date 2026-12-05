@@ -119,8 +119,10 @@ ok "Binary      $BIN_DIR/$APP"
 ok "Menu entry  $APPS_DIR/$APP.desktop"
 if [ "$AUTOSTART" = 1 ]; then
     mkdir -p "$AUTOSTART_DIR"
-    cp "$APPS_DIR/$APP.desktop" "$AUTOSTART_DIR/$APP.desktop"
-    ok "Autostart   starts when you log in"
+    # In the background, as Settings → System → Start with the computer writes it: the PS button brings it up.
+    sed -e 's|^Exec=.*|& --background|' "$APPS_DIR/$APP.desktop" > "$AUTOSTART_DIR/$APP.desktop"
+    echo "X-GNOME-Autostart-enabled=true" >> "$AUTOSTART_DIR/$APP.desktop"
+    ok "Autostart   starts in the background when you log in"
 fi
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS_DIR" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -f -t "$DATA_DIR/icons/hicolor" 2>/dev/null || true

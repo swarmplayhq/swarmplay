@@ -43,9 +43,9 @@ const TOAST_H: f32 = 84.0;
 impl App {
     /// A game is in front: one runs, and its window is the focused one (what X11 and Gamescope
     /// say; under Gamescope the launcher's own window never learns it lost focus) or the
-    /// launcher's window isn't (Wayland, where nothing else can tell).
+    /// launcher's window isn't (Wayland, where nothing else can tell; hidden in the background).
     pub fn in_game(&self) -> bool {
-        !self.live.is_empty() && (self.sessions.game_in_front() || !crate::display::window_has_focus(&self.ui()))
+        !self.live.is_empty() && (self.sessions.game_in_front() || !self.window_focused())
     }
 
     /// The running game plays in a Gamescope of its own: its process.
@@ -179,7 +179,7 @@ impl App {
                         else { tr!("Log out and in once to finish setting up the in-game overlay") };
                     let _ = std::process::Command::new("notify-send").args(["SwarmPlay", body.as_str()]).spawn();
                 }
-                std::thread::spawn(|| { overlay::focus_main(); });
+                if self.hidden { self.show_window(false); } else { std::thread::spawn(|| { overlay::focus_main(); }); }
                 if self.overlay != Overlay::ControlCenter { self.toggle_control_center(); }
             }
         }
@@ -191,7 +191,9 @@ impl App {
         if self.overlay == Overlay::None {
             if let Some(id) = self.popup_showing() { return self.open_notifications(Some(id)); }
         }
-        if !crate::display::window_has_focus(&self.ui()) {
+        // Hidden in the background (`swarmplay --overlay` with no game): up as the PS button brings it.
+        if self.hidden { return self.show_window(true); }
+        if !self.window_focused() {
             std::thread::spawn(|| { overlay::focus_main(); });
         }
         self.toggle_control_center();
@@ -199,10 +201,17 @@ impl App {
 
     /// PS held (or `swarmplay --home`): SwarmPlay's Home, the game going on behind it.
     pub fn ov_home(&mut self) {
-        if self.in_setup() { return; }
+        if self.in_setup() { return if self.hidden { self.show_window(false) }; }
         if overlay::desktop() == Desktop::SteamGameMode && self.in_game() { return; }
         if self.ov_open { self.ov_close(false); }
-        std::thread::spawn(|| { overlay::focus_main(); });
+        if self.hidden {
+            // Out of the background: woken as the PS button wakes it when no game runs (the start
+            // screen may still be waiting); with one, straight to Home.
+            if self.live.is_empty() { return self.show_window(true); }
+            self.show_window(false);
+        } else {
+            std::thread::spawn(|| { overlay::focus_main(); });
+        }
         if self.overlay == Overlay::ControlCenter { self.back(); }
         if self.view != 0 { self.switch_view(0, true); }
         audio::play(Sound::Select);
