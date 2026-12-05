@@ -1,6 +1,6 @@
 [package]
 name = "swarmplay"
-version = "1.52.0"
+version = "1.52.1"
 edition = "2021"
 description = "SwarmPlay: a fast, native console-style game launcher for Linux"
 license = "MIT"
@@ -14,7 +14,7 @@ name = "swarmplay"
 path = "src/main.rs"
 
 [dependencies]
-slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "unstable-winit-030"] }
+slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "unstable-winit-030"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # No "gzip": it makes every request say Accept-Encoding, and fastpic.org (where most forum covers
