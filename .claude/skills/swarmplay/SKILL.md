@@ -5,6 +5,10 @@ description: Build, test, install and release SwarmPlay (github.com/swarmplayhq/
 
 # SwarmPlay
 
+> Host check: this skill describes the Linux (Bazzite + distrobox) host. On the Windows PC
+> (`c:\Users\Matheus Rodrigues\Documents\swarmplay`), follow CLAUDE.md and docs/WINDOWS.md instead;
+> the PR workflow, translations and review rules below still apply.
+
 SwarmPlay began as a fork of Azrak Launcher (MIT; its copyright stays in LICENSE). Since 2026-12-02
 it is its own project: no merges from upstream, and SwarmPlay's name everywhere: binary and Cargo
 package `swarmplay`, data folders `~/.config/swarmplay`, `~/.local/share/swarmplay`, `~/.cache/swarmplay`
