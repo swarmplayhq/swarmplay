@@ -541,7 +541,7 @@ export component SettingsScreen inherits Rectangle {
                                 spacing: (5px * S.k);
                                 horizontal-stretch: 1;
                                 Text { text: "SwarmPlay"; font-size: (21px * S.t); font-weight: 600; color: Theme.text; }
-                                Text { text: @tr("Version {} · Linux", AppState.app-version); font-size: (17px * S.t); color: #9ba6c0; }
+                                Text { text: AppState.on-windows ? @tr("Version {} · Windows", AppState.app-version) : @tr("Version {} · Linux", AppState.app-version); font-size: (17px * S.t); color: #9ba6c0; }
                                 Text { text: @tr("PS5 games on KytyPS5 · PS4 games on shadPS4"); font-size: (17px * S.t); color: #9ba6c0; }
                             }
                             VerticalLayout { alignment: center; AboutSlint { width: (200px * S.k); } }
