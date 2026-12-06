@@ -1,5 +1,9 @@
 //! SwarmPlay: a fast, native console-style game launcher for Linux.
 
+// A release build on Windows is a windowed program: no console window opens behind it. Debug
+// builds keep theirs, for the log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 mod audio;
 mod background;
@@ -146,7 +150,29 @@ fn raise_open_files() -> Option<(u64, u64)> {
 #[cfg(not(unix))]
 fn raise_open_files() -> Option<(u64, u64)> { None }
 
+/// A windowed program on Windows has nowhere to print. Started from a terminal, it prints there
+/// (`swarmplay --version`, `--help`); started from Explorer or the Start menu, the log goes to
+/// `%LOCALAPPDATA%\swarmplay\swarmplay.log` (the previous run's kept as `swarmplay.previous.log`).
+#[cfg(windows)]
+fn find_somewhere_to_print() {
+    use std::os::windows::io::IntoRawHandle;
+    use windows_sys::Win32::System::Console::{AttachConsole, GetStdHandle, SetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
+    unsafe {
+        // A debug build has its own console; a terminal's (or a redirect's) handles are kept.
+        if !GetStdHandle(STD_ERROR_HANDLE).is_null() || AttachConsole(ATTACH_PARENT_PROCESS) != 0 { return; }
+        let Some(dir) = util::data_dir().parent().map(std::path::Path::to_path_buf) else { return };
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::rename(dir.join("swarmplay.log"), dir.join("swarmplay.previous.log"));
+        let Ok(file) = std::fs::File::create(dir.join("swarmplay.log")) else { return };
+        let handle = file.into_raw_handle();
+        SetStdHandle(STD_ERROR_HANDLE, handle as _);
+        SetStdHandle(STD_OUTPUT_HANDLE, handle as _);
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    find_somewhere_to_print();
     raise_open_files();
     // `--supports FEATURE`: exit 0 when this launcher has it, so SwarmPlayOS can tell (older releases
     // reject the option). gamescope: it tags its window, so Gamescope shows it; os-install: the
