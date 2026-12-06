@@ -1,6 +1,7 @@
 //! Game sessions: launch, detect, stop and switch between games and the launcher (Steam-style).
 //! Any kyty_emulator process is detected, including ones started outside the launcher.
 
+#[cfg(unix)]
 use crate::sys::libc;
 use tr::tr;
 use crate::config::Config;
@@ -13,6 +14,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[cfg_attr(windows, allow(dead_code))]
 const EMULATOR_NAMES: [&str; 3] = ["kyty_emulator", "kyty_emulator.exe", "shadps4"];
 
 // ------------------------------------------------------------------ X11 helpers (xdotool)
@@ -32,6 +34,7 @@ fn xdotool(args: &[&str]) -> String {
 /// Visible windows of a session: of its process and of every process in its group (a PC game's
 /// start script hands over to the game, often through Wine; games the launcher starts lead their
 /// own process group).
+#[cfg(unix)]
 pub fn windows_of_pid(pid: u32) -> Vec<String> {
     let mut pids = group_members(pid);
     if !pids.contains(&pid) {
@@ -41,6 +44,7 @@ pub fn windows_of_pid(pid: u32) -> Vec<String> {
 }
 
 /// A process's process group.
+#[cfg(unix)]
 fn pgid_of(pid: u32) -> Option<u32> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     stat.rsplit_once(')')?.1.split_whitespace().nth(2)?.parse().ok()
@@ -48,6 +52,7 @@ fn pgid_of(pid: u32) -> Option<u32> {
 
 /// What to stop (SIGSTOP) to pause the game of session `pid`: its whole group, except, when it
 /// plays in Gamescope, Gamescope and its X server, which draw the overlay over the paused game.
+#[cfg(unix)]
 pub fn game_processes(pid: u32, in_gamescope: bool) -> Vec<u32> {
     let mut all = group_members(pid);
     if !all.contains(&pid) { all.insert(0, pid); }
@@ -60,6 +65,7 @@ pub fn game_processes(pid: u32, in_gamescope: bool) -> Vec<u32> {
 }
 
 /// Running processes whose process group is `pgid` (not zombies).
+#[cfg(unix)]
 pub fn group_members(pgid: u32) -> Vec<u32> {
     let Ok(rd) = std::fs::read_dir("/proc") else { return vec![] };
     rd.flatten().filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok()).filter(|pid| {
@@ -71,6 +77,7 @@ pub fn group_members(pgid: u32) -> Vec<u32> {
     }).collect()
 }
 
+#[cfg(unix)]
 pub fn activate_pid_window(pid: u32) -> bool {
     if gamescope() {
         return gamescope_show(pid);
@@ -88,6 +95,7 @@ pub fn show_launcher() {
     activate_pid_window(std::process::id());
 }
 
+#[cfg(unix)]
 fn active_window_pid() -> u32 {
     if gamescope() {
         let focused = xprop(&["-root", "GAMESCOPE_FOCUSED_WINDOW"]);
@@ -95,6 +103,51 @@ fn active_window_pid() -> u32 {
         return xdotool(&["getwindowpid", window]).parse().unwrap_or(0);
     }
     xdotool(&["getactivewindow", "getwindowpid"]).parse().unwrap_or(0)
+}
+
+// ------------------------------------------------------------------ Windows' windows and process trees
+//
+// The same questions answered by Windows: a game the launcher started is a Job Object (its
+// "process group", src/winsys.rs), its windows are the visible top-level ones of the job's
+// processes (named by their handle's number), and the window in front is Windows' foreground one.
+
+#[cfg(windows)]
+fn with_group(pid: u32) -> Vec<u32> {
+    let mut pids = group_members(pid);
+    if !pids.contains(&pid) { pids.insert(0, pid); }
+    pids
+}
+
+#[cfg(windows)]
+pub fn windows_of_pid(pid: u32) -> Vec<String> {
+    crate::winsys::windows_of(&with_group(pid)).into_iter().map(|w| (w as usize).to_string()).collect()
+}
+
+#[cfg(windows)]
+fn pgid_of(pid: u32) -> Option<u32> {
+    crate::winsys::group_of(pid)
+}
+
+/// Windows can't pause another program's processes (the overlay's pause does nothing there):
+/// the session's processes, for the same answer as on Linux.
+#[cfg(windows)]
+pub fn game_processes(pid: u32, _in_gamescope: bool) -> Vec<u32> {
+    with_group(pid)
+}
+
+#[cfg(windows)]
+pub fn group_members(pgid: u32) -> Vec<u32> {
+    crate::winsys::group_members(pgid)
+}
+
+#[cfg(windows)]
+pub fn activate_pid_window(pid: u32) -> bool {
+    crate::winsys::windows_of(&with_group(pid)).first().is_some_and(|w| crate::winsys::activate(*w))
+}
+
+#[cfg(windows)]
+fn active_window_pid() -> u32 {
+    crate::winsys::foreground_pid()
 }
 
 // ------------------------------------------------------------------ Gamescope (SwarmPlayOS)
@@ -154,6 +207,7 @@ pub fn claim_screen() {
 
 /// How a PC game starts, from its manifest: its script, AppImage or program, run in its folder;
 /// a Windows game through umu-launcher (Proton) or Wine, in its own prefix.
+#[cfg(unix)]
 fn pc_command(game: &LocalGame) -> Result<Command, String> {
     use crate::pcgame::Kind;
     let m = game.pc.as_ref().ok_or_else(|| tr!("This game's manifest is missing; install it again"))?;
@@ -211,8 +265,26 @@ fn pc_command(game: &LocalGame) -> Result<Command, String> {
     Ok(command)
 }
 
+/// How a PC game starts on Windows: its program, run in its folder. Linux versions (scripts,
+/// AppImages, Linux programs) don't run here.
+#[cfg(windows)]
+fn pc_command(game: &LocalGame) -> Result<Command, String> {
+    let m = game.pc.as_ref().ok_or_else(|| tr!("This game's manifest is missing; install it again"))?;
+    let target = m.launch.split('/').fold(game.path.clone(), |path, part| path.join(part));
+    if !target.is_file() {
+        return Err(tr!("{} is missing from the game's folder", m.launch));
+    }
+    if m.kind != crate::pcgame::Kind::Windows {
+        return Err(tr!("This version of the game is made for Linux: download its Windows version to play it here"));
+    }
+    let mut command = Command::new(&target);
+    command.current_dir(target.parent().unwrap_or(&game.path));
+    Ok(command)
+}
+
 // ------------------------------------------------------------------ /proc helpers
 
+#[cfg(unix)]
 fn boot_time() -> f64 {
     std::fs::read_to_string("/proc/stat")
         .ok()
@@ -220,6 +292,7 @@ fn boot_time() -> f64 {
         .unwrap_or(0.0)
 }
 
+#[cfg(unix)]
 fn proc_start(pid: u32) -> f64 {
     let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
     std::fs::read_to_string(format!("/proc/{pid}/stat"))
@@ -229,6 +302,7 @@ fn proc_start(pid: u32) -> f64 {
         .unwrap_or_else(now_secs)
 }
 
+#[cfg(unix)]
 fn is_alive(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat"))
         .ok()
@@ -236,7 +310,21 @@ fn is_alive(pid: u32) -> bool {
         .unwrap_or(false)
 }
 
+#[cfg(windows)]
+fn is_alive(pid: u32) -> bool {
+    crate::winsys::alive(pid)
+}
+
+/// Windows doesn't let one program read another's command line (short of reading its memory), so
+/// an emulator started outside the launcher isn't known by its game: only games the launcher
+/// starts are sessions there.
+#[cfg(windows)]
+fn scan_emulators(_extra_name: &str) -> HashMap<u32, (String, f64)> {
+    HashMap::new()
+}
+
 /// pid -> (game path, start time) for every running emulator.
+#[cfg(unix)]
 fn scan_emulators(extra_name: &str) -> HashMap<u32, (String, f64)> {
     let mut found = HashMap::new();
     let Ok(rd) = std::fs::read_dir("/proc") else { return found };
@@ -428,9 +516,12 @@ impl Sessions {
             return Err(tr!("{} is already running. Stop it first.", s.name));
         }
         if game.platform == crate::platform::Platform::Pc {
+            #[cfg_attr(windows, allow(unused_mut))]
             let mut command = pc_command(game)?;
             // Controllers as XInput ones: the game's own Wine prefix (a repack's), SwarmPlay's
-            // prefix for it, and Proton (src/wine_pads.rs).
+            // prefix for it, and Proton (src/wine_pads.rs). Windows reads them as they are.
+            #[cfg(unix)]
+            {
             let own_prefix = crate::util::data_dir().join("prefixes").join(&game.id);
             if cfg.wine_xinput_pads {
                 crate::wine_pads::prefer_sdl(&game.path);
@@ -439,6 +530,7 @@ impl Sessions {
             } else {
                 crate::wine_pads::prefer_native(&game.path);
                 crate::wine_pads::prefer_native(&own_prefix);
+            }
             }
             crate::pc_pads::prepare(&game.path, &cfg.pc_pad);
             crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
@@ -496,14 +588,27 @@ impl Sessions {
         let logf = std::fs::File::create(&log).map_err(|e| e.to_string())?;
         let logf2 = logf.try_clone().map_err(|e| e.to_string())?;
         crate::log!("launch: {command:?}");
-        use crate::sys::process::CommandExt;
-        let child = command
+        #[cfg(unix)]
+        let child = {
+            use crate::sys::process::CommandExt;
+            command
             .stdin(Stdio::null())
             .stdout(logf)
             .stderr(logf2)
             .process_group(0)
             .spawn()
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+        };
+        // Its own process group and no console window (an emulator is a console program), and
+        // everything it starts kept together in a job, to end as one (src/winsys.rs).
+        #[cfg(windows)]
+        let child = {
+            let child = crate::winsys::detached(command.stdin(Stdio::null()).stdout(logf).stderr(logf2)).spawn().map_err(|e| {
+                if crate::winsys::needs_admin(&e) { tr!("This game asks for administrator rights, which SwarmPlay can't give it: start it from its folder") } else { e.to_string() }
+            })?;
+            crate::winsys::track(&child);
+            child
+        };
         let pid = child.id();
         inner.children.insert(pid, child);
         let profile = inner.profile.clone();
@@ -539,6 +644,8 @@ impl Sessions {
             }
             // 1) Close the window like Alt+F4 so the emulator shuts down cleanly (saves caches).
             // Gamescope has no window manager to act on Alt+F4.
+            #[cfg(unix)]
+            {
             let wins = if gamescope() { vec![] } else { windows_of_pid(pid) };
             if let Some(w) = wins.last() {
                 xdotool(&["windowactivate", w]);
@@ -547,6 +654,18 @@ impl Sessions {
                 if wait_gone(pid, group, 4.0) {
                     return;
                 }
+            }
+            }
+            // On Windows its windows are asked to close, as their close button does.
+            #[cfg(windows)]
+            {
+            let wins = windows_of_pid(pid);
+            for w in wins.iter().filter_map(|w| w.parse::<usize>().ok()) {
+                crate::winsys::close(w as _);
+            }
+            if !wins.is_empty() && wait_gone(pid, group, 4.0) {
+                return;
+            }
             }
             terminate(pid, own, group);
         });
@@ -628,6 +747,8 @@ impl Sessions {
                 }
                 let s = inner.live.remove(i);
                 inner.children.remove(&pid);
+                #[cfg(windows)]
+                crate::winsys::forget_group(pid);
                 finished.push((s, code));
                 changed = true;
             }
@@ -655,7 +776,16 @@ impl Sessions {
     }
 }
 
+/// End a game's process tree (its job, if the launcher started it), or the one process: Windows
+/// has no gentler signal than a close request, already sent.
+#[cfg(windows)]
+fn terminate(pid: u32, own: bool, group: bool) {
+    if own { crate::winsys::end_group(pid); } else { crate::winsys::kill(pid); }
+    wait_gone(pid, group, 4.0);
+}
+
 /// Terminate, then kill, a game's process (and its process group, if the launcher started it).
+#[cfg(unix)]
 fn terminate(pid: u32, own: bool, group: bool) {
     for (sig, wait) in [(libc::SIGTERM, 4.0), (libc::SIGKILL, 2.0)] {
         unsafe {
