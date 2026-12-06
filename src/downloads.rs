@@ -643,7 +643,7 @@ fn check_names(relative: &Path) -> Result<()> {
 /// `NUL.txt` is still the device), and no trailing dot or space (Windows drops them, so two names
 /// would be one).
 #[cfg(any(windows, test))]
-fn windows_name(name: &str) -> bool {
+pub(crate) fn windows_name(name: &str) -> bool {
     if name.is_empty() || name.ends_with(['.', ' ']) || name.contains(['<', '>', ':', '"', '/', '|', '?', '*']) {
         return false;
     }

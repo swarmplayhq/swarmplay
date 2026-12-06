@@ -1,21 +1,35 @@
-//! Explicit, offline Linux installation. No payload execution, networking, or UI calls.
-//! Output paths are chosen here, never by libarchive. All filesystem traversal uses
-//! pinned directory descriptors and O_NOFOLLOW, including source reads and cleanup.
+//! Explicit, offline installation. No payload execution, networking, or UI calls.
+//! Output paths are chosen here, never by an archive reader. All filesystem traversal goes
+//! through pinned directory handles that never follow a link, including source reads and
+//! cleanup: on Linux descriptors and O_NOFOLLOW (installer/unix.rs), on Windows handle-relative
+//! opens that refuse every reparse point (installer/windows.rs). The rules below are the same on
+//! both.
 
-use crate::sys::libc;
+use crate::sys::ffi::OsStrExt;
 use tr::tr;
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
-    ffi::{CStr, CString},
-    fs::{self, File, Metadata},
+    ffi::CString,
+    fs::{self, File},
     io::{Read, Write},
-    os::{fd::{AsRawFd, FromRawFd}, unix::{ffi::OsStrExt, fs::{MetadataExt, PermissionsExt}}},
     path::{Component, Path, PathBuf},
     sync::{atomic::{AtomicBool, AtomicU64, Ordering}, mpsc::{self, SyncSender}, Arc, Mutex},
     thread::{self, JoinHandle},
 };
+#[cfg(unix)]
+use {crate::sys::libc, std::{ffi::CStr, os::fd::AsRawFd}};
+
+/// The filesystem calls `Dir` and the rest are made of, one file per system.
+#[cfg_attr(unix, path = "installer/unix.rs")]
+#[cfg_attr(windows, path = "installer/windows.rs")]
+mod os;
+/// zip, 7z and tar on Windows, where there is no system libarchive.
+#[cfg(windows)]
+#[path = "installer/walk.rs"]
+mod walk;
+use os::file_id;
 
 const OWNED: &str = crate::downloads::MARKER;
 /// A download folder made before SwarmPlay had a name of its own is marked with this.
@@ -194,27 +208,21 @@ impl Manager {
         let mut jobs = self.core.jobs.lock().unwrap();
         let job = jobs.iter().find(|j| j.key == key && j.state == State::Installed).with_context(|| tr!("This game wasn't installed by SwarmPlay"))?;
         let path = job.path.clone().with_context(|| tr!("Its install folder wasn't recorded"))?;
-        let home = std::env::var_os("HOME").map(PathBuf::from);
         // The game, and a bundle's other games (`more`), each checked the same way.
         let folders: Vec<PathBuf> = std::iter::once(path.clone()).chain(job.more.iter().cloned()).collect();
         for folder in &folders {
-            ensure!(folder.is_absolute() && folder.components().count() >= 3 && Some(folder) != home.as_ref()
-                && folder.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_))),
-                tr!("Refusing to delete {}", folder.display()));
+            ensure!(deletable(folder), tr!("Refusing to delete {}", folder.display()));
         }
         let ps4 = job.title_id.starts_with("CUSA") || !job.more.is_empty();
         let hide = |folder: &Path, n: usize| -> Result<()> {
             let parent = Dir::absolute(folder.parent().context("No parent folder")?, false)?;
-            let leaf = component(folder.file_name().context("No folder name")?.as_bytes())?;
+            let leaf = folder.file_name().context("No folder name")?.as_bytes();
             // Hidden, so the library never lists it while it goes.
             let doomed = crate::util::deleting_name(&format!("{key}-{n}"));
-            let hidden = component(doomed.as_bytes())?;
-            let r = unsafe { libc::renameat2(parent.0.as_raw_fd(), leaf.as_ptr(), parent.0.as_raw_fd(), hidden.as_ptr(), libc::RENAME_NOREPLACE) };
-            ensure!(r == 0, tr!("Delete {}: {}", folder.display(), std::io::Error::last_os_error()));
+            parent.rename(leaf, &parent, doomed.as_bytes()).map_err(|e| anyhow::anyhow!(tr!("Delete {}: {}", folder.display(), e)))?;
             crate::util::delete_in_background(folder.with_file_name(&doomed), move || {
                 remove_contents(&parent.child(doomed.as_bytes(), false)?, 0)?;
-                let r = unsafe { libc::unlinkat(parent.0.as_raw_fd(), hidden.as_ptr(), libc::AT_REMOVEDIR) };
-                ensure!(r == 0, "{}", std::io::Error::last_os_error());
+                parent.remove(doomed.as_bytes(), true)?;
                 Ok(())
             });
             Ok(())
@@ -344,6 +352,41 @@ impl Core {
     }
 }
 
+/// A folder Delete may remove: absolute, below a folder of its own (never a drive's top or the
+/// home folder itself), and with no `..` or `.` that could make it another.
+#[cfg(unix)]
+fn deletable(folder: &Path) -> bool {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    folder.is_absolute() && folder.components().count() >= 3 && Some(folder) != home.as_deref()
+        && folder.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_)))
+}
+#[cfg(windows)]
+fn deletable(folder: &Path) -> bool {
+    use std::path::Prefix;
+    // Drive letter and names as Windows compares them: `C:\`, `\\?\C:\` and any letter case alike.
+    let parts = |path: &Path| -> Option<Vec<String>> {
+        path.components().map(|c| match c {
+            Component::Prefix(p) => match p.kind() {
+                Prefix::Disk(l) | Prefix::VerbatimDisk(l) => Some((l as char).to_uppercase().to_string()),
+                _ => None,
+            },
+            Component::RootDir => Some(String::new()),
+            Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+            _ => None,
+        }).collect()
+    };
+    // As written and as it really is: a short 8.3 name (`C:\Users\NAME~1`) or a junction on the way
+    // spells the same folder differently.
+    let forms = |path: &Path| -> Option<Vec<Vec<String>>> {
+        let written = parts(path)?;
+        Some(std::fs::canonicalize(path).ok().and_then(|real| parts(&real)).into_iter().chain([written]).collect())
+    };
+    let Some(folder) = forms(folder).filter(|f| f.iter().all(|p| p.len() >= 4 && p[1].is_empty())) else { return false };
+    // Never the home folder, nor a folder holding it.
+    let home = std::env::var_os("USERPROFILE").and_then(|h| forms(Path::new(&h))).unwrap_or_default();
+    !home.iter().any(|home| folder.iter().any(|f| home.starts_with(f)))
+}
+
 fn validate_request(req: &Request) -> Result<()> {
     ensure!((12..=128).contains(&req.key.len()) && req.key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'), "Invalid installation key");
     ensure!(req.source.is_absolute() && req.destination.is_absolute(), "Source and explicit destination must be absolute paths");
@@ -357,93 +400,35 @@ fn check_cancel(cancel: &AtomicBool) -> Result<()> {
     Ok(())
 }
 
-// Descriptor-relative filesystem primitives; no symlink traversal, even in ancestors.
+// Handle-relative filesystem primitives; no link traversal, even in ancestors. Each system's
+// calls are in installer/unix.rs and installer/windows.rs.
 struct Dir(File);
 impl Dir {
-    fn absolute(path: &Path, create: bool) -> Result<Self> {
-        ensure!(path.is_absolute(), "Absolute path required");
-        ensure!(path.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_))), "Unsafe filesystem path: {}", path.display());
-        let path = &system_resolved(path)?;
-        let root = CString::new("/").unwrap();
-        let fd = unsafe { libc::open(root.as_ptr(), libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_RDONLY) };
-        ensure!(fd >= 0, "Open root: {}", std::io::Error::last_os_error());
-        let mut dir = Self(unsafe { File::from_raw_fd(fd) });
-        for part in path.components() {
-            match part {
-                Component::RootDir => (),
-                Component::Normal(name) => { dir = dir.child(name.as_bytes(), create)?; },
-                _ => bail!("Unsafe filesystem path: {}", path.display()),
-            }
-        }
-        Ok(dir)
-    }
-    fn child(&self, name: &[u8], create: bool) -> Result<Self> {
-        let name = component(name)?;
-        if create {
-            let r = unsafe { libc::mkdirat(self.0.as_raw_fd(), name.as_ptr(), 0o700) };
-            if r != 0 && std::io::Error::last_os_error().raw_os_error() != Some(libc::EEXIST) {
-                return Err(std::io::Error::last_os_error().into());
-            }
-        }
-        let fd = unsafe { libc::openat(self.0.as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
-        ensure!(fd >= 0, "Open directory without following links: {}", std::io::Error::last_os_error());
-        Ok(Self(unsafe { File::from_raw_fd(fd) }))
-    }
     fn parent(&self, path: &str, create: bool) -> Result<(Self, CString)> {
         let mut dir = Self(self.0.try_clone()?);
         let parts: Vec<_> = path.split('/').collect();
         for name in &parts[..parts.len() - 1] { dir = dir.child(name.as_bytes(), create)?; }
         Ok((dir, component(parts.last().unwrap().as_bytes())?))
     }
-    fn read(&self, path: &str) -> Result<File> {
-        let (parent, name) = self.parent(path, false)?;
-        // O_NONBLOCK prevents an attacker-swapped FIFO from blocking before fstat.
-        let fd = unsafe { libc::openat(parent.0.as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK) };
-        ensure!(fd >= 0, "Open source {path}: {}", std::io::Error::last_os_error());
-        let file = unsafe { File::from_raw_fd(fd) };
-        regular(&file.metadata()?)?;
-        Ok(file)
-    }
-    fn new_file(&self, path: &str) -> Result<File> {
-        let (parent, name) = self.parent(path, true)?;
-        let fd = unsafe { libc::openat(parent.0.as_raw_fd(), name.as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC, 0o600) };
-        ensure!(fd >= 0, "Create private output {path}: {}", std::io::Error::last_os_error());
-        Ok(unsafe { File::from_raw_fd(fd) })
-    }
-    fn symlink(&self, path: &str, target: &str) -> Result<()> {
-        let (parent, name) = self.parent(path, true)?;
-        let target = CString::new(target)?;
-        let r = unsafe { libc::symlinkat(target.as_ptr(), parent.0.as_raw_fd(), name.as_ptr()) };
-        ensure!(r == 0, "Create symlink {path}: {}", std::io::Error::last_os_error());
-        Ok(())
-    }
-    fn names(&self) -> Result<Vec<String>> {
-        let mut names = Vec::new();
-        for entry in fs::read_dir(format!("/proc/self/fd/{}", self.0.as_raw_fd()))? {
-            ensure!(names.len() < MAX_ENTRIES, "Too many source entries");
-            let name = entry?.file_name().into_string().map_err(|_| anyhow::anyhow!("Non-UTF-8 filenames are unsupported"))?;
-            component(name.as_bytes())?;
-            names.push(name);
-        }
-        names.sort();
-        Ok(names)
-    }
-    fn metadata(&self, name: &str) -> Result<libc::stat> {
-        let name = component(name.as_bytes())?;
-        let mut st = std::mem::MaybeUninit::<libc::stat>::uninit();
-        let r = unsafe { libc::fstatat(self.0.as_raw_fd(), name.as_ptr(), st.as_mut_ptr(), libc::AT_SYMLINK_NOFOLLOW) };
-        ensure!(r == 0, "Inspect source: {}", std::io::Error::last_os_error());
-        Ok(unsafe { st.assume_init() })
-    }
 }
+
+/// Which file a handle or a name is: (device or volume, inode or file id).
+type FileId = (u64, u128);
+
+/// What a name in a folder is, its link never followed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind { Dir, File, Other }
+struct Stat { kind: Kind, links: u64, id: FileId, exec: bool }
 
 /// `path` with the system's own links on the way followed: Fedora Atomic's and Bazzite's
 /// `/home -> var/home` (so `$HOME` is `/home/<user>` but nothing under it opens without links),
 /// a `/mnt` or `/media` link, and so on. Only a link owned by root, in a folder owned by root
 /// that no one else can write to, is followed: no user could have placed or swapped it, so it's
 /// as safe as the folder itself. Any other link is left in the path for `Dir` to refuse.
+#[cfg(unix)]
 fn system_resolved(path: &Path) -> Result<PathBuf> {
     use std::collections::VecDeque;
+    use std::os::unix::fs::MetadataExt;
     use std::ffi::OsString;
     enum Step { Name(OsString), Up }
     let steps = |p: &Path| -> Vec<Step> {
@@ -483,11 +468,22 @@ fn system_resolved(path: &Path) -> Result<PathBuf> {
 }
 
 fn component(name: &[u8]) -> Result<CString> {
-    ensure!(!name.is_empty() && name.len() <= 255 && name != b"." && name != b".." && !name.contains(&b'/'), "Unsafe path component");
+    // 255 bytes on Linux; NTFS counts 255 UTF-16 units, which non-Latin names reach first in bytes.
+    #[cfg(unix)]
+    let short = name.len() <= 255;
+    #[cfg(windows)]
+    let short = std::str::from_utf8(name).is_ok_and(|n| n.encode_utf16().count() <= 255);
+    ensure!(!name.is_empty() && short && name != b"." && name != b".." && !name.contains(&b'/'), "Unsafe path component");
+    // Windows reads more into a name: a `:` names a stream of the file (or a drive), a device
+    // name (CON, NUL, COM1, …) opens the device whatever its extension, a trailing dot or space
+    // is dropped (so two names meet), and a backslash separates folders. None is a game's name.
+    #[cfg(windows)]
+    ensure!(std::str::from_utf8(name).is_ok_and(|n| crate::downloads::windows_name(n) && !n.contains('\\') && !n.chars().any(char::is_control)),
+        "Unsafe path component for Windows");
     Ok(CString::new(name)?)
 }
-fn regular(meta: &Metadata) -> Result<()> {
-    ensure!(meta.is_file() && meta.nlink() == 1, tr!("Symlinks, hardlinks and special source files are forbidden"));
+fn regular(file: &File) -> Result<()> {
+    ensure!(os::single_regular(file)?, tr!("Symlinks, hardlinks and special source files are forbidden"));
     Ok(())
 }
 fn bounded_read(mut file: File, max: u64) -> Result<Vec<u8>> {
@@ -543,7 +539,9 @@ impl Entry {
 #[derive(Default)]
 struct Plan { entries: Vec<Entry>, paths: BTreeMap<String, bool>, explicit: HashSet<String>, total: u64,
     /// A PC archive holds a program (native, Windows or AppImage).
-    starts: bool }
+    starts: bool,
+    /// Windows' folders don't tell letter case apart: each path in lower case, as first seen.
+    #[cfg(windows)] folded: std::collections::HashMap<String, String> }
 impl Plan {
     fn add(&mut self, entry: Entry) -> Result<()> {
         ensure!(self.entries.len() < MAX_ENTRIES, "Archive/source exceeds {MAX_ENTRIES} entries");
@@ -563,6 +561,15 @@ impl Plan {
         }
         self.paths.insert(entry.path.clone(), entry.directory);
         ensure!(self.paths.len() <= MAX_ENTRIES, "Too many implicit directories");
+        // `Game/a.bin` and `game/A.bin` would be one file there: the second would land in the
+        // first (or fail half way), so an archive with both is refused before anything is written.
+        #[cfg(windows)]
+        for i in entry.path.match_indices('/').map(|(i, _)| i).chain([entry.path.len()]) {
+            let path = &entry.path[..i];
+            // Upper case, as NTFS compares names (its own table upcases them).
+            let seen = self.folded.entry(path.to_uppercase()).or_insert_with(|| path.to_string());
+            ensure!(seen == path, tr!("{} and {} differ only in letter case, which Windows doesn't tell apart", path, seen));
+        }
         self.total = self.total.checked_add(entry.size).context("Output size overflow")?;
         ensure!(self.total <= MAX_TOTAL, "Output exceeds 2 TiB safety limit");
         self.entries.push(entry);
@@ -572,16 +579,12 @@ impl Plan {
 
 struct Source { dir: Dir, plan: Plan, stamps: BTreeMap<String, Stamp>, skip: BTreeSet<String> }
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Stamp { dev: u64, ino: u64, len: u64, mtime: i64, ns: i64, ctime: i64, cns: i64 }
-impl Stamp {
-    fn of(m: &Metadata) -> Self {
-        Self { dev: m.dev(), ino: m.ino(), len: m.len(), mtime: m.mtime(), ns: m.mtime_nsec(), ctime: m.ctime(), cns: m.ctime_nsec() }
-    }
-}
+/// A source file as it was inspected (`Stamp::of`, in installer/unix.rs and installer/windows.rs).
+struct Stamp { dev: u64, ino: u128, len: u64, mtime: i64, ns: i64, ctime: i64, cns: i64 }
 impl Source {
     fn inspect(req: &Request, cancel: &AtomicBool) -> Result<Self> {
         let dir = Dir::absolute(&req.source, false).with_context(|| tr!("Open owned torrent folder"))?;
-        ensure!(dir.0.metadata()?.uid() == unsafe { libc::geteuid() }, tr!("Torrent folder belongs to another user"));
+        ensure!(dir.owned()?, tr!("Torrent folder belongs to another user"));
         // The marker of SwarmPlay's own name, else (a folder from before) the old one.
         let owned = if dir.metadata(OWNED).is_err() && dir.metadata(LEGACY_OWNED).is_ok() { LEGACY_OWNED } else { OWNED };
         let marker = bounded_read(dir.read(owned).with_context(|| tr!("Source must be a launcher-owned torrent folder"))?, 128)?;
@@ -599,10 +602,9 @@ impl Source {
             let normalized = normal_path(&path)?;
             ensure!(normalized == path, tr!("Ambiguous source filename (backslash separators are archive-only)"));
             let st = dir.metadata(&name)?;
-            let kind = st.st_mode & libc::S_IFMT;
-            if kind == libc::S_IFDIR {
+            if st.kind == Kind::Dir {
                 let child = dir.child(name.as_bytes(), false)?;
-                ensure!(child.0.metadata()?.ino() == st.st_ino && child.0.metadata()?.dev() == st.st_dev, tr!("Source directory changed during inspection"));
+                ensure!(file_id(&child.0)? == st.id, tr!("Source directory changed during inspection"));
                 let before = self.plan.entries.len();
                 self.walk(&child, &path, cancel)?;
                 // A folder the engine made only for files left out isn't the game's.
@@ -612,19 +614,19 @@ impl Source {
             } else if self.skip.contains(&path) {
                 continue;
             } else {
-                ensure!(kind == libc::S_IFREG && st.st_nlink == 1, tr!("Symlinks, hardlinks and special source entries are forbidden: {path}", path));
+                ensure!(st.kind == Kind::File && st.links == 1, tr!("Symlinks, hardlinks and special source entries are forbidden: {path}", path));
                 let file = dir.read(&name)?;
-                let meta = file.metadata()?;
-                ensure!(meta.ino() == st.st_ino && meta.dev() == st.st_dev, tr!("Source changed during inspection"));
-                self.plan.add(Entry::file(path.clone(), false, meta.len()))?;
-                self.stamps.insert(path, Stamp::of(&meta));
+                ensure!(file_id(&file)? == st.id, tr!("Source changed during inspection"));
+                let stamp = Stamp::of(&file)?;
+                self.plan.add(Entry::file(path.clone(), false, stamp.len))?;
+                self.stamps.insert(path, stamp);
             }
         }
         Ok(())
     }
     fn file(&self, path: &str) -> Result<File> {
         let file = self.dir.read(path)?;
-        ensure!(self.stamps.get(path) == Some(&Stamp::of(&file.metadata()?)), tr!("Source changed after inspection: {path}; wait until download is complete", path));
+        ensure!(self.stamps.get(path) == Some(&Stamp::of(&file)?), tr!("Source changed after inspection: {path}; wait until download is complete", path));
         Ok(file)
     }
 }
@@ -675,9 +677,13 @@ fn volumes(plan: &Plan) -> Result<Option<Vec<String>>> {
     Ok(Some(out))
 }
 
+#[cfg(unix)]
 type Handle = *mut libc::c_void;
+#[cfg(unix)]
 type Unary = unsafe extern "C" fn(Handle) -> libc::c_int;
+#[cfg(unix)]
 type Text = unsafe extern "C" fn(Handle) -> *const libc::c_char;
+#[cfg(unix)]
 struct Api {
     _lib: libloading::Library,
     new: unsafe extern "C" fn() -> Handle, formats: Unary, filters: Unary,
@@ -691,6 +697,7 @@ struct Api {
     perm: unsafe extern "C" fn(Handle) -> libc::mode_t,
     version: unsafe extern "C" fn() -> *const libc::c_char,
 }
+#[cfg(unix)]
 impl Api {
     fn load() -> Result<Self> {
         let lib = unsafe { libloading::Library::new("libarchive.so.13") }
@@ -724,19 +731,25 @@ impl Api {
 }
 
 /// How an archive is read: a RAR (and the one inside a YAD Simple Installer) by RARLAB's own
-/// decoder, which reads every RAR; everything else by libarchive.
+/// decoder, which reads every RAR; everything else by libarchive (Linux) or by installer/walk.rs
+/// (Windows, which has no libarchive: zip, 7z and tar).
 enum Reader {
+    #[cfg(unix)]
     Libarchive { api: &'static Api, handle: Handle, buf: Vec<u8>, _names: Vec<CString>, _payload: Option<File> },
+    #[cfg(windows)]
+    Walk(walk::Walk),
     Rar(crate::rar::Archive),
 }
+#[cfg(unix)]
 impl Drop for Reader {
     fn drop(&mut self) { if let Reader::Libarchive { api, handle, .. } = self { unsafe { (api.free)(*handle); } } }
 }
 
 /// An archive entry as its decoder reports it, before it's checked.
 struct Raw { path: String, kind: RawKind, size: Option<u64>, exec: bool }
-enum RawKind { File, Directory, Symlink(Option<String>), Refused(&'static str) }
+enum RawKind { File, Directory, Symlink(Option<String>), Refused(String) }
 
+#[cfg(unix)]
 fn libarchive_status(api: &Api, handle: Handle, code: i32, action: &str) -> Result<()> {
     if code != 0 {
         let p = unsafe { (api.error)(handle) };
@@ -756,10 +769,22 @@ impl Archive {
             ensure!(start <= crate::rar::MAX_SFX, tr!("The archive inside {} starts {} KiB in; only the first {} KiB can be searched",
                 volumes[0], start / 1024, crate::rar::MAX_SFX / 1024));
             // Named through the pinned torrent folder: unrar finds each next volume beside the first.
-            let base = format!("/proc/self/fd/{}", source.dir.0.as_raw_fd());
-            let paths: Vec<String> = volumes.iter().map(|v| format!("{base}/{v}")).collect();
+            let paths: Vec<String> = volumes.iter().map(|v| source.dir.path_of(v)).collect::<Result<_>>()?;
             return Ok(Self { reader: Reader::Rar(crate::rar::Archive::open(&paths)?), files, links: false });
         }
+        // Read from the same pinned handles, as libarchive reads them on Linux.
+        #[cfg(windows)]
+        {
+            ensure!(installer.is_none(), tr!("This archive format can't be installed on Windows"));
+            let reader = Reader::Walk(walk::Walk::open(&files)?);
+            Ok(Self { reader, files, links: false })
+        }
+        #[cfg(unix)]
+        Self::libarchive(files, installer)
+    }
+    /// Everything but RAR on Linux: libarchive, given the pinned descriptors by their own paths.
+    #[cfg(unix)]
+    fn libarchive(files: Vec<File>, installer: Option<(u64, Payload)>) -> Result<Self> {
         let api = Api::get()?;
         let names: Vec<CString> = files.iter().map(|f| CString::new(format!("/proc/self/fd/{}", f.as_raw_fd())).unwrap()).collect();
         let mut pointers: Vec<_> = names.iter().map(|n| n.as_ptr()).collect();
@@ -771,7 +796,7 @@ impl Archive {
             Some((start, Payload::Stream)) => {
                 use std::io::{Seek, SeekFrom};
                 let mut file = File::open(&*names[0].to_string_lossy())?;
-                ensure!(Stamp::of(&file.metadata()?) == Stamp::of(&files[0].metadata()?), "Installer changed while opening it");
+                ensure!(Stamp::of(&file)? == Stamp::of(&files[0])?, "Installer changed while opening it");
                 file.seek(SeekFrom::Start(start))?;
                 Some(file)
             }
@@ -815,6 +840,7 @@ impl Archive {
                 };
                 Raw { path: h.path, kind, size: Some(h.size), exec: h.exec }
             }
+            #[cfg(unix)]
             Reader::Libarchive { api, handle, .. } => unsafe {
                 let mut entry = std::ptr::null_mut();
                 let code = (api.next)(*handle, &mut entry);
@@ -833,11 +859,13 @@ impl Archive {
                     RawKind::Symlink(target)
                 } else if kind == libc::S_IFREG { RawKind::File }
                 else if kind == libc::S_IFDIR { RawKind::Directory }
-                else { RawKind::Refused("Archive special files are forbidden") };
+                else { RawKind::Refused("Archive special files are forbidden".into()) };
                 let size = ((api.size_set)(entry) != 0).then(|| (api.size)(entry));
                 ensure!(size.is_none_or(|s| s >= 0), "Invalid declared archive size");
                 Raw { path, kind, size: size.map(|s| s as u64), exec: (api.perm)(entry) & 0o111 != 0 }
             },
+            #[cfg(windows)]
+            Reader::Walk(walk) => match walk.next()? { Some(raw) => raw, None => return Ok(None) },
         };
         Ok(Some(raw))
     }
@@ -847,7 +875,8 @@ impl Archive {
         // the game are kept. Console games have none.
         let directory = match raw.kind {
             RawKind::Symlink(target) => {
-                ensure!(self.links, tr!("Archive symlinks are forbidden"));
+                // Windows makes links only for administrators: a game's would never be made.
+                ensure!(self.links && cfg!(unix), tr!("Archive symlinks are forbidden"));
                 let target = target.with_context(|| tr!("Symlink without a target: {path}", path))?;
                 inside_link(&path, &target)?;
                 return Ok(Entry { path, directory: false, size: 0, link: Some(target), exec: false });
@@ -865,6 +894,9 @@ impl Archive {
     fn read(&mut self, sink: &mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()> {
         match &mut self.reader {
             Reader::Rar(rar) => rar.read(sink),
+            #[cfg(windows)]
+            Reader::Walk(walk) => walk.read(sink),
+            #[cfg(unix)]
             Reader::Libarchive { api, handle, buf, .. } => loop {
                 let n = unsafe { (api.data)(*handle, buf.as_mut_ptr().cast(), buf.len()) };
                 if n < 0 { libarchive_status(api, *handle, n as i32, &tr!("Extract archive data (corruption, password, or missing volume)"))?; }
@@ -877,6 +909,9 @@ impl Archive {
     fn skip(&mut self) -> Result<()> {
         match &mut self.reader {
             Reader::Rar(rar) => rar.skip(),
+            #[cfg(windows)]
+            Reader::Walk(walk) => walk.skip(),
+            #[cfg(unix)]
             Reader::Libarchive { api, handle, .. } => libarchive_status(api, *handle, unsafe { (api.skip)(*handle) }, &tr!("Inspect archive data (missing volume or corrupt archive)")),
         }
     }
@@ -884,6 +919,9 @@ impl Archive {
     fn head(&mut self, max: usize) -> Result<Vec<u8>> {
         match &mut self.reader {
             Reader::Rar(rar) => rar.head(max),
+            #[cfg(windows)]
+            Reader::Walk(walk) => walk.head(max),
+            #[cfg(unix)]
             Reader::Libarchive { api, handle, .. } => {
                 let mut head = vec![0u8; max];
                 let mut got = 0;
@@ -901,7 +939,7 @@ impl Archive {
     }
     fn verify_sources(&self, source: &Source, volumes: &[String]) -> Result<()> {
         for (file, path) in self.files.iter().zip(volumes) {
-            ensure!(source.stamps.get(path) == Some(&Stamp::of(&file.metadata()?)), "Archive source changed while reading: {path}");
+            ensure!(source.stamps.get(path) == Some(&Stamp::of(file)?), "Archive source changed while reading: {path}");
             let _ = source.file(path)?;
         }
         Ok(())
@@ -940,9 +978,7 @@ impl Stage {
     fn new(destination: Dir, key: &str) -> Result<Self> {
         let n = UNIQUE.fetch_add(1, Ordering::Relaxed);
         let name = format!(".swarmplay-install-{}-{}-{n}", &key[..12], std::process::id());
-        let cname = component(name.as_bytes())?;
-        let r = unsafe { libc::mkdirat(destination.0.as_raw_fd(), cname.as_ptr(), 0o700) };
-        ensure!(r == 0, "Create exclusive staging directory: {}", std::io::Error::last_os_error());
+        destination.make_dir(name.as_bytes()).context("Create exclusive staging directory")?;
         let dir = destination.child(name.as_bytes(), false)?;
         let token = format!("{key}:{}:{n}", std::process::id());
         let stage = Self { destination, dir, name, token };
@@ -956,9 +992,8 @@ impl Stage {
         let (parent, name) = if root.is_empty() {
             (Dir(self.dir.0.try_clone()?), component(b"payload")?)
         } else { payload.parent(root, false)? };
-        let leaf = component(leaf.as_bytes())?;
-        let r = unsafe { libc::renameat2(parent.0.as_raw_fd(), name.as_ptr(), self.destination.0.as_raw_fd(), leaf.as_ptr(), libc::RENAME_NOREPLACE) };
-        ensure!(r == 0, tr!("Atomic publication refused (existing destination is never overwritten): {}", std::io::Error::last_os_error()));
+        parent.rename(name.as_bytes(), &self.destination, leaf.as_bytes())
+            .map_err(|e| anyhow::anyhow!(tr!("Atomic publication refused (existing destination is never overwritten): {}", e)))?;
         // rename already committed; failure to sync must not mark it unpublished.
         let _ = self.destination.0.sync_all();
         Ok(())
@@ -969,13 +1004,10 @@ impl Drop for Stage {
         // Never delete an arbitrary path: verify descriptor identity and our marker.
         let cleanup = || -> Result<()> {
             let st = self.destination.metadata(&self.name)?;
-            let meta = self.dir.0.metadata()?;
-            ensure!(st.st_ino == meta.ino() && st.st_dev == meta.dev() && st.st_mode & libc::S_IFMT == libc::S_IFDIR, "Stage replaced; refusing cleanup");
+            ensure!(st.id == file_id(&self.dir.0)? && st.kind == Kind::Dir, "Stage replaced; refusing cleanup");
             ensure!(bounded_read(self.dir.read(STAGE_MARKER)?, 512)? == self.token.as_bytes(), "Stage ownership mismatch");
             remove_contents(&self.dir, 0)?;
-            let name = component(self.name.as_bytes())?;
-            let r = unsafe { libc::unlinkat(self.destination.0.as_raw_fd(), name.as_ptr(), libc::AT_REMOVEDIR) };
-            ensure!(r == 0, "Remove stage: {}", std::io::Error::last_os_error());
+            self.destination.remove(self.name.as_bytes(), true).context("Remove stage")?;
             Ok(())
         };
         if let Err(e) = cleanup() { eprintln!("Installer staging cleanup refused/failed: {e:#}"); }
@@ -985,25 +1017,19 @@ fn remove_contents(dir: &Dir, depth: usize) -> Result<()> {
     ensure!(depth <= MAX_DEPTH + 2, "Cleanup depth limit");
     for name in dir.names()? {
         let st = dir.metadata(&name)?;
-        let cname = component(name.as_bytes())?;
-        let flags = if st.st_mode & libc::S_IFMT == libc::S_IFDIR {
+        let is_dir = st.kind == Kind::Dir;
+        if is_dir {
             let child = dir.child(name.as_bytes(), false)?;
             remove_contents(&child, depth + 1)?;
-            libc::AT_REMOVEDIR
-        } else { 0 }; // unlink links, never follow them
-        let r = unsafe { libc::unlinkat(dir.0.as_raw_fd(), cname.as_ptr(), flags) };
-        ensure!(r == 0, "Cleanup failed: {}", std::io::Error::last_os_error());
+        } // links are removed, never followed
+        dir.remove(name.as_bytes(), is_dir).context("Cleanup failed")?;
     }
     Ok(())
 }
 
 fn disk_check(destination: &Dir, plan: &Plan) -> Result<()> {
-    let mut v = std::mem::MaybeUninit::<libc::statvfs>::uninit();
-    let r = unsafe { libc::fstatvfs(destination.0.as_raw_fd(), v.as_mut_ptr()) };
-    ensure!(r == 0, tr!("Cannot check destination free space: {}", std::io::Error::last_os_error()));
-    let v = unsafe { v.assume_init() };
-    let free = (v.f_bavail as u64).checked_mul(v.f_frsize as u64).context("Disk capacity overflow")?;
-    let overhead = (plan.paths.len() as u64).checked_mul((v.f_frsize as u64).max(4096)).context("Disk overhead overflow")?;
+    let (free, block) = destination.free().map_err(|e| anyhow::anyhow!(tr!("Cannot check destination free space: {}", e)))?;
+    let overhead = (plan.paths.len() as u64).checked_mul(block.max(4096)).context("Disk overhead overflow")?;
     let required = plan.total.checked_add(overhead).and_then(|n| n.checked_add(16 * 1024 * 1024)).context("Required disk space overflow")?;
     ensure!(free >= required, tr!("Not enough destination disk space: need {required} bytes including staging overhead; available {free}", required, free));
     Ok(())
@@ -1033,7 +1059,7 @@ fn copy_entries<'e>(source: &Source, entries: impl Iterator<Item = &'e Entry>, o
             done += n as u64;
             progress(State::Extracting, done, all);
         }
-        ensure!(count == entry.size && source.stamps.get(&entry.path) == Some(&Stamp::of(&input.metadata()?)), tr!("Source changed during copy"));
+        ensure!(count == entry.size && source.stamps.get(&entry.path) == Some(&Stamp::of(&input)?), tr!("Source changed during copy"));
         let _ = source.file(&entry.path)?;
         target.sync_all()?;
     }
@@ -1061,7 +1087,7 @@ fn extract_with(source: &Source, paths: &[String], plan: &Plan, output: &Dir, be
             archive.skip()?;
         } else {
             let mut target = output.new_file(&entry.path)?;
-            if entry.exec { target.set_permissions(fs::Permissions::from_mode(0o700))?; }
+            if entry.exec { os::make_executable(&target)?; }
             let mut count = 0u64;
             archive.read(&mut |chunk| {
                 check_cancel(cancel)?;
@@ -1217,8 +1243,8 @@ fn install(req: &Request, cancel: &AtomicBool, progress: Progress<'_>, commit: &
     check_cancel(cancel)?;
     let destination = Dir::absolute(&req.destination, true).with_context(|| tr!("Open explicit installation destination"))?;
     // Prevent installing into the torrent tree or a parent of it; preserve originals.
-    let actual_dest = fs::canonicalize(format!("/proc/self/fd/{}", destination.0.as_raw_fd()))?;
-    let actual_source = fs::canonicalize(format!("/proc/self/fd/{}", source.dir.0.as_raw_fd()))?;
+    let actual_dest = destination.real_path()?;
+    let actual_source = source.dir.real_path()?;
     ensure!(!actual_dest.starts_with(&actual_source) && !actual_source.starts_with(&actual_dest), tr!("Source and destination trees must be separate"));
     disk_check(&destination, plan)?;
     let stage = Stage::new(destination, &req.key)?;
@@ -1385,8 +1411,8 @@ fn install_pc(req: &Request, cancel: &AtomicBool, progress: Progress<'_>, commit
     }
     check_cancel(cancel)?;
     let destination = Dir::absolute(&req.destination, true).with_context(|| tr!("Open explicit installation destination"))?;
-    let actual_dest = fs::canonicalize(format!("/proc/self/fd/{}", destination.0.as_raw_fd()))?;
-    let actual_source = fs::canonicalize(format!("/proc/self/fd/{}", source.dir.0.as_raw_fd()))?;
+    let actual_dest = destination.real_path()?;
+    let actual_source = source.dir.real_path()?;
     ensure!(!actual_dest.starts_with(&actual_source) && !actual_source.starts_with(&actual_dest), tr!("Source and destination trees must be separate"));
     disk_check(&destination, &total)?;
     let stage = Stage::new(destination, &req.key)?;
@@ -1406,7 +1432,7 @@ fn install_pc(req: &Request, cancel: &AtomicBool, progress: Progress<'_>, commit
     loop {
         let dir = if root.is_empty() { stage.payload()? } else { output.parent(&format!("{root}/_"), false)?.0 };
         let names: Vec<String> = dir.names()?.into_iter().filter(|n| !n.starts_with('.')).collect();
-        let only_dir = names.len() == 1 && dir.metadata(&names[0])?.st_mode & libc::S_IFMT == libc::S_IFDIR;
+        let only_dir = names.len() == 1 && dir.metadata(&names[0])?.kind == Kind::Dir;
         // GOG's installer zip: the game is data/noarch (next to installer files).
         let gog = names.iter().any(|n| n == "data") && dir.child(b"data", false).and_then(|d| d.child(b"noarch", false)).is_ok();
         if only_dir {
@@ -1438,21 +1464,21 @@ fn pc_files(dir: &Dir, prefix: &str, out: &mut Vec<(String, crate::pcgame::Probe
         check_cancel(cancel)?;
         let path = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
         let st = dir.metadata(&name)?;
-        match st.st_mode & libc::S_IFMT {
-            libc::S_IFDIR => pc_files(&dir.child(name.as_bytes(), false)?, &path, out, depth + 1, cancel)?,
-            libc::S_IFREG => {
+        match st.kind {
+            Kind::Dir => pc_files(&dir.child(name.as_bytes(), false)?, &path, out, depth + 1, cancel)?,
+            Kind::File => {
                 let file = dir.read(&name)?;
                 // Enough for any file's signature and a program's headers.
                 let mut head = Vec::with_capacity(4096);
                 (&file).take(4096).read_to_end(&mut head)?;
                 let probe = crate::pcgame::probe(&head);
-                if probe.runnable() || st.st_mode & 0o100 != 0 {
-                    file.set_permissions(fs::Permissions::from_mode(0o700))?;
+                if probe.runnable() || st.exec {
+                    os::make_executable(&file)?;
                 }
                 ensure!(out.len() < MAX_ENTRIES, tr!("Too many files"));
                 out.push((path, probe));
             }
-            _ => {} // symlinks: checked when unpacked; never followed here
+            Kind::Other => {} // symlinks: checked when unpacked; never followed here
         }
     }
     Ok(())
@@ -1478,13 +1504,7 @@ fn place_update(stage: &Stage, destination: &Path, game_root: &str, update: &str
     let inside = if game_root.is_empty() { Some(update) } else { update.strip_prefix(&format!("{game_root}/")) };
     let result = match inside {
         // Shipped inside the game's folder, so it moved with it: move it out beside the game.
-        Some(rel) => (|| -> Result<()> {
-            let from = std::ffi::CString::new(destination.join(leaf).join(rel).into_os_string().into_encoded_bytes())?;
-            let to = std::ffi::CString::new(destination.join(&patch).into_os_string().into_encoded_bytes())?;
-            let r = unsafe { libc::renameat2(libc::AT_FDCWD, from.as_ptr(), libc::AT_FDCWD, to.as_ptr(), libc::RENAME_NOREPLACE) };
-            ensure!(r == 0, "{}", std::io::Error::last_os_error());
-            Ok(())
-        })(),
+        Some(rel) => os::rename_path(&destination.join(leaf).join(rel), &destination.join(&patch)),
         None => stage.publish(update, &patch),
     };
     match result {
@@ -1499,6 +1519,8 @@ fn place_update(stage: &Stage, destination: &Path, game_root: &str, update: &str
 /// add-on folder.
 fn install_pkgs(req: &Request, source: &Source, pkgs: &[String], cancel: &AtomicBool, progress: Progress<'_>, commit: &dyn Fn(&Stage, &str, &str, &str) -> Result<()>) -> Result<()> {
     use crate::pkgx::{self, Kind};
+    // The extractor is a Linux program, kept to the folders it writes by Linux's own sandbox.
+    if cfg!(windows) { bail!(tr!("PKG packages can't be installed on Windows yet")); }
     let tool = pkgx::ensure().map_err(|e| anyhow::anyhow!(tr!("Could not get the PKG extractor: {e}", e)))?;
     let size = |path: &String| source.plan.entries.iter().find(|e| &e.path == path).map_or(0, |e| e.size);
     let (mut games, mut updates, mut dlc) = (Vec::new(), Vec::new(), Vec::new());
@@ -1566,8 +1588,8 @@ fn install_pkg_set(req: &Request, source: &Source, tool: &Path, games: &[String]
     let (games, updates, dlc) = (games.to_vec(), updates.to_vec(), dlc.to_vec());
     let tool = tool.to_path_buf();
     let destination = Dir::absolute(&req.destination, true).with_context(|| tr!("Open explicit installation destination"))?;
-    let actual_dest = fs::canonicalize(format!("/proc/self/fd/{}", destination.0.as_raw_fd()))?;
-    let actual_source = fs::canonicalize(format!("/proc/self/fd/{}", source.dir.0.as_raw_fd()))?;
+    let actual_dest = destination.real_path()?;
+    let actual_source = source.dir.real_path()?;
     ensure!(!actual_dest.starts_with(&actual_source) && !actual_source.starts_with(&actual_dest), tr!("Source and destination trees must be separate"));
     let staged: Vec<&String> = games.iter().chain(&updates).collect();
     let game_bytes: u64 = staged.iter().map(|p| size(p)).sum();
@@ -1585,7 +1607,7 @@ fn install_pkg_set(req: &Request, source: &Source, tool: &Path, games: &[String]
         disk_check(&dir, &Plan { total: dlc_bytes, ..Plan::default() })?;
         Some(Stage::new(dir, &req.key)?)
     };
-    let fd_path = |dir: &Dir| fs::read_link(format!("/proc/self/fd/{}", dir.0.as_raw_fd())).context("Locate staging folder");
+    let fd_path = |dir: &Dir| dir.fd_path().context("Locate staging folder");
     let output_path = fd_path(&output)?;
     let dlc_path = match &dlc_stage { Some(s) => Some(fd_path(&s.payload()?)?), None => None };
     progress(State::Extracting, 0, total);
@@ -1638,10 +1660,10 @@ fn place_dlc(stage: &Stage, tid: &str, items: &[String]) {
         let from = stage.payload()?.child(tid.as_bytes(), false)?;
         let to = stage.destination.child(tid.as_bytes(), true)?;
         for item in items {
-            let name = component(item.as_bytes())?;
-            let r = unsafe { libc::renameat2(from.0.as_raw_fd(), name.as_ptr(), to.0.as_raw_fd(), name.as_ptr(), libc::RENAME_NOREPLACE) };
-            if r == 0 { crate::log!("Installed DLC {tid}/{item}"); }
-            else { crate::log!("DLC {tid}/{item} not installed (an add-on with that name is kept): {}", std::io::Error::last_os_error()); }
+            match from.rename(item.as_bytes(), &to, item.as_bytes()) {
+                Ok(()) => crate::log!("Installed DLC {tid}/{item}"),
+                Err(e) => crate::log!("DLC {tid}/{item} not installed (an add-on with that name is kept): {e:#}"),
+            }
         }
         Ok(())
     })();
@@ -1658,8 +1680,8 @@ fn load_records(store: &Path) -> Result<Vec<Record>> {
 fn save_records(store: &Path, jobs: &[Record]) -> Result<()> {
     ensure!(jobs.len() <= 10_000, "Too many persistent installation records");
     let dir = Dir::absolute(store, true)?;
-    ensure!(dir.0.metadata()?.uid() == unsafe { libc::geteuid() }, "Installation record directory has another owner");
-    ensure!(unsafe { libc::fchmod(dir.0.as_raw_fd(), 0o700) } == 0, "Cannot make installation records private");
+    ensure!(dir.owned()?, "Installation record directory has another owner");
+    dir.make_private()?;
     let bytes = serde_json::to_vec(&Saved { version: 1, jobs: jobs.to_vec() })?;
     ensure!(bytes.len() as u64 <= 16 * 1024 * 1024, "Installation manifest exceeds 16 MiB");
     let name = format!(".jobs-{}-{}.tmp", std::process::id(), UNIQUE.fetch_add(1, Ordering::Relaxed));
@@ -1667,15 +1689,27 @@ fn save_records(store: &Path, jobs: &[Record]) -> Result<()> {
         let mut file = dir.new_file(&name)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
-        let old = component(name.as_bytes())?;
-        let new = component(b"jobs.json")?;
-        ensure!(unsafe { libc::renameat(dir.0.as_raw_fd(), old.as_ptr(), dir.0.as_raw_fd(), new.as_ptr()) } == 0, "Persist installation records: {}", std::io::Error::last_os_error());
-        dir.0.sync_all()?;
+        dir.replace(name.as_bytes(), b"jobs.json").context("Persist installation records")?;
+        dir.sync()?;
         Ok(())
     };
     let result = result();
-    if result.is_err() { if let Ok(name) = component(name.as_bytes()) { unsafe { libc::unlinkat(dir.0.as_raw_fd(), name.as_ptr(), 0); } } }
+    if result.is_err() { let _ = dir.remove(name.as_bytes(), false); }
     result
+}
+
+/// A link to a folder, which deleting or installing must never follow: a symbolic link on Linux, a
+/// junction on Windows (which any user may make).
+#[cfg(test)]
+pub(crate) fn folder_link(target: &Path, link: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(link).arg(target)
+            .stdout(std::process::Stdio::null()).status().unwrap();
+        assert!(status.success(), "mklink /J {}", link.display());
+    }
 }
 
 #[cfg(test)]
@@ -1690,8 +1724,9 @@ mod uninstall_tests {
         fs::write(game.join("eboot.bin"), b"not a program").unwrap();
         let outside = temp.path().join("precious.txt");
         fs::write(&outside, b"keep me").unwrap();
+        #[cfg(unix)]
         crate::sys::fs::symlink(&outside, game.join("sce_sys").join("link")).unwrap();
-        crate::sys::fs::symlink(temp.path(), game.join("dir-link")).unwrap();
+        folder_link(temp.path(), &game.join("dir-link"));
         // Its update beside it goes too; a folder that only looks like one stays.
         let patch = temp.path().join("library").join("CUSA00001-patch");
         fs::create_dir_all(patch.join("sce_sys")).unwrap();
@@ -1797,7 +1832,11 @@ mod tests {
     use std::time::{Duration, Instant};
     use super::*;
     use sha2::{Digest, Sha256};
+    #[cfg(unix)]
     use crate::sys::fs::symlink;
+    use crate::sys::fs::PermissionsExt;
+    #[cfg(unix)]
+    use crate::sys::fs::MetadataExt;
     const KEY: &str = "0123456789abcdef0123456789abcdef01234567";
     const PARAM: &[u8] = br#"{"titleId":"PPSA12345","localizedParameters":{"en-US":{"titleName":"Generated fixture"}}}"#;
 
@@ -1923,6 +1962,7 @@ mod tests {
         let binary = rar_binary(); let bytes = valid_rar4(&binary, 0);
         let archive = req.source.join("fixture.rar");
         fs::write(&archive, &bytes).unwrap(); let digest = Sha256::digest(&bytes);
+        #[cfg(unix)]
         eprintln!("Generated stored RAR4 installer runtime: {}", Api::load().unwrap().version());
         let p = run(&req, &AtomicBool::new(false), &|_,_,_| {
             assert!(crate::library::scan(&[req.destination.clone()]).is_empty());
@@ -1930,6 +1970,7 @@ mod tests {
         assert_eq!(p, req.destination.join(format!("PPSA12345-{}", &KEY[..12])));
         assert_eq!(fs::read(p.join("sce_sys/param.json")).unwrap(), PARAM);
         assert_eq!(fs::read(p.join("eboot.bin")).unwrap(), binary);
+        #[cfg(unix)] // Windows has no mode: the folder's permissions are inherited
         assert_eq!(fs::metadata(p.join("eboot.bin")).unwrap().mode() & 0o7777, 0o600);
         assert_eq!(fs::read_dir(&p).unwrap().count(), 2); // wrapper is stripped
         assert_eq!(Sha256::digest(fs::read(&archive).unwrap()), digest);
@@ -1971,11 +2012,14 @@ mod tests {
             rar4(&[("C:\\outside", b"x")], 0),
             rar4(&[("game/eboot.bin", b"a"), ("game/eboot.bin", b"b")], 0),
         ];
-        for bytes in cases {
+        for (case, bytes) in cases.iter().enumerate() {
             let (t, req) = fixture(); let archive = req.source.join("unsafe.rar");
-            fs::write(&archive, &bytes).unwrap(); let digest = Sha256::digest(&bytes);
-            assert!(run(&req, &AtomicBool::new(false), &|_,_,_| {}).is_err());
-            assert!(!req.destination.exists()); assert!(!t.path().join("outside").exists());
+            fs::write(&archive, bytes).unwrap(); let digest = Sha256::digest(bytes);
+            let error = run(&req, &AtomicBool::new(false), &|_,_,_| {}).unwrap_err();
+            // Windows' unrar rewrites `C:\outside` into a plain name before the installer sees it, so
+            // that install fails later, past opening the destination: still nothing outside, nothing published.
+            if !(cfg!(windows) && case == 2) { assert!(!req.destination.exists(), "case {case}: {error:#}"); }
+            assert!(!t.path().join("outside").exists());
             assert_eq!(Sha256::digest(fs::read(&archive).unwrap()), digest); unpublished(&req);
         }
     }
@@ -2107,6 +2151,7 @@ mod tests {
         }).unwrap();
         assert_eq!(fs::read(p.join("data")).unwrap(), b"fixture contents");
         assert_eq!(fs::read(p.join("eboot.bin")).unwrap(), fs::read(req.source.join("wrapper/game/eboot.bin")).unwrap());
+        #[cfg(unix)] // Windows has no mode: the folder's permissions are inherited
         assert_eq!(fs::metadata(p.join("eboot.bin")).unwrap().mode() & 0o7777, 0o600);
         assert_eq!(crate::library::scan(&[req.destination.clone()]).len(), 1);
         assert!(updates.lock().unwrap().iter().any(|(s,d,t)| *s == State::Extracting && *d > 0 && *t >= *d));
@@ -2118,6 +2163,7 @@ mod tests {
     fn tar_extraction_preserves_archive_digest_and_identical_bytes() {
         let (_t, req) = fixture(); let bytes = valid_tar(); let archive = req.source.join("fixture.tar");
         fs::write(&archive, &bytes).unwrap(); let digest = Sha256::digest(&bytes);
+        #[cfg(unix)]
         eprintln!("Installer runtime: {}", Api::load().unwrap().version());
         let p = run(&req, &AtomicBool::new(false), &|_,_,_| {}).unwrap();
         assert_eq!(fs::read(p.join("sce_sys/param.json")).unwrap(), PARAM);
@@ -2128,6 +2174,7 @@ mod tests {
 
     // ---------------------------------------------------------------- PC games
 
+    #[cfg(unix)]
     /// A 64-bit Linux program header (PIE, with an interpreter): what a game's binary starts with.
     fn elf_program() -> Vec<u8> {
         let mut h = vec![0u8; 0x200];
@@ -2163,12 +2210,16 @@ mod tests {
         out.extend((central.len() as u32).to_le_bytes()); out.extend(start.to_le_bytes()); out.extend(0u16.to_le_bytes());
         out
     }
+    #[cfg(unix)]
     fn pc(req: &mut Request, name: &str) { req.platform = crate::platform::Platform::Pc; req.name = name.into(); req.expected_ids.clear(); }
+    #[cfg(unix)]
     fn manifest(dir: &Path) -> crate::pcgame::Manifest {
         serde_json::from_slice(&fs::read(dir.join(crate::pcgame::MANIFEST)).unwrap()).unwrap()
     }
+    #[cfg(unix)]
     fn executable(path: &Path) -> bool { fs::metadata(path).unwrap().permissions().mode() & 0o100 != 0 }
 
+    #[cfg(unix)]
     #[test]
     fn pc_gog_installer_is_unpacked_without_running_it() {
         let (_t, mut req) = fixture();
@@ -2190,6 +2241,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_folder_release_gets_its_executable_flags_back() {
         let (_t, mut req) = fixture();
@@ -2205,6 +2257,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_archive_keeps_symlinks_inside_the_game_and_refuses_others() {
         let (_t, mut req) = fixture();
@@ -2227,6 +2280,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_release_unpacks_its_own_archives_and_copies_the_rest() {
         let (_t, mut req) = fixture();
@@ -2246,6 +2300,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_data_archive_beside_the_game_is_copied_not_unpacked() {
         let (_t, mut req) = fixture();
@@ -2263,6 +2318,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_archive_beside_its_start_script_is_unpacked() {
         let (_t, mut req) = fixture();
@@ -2277,6 +2333,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_data_archive_beside_a_start_script_is_copied() {
         let (_t, mut req) = fixture();
@@ -2293,6 +2350,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_data_archive_with_helper_scripts_beside_the_game_is_copied() {
         let (_t, mut req) = fixture();
@@ -2308,6 +2366,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     /// A YAD Simple Installer: its script (one that would leave a trace if it ever ran), helper
     /// programs, then `rar` as the last `arcsz` bytes.
     fn ysi(rar: &[u8]) -> Vec<u8> {
@@ -2318,6 +2377,7 @@ mod tests {
         out
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_ysi_installer_is_unpacked_without_running_it() {
         let (_t, mut req) = fixture();
@@ -2344,6 +2404,7 @@ mod tests {
         assert!(pc_archives(&source, &source.plan).unwrap().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_ysi_installer_with_a_compressed_tar_is_unpacked() {
         // LinuxRulez's releases: an older YAD Simple Installer `.sh` carrying a tar.xz (here gzip).
@@ -2368,6 +2429,7 @@ mod tests {
 
     /// A real release: RELEASE=/path/to/file-or-folder [RELEASE_NAME=Balatro] cargo test -- --ignored
     /// real_release (a PC game; RELEASE_TITLE_ID=PPSA02929 for a PS5 or PS4 one).
+    #[cfg(unix)]
     #[test]
     #[ignore]
     fn real_release_installs() {
@@ -2399,6 +2461,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_classic_multipart_rar_is_one_archive() {
         let (_t, mut req) = fixture();
@@ -2412,6 +2475,7 @@ mod tests {
         assert_eq!(groups, vec![vec!["game.rar".to_string(), "game.r00".into(), "game.r01".into()], vec!["other.zip".to_string()]]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pc_release_without_anything_to_start_is_refused() {
         let (_t, mut req) = fixture();
@@ -2461,6 +2525,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     /// A stand-in for the PKG extractor, run in the same sandbox: each fixture `.pkg` is a shell
     /// snippet setting KIND (101 game, 102 update, 103 DLC) and an `extract DEST` function. A shell
     /// script can't load the write guard (that's tested in pkgx), so it prints the guard's line.
@@ -2476,15 +2541,20 @@ mod tests {
         crate::pkgx::TEST_ADDONS.with(|c| *c.borrow_mut() = Some(t.join("addcont")));
         tool
     }
+    #[cfg(unix)]
     fn pkg(req: &Request, t: &Path, name: &str, kind: u32, body: &str) {
         let s = t.display();
         let body = body.replace("$SFO", &s.to_string());
         fs::write(req.source.join(name), format!("KIND={kind}\nextract() {{ {body}; }}\n")).unwrap();
     }
+    #[cfg(unix)]
     const GAME: &str = "mkdir -p \"$1/CUSA12345/sce_sys\"; cp $SFO/gd.sfo \"$1/CUSA12345/sce_sys/param.sfo\"; echo game > \"$1/CUSA12345/eboot.bin\"";
+    #[cfg(unix)]
     const UPDATE: &str = "mkdir -p \"$1/CUSA12345-patch/sce_sys\"; cp $SFO/gp.sfo \"$1/CUSA12345-patch/sce_sys/param.sfo\"; echo patch > \"$1/CUSA12345-patch/eboot.bin\"";
+    #[cfg(unix)]
     const DLC: &str = "mkdir -p \"$1/CUSA12345/SEASONPASS/sce_sys\"; cp $SFO/ac.sfo \"$1/CUSA12345/SEASONPASS/sce_sys/param.sfo\"; echo new > \"$1/CUSA12345/SEASONPASS/data\"";
 
+    #[cfg(unix)]
     #[test]
     fn pkg_game_update_and_dlc_install_without_replacing_existing_addons() {
         if !crate::sandbox::available() { return; }
@@ -2508,6 +2578,7 @@ mod tests {
         clean(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pkg_with_a_short_write_is_never_installed() {
         if !crate::sandbox::available() { return; }
@@ -2527,6 +2598,7 @@ mod tests {
         assert_eq!(fs::read_dir(&req.destination).unwrap().count(), 0, "nothing published, stage removed");
     }
 
+    #[cfg(unix)]
     #[test]
     fn pkg_failure_or_crash_leaves_game_folder_and_addons_untouched() {
         if !crate::sandbox::available() { return; }
@@ -2560,6 +2632,7 @@ mod tests {
     /// SWARMPLAY_PKG_EXTRACTOR=…/AppRun PKG_FIXTURE=…/game.pkg PKG_TITLE_ID=CUSA… cargo test -- --ignored pkg_release
     /// A real download holding several PS4 games, installed in place (`BUNDLE` the download's
     /// folder, `BUNDLE_DEST` an empty folder on a drive with room, `BUNDLE_IDS` its title IDs).
+    #[cfg(unix)]
     #[test]
     #[ignore]
     fn real_bundle_installs_every_game() {
@@ -2590,6 +2663,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     #[ignore]
     fn pkg_release_installs_extracted_game() {
@@ -2662,6 +2736,7 @@ mod tests {
         unpublished(&req);
     }
 
+    #[cfg(unix)]
     #[test]
     fn zip_and_7z_generated_fixtures_and_split_7z() {
         for format in ["zip", "7z", "split"] {
@@ -2731,6 +2806,7 @@ mod tests {
         assert_eq!(fs::read_dir(&req.destination).unwrap().count(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn source_links_markers_and_destination_symlink_rejected() {
         for case in ["symlink", "hardlink", "marker", "destination"] {
@@ -2773,6 +2849,7 @@ mod tests {
         assert_eq!(manager.snapshot()[0].error, "Interrupted; retry");
         assert!(manager.worker.lock().unwrap().is_none()); assert!(!req.destination.exists());
         assert_eq!(load_records(&store).unwrap()[0].state, State::Failed);
+        #[cfg(unix)]
         assert_eq!(fs::metadata(store.join("jobs.json")).unwrap().mode() & 0o777, 0o600);
     }
 
@@ -2801,8 +2878,221 @@ mod tests {
         assert!(Plan::default().add(Entry::file("large".into(), false, MAX_FILE+1)).is_err());
         assert!(normal_path(&"a/".repeat(MAX_DEPTH+1)).is_err());
     }
+
+    /// Windows' own: links there are junctions (any user may make one), names mean more, and the
+    /// archives are read by installer/walk.rs instead of libarchive.
+    #[cfg(windows)]
+    mod windows {
+        use super::*;
+
+        fn installs(req: &Request) -> PathBuf {
+            let p = run(req, &AtomicBool::new(false), &|_,_,_| {}).unwrap();
+            assert_eq!(fs::read(p.join("sce_sys/param.json")).unwrap(), PARAM);
+            p
+        }
+        fn refused(req: &Request) -> anyhow::Error {
+            let error = run(req, &AtomicBool::new(false), &|_,_,_| {}).unwrap_err();
+            clean(req);
+            error
+        }
+
+        #[test]
+        fn a_junction_as_the_destination_or_on_the_way_to_it_is_never_followed() {
+            for mid_path in [false, true] {
+                let (t, mut req) = fixture(); game(&req.source.join("game"));
+                let outside = t.path().join("outside");
+                fs::create_dir(&outside).unwrap();
+                if mid_path {
+                    folder_link(&outside, &t.path().join("library"));
+                    req.destination = t.path().join("library").join("games");
+                } else {
+                    folder_link(&outside, &req.destination);
+                }
+                let error = refused(&req);
+                assert!(format!("{error:#}").contains("without following links"), "{error:#}");
+                assert_eq!(fs::read_dir(&outside).unwrap().count(), 0, "nothing written through the junction");
+            }
+        }
+
+        #[test]
+        fn a_junction_or_hard_link_in_the_download_is_refused() {
+            for case in ["junction", "hardlink"] {
+                let (t, req) = fixture(); game(&req.source.join("game"));
+                let outside = t.path().join("outside");
+                fs::create_dir(&outside).unwrap();
+                fs::write(outside.join("secret"), b"not the game's").unwrap();
+                match case {
+                    "junction" => folder_link(&outside, &req.source.join("game").join("more")),
+                    _ => fs::hard_link(outside.join("secret"), req.source.join("game").join("copy")).unwrap(),
+                }
+                let error = refused(&req);
+                assert!(format!("{error:#}").contains("forbidden"), "{case}: {error:#}");
+                assert!(!req.destination.exists() || fs::read_dir(&req.destination).unwrap().count() == 0);
+            }
+        }
+
+        #[test]
+        fn names_windows_reads_differently_are_refused_before_anything_is_written() {
+            let bad = ["game/CON", "game/nul.txt", "game/com1.bin", "game/data:stream", "game/trailing.", "game/space ",
+                "AUX/eboot.bin", "game/a<b", "game/what?", "game/a|b"];
+            for name in bad {
+                let (_t, req) = fixture();
+                let entries = [("game/sce_sys/param.json", PARAM, b'0', ""), ("game/eboot.bin", b"x".as_slice(), b'0', ""), (name, b"x".as_slice(), b'0', "")];
+                fs::write(req.source.join("bad.tar"), tar(&entries)).unwrap();
+                let error = refused(&req);
+                // A colon reads as a drive to the path check, before the name check sees it.
+                let error = format!("{error:#}");
+                assert!(error.contains("Unsafe path component") || error.contains("drive-qualified"), "{name}: {error}");
+                assert!(!req.destination.exists(), "{name}");
+            }
+        }
+
+        #[test]
+        fn names_that_differ_only_in_case_are_one_file_on_windows_and_refused() {
+            for (a, b) in [("game/Data", "game/data"), ("Game/x", "game/y")] {
+                let (_t, req) = fixture();
+                let entries = [("game/sce_sys/param.json", PARAM, b'0', ""), ("game/eboot.bin", b"x".as_slice(), b'0', ""), (a, b"a".as_slice(), b'0', ""), (b, b"b".as_slice(), b'0', "")];
+                fs::write(req.source.join("case.tar"), tar(&entries)).unwrap();
+                let error = refused(&req);
+                assert!(format!("{error:#}").contains("letter case"), "{a} {b}: {error:#}");
+                assert!(!req.destination.exists());
+            }
+        }
+
+        #[test]
+        fn a_share_a_device_or_a_drive_relative_destination_is_refused() {
+            for destination in [r"\\server\share\games", r"\\.\PhysicalDrive0\games", r"\\?\GLOBALROOT\Device\games", r"C:games"] {
+                let (_t, mut req) = fixture(); game(&req.source.join("game"));
+                req.destination = PathBuf::from(destination);
+                assert!(run(&req, &AtomicBool::new(false), &|_,_,_| {}).is_err(), "{destination}");
+            }
+        }
+
+        #[test]
+        fn zip_tar_gz_7z_and_split_7z_install_from_the_pinned_handles() {
+            for format in ["zip", "tar.gz", "7z", "split"] {
+                let (t, req) = fixture();
+                let binary = rar_binary();
+                match format {
+                    "zip" => fs::write(req.source.join("game.zip"), zip(&[("game/sce_sys/param.json", PARAM, 0o644), ("game/eboot.bin", &binary, 0o644)])).unwrap(),
+                    "tar.gz" => {
+                        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+                        gz.write_all(&tar(&[("game/sce_sys/param.json", PARAM, b'0', ""), ("game/eboot.bin", &binary, b'0', "")])).unwrap();
+                        fs::write(req.source.join("game.tar.gz"), gz.finish().unwrap()).unwrap();
+                    }
+                    _ => {
+                        let input = t.path().join("input");
+                        fs::create_dir_all(input.join("game/sce_sys")).unwrap();
+                        fs::write(input.join("game/sce_sys/param.json"), PARAM).unwrap();
+                        fs::write(input.join("game/eboot.bin"), &binary).unwrap();
+                        let made = t.path().join("made.7z");
+                        sevenz_rust2::compress_to_path(&input, &made).unwrap();
+                        let bytes = fs::read(&made).unwrap();
+                        if format == "7z" {
+                            fs::write(req.source.join("game.7z"), &bytes).unwrap();
+                        } else {
+                            for (i, part) in bytes.chunks(bytes.len().div_ceil(3)).enumerate() {
+                                fs::write(req.source.join(format!("game.7z.{:03}", i + 1)), part).unwrap();
+                            }
+                        }
+                    }
+                }
+                let before: Vec<_> = fs::read_dir(&req.source).unwrap().map(|e| { let p = e.unwrap().path(); let d = Sha256::digest(fs::read(&p).unwrap()); (p, d) }).collect();
+                let p = installs(&req);
+                assert_eq!(fs::read(p.join("eboot.bin")).unwrap(), binary, "{format}");
+                for (p, d) in before { assert_eq!(Sha256::digest(fs::read(p).unwrap()), d, "the download is kept unchanged"); }
+                clean(&req);
+            }
+        }
+
+        #[test]
+        fn a_corrupt_or_truncated_zip_or_7z_never_publishes() {
+            for format in ["zip", "7z"] {
+                let (t, req) = fixture();
+                let binary = rar_binary();
+                let mut bytes = if format == "zip" {
+                    zip(&[("game/sce_sys/param.json", PARAM, 0o644), ("game/eboot.bin", &binary, 0o644)])
+                } else {
+                    let input = t.path().join("input");
+                    fs::create_dir_all(input.join("game/sce_sys")).unwrap();
+                    fs::write(input.join("game/sce_sys/param.json"), PARAM).unwrap();
+                    fs::write(input.join("game/eboot.bin"), &binary).unwrap();
+                    let made = t.path().join("made.7z");
+                    sevenz_rust2::compress_to_path(&input, &made).unwrap();
+                    fs::read(&made).unwrap()
+                };
+                // A stored zip's file data, or the 7z's packed stream, changed: its checksum fails.
+                let at = if format == "zip" { bytes.windows(binary.len().min(64)).position(|w| w == &binary[..64]).unwrap() + 100 } else { 64 };
+                bytes[at] ^= 0xff;
+                fs::write(req.source.join(format!("game.{format}")), &bytes).unwrap();
+                assert!(run(&req, &AtomicBool::new(false), &|_,_,_| {}).is_err(), "{format}");
+                unpublished(&req);
+                fs::write(req.source.join(format!("game.{format}")), &bytes[..bytes.len() / 2]).unwrap();
+                assert!(run(&req, &AtomicBool::new(false), &|_,_,_| {}).is_err(), "{format} truncated");
+                unpublished(&req);
+            }
+        }
+
+        #[test]
+        fn a_symlink_in_an_archive_is_refused_on_windows_even_for_a_pc_game() {
+            let (_t, mut req) = fixture();
+            req.platform = crate::platform::Platform::Pc; req.expected_ids.clear();
+            fs::write(req.source.join("game.tar"), tar(&[("game/Game.exe", b"MZ", b'0', ""), ("game/lib", b"", b'2', "Game.exe")])).unwrap();
+            let error = refused(&req);
+            assert!(format!("{error:#}").contains("symlinks are forbidden"), "{error:#}");
+        }
+
+        #[test]
+        fn uninstall_removes_a_junction_inside_the_game_never_what_it_points_to() {
+            let temp = tempfile::tempdir().unwrap();
+            let game = temp.path().join("library").join("PPSA12345-k");
+            fs::create_dir_all(game.join("sce_sys")).unwrap();
+            let outside = temp.path().join("outside");
+            fs::create_dir(&outside).unwrap();
+            fs::write(outside.join("precious"), b"keep me").unwrap();
+            folder_link(&outside, &game.join("sce_sys").join("saves"));
+            let store = temp.path().join("installs");
+            save_records(&store, &[Record { key: "k".repeat(40), topic: 1, name: "Game".into(), state: State::Installed, done: 1, total: 1,
+                error: String::new(), path: Some(game.clone()), title_id: "PPSA12345".into(), more: Vec::new() }]).unwrap();
+            Manager::at(store).uninstall(&"k".repeat(40)).unwrap();
+            let library = temp.path().join("library");
+            let start = Instant::now();
+            while fs::read_dir(&library).unwrap().count() > 0 {
+                assert!(start.elapsed() < Duration::from_secs(10), "deleted in the background");
+                thread::sleep(Duration::from_millis(20));
+            }
+            assert_eq!(fs::read(outside.join("precious")).unwrap(), b"keep me");
+        }
+
+        #[test]
+        fn uninstall_refuses_a_drive_or_the_home_folder() {
+            let temp = tempfile::tempdir().unwrap();
+            let store = temp.path().join("installs");
+            let home = PathBuf::from(std::env::var_os("USERPROFILE").unwrap());
+            // The home folder however spelled, and the folder holding it.
+            let shouty = PathBuf::from(format!(r"\\?\{}", home.display().to_string().to_uppercase()));
+            for path in [PathBuf::from(r"C:\"), PathBuf::from(r"C:\Games"), home.parent().unwrap().to_path_buf(), shouty, home, PathBuf::from(r"\\server\share\game\x"), temp.path().join(r"a\..\b")] {
+                save_records(&store, &[Record { key: "k".repeat(40), topic: 1, name: "Game".into(), state: State::Installed, done: 1, total: 1,
+                    error: String::new(), path: Some(path.clone()), title_id: String::new(), more: Vec::new() }]).unwrap();
+                assert!(Manager::at(store.clone()).uninstall(&"k".repeat(40)).is_err(), "{}", path.display());
+            }
+        }
+
+        #[test]
+        fn long_paths_beyond_260_characters_install() {
+            let (_t, req) = fixture();
+            let deep = (0..12).map(|i| format!("folder-with-a-long-name-{i:02}")).collect::<Vec<_>>().join("/");
+            let entries = [(format!("{deep}/sce_sys/param.json"), PARAM), (format!("{deep}/eboot.bin"), b"x".as_slice())];
+            // A zip: its names have no length limit, ustar's stop at 100 bytes.
+            let entries: Vec<(&str, &[u8], u32)> = entries.iter().map(|(p, d)| (p.as_str(), *d, 0o644)).collect();
+            fs::write(req.source.join("deep.zip"), zip(&entries)).unwrap();
+            let p = installs(&req);
+            assert!(p.join("eboot.bin").as_os_str().len() > 0);
+            clean(&req);
+        }
+    }
 }
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod link_tests {
     use super::*;
 
