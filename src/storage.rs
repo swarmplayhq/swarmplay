@@ -100,8 +100,15 @@ fn outermost(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths
 }
 
+#[cfg(unix)]
 fn dev_of(path: &Path) -> u64 {
     existing(path).and_then(|p| std::fs::metadata(p).ok()).map(|m| m.dev()).unwrap_or(0)
+}
+
+/// Which drive: its volume's serial number on Windows (its device number is 0 there).
+#[cfg(windows)]
+fn dev_of(path: &Path) -> u64 {
+    crate::winsys::volume_id(path)
 }
 
 /// One place: where its downloads and installs go, and how much room its drive has.
@@ -136,6 +143,7 @@ fn space(path: &Path) -> Option<(u64, u64)> {
 }
 
 /// Where the drive holding `path` is mounted (the longest mount point above it).
+#[cfg(unix)]
 pub fn mount_point(path: &Path) -> String {
     let path = existing(path).and_then(|p| p.canonicalize().ok()).unwrap_or_else(|| path.to_path_buf());
     let mounts = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
@@ -143,7 +151,26 @@ pub fn mount_point(path: &Path) -> String {
         .filter(|m| path.starts_with(m)).max_by_key(|m| m.len()).unwrap_or_else(|| "/".into())
 }
 
+/// The root of the drive holding `path` ("D:\"), "" when Windows can't tell.
+#[cfg(windows)]
+pub fn mount_point(path: &Path) -> String {
+    crate::winsys::volume_root(path).to_string_lossy().into_owned()
+}
+
+/// A drive's name for people on Windows: the system's own drive, or its volume's name and letter.
+#[cfg(windows)]
+pub fn drive_name(mount: &str) -> String {
+    let root = Path::new(mount);
+    if mount.is_empty() || root == crate::winsys::system_root() { return tr!("Internal storage"); }
+    let letter = mount.trim_end_matches(std::path::MAIN_SEPARATOR).to_string();
+    match crate::winsys::drives().into_iter().find(|d| d.root == root) {
+        Some(d) if !d.label.is_empty() => format!("{} ({letter})", d.label),
+        _ => tr!("Drive {letter}", letter),
+    }
+}
+
 /// A drive's name for people: the system's own drive, or the removable one's label.
+#[cfg(unix)]
 pub fn drive_name(mount: &str) -> String {
     let internal = ["/", "/var", "/home", "/var/home", "/sysroot", "/usr"];
     // A home folder mounted on its own (a container, a separate /home) is still this computer's.
@@ -154,13 +181,31 @@ pub fn drive_name(mount: &str) -> String {
 /// Whether the drive `path` is on is there: a path where extra drives get mounted (/run/media,
 /// /mnt…) is only on one if a drive is mounted above it. Otherwise writing there would fill the
 /// system drive (or a folder in memory) under the name of a drive that's gone.
+#[cfg(unix)]
 pub fn drive_connected(path: &Path) -> bool {
     let on_drive = |p: &str| crate::folder_pick::MOUNTS.iter().any(|m| p.starts_with(m));
     !on_drive(&path.to_string_lossy()) || on_drive(&mount_point(path))
 }
 
+/// On Windows: the drive letter `path` starts with is there (a folder on a drive that's gone
+/// would otherwise be made again nowhere).
+#[cfg(windows)]
+pub fn drive_connected(path: &Path) -> bool {
+    let root: PathBuf = path.components().take(2).collect();
+    !path.is_absolute() || root.is_dir()
+}
+
+/// The extra drives on Windows (all but the system's), each with its volume's serial number as
+/// its UUID: a drive given another letter is still found.
+#[cfg(windows)]
+pub fn mounted_drives() -> Vec<(PathBuf, String)> {
+    let system = crate::winsys::system_root();
+    crate::winsys::drives().into_iter().filter(|d| d.root != system).map(|d| (d.root, format!("{:08X}", d.serial))).collect()
+}
+
 /// The drives mounted where extra drives go, with their filesystem's UUID: (where, UUID). Read
 /// from /proc/self/mountinfo and /dev/disk/by-uuid; no programs run.
+#[cfg(unix)]
 pub fn mounted_drives() -> Vec<(PathBuf, String)> {
     let mounts = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
     let ids: Vec<(String, PathBuf)> = std::fs::read_dir("/dev/disk/by-uuid").into_iter().flatten().flatten()
@@ -168,6 +213,7 @@ pub fn mounted_drives() -> Vec<(PathBuf, String)> {
     with_uuids(&mounts, &ids)
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn with_uuids(mountinfo: &str, ids: &[(String, PathBuf)]) -> Vec<(PathBuf, String)> {
     crate::folder_pick::mounted(mountinfo).into_iter()
         .filter_map(|(at, device)| ids.iter().find(|(_, dev)| *dev == Path::new(&device)).map(|(uuid, _)| (at, uuid.clone())))
@@ -235,9 +281,12 @@ pub fn follow_drives(cfg: &mut crate::config::Config, now: &[(PathBuf, String)],
 /// top). A download moved between them, or on a drive mounted somewhere else since, is found
 /// there again (downloads::find_moved).
 pub fn download_bases(cfg: &crate::config::Config) -> Vec<PathBuf> {
-    let mounts = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
+    #[cfg(unix)]
+    let mounted = crate::folder_pick::mounted(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default());
+    #[cfg(windows)]
+    let mounted = mounted_drives();
     let tops = cfg.storage.iter().map(|f| util::expand_home(f))
-        .chain(crate::folder_pick::mounted(&mounts).into_iter().map(|(root, _)| root));
+        .chain(mounted.into_iter().map(|(root, _)| root));
     // The default folder, and the one it had before SwarmPlay's own name (downloads there are found).
     let mut bases = vec![util::expand_home(&cfg.download_dir), util::expand_home("~/Downloads/SwarmPlay"), util::expand_home("~/Downloads/Azrak")];
     for top in tops {
