@@ -11,7 +11,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM};
 
 fn wide(s: &OsStr) -> Vec<u16> {
     s.encode_wide().chain([0]).collect()
@@ -85,32 +85,6 @@ pub fn alive(pid: u32) -> bool {
     unsafe { GetExitCodeProcess(h.0, &mut code) != 0 && code == STILL_ACTIVE }
 }
 
-/// A FILETIME (100 ns steps since 1601) as seconds since 1970.
-fn unix_secs(t: FILETIME) -> f64 {
-    let ticks = ((t.dwHighDateTime as u64) << 32) | t.dwLowDateTime as u64;
-    (ticks as f64 / 10_000_000.0) - 11_644_473_600.0
-}
-
-/// When the process started (seconds since 1970).
-pub fn start_time(pid: u32) -> Option<f64> {
-    use windows_sys::Win32::System::Threading::{GetProcessTimes, PROCESS_QUERY_LIMITED_INFORMATION};
-    let h = Opened::new(pid, PROCESS_QUERY_LIMITED_INFORMATION)?;
-    let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
-    let (mut created, mut exited, mut kernel, mut user) = (zero, zero, zero, zero);
-    (unsafe { GetProcessTimes(h.0, &mut created, &mut exited, &mut kernel, &mut user) } != 0).then(|| unix_secs(created))
-}
-
-/// CPU time the process has used, in clock ticks of 10 ms (as Linux counts them).
-pub fn cpu_ticks(pid: u32) -> Option<u64> {
-    use windows_sys::Win32::System::Threading::{GetProcessTimes, PROCESS_QUERY_LIMITED_INFORMATION};
-    let h = Opened::new(pid, PROCESS_QUERY_LIMITED_INFORMATION)?;
-    let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
-    let (mut created, mut exited, mut kernel, mut user) = (zero, zero, zero, zero);
-    if unsafe { GetProcessTimes(h.0, &mut created, &mut exited, &mut kernel, &mut user) } == 0 { return None; }
-    let ticks = |t: FILETIME| (((t.dwHighDateTime as u64) << 32) | t.dwLowDateTime as u64) / 100_000;
-    Some(ticks(kernel) + ticks(user))
-}
-
 /// End process `pid` at once.
 pub fn kill(pid: u32) -> bool {
     use windows_sys::Win32::System::Threading::{TerminateProcess, PROCESS_TERMINATE};
@@ -151,14 +125,6 @@ impl Job {
         let listed = u32::from_le_bytes(header[4..8].try_into().unwrap_or([0; 4])) as usize;
         let ids: &[usize] = if cfg!(target_pointer_width = "64") { &buf[1..] } else { &buf[2..] };
         ids.iter().take(listed).map(|p| *p as u32).filter(|p| alive(*p)).collect()
-    }
-
-    /// How many of its processes are running.
-    pub fn active(&self) -> u32 {
-        use windows_sys::Win32::System::JobObjects::{JobObjectBasicAccountingInformation, QueryInformationJobObject, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION};
-        let mut info: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = unsafe { std::mem::zeroed() };
-        let ok = unsafe { QueryInformationJobObject(self.0, JobObjectBasicAccountingInformation, (&mut info as *mut JOBOBJECT_BASIC_ACCOUNTING_INFORMATION).cast(), std::mem::size_of_val(&info) as u32, std::ptr::null_mut()) };
-        if ok == 0 { 0 } else { info.ActiveProcesses }
     }
 
     /// End every process in the job.
@@ -414,13 +380,12 @@ mod tests {
         while job.pids().len() < 2 && start.elapsed().as_secs() < 10 { std::thread::sleep(std::time::Duration::from_millis(50)); }
         let pids = job.pids();
         assert!(pids.len() >= 2, "the child and what it started: {pids:?}");
-        assert!(job.active() >= 2);
         assert!(job.terminate());
         let _ = child.wait();
         let start = std::time::Instant::now();
         while pids.iter().any(|p| alive(*p)) && start.elapsed().as_secs() < 10 { std::thread::sleep(std::time::Duration::from_millis(50)); }
         assert!(pids.iter().all(|p| !alive(*p)), "every process of the tree ended");
-        assert_eq!(job.active(), 0);
+        assert!(job.pids().is_empty());
     }
 
     #[test]
@@ -428,8 +393,6 @@ mod tests {
         let me = std::process::id();
         assert!(processes().iter().any(|p| p.pid == me && p.exe.ends_with(".exe")));
         assert!(alive(me));
-        assert!(start_time(me).is_some_and(|t| t > 1.6e9));
-        assert!(cpu_ticks(me).is_some());
         assert!(!alive(u32::MAX - 3));
     }
 

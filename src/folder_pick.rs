@@ -94,6 +94,7 @@ pub fn mounted(mountinfo: &str) -> Vec<(PathBuf, String)> {
 }
 
 /// Drives plugged in but not mounted, from `lsblk -J -b -o PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,TYPE`.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn unmounted(lsblk: &str) -> Vec<Drive> {
     fn walk(v: &serde_json::Value, out: &mut Vec<Drive>) {
         let kids = v.get("children").and_then(|c| c.as_array());
