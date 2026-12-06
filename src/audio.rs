@@ -192,6 +192,15 @@ type Recover = unsafe extern "C" fn(*mut c_void, c_int, c_int) -> c_int;
 type Drain = unsafe extern "C" fn(*mut c_void) -> c_int;
 type Close = unsafe extern "C" fn(*mut c_void) -> c_int;
 
+/// Where the sound goes: ALSA on Linux, the default device through WASAPI on Windows. Both open
+/// the device only while something plays, and `write` blocks until it has room (that paces the
+/// audio thread).
+#[cfg(unix)]
+type Output = Alsa;
+#[cfg(windows)]
+type Output = wasapi::Wasapi;
+
+#[cfg_attr(windows, allow(dead_code))]
 struct Alsa {
     _lib: libloading::Library,
     open: Open,
@@ -202,7 +211,10 @@ struct Alsa {
     close: Close,
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 impl Alsa {
+    const MISSING: &str = "libasound not available";
+
     fn load() -> Option<Alsa> {
         unsafe {
             let lib = libloading::Library::new("libasound.so.2").ok()?;
@@ -246,6 +258,137 @@ impl Alsa {
             } else {
                 off += n as usize * 2;
             }
+        }
+    }
+
+    /// Let what's queued play out, then let go of the device.
+    fn close_pcm(&self, pcm: *mut c_void) {
+        unsafe { (self.drain)(pcm); (self.close)(pcm); }
+    }
+}
+
+/// The default output device through WASAPI (cpal), fed the same 48 kHz stereo blocks ALSA gets.
+/// The device's own format (often 44.1 or 48 kHz, more channels, floats) is met here: resampled
+/// linearly, the two channels on its first two, the others silent.
+#[cfg(windows)]
+mod wasapi {
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+    use std::ffi::c_void;
+    use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+
+    pub struct Wasapi {
+        /// The stream playing and the way blocks go to it; one at a time, on the audio thread.
+        open: RefCell<Option<(cpal::Stream, SyncSender<Vec<i16>>)>>,
+    }
+
+    /// What `open_pcm` hands back: the stream lives in `Wasapi`, so this only says it's open.
+    const OPEN: *mut c_void = 1 as *mut c_void;
+
+    impl Wasapi {
+        pub const MISSING: &str = "no sound device";
+
+        pub fn load() -> Option<Wasapi> {
+            cpal::default_host().default_output_device()?;
+            Some(Wasapi { open: RefCell::new(None) })
+        }
+
+        pub fn open_pcm(&self) -> Option<*mut c_void> {
+            let device = cpal::default_host().default_output_device()?;
+            let supported = device.default_output_config().ok()?;
+            let (format, config) = (supported.sample_format(), supported.config());
+            // Two blocks queued at most: `write` waits for room, as ALSA's does.
+            let (tx, rx) = sync_channel::<Vec<i16>>(2);
+            let mut feed = Feed::new(rx, config.sample_rate, config.channels as usize);
+            let error = |e| crate::log!("audio: {e}");
+            let stream = match format {
+                cpal::SampleFormat::F32 => device.build_output_stream(config, move |out: &mut [f32], _: &_| feed.fill(out, |s| s as f32 / 32768.0), error, None),
+                cpal::SampleFormat::I16 => device.build_output_stream(config, move |out: &mut [i16], _: &_| feed.fill(out, |s| s), error, None),
+                other => { crate::log!("audio: the device wants {other:?} samples, sounds disabled"); return None; }
+            }.map_err(|e| crate::log!("audio: {e}")).ok()?;
+            stream.play().ok()?;
+            *self.open.borrow_mut() = Some((stream, tx));
+            Some(OPEN)
+        }
+
+        /// Interleaved stereo frames at 48 kHz.
+        pub fn write(&self, _pcm: *mut c_void, samples: &[i16]) {
+            let tx = self.open.borrow().as_ref().map(|(_, tx)| tx.clone());
+            if let Some(tx) = tx { let _ = tx.send(samples.to_vec()); }
+        }
+
+        pub fn close_pcm(&self, _pcm: *mut c_void) {
+            self.open.borrow_mut().take();
+        }
+    }
+
+    /// The device's side: blocks from the audio thread, played at the device's rate and channels.
+    struct Feed {
+        rx: Receiver<Vec<i16>>,
+        queue: VecDeque<[i16; 2]>,
+        /// How far one device frame moves through ours (48 kHz / the device's rate), and where it is.
+        step: f64,
+        pos: f64,
+        channels: usize,
+    }
+
+    impl Feed {
+        fn new(rx: Receiver<Vec<i16>>, rate: u32, channels: usize) -> Feed {
+            Feed { rx, queue: VecDeque::new(), step: super::RATE as f64 / rate.max(1) as f64, pos: 0.0, channels: channels.max(1) }
+        }
+
+        fn fill<T: Copy + Default>(&mut self, out: &mut [T], convert: impl Fn(i16) -> T) {
+            for frame in out.chunks_mut(self.channels) {
+                // Enough of ours for this frame and the next one (to blend between); silence when
+                // nothing came in time.
+                while self.queue.len() < self.pos as usize + 2 {
+                    match self.rx.try_recv() {
+                        Ok(block) => self.queue.extend(block.chunks_exact(2).map(|s| [s[0], s[1]])),
+                        Err(_) => break,
+                    }
+                }
+                let i = self.pos as usize;
+                let (a, b) = (self.queue.get(i).copied(), self.queue.get(i + 1).copied());
+                let t = self.pos.fract() as f32;
+                let mix = |c: usize| match (a, b) {
+                    (Some(a), Some(b)) => (a[c] as f32 + (b[c] as f32 - a[c] as f32) * t) as i16,
+                    (Some(a), None) => a[c],
+                    _ => 0,
+                };
+                for (c, sample) in frame.iter_mut().enumerate() {
+                    *sample = if c < 2 { convert(mix(c.min(if self.channels == 1 { 0 } else { 1 }))) } else { T::default() };
+                }
+                if a.is_some() { self.pos += self.step; }
+                let used = (self.pos as usize).min(self.queue.len());
+                self.queue.drain(..used);
+                self.pos -= used as f64;
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn blocks_play_through_at_the_devices_rate_and_channels() {
+            let (tx, rx) = sync_channel(4);
+            // 48 kHz in, 24 kHz out: every other frame; four channels: ours on the first two.
+            let mut feed = Feed::new(rx, 24_000, 4);
+            tx.send((0..8).flat_map(|i| [i * 100, -i * 100]).collect()).unwrap();
+            let mut out = vec![0i16; 4 * 3];
+            feed.fill(&mut out, |s| s);
+            assert_eq!(out, [0, 0, 0, 0, 200, -200, 0, 0, 400, -400, 0, 0]);
+        }
+
+        #[test]
+        fn nothing_queued_is_silence() {
+            let (_tx, rx) = sync_channel::<Vec<i16>>(1);
+            let mut feed = Feed::new(rx, 48_000, 2);
+            let mut out = vec![7f32; 6];
+            feed.fill(&mut out, |s| s as f32);
+            assert_eq!(out, [0.0; 6]);
         }
     }
 }
@@ -779,8 +922,8 @@ pub fn init() {
     std::thread::Builder::new()
         .name("audio".into())
         .spawn(move || {
-            let Some(alsa) = Alsa::load() else {
-                crate::log!("audio: libasound not available, sounds disabled");
+            let Some(alsa) = Output::load() else {
+                crate::log!("audio: {}, sounds disabled", Output::MISSING);
                 return;
             };
             let cache: Cache = Sound::ALL.into_iter().map(|s| (0..s.takes()).map(|t| render(s, t)).collect()).collect();
@@ -815,9 +958,7 @@ pub fn init() {
                     if juke.busy() && pcm.is_none() { juke.mix(&mut block); continue; }
                     // Kept open a little (no start-up delay for the next one), then let go.
                     if quiet_since.elapsed() > Duration::from_secs(3) {
-                        if let Some(p) = pcm.take() {
-                            unsafe { (alsa.drain)(p); (alsa.close)(p); }
-                        }
+                        if let Some(p) = pcm.take() { alsa.close_pcm(p); }
                         continue;
                     }
                 } else {
