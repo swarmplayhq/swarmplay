@@ -7360,3 +7360,11 @@ msgstr "● JOGANDO"
 
 #~ msgid "Downloaded games are set up here when you press Install"
 #~ msgstr "Os jogos baixados são instalados aqui quando você pressiona Instalar"
+
+#: src/stubs/installer.rs
+msgid "Installing downloads isn't available on Windows yet"
+msgstr "Instalar downloads ainda não está disponível no Windows"
+
+#: src/stubs/installer.rs
+msgid "Deleting installed games isn't available on Windows yet"
+msgstr "Excluir jogos instalados ainda não está disponível no Windows"

@@ -5,9 +5,10 @@
 //! binary (Linux keeps the running program alive until it exits). The new version then starts
 //! on the next launch, or right away with **Restart now** (never while a game is running).
 
+use crate::sys::libc;
 use crate::app::*;
 use crate::util::{http_json, now_secs};
-use std::os::unix::fs::PermissionsExt;
+use crate::sys::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -453,7 +454,7 @@ impl App {
         let going: Vec<String> = self.downloads.snapshot().into_iter().filter(|j| j.state.active()).map(|j| j.key).collect();
         self.installer.shutdown();
         self.downloads.shutdown();
-        use std::os::unix::process::CommandExt;
+        use crate::sys::process::CommandExt;
         let mut command = Command::new(&exe);
         command.args(&args).env_remove("SWARMPLAY_PRETEND_VERSION").env_remove(RESUME_ENV);
         if !going.is_empty() { command.env(RESUME_ENV, going.join(",")); }

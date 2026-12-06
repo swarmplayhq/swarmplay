@@ -118,6 +118,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn reads_controller_batteries_but_not_mice() {
         let root = std::env::temp_dir().join(format!("swarmplay-pad-battery-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

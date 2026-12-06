@@ -39,9 +39,15 @@ url = "2"
 data-encoding = "2"
 qrcodegen = "1.8"
 tr = { version = "0.1.11", default-features = false, features = ["mo-translator"] }
+
+[target.'cfg(unix)'.dependencies]
 # The icon in the desktop's top bar (src/tray.rs), over the zbus Slint already brings, on the same
 # async-io runtime (zbus's tokio feature would switch Slint's own D-Bus calls to tokio).
 ksni = { version = "0.3.8", default-features = false, features = ["async-io", "blocking"] }
+
+[target.'cfg(windows)'.dependencies]
+# Windows' own calls, for what src/sys.rs stands in for (free space, ending a process).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile = "3"

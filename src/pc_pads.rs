@@ -129,6 +129,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_feral_port_is_found_by_its_settings_and_its_preferences_stay_under_home() {
         let d = tmp("feral");
         std::fs::create_dir_all(d.join("game/config")).unwrap();

@@ -2,6 +2,8 @@
 //! memory from /proc, and the graphics cards from Vulkan (the API both emulators draw with), in
 //! a child process so a broken graphics driver can't take the launcher down.
 
+#[cfg(unix)]
+use crate::sys::libc;
 use crate::platform::Platform;
 use std::path::Path;
 use std::time::Duration;
@@ -367,11 +369,20 @@ unsafe fn vulkan_devices() -> Vec<Probed> {
     struct InstanceInfo { s_type: u32, next: *const c_void, flags: u32, app: *const AppInfo, layers: u32, layer_names: *const c_void, exts: u32, ext_names: *const c_void }
 
     let mut out = Vec::new();
+    #[cfg(unix)]
     let lib = libc::dlopen(c"libvulkan.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
+    #[cfg(unix)]
     if lib.is_null() {
         return out;
     }
+    #[cfg(unix)]
     let gipa = libc::dlsym(lib, c"vkGetInstanceProcAddr".as_ptr());
+    // Windows' Vulkan loader, kept loaded as dlopen's is.
+    #[cfg(not(unix))]
+    let gipa: *const c_void = match libloading::Library::new("vulkan-1.dll") {
+        Ok(lib) => { let p = lib.get::<*const c_void>(c"vkGetInstanceProcAddr".to_bytes_with_nul()).map_or(std::ptr::null(), |s| *s); std::mem::forget(lib); p }
+        Err(_) => return out,
+    };
     if gipa.is_null() {
         return out;
     }
@@ -629,6 +640,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn this_pc_answers() {
         let specs = detect();
         assert!(specs.threads > 0 && specs.ram_gb > 0.5, "{specs:?}");

@@ -5,43 +5,54 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 **Status (keep this current; it's the only record if a machine is lost — push often):**
 - Start: 2026-12-06, from `main` @ d79dba1 (v1.52.1). An earlier attempt on Linux was lost unpushed.
-- Current phase: 0
+- Current phase: 2 (phase 1, it builds and its tests pass on Windows, is PR `feat/windows-build`)
+- This PC: Rust (CARGO_HOME/RUSTUP_HOME) and build output (CARGO_TARGET_DIR) live on `D:\dev` (the SSD is small);
+  set those three env vars in every shell before `cargo`.
 
 ## Decisions
 - Toolchain: `x86_64-pc-windows-msvc`. Build and test on the Windows PC; CI `windows-latest` builds the release.
 - Shape: one codebase. OS code behind `#[cfg(unix)]`/`#[cfg(windows)]` in small functions; Linux-only
   modules compile to stubs that report "not available" (`usable() == false`), and their UI rows are hidden.
+- How (since phase 1): shared code imports `crate::sys::{fs, ffi, process, libc}` instead of `std::os::unix`/`libc`
+  (identical on Unix; Windows stand-ins in src/sys.rs). A module too Unix-bound to gate line by line gets a Windows
+  twin in `src/stubs/` with the same public API, chosen in main.rs by `#[cfg_attr(not(unix), path = "stubs/…")]`.
+  Most Linux-only modules (gamescope, overlay_host, perf_hud, wine_pads, os/*) compile as they are on Windows: their
+  commands just fail at run time; hiding their UI rows is phase 4.
 - Linux-only crates (`ksni`, and `libc` where it's only for unix calls) move to `[target.'cfg(unix)'.dependencies]`;
   Windows APIs through `windows-sys` (or small crates: `dirs`, `gilrs`, `cpal`, `tray-icon`, `opener`, `self_replace`, `sysinfo`).
 - Linux behaviour must not change: every phase still passes `scripts/check.sh` on Linux (CI ubuntu job).
 - Not in v1: Gamescope, MangoHud HUD, Wine pads, PS4 PKG extraction (pkgx/Landlock/pkgguard), Wake-on-LAN,
   SwarmPlayOS screens. Exclusive-fullscreen overlay is impossible without hooking; v1 overlay works over borderless games only.
 
-## Open questions (ask the user)
-- v1 feature cut: is the in-game overlay and remote play (Sunshine/Tailscale) needed in the first release?
-- Packaging: portable zip only, or also an Inno Setup installer (Start Menu, uninstall)?
-- Code signing: unsigned exe triggers SmartScreen "unknown publisher". Sign later (cert cost) or accept?
-- KytyPS5: does it publish a Windows build? (shadPS4 does: `shadps4-win64-*.zip`.)
+## Answered (2026-12-06: the user took the recommendations)
+- v1 without the in-game overlay and remote play; portable zip only; unsigned (SmartScreen warning accepted).
+- Still to check: does KytyPS5 publish a Windows build? (shadPS4 does: `shadps4-win64-*.zip`.)
 
 ## Phases (one PR each unless noted; tick when merged)
 
 **0. Machine setup (Windows PC)**
-- [ ] `winget install Rustlang.Rustup Microsoft.VisualStudio.2022.BuildTools GitHub.cli OpenJS.NodeJS.LTS Python.Python.3.12`
-      (Build Tools: "Desktop development with C++" workload), `rustup default stable-msvc`
-- [ ] `gh auth login`; repo-local git identity (see CLAUDE.md)
-- [ ] `cargo build` on Linux still green (sanity: nothing changed yet)
+- [x] `winget install Rustlang.Rustup Microsoft.VisualStudio.2022.BuildTools GitHub.cli OpenJS.NodeJS.LTS Python.Python.3.12`
+      (Build Tools: `--override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`),
+      `rustup default stable-msvc`. The VS installer needs its UAC prompt accepted, and took ~40 min.
+- [x] `gh auth login`; repo-local git identity (see CLAUDE.md); `core.autocrlf false` (the repo is LF)
+- [x] Linux stays green: the ubuntu CI job on every PR is the Linux gate (no Linux box here)
 
 **1. It compiles on Windows** (`feat/windows-build`) — stubs only, no features
-- [ ] build.rs: pkgguard only when `CARGO_CFG_TARGET_OS == "linux"`; pkgx `include_bytes!` gated
-- [ ] Cargo.toml target sections (ksni, libc users)
-- [ ] `#[cfg(unix)]` on every `std::os::unix`/`libc::` call; Windows stubs return Unavailable/None
-- [ ] gate whole modules: gamescope, overlay_host, perf_hud, wine_pads, sandbox, pkgx, os/* (keep the shared text field)
-- [ ] CI: `cargo check --locked` + `cargo test --locked` on `windows-latest` in ci.yml (stops regressions from here on)
+- [x] build.rs: pkgguard only when `CARGO_CFG_TARGET_OS == "linux"` (empty file elsewhere, so pkgx's `include_bytes!` stays)
+- [x] Cargo.toml target sections: ksni unix-only; `windows-sys` 0.61 for Windows
+- [x] src/sys.rs (see Decisions); `#[cfg(unix)]` + Windows versions where the Unix call has no stand-in
+      (exit signals, evdev pads, getifaddrs, memfd probe, dlopen → `vulkan-1.dll`, renameat2 → MoveFileExW)
+- [x] stubs: installer (records work; installing/deleting says "not available on Windows yet"), sandbox; ipc is real (named pipe)
+- [x] CI: `windows-latest` job (`cargo build --release --locked`, `cargo test --release --locked`) in ci.yml
 - Done when: `cargo build --release` produces `swarmplay.exe` and the window opens.
 
 **2. Runs as a Windows app** (`feat/windows-core`)
 - [ ] util paths → `dirs`: config/data `%APPDATA%\swarmplay`, cache `%LOCALAPPDATA%\swarmplay\cache`; one helper used by update.rs/pkgx.rs too
-- [ ] ipc: named pipe + single-instance; app.rs signals → winit close/`SetConsoleCtrlHandler`
+- [x] ipc: named pipe + single-instance (done in phase 1)
+- [ ] renderer: femtovg (OpenGL) drew only a white window on Windows 11 + NVIDIA, so Windows defaults to
+      `winit-software` (main.rs). Look into femtovg there (or Slint's Skia/D3D renderer) for full-screen speed.
+- [ ] Until paths move, `HOME` unset on Windows falls back to `/tmp` (= `C:\tmp`): fix in the paths step first.
+- [ ] app.rs: exit signals are a no-op on Windows; log/close cleanly on `WM_ENDSESSION`/console Ctrl+C
 - [ ] `windows_subsystem = "windows"` (no console), exe icon + version info (`winres`/`embed-resource`)
 - [ ] `xdg-open` → `opener`; time via `localtime_s` or `time` crate
 - [ ] gamepad: `gilrs` backend behind the existing gamepad API (Guide/PS button, battery)

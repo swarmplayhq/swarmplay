@@ -211,7 +211,7 @@ fn link_data_dirs(version_dir: &Path) -> Result<(), String> {
             }
         }
         // Relative (versions/<tag>/<dir> → data/<dir>), so the launcher's folder can move.
-        std::os::unix::fs::symlink(Path::new("../../data").join(d), &link).map_err(|e| e.to_string())?;
+        crate::sys::fs::symlink(Path::new("../../data").join(d), &link).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -243,7 +243,7 @@ fn switch_current(tag: &str) -> Result<(), String> {
     let r = root();
     let tmp = r.join("current.new");
     let _ = std::fs::remove_file(&tmp);
-    std::os::unix::fs::symlink(Path::new("versions").join(tag), &tmp).map_err(|e| e.to_string())?;
+    crate::sys::fs::symlink(Path::new("versions").join(tag), &tmp).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, r.join("current")).map_err(|e| e.to_string())
 }
 

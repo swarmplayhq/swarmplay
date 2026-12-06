@@ -2,13 +2,17 @@
 //! with a dictionary over 64 MiB, and can't find a RAR inside a YAD Simple Installer.
 //! Only names, sizes and file contents come out of it: unrar "tests" each file and hands its bytes
 //! to a callback, so it never creates, names or writes a file itself.
+// Only the installer reads these, and on Windows it isn't built yet (docs/WINDOWS.md, phase 3).
+#![cfg_attr(not(unix), allow(dead_code))]
 
+use crate::sys::fs::FileExt;
+use crate::sys::libc;
 use tr::tr;
 use anyhow::{ensure, Context, Result};
 use std::{
     ffi::CString,
     fs::File,
-    os::{raw::{c_char, c_int, c_long, c_uint}, unix::fs::FileExt},
+    os::raw::{c_char, c_int, c_long, c_uint},
     panic::AssertUnwindSafe,
     sync::{Mutex, MutexGuard},
 };
@@ -287,6 +291,7 @@ impl Archive {
     }
 }
 
+#[cfg(unix)]
 fn probe() -> Result<()> {
     use std::{io::Write, os::fd::{AsRawFd, FromRawFd}};
     let fd = unsafe { libc::memfd_create(c"swarmplay-rar-probe".as_ptr(), libc::MFD_CLOEXEC) };
@@ -298,6 +303,22 @@ fn probe() -> Result<()> {
     ensure!(archive.head(16)? == b"azrak", "probe data differs");
     ensure!(archive.next()?.is_none(), "probe has extra entries");
     Ok(())
+}
+
+/// Windows has no memory-only files: the probe archive goes through a temporary one.
+#[cfg(not(unix))]
+fn probe() -> Result<()> {
+    let path = std::env::temp_dir().join(format!("swarmplay-rar-probe-{}.rar", std::process::id()));
+    std::fs::write(&path, PROBE)?;
+    let result = (|| {
+        let mut archive = Archive::open_unchecked(&[path.display().to_string()])?;
+        ensure!(archive.next()?.is_some_and(|h| h.path == "a" && h.size == 5), "probe entry missing");
+        ensure!(archive.head(16)? == b"azrak", "probe data differs");
+        ensure!(archive.next()?.is_none(), "probe has extra entries");
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(&path);
+    result
 }
 
 impl Drop for Archive {

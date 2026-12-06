@@ -155,7 +155,7 @@ fn switch_current(tag: &str) -> Result<(), String> {
     let r = root();
     let tmp = r.join("current.new");
     let _ = std::fs::remove_file(&tmp);
-    std::os::unix::fs::symlink(Path::new("versions").join(tag), &tmp).map_err(|e| e.to_string())?;
+    crate::sys::fs::symlink(Path::new("versions").join(tag), &tmp).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, r.join("current")).map_err(|e| e.to_string())
 }
 
@@ -189,7 +189,7 @@ pub fn install(rel: &Release, progress: &dyn Fn(String, f32)) -> Result<(), Stri
     let unzipped = unzip_one(&zip, ".AppImage", &appimage);
     let _ = std::fs::remove_file(&zip);
     unzipped.map_err(fail)?;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::sys::fs::PermissionsExt;
     std::fs::set_permissions(&appimage, std::fs::Permissions::from_mode(0o755)).map_err(|e| fail(e.to_string()))?;
     let unpacked = Command::new(&appimage).arg("--appimage-extract").current_dir(&staging)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());

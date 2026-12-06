@@ -14,6 +14,7 @@
 //! Proton's options) reaches the game and not Gamescope; a small `sh` line first writes the
 //! X display Gamescope gives it to a file, which is how SwarmPlay finds the game's screen.
 
+use crate::sys::libc;
 use crate::util::{cache_dir, now_secs};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -487,6 +488,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn the_first_line_writes_the_display_then_becomes_the_game() {
         let dir = std::env::temp_dir().join(format!("swarmplay-gs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

@@ -1,6 +1,7 @@
 //! Game sessions: launch, detect, stop and switch between games and the launcher (Steam-style).
 //! Any kyty_emulator process is detected, including ones started outside the launcher.
 
+use crate::sys::libc;
 use tr::tr;
 use crate::config::Config;
 use crate::library::LocalGame;
@@ -162,7 +163,7 @@ fn pc_command(game: &LocalGame) -> Result<Command, String> {
     }
     let dir = target.parent().unwrap_or(&game.path).to_path_buf();
     let executable = || {
-        use std::os::unix::fs::PermissionsExt;
+        use crate::sys::fs::PermissionsExt;
         if target.metadata().is_ok_and(|md| md.permissions().mode() & 0o100 == 0) {
             let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755));
         }
@@ -495,7 +496,7 @@ impl Sessions {
         let logf = std::fs::File::create(&log).map_err(|e| e.to_string())?;
         let logf2 = logf.try_clone().map_err(|e| e.to_string())?;
         crate::log!("launch: {command:?}");
-        use std::os::unix::process::CommandExt;
+        use crate::sys::process::CommandExt;
         let child = command
             .stdin(Stdio::null())
             .stdout(logf)
@@ -610,7 +611,7 @@ impl Sessions {
                 let (mut alive, code) = match inner.children.get_mut(&pid) {
                     Some(child) => match child.try_wait() {
                         Ok(Some(st)) => (false, st.code().or_else(|| {
-                            use std::os::unix::process::ExitStatusExt;
+                            use crate::sys::process::ExitStatusExt;
                             st.signal().map(|s| -s)
                         })),
                         Ok(None) => (true, None),
@@ -738,8 +739,9 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn stop_kills_what_a_start_script_left_behind() {
-        use std::os::unix::process::CommandExt;
+        use crate::sys::process::CommandExt;
         // The start script exits at once; the "game" it started ignores SIGTERM.
         let mut script = std::process::Command::new("sh")
             .args(["-c", "sh -c 'trap \"\" TERM; exec sleep 60' & sleep 0.3; exit 0"])

@@ -18,16 +18,22 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/rutracker/ps4-topics.json");
 
     // The PKG extractor's write guard (src/pkgguard.c), embedded and preloaded at run time.
+    // An LD_PRELOAD library is Linux's: elsewhere the file is empty and PS4 PKG installs are off
+    // (src/pkgx.rs, docs/WINDOWS.md).
     let guard = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("pkgguard.so");
-    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
-    let status = std::process::Command::new(&cc)
-        .args(["-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Werror", "-o"])
-        .arg(&guard)
-        .arg("src/pkgguard.c")
-        .args(["-ldl", "-lpthread"])
-        .status()
-        .unwrap_or_else(|e| panic!("could not run the C compiler ({cc}): {e}"));
-    assert!(status.success(), "building src/pkgguard.c failed");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+        let status = std::process::Command::new(&cc)
+            .args(["-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Werror", "-o"])
+            .arg(&guard)
+            .arg("src/pkgguard.c")
+            .args(["-ldl", "-lpthread"])
+            .status()
+            .unwrap_or_else(|e| panic!("could not run the C compiler ({cc}): {e}"));
+        assert!(status.success(), "building src/pkgguard.c failed");
+    } else {
+        std::fs::write(&guard, b"").expect("could not stage the empty PKG guard");
+    }
     println!("cargo:rerun-if-changed=src/pkgguard.c");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=i18n");

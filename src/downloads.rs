@@ -5,13 +5,14 @@
 //! A dedicated Tokio worker owns the engine; the UI reads bounded snapshots once per second.
 //! Our manifest restores unfinished transfers paused, not via rqbit's session persistence.
 
+use crate::sys::libc;
 use anyhow::{bail, ensure, Context, Result};
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, Session, SessionOptions, TorrentStatsState};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use crate::sys::fs::{MetadataExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -592,10 +593,12 @@ fn owned_folder(job: &Job) -> Result<PathBuf> {
 fn check_owned(folder: &Path, key: &str) -> Result<()> {
     let metadata = std::fs::symlink_metadata(folder)?;
     ensure!(metadata.is_dir() && !metadata.file_type().is_symlink(), "Transfer folder is not a regular directory");
+    // Windows has no owner ids (src/sys.rs: both are 0), so this passes there: downloads go to
+    // folders of the user's own (their profile, or a drive they picked in Storage).
     ensure!(metadata.uid() == unsafe { libc::geteuid() }, tr!("Transfer folder belongs to another user"));
     let marker_path = marker_in(folder);
     let marker = std::fs::symlink_metadata(&marker_path).context("Missing ownership marker")?;
-    ensure!(marker.is_file() && !marker.file_type().is_symlink() && marker.nlink() == 1
+    ensure!(marker.is_file() && !marker.file_type().is_symlink() && crate::sys::fs::link_count(&marker, &marker_path).is_ok_and(|n| n == 1)
         && marker.uid() == unsafe { libc::geteuid() } && marker.len() == key.len() as u64,
         "Unsafe ownership marker");
     ensure!(std::fs::read_to_string(&marker_path).ok().as_deref() == Some(key),
@@ -629,8 +632,26 @@ fn check_names(relative: &Path) -> Result<()> {
         let Component::Normal(component) = component else { bail!("Unsafe torrent file path"); };
         let name = component.to_string_lossy();
         ensure!(!name.contains(['\0', '\\']) && !is_marker(&name) && !name.chars().any(char::is_control), "Unsafe torrent filename");
+        #[cfg(windows)]
+        ensure!(windows_name(&name), "Unsafe torrent filename");
     }
     Ok(())
+}
+
+/// A name Windows keeps as given, naming a plain file: no colon (a drive, or a hidden stream of
+/// another file), none of its reserved characters, no device (CON, NUL, COM1… with any extension:
+/// `NUL.txt` is still the device), and no trailing dot or space (Windows drops them, so two names
+/// would be one).
+#[cfg(any(windows, test))]
+fn windows_name(name: &str) -> bool {
+    if name.is_empty() || name.ends_with(['.', ' ']) || name.contains(['<', '>', ':', '"', '/', '|', '?', '*']) {
+        return false;
+    }
+    let stem = name.split('.').next().unwrap_or_default().trim_end_matches(' ').to_ascii_uppercase();
+    let chars: Vec<char> = stem.chars().collect();
+    let numbered = chars.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT"))
+        && (chars[3].is_ascii_digit() || matches!(chars[3], '¹' | '²' | '³'));
+    !(numbered || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"))
 }
 
 fn check_path(folder: &Path, relative: &Path) -> Result<()> {
@@ -646,7 +667,7 @@ fn check_path(folder: &Path, relative: &Path) -> Result<()> {
                 if components.peek().is_some() {
                     ensure!(metadata.is_dir(), "Torrent parent path is not a directory");
                 } else {
-                    ensure!(metadata.is_file() && metadata.nlink() == 1, "Refusing a directory, special file or hard-link destination");
+                    ensure!(metadata.is_file() && crate::sys::fs::link_count(&metadata, &path).is_ok_and(|n| n == 1), "Refusing a directory, special file or hard-link destination");
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
@@ -925,7 +946,7 @@ fn required_space(bytes: &[u8], folder: &Path, selected: Option<&[usize]>) -> Re
 }
 
 fn available_space(folder: &Path) -> Result<u64> {
-    use std::os::unix::ffi::OsStrExt;
+    use crate::sys::ffi::OsStrExt;
     let path = std::ffi::CString::new(folder.as_os_str().as_bytes())?;
     let mut stat = std::mem::MaybeUninit::<libc::statvfs>::uninit();
     ensure!(unsafe { libc::statvfs(path.as_ptr(), stat.as_mut_ptr()) } == 0, tr!("Cannot check destination free space"));
@@ -2214,12 +2235,15 @@ mod tests {
         });
     }
 
+    #[cfg_attr(not(unix), allow(dead_code))]
     static FAKE_VPN: Mutex<Option<String>> = Mutex::new(None);
+    #[cfg_attr(not(unix), allow(dead_code))]
     fn fake_vpn(preferred: &str) -> Option<String> {
         FAKE_VPN.lock().unwrap().clone().filter(|vpn| preferred.is_empty() || vpn == preferred)
     }
 
     #[test]
+    #[cfg(unix)]
     fn vpn_only_downloads_wait_run_bound_to_the_vpn_and_stop_when_it_drops() {
         runtime().block_on(async {
             let temp = tempfile::tempdir().unwrap();
@@ -2552,6 +2576,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn owned_folder_rejects_unowned_and_linked_markers_and_resets_permissions() {
         let temp = tempfile::tempdir().unwrap();
         let job = job(temp.path(), "0123456789abcdef0123456789abcdef01234567");
@@ -2560,7 +2585,7 @@ mod tests {
         let original = temp.path().join("marker-target");
         std::fs::write(&original, &job.key).unwrap();
         let marker = job.folder.join(MARKER);
-        std::os::unix::fs::symlink(&original, &marker).unwrap();
+        crate::sys::fs::symlink(&original, &marker).unwrap();
         assert!(owned_folder(&job).is_err());
         std::fs::remove_file(&marker).unwrap();
         std::fs::hard_link(&original, &marker).unwrap();
@@ -2573,7 +2598,7 @@ mod tests {
         assert_eq!(owned_folder(&job).unwrap(), job.folder);
         assert_eq!(std::fs::metadata(&job.folder).unwrap().mode() & 0o777, 0o700);
         std::fs::remove_dir_all(&job.folder).unwrap();
-        std::os::unix::fs::symlink(temp.path(), &job.folder).unwrap();
+        crate::sys::fs::symlink(temp.path(), &job.folder).unwrap();
         assert!(owned_folder(&job).is_err());
     }
 
@@ -2599,6 +2624,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn space_check_uses_missing_and_sparse_files_not_saved_verified_progress() {
         let temp = tempfile::tempdir().unwrap();
         let (key, bytes) = metadata(&[&["payload"]], None, false);
@@ -2740,6 +2766,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn delete_removes_only_the_downloads_own_folder() {
         let rt = runtime();
         let temp = tempfile::tempdir().unwrap();
@@ -2751,7 +2778,7 @@ mod tests {
         let done = rt.block_on(wait_job(&manager, &key, |job| job.state == State::Complete));
         let outside = temp.path().join("precious.txt");
         std::fs::write(&outside, b"keep me").unwrap();
-        std::os::unix::fs::symlink(&outside, done.folder.join("link")).unwrap();
+        crate::sys::fs::symlink(&outside, done.folder.join("link")).unwrap();
         manager.action(&key, "delete").unwrap();
         rt.block_on(async {
             tokio::time::timeout(Duration::from_secs(10), async {
@@ -2921,6 +2948,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_drive_is_found_for_a_folder_that_doesnt_exist_yet() {
         let temp = tempfile::tempdir().unwrap();
         let a = drive(&temp.path().join("not/made/yet")).unwrap();
@@ -3075,16 +3103,52 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn rejects_unowned_symlink_hardlink_and_traversal_destinations() {
         let temp = tempfile::tempdir().unwrap();
         assert!(check_path(temp.path(), Path::new("../escape")).is_err());
         assert!(check_path(temp.path(), Path::new("/etc/passwd")).is_err());
         assert!(check_path(temp.path(), Path::new("folder\\escape")).is_err());
-        std::os::unix::fs::symlink("/tmp", temp.path().join("link")).unwrap();
+        crate::sys::fs::symlink("/tmp", temp.path().join("link")).unwrap();
         assert!(check_path(temp.path(), Path::new("link/file")).is_err());
         std::fs::write(temp.path().join("original"), "fixture").unwrap();
         std::fs::hard_link(temp.path().join("original"), temp.path().join("alias")).unwrap();
         assert!(check_path(temp.path(), Path::new("alias")).is_err());
         assert!(check_path(temp.path(), Path::new("safe/nested/file")).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod windows_name_tests {
+    use super::*;
+
+    #[test]
+    fn windows_refuses_devices_streams_drives_and_names_it_would_change() {
+        for bad in ["CON", "con.txt", "NUL.tar.gz", "Aux", "COM1", "lpt9.log", "COM¹", "PRN ", "PRN .txt", "file.", "file ",
+            "a:b", "C:", "x<y", "what?", "a*b", "a|b", "q\"t", "CONIN$"] {
+            assert!(!windows_name(bad), "{bad}");
+        }
+        for good in ["Game.exe", "CONSOLE.txt", "COM10", "nullable", "Data.bin", "readme", ".hidden", "LPT", "Ação.txt"] {
+            assert!(windows_name(good), "{good}");
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn torrent_paths_with_windows_only_dangers_are_refused() {
+        for bad in ["dir/CON.txt", "dir/file.txt:stream", "C:evil", "C:/evil", "/evil", r"\server\share\x", "dir/trailing."] {
+            assert!(check_names(Path::new(bad)).is_err(), "{bad}");
+        }
+        assert!(check_names(Path::new("Game/Data/file.bin")).is_ok());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_hard_linked_destination_is_refused_on_windows() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("payload"), b"x").unwrap();
+        check_path(temp.path(), Path::new("payload")).unwrap();
+        std::fs::hard_link(temp.path().join("payload"), temp.path().join("elsewhere")).unwrap();
+        assert!(check_path(temp.path(), Path::new("payload")).is_err(), "two names: refused");
     }
 }

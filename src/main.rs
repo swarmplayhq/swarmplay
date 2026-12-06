@@ -13,6 +13,7 @@ mod sfo;
 mod shad;
 mod shad_ui;
 mod pkgx;
+#[cfg_attr(not(unix), path = "stubs/sandbox.rs")]
 mod sandbox;
 mod search;
 mod search_keys;
@@ -71,6 +72,7 @@ mod gamepad;
 mod i18n;
 mod game_groups;
 mod images;
+#[cfg_attr(not(unix), path = "stubs/installer.rs")]
 mod installer;
 mod install_ui;
 mod kyty;
@@ -82,6 +84,7 @@ mod present;
 mod psn;
 mod sessions;
 mod settings;
+mod sys;
 mod util;
 mod versions;
 mod words;
@@ -127,6 +130,7 @@ OPTIONS:
 /// starting such a download failed with "error opening … in read/write mode". The soft limit goes
 /// up to what the system allows (the hard limit, capped), as Steam does; games started from here
 /// inherit it, which Wine's esync wants too.
+#[cfg(unix)]
 fn raise_open_files() -> Option<(u64, u64)> {
     let mut r = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
     if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut r) } != 0 { return None; }
@@ -137,6 +141,10 @@ fn raise_open_files() -> Option<(u64, u64)> {
     if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &r) } != 0 { return Some((before, before)); }
     Some((before, want))
 }
+
+/// Windows has no such limit for files opened through its own calls.
+#[cfg(not(unix))]
+fn raise_open_files() -> Option<(u64, u64)> { None }
 
 fn main() {
     raise_open_files();
@@ -248,9 +256,11 @@ fn main() {
     if std::env::var_os("SLINT_SCALE_FACTOR").is_none() {
         std::env::set_var("SLINT_SCALE_FACTOR", "1");
     }
-    // Only the winit backend is compiled in; make sure Slint picks the OpenGL renderer.
+    // Only the winit backend is compiled in; make sure Slint picks the OpenGL renderer. On Windows
+    // it drew a white window (an NVIDIA card, Windows 11): the processor draws there until that's
+    // looked into (docs/WINDOWS.md).
     if std::env::var_os("SLINT_BACKEND").is_none() {
-        std::env::set_var("SLINT_BACKEND", "winit-femtovg");
+        std::env::set_var("SLINT_BACKEND", if cfg!(windows) { "winit-software" } else { "winit-femtovg" });
     }
     let ui = AppWindow::new().expect("could not create the window (is a graphical session running?)");
     // The window's app id (Wayland) and class (X11): the desktop matches it to swarmplay.desktop
@@ -266,6 +276,7 @@ fn main() {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod open_files_tests {
     #[test]
     fn the_open_files_limit_goes_up_to_what_the_system_allows() {

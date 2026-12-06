@@ -1,6 +1,7 @@
 //! Application state, navigation and event handling. All of it lives on the UI thread;
 //! background threads hand results back through `slint::invoke_from_event_loop`.
 
+use crate::sys::libc;
 use tr::tr;
 use crate::audio::{self, Sound};
 use crate::catalog::{self, CatalogFile, Game};
@@ -744,9 +745,12 @@ pub fn quit(why: &str) -> bool {
 }
 
 /// The write end of the pipe the exit-signal handler writes to, and who sent the last signal.
+#[cfg(unix)]
 static EXIT_SIGNAL_PIPE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+#[cfg(unix)]
 static EXIT_SIGNAL_FROM: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
+#[cfg(unix)]
 extern "C" fn on_exit_signal(sig: libc::c_int, info: *mut libc::siginfo_t, _: *mut libc::c_void) {
     // Only what's safe in a signal handler: remember the sender, write one byte.
     use std::sync::atomic::Ordering::Relaxed;
@@ -766,6 +770,7 @@ extern "C" fn on_exit_signal(sig: libc::c_int, info: *mut libc::siginfo_t, _: *m
 /// it at once. A handler rather than blocking the signals: a blocked signal stays blocked in every
 /// program the launcher starts (games, emulators, the USB stick's installer), which then can't be
 /// stopped (the installer hung at 96% in a VM), while a handler is reset in them.
+#[cfg(unix)]
 pub fn watch_exit_signals() {
     use std::io::Read;
     use std::os::fd::FromRawFd;
@@ -811,6 +816,10 @@ pub fn watch_exit_signals() {
         }
     }
 }
+
+/// Windows closes a program through its window (winit's close), not signals.
+#[cfg(not(unix))]
+pub fn watch_exit_signals() {}
 
 // ====================================================================== startup
 
@@ -1265,6 +1274,9 @@ pub fn user_name() -> String {
             .map(|f| f[4].split(',').next().unwrap_or_default().trim().to_string())
     });
     let name = gecos.filter(|n| !n.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default();
+    // Windows has no /etc/passwd and calls the login USERNAME.
+    #[cfg(windows)]
+    let name = if name.is_empty() { std::env::var("USERNAME").unwrap_or_default() } else { name };
     name.split_whitespace().next().unwrap_or_default().to_string()
 }
 
