@@ -42,7 +42,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [x] Cargo.toml target sections: ksni unix-only; `windows-sys` 0.61 for Windows
 - [x] src/sys.rs (see Decisions); `#[cfg(unix)]` + Windows versions where the Unix call has no stand-in
       (exit signals, evdev pads, getifaddrs, memfd probe, dlopen → `vulkan-1.dll`, renameat2 → MoveFileExW)
-- [x] stubs: installer (records work; installing/deleting says "not available on Windows yet"), sandbox; ipc is real (named pipe)
+- [x] stubs: installer (records work; installing/deleting says "not available on Windows yet"; replaced by the real backend in phase 3), sandbox; ipc is real (named pipe)
 - [x] CI: `windows-latest` job (`cargo build --release --locked`, `cargo test --release --locked`) in ci.yml
 - Done when: `cargo build --release` produces `swarmplay.exe` and the window opens.
 
@@ -66,6 +66,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [ ] games.rs move/copy (MoveFileEx no-replace)
 - [x] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
 - [x] rar.rs UTF-16 `wchar_t`; libarchive on Windows → pure-Rust zip/7z/tar(.gz) (installer/walk.rs); bz2/xz/zst tarballs refused
+  - Residual: unrar opens RAR volumes by path (not pinned; needs write access to the user's own download); folders reached through a mount-point reparse point are refused; PKG and YSI non-RAR payloads refused; an Administrators-owned folder (made while run elevated) counts as the user's own
 - [ ] shad.rs Windows asset; kyty.rs if a Windows build exists
 
 **4. Desktop polish** (`feat/windows-desktop`)

@@ -363,13 +363,28 @@ fn deletable(folder: &Path) -> bool {
 #[cfg(windows)]
 fn deletable(folder: &Path) -> bool {
     use std::path::Prefix;
-    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
-    folder.is_absolute() && folder.components().count() >= 4 && Some(folder) != home.as_deref()
-        && folder.components().all(|c| match c {
-            Component::Prefix(p) => matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)),
-            Component::RootDir | Component::Normal(_) => true,
-            _ => false,
-        })
+    // Drive letter and names as Windows compares them: `C:\`, `\\?\C:\` and any letter case alike.
+    let parts = |path: &Path| -> Option<Vec<String>> {
+        path.components().map(|c| match c {
+            Component::Prefix(p) => match p.kind() {
+                Prefix::Disk(l) | Prefix::VerbatimDisk(l) => Some((l as char).to_uppercase().to_string()),
+                _ => None,
+            },
+            Component::RootDir => Some(String::new()),
+            Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+            _ => None,
+        }).collect()
+    };
+    // As written and as it really is: a short 8.3 name (`C:\Users\NAME~1`) or a junction on the way
+    // spells the same folder differently.
+    let forms = |path: &Path| -> Option<Vec<Vec<String>>> {
+        let written = parts(path)?;
+        Some(std::fs::canonicalize(path).ok().and_then(|real| parts(&real)).into_iter().chain([written]).collect())
+    };
+    let Some(folder) = forms(folder).filter(|f| f.iter().all(|p| p.len() >= 4 && p[1].is_empty())) else { return false };
+    // Never the home folder, nor a folder holding it.
+    let home = std::env::var_os("USERPROFILE").and_then(|h| forms(Path::new(&h))).unwrap_or_default();
+    !home.iter().any(|home| folder.iter().any(|f| home.starts_with(f)))
 }
 
 fn validate_request(req: &Request) -> Result<()> {
@@ -453,7 +468,12 @@ fn system_resolved(path: &Path) -> Result<PathBuf> {
 }
 
 fn component(name: &[u8]) -> Result<CString> {
-    ensure!(!name.is_empty() && name.len() <= 255 && name != b"." && name != b".." && !name.contains(&b'/'), "Unsafe path component");
+    // 255 bytes on Linux; NTFS counts 255 UTF-16 units, which non-Latin names reach first in bytes.
+    #[cfg(unix)]
+    let short = name.len() <= 255;
+    #[cfg(windows)]
+    let short = std::str::from_utf8(name).is_ok_and(|n| n.encode_utf16().count() <= 255);
+    ensure!(!name.is_empty() && short && name != b"." && name != b".." && !name.contains(&b'/'), "Unsafe path component");
     // Windows reads more into a name: a `:` names a stream of the file (or a drive), a device
     // name (CON, NUL, COM1, …) opens the device whatever its extension, a trailing dot or space
     // is dropped (so two names meet), and a backslash separates folders. None is a game's name.
@@ -546,8 +566,9 @@ impl Plan {
         #[cfg(windows)]
         for i in entry.path.match_indices('/').map(|(i, _)| i).chain([entry.path.len()]) {
             let path = &entry.path[..i];
-            let seen = self.folded.entry(path.to_lowercase()).or_insert_with(|| path.to_string());
-            ensure!(seen == path, "{path} and {seen} differ only in letter case, which Windows doesn't tell apart");
+            // Upper case, as NTFS compares names (its own table upcases them).
+            let seen = self.folded.entry(path.to_uppercase()).or_insert_with(|| path.to_string());
+            ensure!(seen == path, tr!("{} and {} differ only in letter case, which Windows doesn't tell apart", path, seen));
         }
         self.total = self.total.checked_add(entry.size).context("Output size overflow")?;
         ensure!(self.total <= MAX_TOTAL, "Output exceeds 2 TiB safety limit");
@@ -726,7 +747,7 @@ impl Drop for Reader {
 
 /// An archive entry as its decoder reports it, before it's checked.
 struct Raw { path: String, kind: RawKind, size: Option<u64>, exec: bool }
-enum RawKind { File, Directory, Symlink(Option<String>), Refused(&'static str) }
+enum RawKind { File, Directory, Symlink(Option<String>), Refused(String) }
 
 #[cfg(unix)]
 fn libarchive_status(api: &Api, handle: Handle, code: i32, action: &str) -> Result<()> {
@@ -838,7 +859,7 @@ impl Archive {
                     RawKind::Symlink(target)
                 } else if kind == libc::S_IFREG { RawKind::File }
                 else if kind == libc::S_IFDIR { RawKind::Directory }
-                else { RawKind::Refused("Archive special files are forbidden") };
+                else { RawKind::Refused("Archive special files are forbidden".into()) };
                 let size = ((api.size_set)(entry) != 0).then(|| (api.size)(entry));
                 ensure!(size.is_none_or(|s| s >= 0), "Invalid declared archive size");
                 Raw { path, kind, size: size.map(|s| s as u64), exec: (api.perm)(entry) & 0o111 != 0 }
@@ -3048,7 +3069,9 @@ mod tests {
             let temp = tempfile::tempdir().unwrap();
             let store = temp.path().join("installs");
             let home = PathBuf::from(std::env::var_os("USERPROFILE").unwrap());
-            for path in [PathBuf::from(r"C:\"), PathBuf::from(r"C:\Games"), home, PathBuf::from(r"\\server\share\game\x"), temp.path().join(r"a\..\b")] {
+            // The home folder however spelled, and the folder holding it.
+            let shouty = PathBuf::from(format!(r"\\?\{}", home.display().to_string().to_uppercase()));
+            for path in [PathBuf::from(r"C:\"), PathBuf::from(r"C:\Games"), home.parent().unwrap().to_path_buf(), shouty, home, PathBuf::from(r"\\server\share\game\x"), temp.path().join(r"a\..\b")] {
                 save_records(&store, &[Record { key: "k".repeat(40), topic: 1, name: "Game".into(), state: State::Installed, done: 1, total: 1,
                     error: String::new(), path: Some(path.clone()), title_id: String::new(), more: Vec::new() }]).unwrap();
                 assert!(Manager::at(store.clone()).uninstall(&"k".repeat(40)).is_err(), "{}", path.display());

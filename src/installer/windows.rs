@@ -28,7 +28,7 @@ use windows_sys::Wdk::{
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, LocalFree, RtlNtStatusToDosError, ERROR_ACCESS_DENIED, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED, ERROR_NO_MORE_FILES, HANDLE, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, UNICODE_STRING},
-    Security::{Authorization::{GetSecurityInfo, SE_FILE_OBJECT}, EqualSid, GetTokenInformation, TokenOwner, TokenUser, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, TOKEN_OWNER, TOKEN_QUERY, TOKEN_USER},
+    Security::{Authorization::{GetSecurityInfo, SE_FILE_OBJECT}, EqualSid, GetTokenInformation, IsWellKnownSid, TokenOwner, TokenUser, WinBuiltinAdministratorsSid, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, TOKEN_OWNER, TOKEN_QUERY, TOKEN_USER},
     Storage::FileSystem::{
         GetDiskFreeSpaceExW, GetDiskFreeSpaceW, GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW, GetVolumeInformationByHandleW, GetVolumePathNameW, MoveFileExW,
         SetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_BASIC_INFO,
@@ -280,7 +280,10 @@ impl Dir {
     /// Where the folder is (for the PKG extractor, which Windows doesn't run).
     pub(super) fn fd_path(&self) -> Result<PathBuf> { self.real_path() }
     /// A path naming `name` in this folder, for unrar, which opens the next volumes by name: the
-    /// pinned folder's own path, as its handle says.
+    /// pinned folder's own path, as its handle says. Outside the pinned-handle guarantee (Linux's
+    /// `/proc/self/fd/N/name` at least pins the folder): swapping a volume or a folder on the way
+    /// after inspection takes write access to the user's own download, whose owner could rewrite
+    /// the archive itself; the extracted names and sizes are still checked.
     pub(super) fn path_of(&self, name: &str) -> Result<String> {
         component(name.as_bytes())?;
         Ok(self.real_path()?.join(name).to_str().context("Non-UTF-8 path")?.to_string())
@@ -314,7 +317,10 @@ impl Dir {
                 // SAFETY: each buffer holds the struct its class asked for, with the SID inside.
                 let user = unsafe { (*(user.as_ptr() as *const TOKEN_USER)).User.Sid };
                 let default_owner = unsafe { (*(default_owner.as_ptr() as *const TOKEN_OWNER)).Owner };
-                Ok(unsafe { EqualSid(owner, user) } != 0 || unsafe { EqualSid(owner, default_owner) } != 0)
+                // Administrators own what SwarmPlay made while run as administrator; only an
+                // administrator can make a folder theirs, so no other user can have planted it.
+                Ok(unsafe { EqualSid(owner, user) } != 0 || unsafe { EqualSid(owner, default_owner) } != 0
+                    || unsafe { IsWellKnownSid(owner, WinBuiltinAdministratorsSid) } != 0)
             })();
             unsafe { CloseHandle(token) };
             mine

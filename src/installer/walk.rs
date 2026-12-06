@@ -38,6 +38,7 @@ impl Joined {
 
 impl Read for Joined {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() { return Ok(0); }
         let Some(i) = self.ends.iter().position(|&end| self.pos < end) else { return Ok(0) };
         let start = if i == 0 { 0 } else { self.ends[i - 1] };
         let room = (self.ends[i] - self.pos).min(buf.len() as u64) as usize;
@@ -117,7 +118,7 @@ fn zip(source: Joined, visit: &Visit) -> Result<()> {
         let mode = file.unix_mode();
         let kind = if file.is_dir() { RawKind::Directory }
             else if file.is_symlink() { RawKind::Symlink(None) }
-            else if mode.is_some_and(|m| !matches!(m & 0o170000, 0 | 0o100000)) { RawKind::Refused("Archive special files are forbidden") }
+            else if mode.is_some_and(|m| !matches!(m & 0o170000, 0 | 0o100000)) { RawKind::Refused(tr!("Archive special files are forbidden")) }
             else { RawKind::File };
         let raw = Raw { path, kind, size: Some(file.size()), exec: mode.is_some_and(|m| m & 0o111 != 0) };
         visit.entry(raw, &mut file)?;
@@ -138,7 +139,7 @@ fn seven(source: Joined, visit: &Visit) -> Result<()> {
             let unix = (entry.has_windows_attributes && entry.windows_attributes & 0x8000 != 0).then(|| entry.windows_attributes >> 16);
             let kind = if entry.is_directory { RawKind::Directory }
                 else if entry.has_windows_attributes && entry.windows_attributes & REPARSE != 0 || unix.is_some_and(|m| m & 0o170000 == 0o120000) { RawKind::Symlink(None) }
-                else if unix.is_some_and(|m| !matches!(m & 0o170000, 0 | 0o100000)) { RawKind::Refused("Archive special files are forbidden") }
+                else if unix.is_some_and(|m| !matches!(m & 0o170000, 0 | 0o100000)) { RawKind::Refused(tr!("Archive special files are forbidden")) }
                 else { RawKind::File };
             Ok(Raw { path: entry.name.clone(), kind, size: Some(entry.size), exec: unix.is_some_and(|m| m & 0o111 != 0) })
         })();
@@ -164,13 +165,14 @@ fn tar(source: Box<dyn Read>, visit: &Visit) -> Result<()> {
             EntryType::Regular | EntryType::Continuous => RawKind::File,
             EntryType::Directory => RawKind::Directory,
             EntryType::Symlink => RawKind::Symlink(None),
-            EntryType::Link => RawKind::Refused("Archive hardlinks are unsupported"),
+            EntryType::Link => RawKind::Refused(tr!("Archive hardlinks are unsupported")),
             // Extended headers describe the entry after them (the tar reader applies them).
             EntryType::XGlobalHeader | EntryType::XHeader | EntryType::GNULongName | EntryType::GNULongLink => continue,
-            _ => RawKind::Refused("Archive special files are forbidden"),
+            _ => RawKind::Refused(tr!("Archive special files are forbidden")),
         };
         let exec = header.mode().is_ok_and(|m| m & 0o111 != 0);
-        let size = header.size().context(tr!("Read archive header"))?;
+        // The entry's size, a PAX record's over the header's (files over 8 GiB need one).
+        let size = entry.size();
         let path = String::from_utf8(entry.path_bytes().into_owned()).context("Non-UTF-8 archive path is unsupported")?;
         visit.entry(Raw { path, kind, size: Some(size), exec }, &mut entry)?;
     }
