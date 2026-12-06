@@ -303,8 +303,14 @@ mod wasapi {
             Some(Wasapi { open: RefCell::new(None) })
         }
 
-        /// The current default device, as it is now (a headset plugged in since is used).
         pub fn open_pcm(&self) -> Option<*mut c_void> {
+            let open = Self::start()?;
+            *self.open.borrow_mut() = Some(open);
+            Some(OPEN)
+        }
+
+        /// The current default device, as it is now (a headset plugged in since is used), playing.
+        fn start() -> Option<(cpal::Stream, Arc<Queue>)> {
             let device = cpal::default_host().default_output_device()?;
             let supported = device.default_output_config().ok()?;
             let (format, config) = (supported.sample_format(), supported.config());
@@ -319,23 +325,30 @@ mod wasapi {
                 other => { crate::log!("audio: the device wants {other:?} samples, sounds disabled"); return None; }
             }.map_err(|e| crate::log!("audio: {e}")).ok()?;
             stream.play().ok()?;
-            *self.open.borrow_mut() = Some((stream, queue));
-            Some(OPEN)
+            Some((stream, queue))
         }
 
-        /// Interleaved stereo frames at 48 kHz. Waits for room, as ALSA's does; a device that
-        /// stopped taking blocks is let go, and the next sound opens the default one again.
+        /// Interleaved stereo frames at 48 kHz. Waits for room, as ALSA's does.
         pub fn write(&self, _pcm: *mut c_void, samples: &[i16]) {
-            let queue = self.open.borrow().as_ref().map(|(_, q)| q.clone());
-            let Some(queue) = queue else { return };
-            if !queue.push(samples.to_vec(), GIVE_UP) {
-                crate::log!("audio: the device stopped playing; it's opened again for the next sound");
-                self.open.borrow_mut().take();
-            }
+            deliver(&mut self.open.borrow_mut(), samples, Self::start, GIVE_UP);
         }
 
         pub fn close_pcm(&self, _pcm: *mut c_void) {
             self.open.borrow_mut().take();
+        }
+    }
+
+    /// One block to the device, the audio thread always paced by it: queued once there's room; a
+    /// device that stopped taking blocks (unplugged, the default switched) let go and the default
+    /// one opened again; and while there's none to open, a pause of `pause`, as the loop pauses when
+    /// opening fails. Without the pauses the mixing loop spun at full speed, silent.
+    fn deliver<S>(open: &mut Option<(S, Arc<Queue>)>, samples: &[i16], start: impl FnOnce() -> Option<(S, Arc<Queue>)>, pause: Duration) {
+        if open.is_none() { *open = start(); }
+        let Some((_, queue)) = open.as_ref() else { std::thread::sleep(pause); return };
+        if !queue.push(samples.to_vec(), pause) {
+            crate::log!("audio: the device stopped playing; it's opened again for the next sound");
+            *open = None;
+            std::thread::sleep(pause);
         }
     }
 
@@ -445,6 +458,29 @@ mod wasapi {
             let mut out = vec![7f32; 6];
             feed.fill(&mut out, |s| s as f32);
             assert_eq!(out, [0.0; 6]);
+        }
+
+        #[test]
+        fn after_a_device_fails_writes_stay_paced_and_the_default_device_is_opened_again() {
+            let pause = Duration::from_millis(30);
+            let failed = Arc::new(Queue::new(QUEUED));
+            failed.fail();
+            let mut open = Some(((), failed));
+            // The stream failed: let go, and the write still takes its time (no spinning).
+            let started = Instant::now();
+            deliver(&mut open, &[1, 1], || panic!("not opened again in the same write"), pause);
+            assert!(open.is_none() && started.elapsed() >= pause);
+            // No device to open: every write pauses, and asks again next time.
+            for _ in 0..3 {
+                let started = Instant::now();
+                deliver(&mut open, &[2, 2], || None, pause);
+                assert!(open.is_none() && started.elapsed() >= pause, "paced while there's no device");
+            }
+            // A device again: opened, and the block goes to it.
+            let fresh = Arc::new(Queue::new(QUEUED));
+            deliver(&mut open, &[3, 3], || Some(((), fresh.clone())), pause);
+            assert!(open.is_some());
+            assert_eq!(fresh.pop(), Some(vec![3, 3]));
         }
 
         #[test]
