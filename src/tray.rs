@@ -11,7 +11,9 @@
 //! The icon is drawn here, white dots in the shape of SwarmPlay's logo (assets/swarmplay.svg) on
 //! nothing, as the bar's own symbolic icons are, at the sizes bars ask for.
 //!
-//! Windows has no session bus: no icon there yet (docs/WINDOWS.md, phase 4).
+//! On Windows it's an icon in the notification area (Shell_NotifyIcon), the program's own coloured
+//! icon as Windows' tray icons are, with the same click and menu; it also carries SwarmPlay's
+//! desktop notifications there (`notify`), which Windows shows as toasts.
 #![cfg_attr(not(unix), allow(dead_code, unused_imports))]
 
 use crate::app::*;
@@ -160,18 +162,195 @@ impl ksni::Tray for SwarmTray {
 #[cfg(unix)]
 pub type Handle = ksni::blocking::Handle<SwarmTray>;
 
-/// No icon on Windows yet: a handle that's never made.
-#[cfg(not(unix))]
-pub struct Handle;
+#[cfg(windows)]
+pub use win::{notify, start, Handle};
 
-#[cfg(not(unix))]
-impl Handle {
-    pub fn update(&self, _change: impl FnOnce(&mut SwarmTray)) {}
-    pub fn shutdown(&self) {}
+#[cfg(windows)]
+mod win {
+    use super::{menu_items, run, SwarmTray};
+    use crate::windesk::wide;
+    use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+    use std::sync::Mutex;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::Shell::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+    /// The icon's window (0: not up), and what the menu says about the downloads.
+    static WINDOW: AtomicIsize = AtomicIsize::new(0);
+    static DOWNLOADS: Mutex<String> = Mutex::new(String::new());
+    /// What a click on the last notification does.
+    static ON_CLICK: Mutex<Option<Box<dyn FnOnce() + Send>>> = Mutex::new(None);
+    /// Explorer's "the taskbar is back" (it restarted): the icon is put up again.
+    static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+    const CALLBACK: u32 = WM_APP + 1;
+    const REFRESH: u32 = WM_APP + 2;
+    const CLOSE: u32 = WM_APP + 3;
+    const ID: u32 = 1;
+    /// Enter on the icon (NIN_SELECT | NINF_KEY; windows-sys has no name for it).
+    const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
+
+    /// The icon in the notification area, as ksni's handle is on Linux.
+    pub struct Handle(isize);
+
+    impl Handle {
+        pub fn update(&self, change: impl FnOnce(&mut SwarmTray)) {
+            let mut tray = SwarmTray::new(DOWNLOADS.lock().map(|d| d.clone()).unwrap_or_default());
+            change(&mut tray);
+            if let Ok(mut d) = DOWNLOADS.lock() { *d = tray.downloads; }
+            unsafe { PostMessageW(self.0 as HWND, REFRESH, 0, 0) };
+        }
+
+        pub fn shutdown(&self) {
+            unsafe { PostMessageW(self.0 as HWND, CLOSE, 0, 0) };
+        }
+    }
+
+    /// Copy `text` into a fixed field, cut to fit, always ending in a 0.
+    fn fill<const N: usize>(field: &mut [u16; N], text: &str) {
+        let units: Vec<u16> = text.encode_utf16().take(N - 1).collect();
+        field[..units.len()].copy_from_slice(&units);
+        field[units.len()] = 0;
+    }
+
+    fn data(hwnd: HWND) -> NOTIFYICONDATAW {
+        let mut d: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+        d.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+        d.hWnd = hwnd;
+        d.uID = ID;
+        d
+    }
+
+    /// SwarmPlay's icon from the program's resources (build.rs: icon 1), at `size` pixels.
+    fn icon(size: i32) -> HICON {
+        unsafe { LoadImageW(GetModuleHandleW(std::ptr::null()), 1 as _, IMAGE_ICON, size, size, LR_DEFAULTCOLOR) as HICON }
+    }
+
+    fn tip() -> String {
+        let downloads = DOWNLOADS.lock().map(|d| d.clone()).unwrap_or_default();
+        if downloads.is_empty() { "SwarmPlay".into() } else { format!("SwarmPlay\n{downloads}") }
+    }
+
+    fn add(hwnd: HWND) -> bool {
+        let mut d = data(hwnd);
+        d.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+        d.uCallbackMessage = CALLBACK;
+        d.hIcon = icon(unsafe { GetSystemMetrics(SM_CXSMICON) });
+        fill(&mut d.szTip, &tip());
+        if unsafe { Shell_NotifyIconW(NIM_ADD, &d) } == 0 { return false; }
+        // Version 4: a click comes as NIN_SELECT, the menu as WM_CONTEXTMENU.
+        d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+        unsafe { Shell_NotifyIconW(NIM_SETVERSION, &d) };
+        true
+    }
+
+    fn menu(hwnd: HWND) {
+        let items = menu_items(&DOWNLOADS.lock().map(|d| d.clone()).unwrap_or_default());
+        unsafe {
+            let menu = CreatePopupMenu();
+            for (i, item) in items.iter().enumerate() {
+                let flags = MF_STRING | if item.enabled { MF_ENABLED } else { MF_GRAYED };
+                AppendMenuW(menu, flags, i + 1, wide(&item.label).as_ptr());
+            }
+            // Without this the menu stays open when clicking elsewhere (Windows' own advice).
+            SetForegroundWindow(hwnd);
+            let mut at = POINT { x: 0, y: 0 };
+            GetCursorPos(&mut at);
+            let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, 0, hwnd, std::ptr::null());
+            PostMessageW(hwnd, WM_NULL, 0, 0);
+            DestroyMenu(menu);
+            if let Some(action) = (chosen as usize).checked_sub(1).and_then(|i| items.get(i)).and_then(|i| i.action) {
+                run(action);
+            }
+        }
+    }
+
+    unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        match msg {
+            CALLBACK => match (lparam & 0xffff) as u32 {
+                NIN_SELECT | NIN_KEYSELECT => run(super::Action::Open),
+                WM_CONTEXTMENU => menu(hwnd),
+                NIN_BALLOONUSERCLICK => if let Some(click) = ON_CLICK.lock().ok().and_then(|mut c| c.take()) { click() },
+                _ => {}
+            },
+            REFRESH => {
+                let mut d = data(hwnd);
+                d.uFlags = NIF_TIP | NIF_SHOWTIP;
+                fill(&mut d.szTip, &tip());
+                Shell_NotifyIconW(NIM_MODIFY, &d);
+            }
+            CLOSE => {
+                Shell_NotifyIconW(NIM_DELETE, &data(hwnd));
+                WINDOW.store(0, Ordering::Relaxed);
+                DestroyWindow(hwnd);
+            }
+            WM_DESTROY => PostQuitMessage(0),
+            m if m != 0 && m == TASKBAR_CREATED.load(Ordering::Relaxed) => { add(hwnd); }
+            _ => return DefWindowProcW(hwnd, msg, wparam, lparam),
+        }
+        0
+    }
+
+    /// Put the icon up on a thread of its own, which runs the icon window's messages.
+    pub fn start(downloads: String) {
+        if let Ok(mut d) = DOWNLOADS.lock() { *d = downloads; }
+        std::thread::Builder::new().name("tray".into()).spawn(|| unsafe {
+            let instance = GetModuleHandleW(std::ptr::null());
+            let class = wide("SwarmPlayTray");
+            let wc = WNDCLASSW { lpfnWndProc: Some(window_proc), hInstance: instance, lpszClassName: class.as_ptr(), ..std::mem::zeroed() };
+            RegisterClassW(&wc);
+            TASKBAR_CREATED.store(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()), Ordering::Relaxed);
+            // A top-level window that's never shown (a message-only one wouldn't hear TaskbarCreated).
+            let hwnd = CreateWindowExW(0, class.as_ptr(), wide("SwarmPlay").as_ptr(), WS_OVERLAPPED, 0, 0, 0, 0,
+                std::ptr::null_mut(), std::ptr::null_mut(), instance, std::ptr::null());
+            if hwnd.is_null() { return crate::log!("tray icon: none (no window: {})", std::io::Error::last_os_error()); }
+            if !add(hwnd) { crate::log!("tray icon: Windows didn't take it; it comes back when the taskbar does"); }
+            WINDOW.store(hwnd as isize, Ordering::Relaxed);
+            let handle = Handle(hwnd as isize);
+            let _ = slint::invoke_from_event_loop(move || crate::app::with_app(move |app| {
+                app.tray = Some(handle);
+                app.tray_key.clear();
+                app.tray_push();
+            }));
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }).ok();
+    }
+
+    /// A desktop notification from the tray icon (Windows shows it as a toast); `on_click` runs if
+    /// it's clicked. Without the icon up, only the log has it.
+    pub fn notify(title: &str, body: &str, on_click: Option<Box<dyn FnOnce() + Send>>) {
+        let hwnd = WINDOW.load(Ordering::Relaxed);
+        if hwnd == 0 { return crate::log!("notification (no tray icon to show it): {title}: {body}"); }
+        if let Ok(mut c) = ON_CLICK.lock() { *c = on_click; }
+        let mut d = data(hwnd as HWND);
+        d.uFlags = NIF_INFO;
+        fill(&mut d.szInfoTitle, title);
+        fill(&mut d.szInfo, body);
+        d.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+        d.hBalloonIcon = icon(unsafe { GetSystemMetrics(SM_CXICON) } * 2);
+        unsafe { Shell_NotifyIconW(NIM_MODIFY, &d) };
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use crate::windesk::from_wide;
+
+        #[test]
+        fn fixed_fields_are_cut_to_fit_and_end_in_a_zero() {
+            let mut f = [7u16; 8];
+            fill(&mut f, "SwarmPlay is long");
+            assert_eq!(from_wide(&f), "SwarmPl", "seven letters and the 0");
+            fill(&mut f, "ok");
+            assert_eq!(from_wide(&f), "ok");
+        }
+    }
 }
-
-#[cfg(not(unix))]
-pub fn start(_downloads: String) {}
 
 /// Put the icon up, on a thread of its own (connecting to the bus can take a moment); the handle
 /// comes back to the app. Fails quietly: one line in the log.

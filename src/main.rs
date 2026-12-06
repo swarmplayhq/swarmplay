@@ -89,6 +89,9 @@ mod psn;
 mod sessions;
 mod settings;
 mod sys;
+// Windows calls the desktop side shares: wide strings, the registry, commands without a console.
+#[cfg(windows)]
+mod windesk;
 mod util;
 mod versions;
 mod words;
@@ -326,6 +329,7 @@ fn main() {
         eprintln!("could not set the app id: {e}");
     }
     ui.st().set_app_version(env!("CARGO_PKG_VERSION").into());
+    ui.st().set_on_windows(cfg!(windows));
     frame_stats::watch(&ui);
     app::run(ui, mons, target, windowed, background);
 }
