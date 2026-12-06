@@ -593,10 +593,12 @@ fn owned_folder(job: &Job) -> Result<PathBuf> {
 fn check_owned(folder: &Path, key: &str) -> Result<()> {
     let metadata = std::fs::symlink_metadata(folder)?;
     ensure!(metadata.is_dir() && !metadata.file_type().is_symlink(), "Transfer folder is not a regular directory");
+    // Windows has no owner ids (src/sys.rs: both are 0), so this passes there: downloads go to
+    // folders of the user's own (their profile, or a drive they picked in Storage).
     ensure!(metadata.uid() == unsafe { libc::geteuid() }, tr!("Transfer folder belongs to another user"));
     let marker_path = marker_in(folder);
     let marker = std::fs::symlink_metadata(&marker_path).context("Missing ownership marker")?;
-    ensure!(marker.is_file() && !marker.file_type().is_symlink() && marker.nlink() == 1
+    ensure!(marker.is_file() && !marker.file_type().is_symlink() && crate::sys::fs::link_count(&marker, &marker_path).is_ok_and(|n| n == 1)
         && marker.uid() == unsafe { libc::geteuid() } && marker.len() == key.len() as u64,
         "Unsafe ownership marker");
     ensure!(std::fs::read_to_string(&marker_path).ok().as_deref() == Some(key),
@@ -630,8 +632,26 @@ fn check_names(relative: &Path) -> Result<()> {
         let Component::Normal(component) = component else { bail!("Unsafe torrent file path"); };
         let name = component.to_string_lossy();
         ensure!(!name.contains(['\0', '\\']) && !is_marker(&name) && !name.chars().any(char::is_control), "Unsafe torrent filename");
+        #[cfg(windows)]
+        ensure!(windows_name(&name), "Unsafe torrent filename");
     }
     Ok(())
+}
+
+/// A name Windows keeps as given, naming a plain file: no colon (a drive, or a hidden stream of
+/// another file), none of its reserved characters, no device (CON, NUL, COM1… with any extension:
+/// `NUL.txt` is still the device), and no trailing dot or space (Windows drops them, so two names
+/// would be one).
+#[cfg(any(windows, test))]
+fn windows_name(name: &str) -> bool {
+    if name.is_empty() || name.ends_with(['.', ' ']) || name.contains(['<', '>', ':', '"', '/', '|', '?', '*']) {
+        return false;
+    }
+    let stem = name.split('.').next().unwrap_or_default().trim_end_matches(' ').to_ascii_uppercase();
+    let chars: Vec<char> = stem.chars().collect();
+    let numbered = chars.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT"))
+        && (chars[3].is_ascii_digit() || matches!(chars[3], '¹' | '²' | '³'));
+    !(numbered || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"))
 }
 
 fn check_path(folder: &Path, relative: &Path) -> Result<()> {
@@ -647,7 +667,7 @@ fn check_path(folder: &Path, relative: &Path) -> Result<()> {
                 if components.peek().is_some() {
                     ensure!(metadata.is_dir(), "Torrent parent path is not a directory");
                 } else {
-                    ensure!(metadata.is_file() && metadata.nlink() == 1, "Refusing a directory, special file or hard-link destination");
+                    ensure!(metadata.is_file() && crate::sys::fs::link_count(&metadata, &path).is_ok_and(|n| n == 1), "Refusing a directory, special file or hard-link destination");
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
@@ -2215,7 +2235,9 @@ mod tests {
         });
     }
 
+    #[cfg_attr(not(unix), allow(dead_code))]
     static FAKE_VPN: Mutex<Option<String>> = Mutex::new(None);
+    #[cfg_attr(not(unix), allow(dead_code))]
     fn fake_vpn(preferred: &str) -> Option<String> {
         FAKE_VPN.lock().unwrap().clone().filter(|vpn| preferred.is_empty() || vpn == preferred)
     }
@@ -3093,5 +3115,40 @@ mod tests {
         std::fs::hard_link(temp.path().join("original"), temp.path().join("alias")).unwrap();
         assert!(check_path(temp.path(), Path::new("alias")).is_err());
         assert!(check_path(temp.path(), Path::new("safe/nested/file")).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod windows_name_tests {
+    use super::*;
+
+    #[test]
+    fn windows_refuses_devices_streams_drives_and_names_it_would_change() {
+        for bad in ["CON", "con.txt", "NUL.tar.gz", "Aux", "COM1", "lpt9.log", "COM¹", "PRN ", "PRN .txt", "file.", "file ",
+            "a:b", "C:", "x<y", "what?", "a*b", "a|b", "q\"t", "CONIN$"] {
+            assert!(!windows_name(bad), "{bad}");
+        }
+        for good in ["Game.exe", "CONSOLE.txt", "COM10", "nullable", "Data.bin", "readme", ".hidden", "LPT", "Ação.txt"] {
+            assert!(windows_name(good), "{good}");
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn torrent_paths_with_windows_only_dangers_are_refused() {
+        for bad in ["dir/CON.txt", "dir/file.txt:stream", "C:evil", "C:/evil", "/evil", r"\server\share\x", "dir/trailing."] {
+            assert!(check_names(Path::new(bad)).is_err(), "{bad}");
+        }
+        assert!(check_names(Path::new("Game/Data/file.bin")).is_ok());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_hard_linked_destination_is_refused_on_windows() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("payload"), b"x").unwrap();
+        check_path(temp.path(), Path::new("payload")).unwrap();
+        std::fs::hard_link(temp.path().join("payload"), temp.path().join("elsewhere")).unwrap();
+        assert!(check_path(temp.path(), Path::new("payload")).is_err(), "two names: refused");
     }
 }

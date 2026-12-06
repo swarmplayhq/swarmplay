@@ -3,12 +3,24 @@
 //! stand-ins: what Windows has an answer for answers the same way (the read-only bit as a mode, a
 //! new process group, reading at an offset), and what it has none for says so (links can't be made,
 //! no owner id, no device or inode numbers: 0). Code that depends on those for safety (the
-//! installer) is Unix-only until its Windows side exists (docs/WINDOWS.md).
+//! installer) is Unix-only until its Windows side exists (docs/WINDOWS.md). Hard links are
+//! counted for real on both (`fs::link_count`).
 
 #[cfg(unix)]
-pub use std::os::unix::{ffi, fs, process};
+pub use std::os::unix::{ffi, process};
+
+#[cfg(unix)]
+pub mod fs {
+    pub use std::os::unix::fs::*;
+
+    /// How many names (hard links) the file has: its metadata says, on Unix.
+    pub fn link_count(meta: &std::fs::Metadata, _path: &std::path::Path) -> std::io::Result<u64> {
+        Ok(meta.nlink())
+    }
+}
 
 #[cfg(windows)]
+#[allow(dead_code)]
 pub mod fs {
     use std::io;
     use std::path::Path;
@@ -16,6 +28,18 @@ pub mod fs {
     /// Windows makes links only for administrators or in developer mode: never relied on.
     pub fn symlink<P: AsRef<Path>, Q: AsRef<Path>>(_original: P, _link: Q) -> io::Result<()> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "links aren't made on Windows"))
+    }
+
+    /// How many names (hard links) the file has. Windows' metadata doesn't carry it: the file
+    /// itself is asked (opened without access rights, and a link is never followed).
+    pub fn link_count(_meta: &std::fs::Metadata, path: &Path) -> io::Result<u64> {
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT};
+        let file = std::fs::OpenOptions::new().access_mode(0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).open(path)?;
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, &mut info) } == 0 { return Err(io::Error::last_os_error()); }
+        Ok(info.nNumberOfLinks as u64)
     }
 
     const DIR: u32 = 0o040000;
@@ -50,7 +74,6 @@ pub mod fs {
         fn uid(&self) -> u32;
         fn dev(&self) -> u64;
         fn ino(&self) -> u64;
-        fn nlink(&self) -> u64;
         fn size(&self) -> u64;
         fn blocks(&self) -> u64;
         fn mtime(&self) -> i64;
@@ -67,7 +90,8 @@ pub mod fs {
         fn uid(&self) -> u32 { 0 }
         fn dev(&self) -> u64 { 0 }
         fn ino(&self) -> u64 { 0 }
-        fn nlink(&self) -> u64 { 1 }
+        // No `nlink`: Windows' metadata can't tell, and a stand-in would pass hard links where
+        // they're refused. `link_count` asks the file.
         fn size(&self) -> u64 { self.len() }
         fn blocks(&self) -> u64 { self.len().div_ceil(512) }
         fn mtime(&self) -> i64 {
@@ -104,6 +128,7 @@ pub mod fs {
 }
 
 #[cfg(windows)]
+#[allow(dead_code)]
 pub mod ffi {
     use std::ffi::OsStr;
 
@@ -122,6 +147,7 @@ pub mod ffi {
 }
 
 #[cfg(windows)]
+#[allow(dead_code)]
 pub mod process {
     use std::process::Command;
 
@@ -164,6 +190,7 @@ pub mod process {
 pub use ::libc;
 
 #[cfg(windows)]
+#[allow(dead_code)]
 #[allow(non_camel_case_types, clippy::missing_safety_doc)]
 pub mod libc {
     pub use ::libc::*;
