@@ -256,9 +256,11 @@ fn main() {
     if std::env::var_os("SLINT_SCALE_FACTOR").is_none() {
         std::env::set_var("SLINT_SCALE_FACTOR", "1");
     }
-    // Only the winit backend is compiled in; make sure Slint picks the OpenGL renderer.
+    // Only the winit backend is compiled in; make sure Slint picks the OpenGL renderer. On Windows
+    // it drew a white window (an NVIDIA card, Windows 11): the processor draws there until that's
+    // looked into (docs/WINDOWS.md).
     if std::env::var_os("SLINT_BACKEND").is_none() {
-        std::env::set_var("SLINT_BACKEND", "winit-femtovg");
+        std::env::set_var("SLINT_BACKEND", if cfg!(windows) { "winit-software" } else { "winit-femtovg" });
     }
     let ui = AppWindow::new().expect("could not create the window (is a graphical session running?)");
     // The window's app id (Wayland) and class (X11): the desktop matches it to swarmplay.desktop

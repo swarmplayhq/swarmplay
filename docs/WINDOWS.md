@@ -49,6 +49,9 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 **2. Runs as a Windows app** (`feat/windows-core`)
 - [ ] util paths → `dirs`: config/data `%APPDATA%\swarmplay`, cache `%LOCALAPPDATA%\swarmplay\cache`; one helper used by update.rs/pkgx.rs too
 - [x] ipc: named pipe + single-instance (done in phase 1)
+- [ ] renderer: femtovg (OpenGL) drew only a white window on Windows 11 + NVIDIA, so Windows defaults to
+      `winit-software` (main.rs). Look into femtovg there (or Slint's Skia/D3D renderer) for full-screen speed.
+- [ ] Until paths move, `HOME` unset on Windows falls back to `/tmp` (= `C:\tmp`): fix in the paths step first.
 - [ ] app.rs: exit signals are a no-op on Windows; log/close cleanly on `WM_ENDSESSION`/console Ctrl+C
 - [ ] `windows_subsystem = "windows"` (no console), exe icon + version info (`winres`/`embed-resource`)
 - [ ] `xdg-open` → `opener`; time via `localtime_s` or `time` crate
