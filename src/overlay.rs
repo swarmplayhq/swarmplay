@@ -268,6 +268,8 @@ pub fn focus_game(pid: u32) -> bool {
 
 /// The launcher's own window to the front (Home, and what opens from there).
 pub fn focus_main() -> bool {
+    // Windows: whether its window really came to the front (it may not, over a game).
+    if cfg!(windows) { return crate::sessions::activate_pid_window(std::process::id()); }
     match desktop() {
         Desktop::Gnome => gnome("Focus", &[&format!("'{MAIN_TITLE}'")]).is_some(),
         Desktop::Kde => kwin(&format!("for (const w of workspace.windowList()) {{ if (w.caption === {t}) {{ workspace.activeWindow = w; }} }}", t = js_str(MAIN_TITLE))),

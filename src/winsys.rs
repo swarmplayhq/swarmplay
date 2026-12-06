@@ -37,7 +37,6 @@ pub fn plain(path: &Path) -> PathBuf {
 #[derive(Clone, Debug)]
 pub struct Proc {
     pub pid: u32,
-    #[allow(dead_code)]
     pub parent: u32,
     /// Its program's file name, lower-case ("setup.tmp", "kyty_emulator.exe").
     pub exe: String,
@@ -115,16 +114,19 @@ impl Job {
 
     /// The processes in the job that are still running.
     pub fn pids(&self) -> Vec<u32> {
-        use windows_sys::Win32::System::JobObjects::{JobObjectBasicProcessIdList, QueryInformationJobObject};
-        // The list's header (two u32s) then the ids, each a pointer's size.
-        let mut buf = vec![0usize; 2 + 1024];
+        use windows_sys::Win32::System::JobObjects::{JobObjectBasicProcessIdList, QueryInformationJobObject, JOBOBJECT_BASIC_PROCESS_ID_LIST};
+        // Room for the list's header and 1024 ids (pointer-sized), in pointer-aligned memory.
+        const ROOM: usize = 1024;
+        let mut buf = vec![0usize; ROOM + std::mem::size_of::<JOBOBJECT_BASIC_PROCESS_ID_LIST>() / std::mem::size_of::<usize>()];
         let len = (buf.len() * std::mem::size_of::<usize>()) as u32;
         let ok = unsafe { QueryInformationJobObject(self.0, JobObjectBasicProcessIdList, buf.as_mut_ptr().cast(), len, std::ptr::null_mut()) };
         if ok == 0 { return Vec::new(); }
-        let header = buf[0].to_le_bytes();
-        let listed = u32::from_le_bytes(header[4..8].try_into().unwrap_or([0; 4])) as usize;
-        let ids: &[usize] = if cfg!(target_pointer_width = "64") { &buf[1..] } else { &buf[2..] };
-        ids.iter().take(listed).map(|p| *p as u32).filter(|p| alive(*p)).collect()
+        let list = buf.as_ptr() as *const JOBOBJECT_BASIC_PROCESS_ID_LIST;
+        let ids = unsafe {
+            let listed = ((*list).NumberOfProcessIdsInList as usize).min(ROOM);
+            std::slice::from_raw_parts(std::ptr::addr_of!((*list).ProcessIdList) as *const usize, listed)
+        };
+        ids.iter().map(|p| *p as u32).filter(|p| alive(*p)).collect()
     }
 
     /// End every process in the job.
@@ -141,13 +143,71 @@ impl Drop for Job {
 /// is on Linux (sessions.rs asks for a group's members by its leader's pid).
 static GROUPS: Mutex<Option<HashMap<u32, Job>>> = Mutex::new(None);
 
-/// Keep `child`'s process tree as a group led by its pid. A child that can't join one (the
-/// launcher itself runs in a job that allows none) is still a group of one.
-pub fn track(child: &std::process::Child) {
-    let Ok(job) = Job::new() else { return };
-    if job.assign(child).is_ok() {
+/// Start `command` in a job of its own: suspended until it's in the job, so nothing it starts
+/// (setup.exe's setup.tmp, a stub that starts the real game) can begin outside it. `flags` are its
+/// other creation flags. Returns the job too, or None if it couldn't have one (the launcher itself
+/// runs in a job that allows none): then it runs as a process alone.
+pub fn start(command: &mut std::process::Command, flags: u32) -> io::Result<(std::process::Child, Option<Job>)> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_SUSPENDED: u32 = 0x0000_0004;
+    let mut child = command.creation_flags(flags | CREATE_SUSPENDED).spawn()?;
+    let job = Job::new().ok().filter(|job| job.assign(&child).is_ok());
+    if let Err(e) = resume(child.id()) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(e);
+    }
+    Ok((child, job))
+}
+
+/// Let a process started suspended run: each of its threads resumed (it has one then).
+fn resume(pid: u32) -> io::Result<()> {
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32};
+    use windows_sys::Win32::System::Threading::{OpenThread, ResumeThread, THREAD_SUSPEND_RESUME};
+    let mut resumed = 0;
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if snap == INVALID_HANDLE_VALUE { return Err(io::Error::last_os_error()); }
+        let mut e: THREADENTRY32 = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+        let mut ok = Thread32First(snap, &mut e) != 0;
+        while ok {
+            if e.th32OwnerProcessID == pid {
+                let thread = OpenThread(THREAD_SUSPEND_RESUME, 0, e.th32ThreadID);
+                if !thread.is_null() {
+                    if ResumeThread(thread) != u32::MAX { resumed += 1; }
+                    CloseHandle(thread);
+                }
+            }
+            ok = Thread32Next(snap, &mut e) != 0;
+        }
+        CloseHandle(snap);
+    }
+    if resumed > 0 { Ok(()) } else { Err(io::Error::other("the program started but couldn't be let run")) }
+}
+
+/// Start a game as a group led by its pid (see `start`): its process tree ends as one.
+pub fn start_group(command: &mut std::process::Command, flags: u32) -> io::Result<std::process::Child> {
+    let (child, job) = start(command, flags)?;
+    if let Some(job) = job {
         GROUPS.lock().unwrap().get_or_insert_with(HashMap::new).insert(child.id(), job);
     }
+    Ok(child)
+}
+
+/// The processes `pid` started, and theirs, from one look at what runs (`all`): what's left of an
+/// installer outside its job (one Windows elevated, or with no job at all).
+pub fn descendants(pid: u32, all: &[Proc]) -> Vec<u32> {
+    let mut found = vec![pid];
+    let mut i = 0;
+    while i < found.len() {
+        let parent = found[i];
+        let children: Vec<u32> = all.iter().filter(|p| p.parent == parent && p.pid != parent && !found.contains(&p.pid)).map(|p| p.pid).collect();
+        found.extend(children);
+        i += 1;
+    }
+    found.remove(0);
+    found
 }
 
 /// The running processes of the group `leader` leads (none if it isn't a tracked group).
@@ -192,12 +252,31 @@ pub fn windows_of(pids: &[u32]) -> Vec<HWND> {
     find.found
 }
 
-/// Bring a window to the front (restored if it was minimised).
+/// Bring a window to the front (restored if it was minimised). Returns whether it is in front.
+///
+/// Windows lets only the program in front (or the one the user last typed into) take the front:
+/// with a game there and the controller as the only input, a plain request fails. So the request
+/// is made again with the launcher's input joined to the front window's thread, and if that isn't
+/// enough, after a press of Alt (which counts as the user's input to this program).
 pub fn activate(hwnd: HWND) -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_MENU};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
     unsafe {
         if IsIconic(hwnd) != 0 { ShowWindow(hwnd, SW_RESTORE); }
-        SetForegroundWindow(hwnd) != 0
+        let in_front = || GetForegroundWindow() == hwnd;
+        if SetForegroundWindow(hwnd) != 0 && in_front() { return true; }
+        let front = GetForegroundWindow();
+        let (me, theirs) = (GetCurrentThreadId(), GetWindowThreadProcessId(front, std::ptr::null_mut()));
+        let joined = theirs != 0 && theirs != me && AttachThreadInput(me, theirs, 1) != 0;
+        BringWindowToTop(hwnd);
+        SetForegroundWindow(hwnd);
+        if joined { AttachThreadInput(me, theirs, 0); }
+        if in_front() { return true; }
+        keybd_event(VK_MENU as u8, 0, 0, 0);
+        keybd_event(VK_MENU as u8, 0, KEYEVENTF_KEYUP, 0);
+        SetForegroundWindow(hwnd);
+        in_front()
     }
 }
 
@@ -349,14 +428,9 @@ pub fn no_console(command: &mut std::process::Command) -> &mut std::process::Com
     command.creation_flags(CREATE_NO_WINDOW)
 }
 
-/// Its own process group and no console window: how games and installers start (Ctrl+C in a
-/// console the launcher was started from doesn't reach them).
-pub fn detached(command: &mut std::process::Command) -> &mut std::process::Command {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW)
-}
+/// Its own process group and no console window: how games start (Ctrl+C in a console the launcher
+/// was started from doesn't reach them). For `start`/`start_group`.
+pub const DETACHED: u32 = 0x0000_0200 | 0x0800_0000;
 
 /// "Error 740": the program asks for administrator rights, which a started program can't get
 /// without Windows asking (the launcher doesn't start it elevated).
@@ -386,6 +460,31 @@ mod tests {
         while pids.iter().any(|p| alive(*p)) && start.elapsed().as_secs() < 10 { std::thread::sleep(std::time::Duration::from_millis(50)); }
         assert!(pids.iter().all(|p| !alive(*p)), "every process of the tree ended");
         assert!(job.pids().is_empty());
+    }
+
+    #[test]
+    fn a_program_runs_in_its_job_from_its_first_instruction() {
+        // Started suspended, joined to its job, then let run: it runs to its end (its exit code).
+        let (mut child, job) = start(Command::new("cmd").args(["/c", "exit 7"]).stdout(std::process::Stdio::null()), DETACHED).unwrap();
+        assert!(job.is_some(), "it has a job");
+        assert_eq!(child.wait().unwrap().code(), Some(7));
+        // Something it starts is in the job with it.
+        let (mut child, job) = start(Command::new("cmd").args(["/c", "ping -n 30 127.0.0.1 >nul"]).stdout(std::process::Stdio::null()), DETACHED).unwrap();
+        let job = job.unwrap();
+        let begun = std::time::Instant::now();
+        while job.pids().len() < 2 && begun.elapsed().as_secs() < 10 { std::thread::sleep(std::time::Duration::from_millis(50)); }
+        assert!(job.pids().len() >= 2, "cmd and its ping: {:?}", job.pids());
+        assert!(job.terminate());
+        let _ = child.wait();
+    }
+
+    #[test]
+    fn what_a_process_started_is_found_by_its_parents() {
+        let p = |pid, parent| Proc { pid, parent, exe: String::new() };
+        let all = [p(10, 1), p(11, 10), p(12, 11), p(13, 1), p(14, 12), p(10, 10)];
+        let mut found = descendants(10, &all);
+        found.sort();
+        assert_eq!(found, vec![11, 12, 14]);
     }
 
     #[test]

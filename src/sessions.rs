@@ -603,11 +603,9 @@ impl Sessions {
         // everything it starts kept together in a job, to end as one (src/winsys.rs).
         #[cfg(windows)]
         let child = {
-            let child = crate::winsys::detached(command.stdin(Stdio::null()).stdout(logf).stderr(logf2)).spawn().map_err(|e| {
+            crate::winsys::start_group(command.stdin(Stdio::null()).stdout(logf).stderr(logf2), crate::winsys::DETACHED).map_err(|e| {
                 if crate::winsys::needs_admin(&e) { tr!("This game asks for administrator rights, which SwarmPlay can't give it: start it from its folder") } else { e.to_string() }
-            })?;
-            crate::winsys::track(&child);
-            child
+            })?
         };
         let pid = child.id();
         inner.children.insert(pid, child);
