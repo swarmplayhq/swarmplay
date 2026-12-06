@@ -1,7 +1,8 @@
 //! Controller input straight from evdev (/dev/input/event*). No udev/SDL dependency.
 //! Works for DualSense, DualShock 4, Xbox and most pads with the standard Linux mapping,
 //! and keeps working while a game has focus (needed for the PS button toggle).
-//! Windows reads no controller yet (docs/WINDOWS.md, phase 2): `spawn` starts nothing there.
+//! On Windows, through gilrs (Windows.Gaming.Input: Xbox, DualSense, DualShock 4 and most pads),
+//! the Guide button of Xbox pads through XInput (see `win`). Nothing grabs a pad there.
 #![cfg_attr(not(unix), allow(dead_code, unused_imports))]
 
 use crate::sys::libc;
@@ -150,6 +151,7 @@ pub fn sony_first() -> Option<bool> {
 }
 
 /// The connected controllers: name and USB vendor id (4 hex digits), one per name.
+#[cfg(unix)]
 fn pads() -> Vec<(String, String)> {
     let Ok(text) = std::fs::read_to_string("/proc/bus/input/devices") else { return Vec::new() };
     let mut names: Vec<(String, String)> = Vec::new();
@@ -211,9 +213,6 @@ pub fn spawn(emit: impl Fn(Pad) + Send + 'static) {
     // Screenshot runs and tests: never the real controller (they'd read it, and the overlay would
     // grab it away from a game being played).
     if std::env::var_os("SWARMPLAY_NO_PAD").is_some() { return; }
-    #[cfg(not(unix))]
-    { let _ = emit; }
-    #[cfg(unix)]
     std::thread::Builder::new()
         .name("gamepad".into())
         .spawn(move || run(emit))
@@ -354,6 +353,183 @@ fn run(emit: impl Fn(Pad)) {
                 held.insert(p, now + Duration::from_millis(380));
                 emit(p);
             }
+        }
+    }
+}
+
+/// The controllers gilrs sees (name, vendor id), kept by the input thread for `connected`.
+#[cfg(windows)]
+static PADS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(windows)]
+fn pads() -> Vec<(String, String)> {
+    PADS.lock().map(|p| p.clone()).unwrap_or_default()
+}
+
+#[cfg(windows)]
+use win::run;
+
+#[cfg(windows)]
+mod win {
+    use super::{Pad, HOLD, PADS};
+    use gilrs::{Axis, Button, EventType, Gilrs};
+    use std::collections::HashMap;
+    use std::time::{Duration, Instant};
+
+    fn map_button(b: Button) -> Option<Pad> {
+        Some(match b {
+            Button::South => Pad::Confirm,
+            Button::East => Pad::Back,
+            Button::West => Pad::Square,
+            Button::North => Pad::Triangle,
+            Button::LeftTrigger => Pad::L1,
+            Button::RightTrigger => Pad::R1,
+            Button::LeftTrigger2 => Pad::L2,
+            Button::RightTrigger2 => Pad::R2,
+            Button::Start => Pad::Options,
+            _ => return None,
+        })
+    }
+
+    /// The Guide button of XInput pads (Xbox ones): Windows.Gaming.Input never reports it, so it's
+    /// read with XInput's unnamed XInputGetStateEx (ordinal 100 of xinput1_4.dll, what Steam and
+    /// SDL read too). XInput answers whichever window has focus, so it works over a game as well.
+    struct Guide {
+        _lib: libloading::Library,
+        get_state: unsafe extern "system" fn(u32, *mut XInputState) -> u32,
+        /// Slots that answered at the last look; the others are asked again every few seconds
+        /// (asking an empty slot is slow).
+        slots: [bool; 4],
+        scanned: Option<Instant>,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct XInputState { packet: u32, buttons: u16, left_trigger: u8, right_trigger: u8, thumbs: [i16; 4] }
+
+    const XINPUT_GUIDE: u16 = 0x0400;
+
+    impl Guide {
+        fn load() -> Option<Guide> {
+            unsafe {
+                let lib = libloading::os::windows::Library::new("xinput1_4.dll").ok()?;
+                let get_state = *lib.get_ordinal::<unsafe extern "system" fn(u32, *mut XInputState) -> u32>(100).ok()?;
+                Some(Guide { _lib: lib.into(), get_state, slots: [false; 4], scanned: None })
+            }
+        }
+
+        fn down(&mut self) -> bool {
+            let rescan = self.scanned.is_none_or(|t| t.elapsed() > Duration::from_secs(3));
+            if rescan { self.scanned = Some(Instant::now()); }
+            let mut down = false;
+            for slot in 0..4 {
+                if !self.slots[slot as usize] && !rescan { continue; }
+                let mut state = XInputState::default();
+                let ok = unsafe { (self.get_state)(slot, &mut state) } == 0;
+                self.slots[slot as usize] = ok;
+                down |= ok && state.buttons & XINPUT_GUIDE != 0;
+            }
+            down
+        }
+    }
+
+    fn remember_pads(gilrs: &Gilrs) {
+        let mut list: Vec<(String, String)> = Vec::new();
+        for (_, pad) in gilrs.gamepads() {
+            let vendor = pad.vendor_id().map(|v| format!("{v:04x}")).unwrap_or_default();
+            if !list.iter().any(|(n, _)| n == pad.name()) { list.push((pad.name().to_string(), vendor)); }
+        }
+        if let Ok(mut pads) = PADS.lock() { *pads = list; }
+    }
+
+    /// The same presses as the Linux reader: buttons when pressed, PS and Share told apart as a tap
+    /// or a hold, directions from the d-pad or the left stick with auto-repeat.
+    pub fn run(emit: impl Fn(Pad)) {
+        let mut gilrs = match Gilrs::new() {
+            Ok(g) => g,
+            Err(gilrs::Error::NotImplemented(g)) => g,
+            Err(e) => { crate::log!("controllers can't be read: {e}"); return; }
+        };
+        let mut guide = Guide::load();
+        if guide.is_none() { crate::log!("xinput1_4.dll not found: the Guide button of Xbox controllers isn't read"); }
+        remember_pads(&gilrs);
+        let started = Instant::now();
+        let mut held: HashMap<Pad, Instant> = HashMap::new();
+        let (mut ps_was, mut ps_down, mut ps_held) = (false, None::<Instant>, false);
+        let (mut share_was, mut share_down, mut share_held) = (false, None::<Instant>, false);
+        loop {
+            // Wait for input, or until the next key-repeat (or a look at the Guide button) is due.
+            let now = Instant::now();
+            let timeout = held.values().map(|t| t.saturating_duration_since(now)).min().unwrap_or(Duration::from_millis(30)).min(Duration::from_millis(30));
+            let mut next = gilrs.next_event_blocking(Some(timeout));
+            while let Some(event) = next {
+                match event.event {
+                    EventType::Connected => {
+                        remember_pads(&gilrs);
+                        crate::log!("controller connected: {}", gilrs.gamepad(event.id).name());
+                        // The ones there at start are found quietly; one turned on later is heard.
+                        if started.elapsed() > Duration::from_secs(2) { crate::audio::play(crate::audio::Sound::PadOn); }
+                    }
+                    EventType::Disconnected => {
+                        remember_pads(&gilrs);
+                        crate::log!("controller disconnected: {}", gilrs.gamepad(event.id).name());
+                        crate::audio::play(crate::audio::Sound::PadOff);
+                    }
+                    EventType::ButtonPressed(b, _) => if let Some(p) = map_button(b) { emit(p) },
+                    _ => {}
+                }
+                next = gilrs.next_event();
+            }
+            let pads: Vec<_> = gilrs.gamepads().map(|(_, p)| p).collect();
+            let pressed = |b: Button| pads.iter().any(|p| p.is_pressed(b));
+
+            // PS / Guide: a tap is told apart from a hold when it's let go; held long enough, Home at once.
+            let ps = pressed(Button::Mode) || guide.as_mut().is_some_and(Guide::down);
+            if ps && !ps_was { ps_down = Some(Instant::now()); ps_held = false; }
+            if !ps && ps_was && ps_down.take().is_some() && !ps_held { emit(Pad::Ps); }
+            ps_was = ps;
+            if ps_down.is_some_and(|t| t.elapsed() >= HOLD) && !ps_held { ps_held = true; emit(Pad::PsHold); }
+            // Share / Create (Select, View): a tap is the Create menu, a hold a screenshot.
+            let share = pressed(Button::Select);
+            if share && !share_was { share_down = Some(Instant::now()); share_held = false; }
+            if !share && share_was && share_down.take().is_some() && !share_held { emit(Pad::Share); }
+            share_was = share;
+            if share_down.is_some_and(|t| t.elapsed() >= HOLD) && !share_held { share_held = true; emit(Pad::ShareHold); }
+
+            // The d-pad (buttons, or a hat some pads report as axes) and the left stick (gilrs: up is +).
+            let mut dirs = [false; 4];
+            for p in &pads {
+                let ax = |a: Axis| p.value(a);
+                dirs[0] |= p.is_pressed(Button::DPadUp) || ax(Axis::DPadY) > 0.5 || ax(Axis::LeftStickY) > 0.55;
+                dirs[1] |= p.is_pressed(Button::DPadDown) || ax(Axis::DPadY) < -0.5 || ax(Axis::LeftStickY) < -0.55;
+                dirs[2] |= p.is_pressed(Button::DPadLeft) || ax(Axis::DPadX) < -0.5 || ax(Axis::LeftStickX) < -0.55;
+                dirs[3] |= p.is_pressed(Button::DPadRight) || ax(Axis::DPadX) > 0.5 || ax(Axis::LeftStickX) > 0.55;
+            }
+            let now = Instant::now();
+            for (i, p) in [Pad::Up, Pad::Down, Pad::Left, Pad::Right].into_iter().enumerate() {
+                if !dirs[i] {
+                    held.remove(&p);
+                } else if let Some(next) = held.get_mut(&p) {
+                    if now >= *next { *next = now + Duration::from_millis(85); emit(p); }
+                } else {
+                    held.insert(p, now + Duration::from_millis(380));
+                    emit(p);
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn face_buttons_are_the_consoles_and_the_rest_are_read_apart() {
+            assert_eq!(map_button(Button::South), Some(Pad::Confirm));
+            assert_eq!(map_button(Button::East), Some(Pad::Back));
+            assert_eq!(map_button(Button::Start), Some(Pad::Options));
+            // PS, Share and the d-pad are tap/hold or repeat, read from the state instead.
+            for b in [Button::Mode, Button::Select, Button::DPadUp, Button::DPadLeft] { assert_eq!(map_button(b), None); }
         }
     }
 }
