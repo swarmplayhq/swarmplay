@@ -9,12 +9,15 @@
 //! 0x20, inode count at 0x30, inode blocks at 0x40, superroot inode at 0x48); 0xA8-byte inodes
 //! from block 1 (mode, flags at 4, sizes at 8 and 0x10, block count at 0x60, first block at 0x64);
 //! directory entries (inode, type, name length, entry size, name) in their folder's blocks.
+// Only the installer reads these, and on Windows it isn't built yet (docs/WINDOWS.md, phase 3).
+#![cfg_attr(not(unix), allow(dead_code))]
 
 use tr::tr;
 use anyhow::{bail, ensure, Context, Result};
 use std::io::Read;
 use std::sync::{Arc, Mutex};
-use std::{fs::File, os::unix::fs::FileExt};
+use crate::sys::fs::FileExt;
+use std::fs::File;
 
 const MAGIC: u64 = 0x0133_2A0B;
 const INODE: u64 = 0xA8;

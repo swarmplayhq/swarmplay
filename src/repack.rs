@@ -27,6 +27,7 @@
 //! - A full drive fails it near the end, after the longest wait ("Unable to write data to disk"):
 //!   the room is checked before it starts (`room_needed`), and a drive filling up ends it at once.
 
+use crate::sys::libc;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -270,7 +271,7 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
     if label == "Proton" {
         command.env("GAMEID", "umu-default").env("PROTONPATH", "GE-Proton");
     }
-    use std::os::unix::process::CommandExt;
+    use crate::sys::process::CommandExt;
     let mut child = command.spawn().map_err(|e| tr!("Couldn't start the installer: {e}", e))?;
     crate::log!("repack: installing {} into {}", r.name, dest.display());
     let total = r.size();
@@ -483,7 +484,7 @@ fn cleanup(copied: &[PathBuf]) {
 /// How far the installer's processes are into each archive: the read position of every open
 /// `.bin` of this repack, in processes running in this prefix (and those processes).
 fn reading(prefix: &Path, r: &Repack) -> (Vec<(PathBuf, u64)>, Vec<u32>) {
-    use std::os::unix::fs::MetadataExt;
+    use crate::sys::fs::MetadataExt;
     let want = std::fs::canonicalize(prefix).unwrap_or_else(|_| prefix.to_path_buf());
     // The archives by their file, not their path: inside umu's container paths can read otherwise.
     let bins: HashMap<(u64, u64), &PathBuf> = r.bins.iter()
@@ -659,6 +660,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn cpu_time_is_read_past_a_name_with_spaces_and_brackets() {
         let stat = "4242 (xtool (x64) .exe) R 1 4242 4242 0 -1 4194304 900 0 0 0 1234 56 0 0 20 0 9 0 777 1000 50";
         assert_eq!(stat_cpu(stat), Some(1290));
@@ -722,6 +724,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_folder_with_an_inno_installer_and_archives_is_a_repack() {
         let dir = std::env::temp_dir().join(format!("swarmplay-repack-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -747,7 +750,7 @@ mod tests {
         assert!(verify(rp, &|_, _| {}, &AtomicBool::new(false)).unwrap_err().contains("fg-selective-brazilian.bin"));
         // Its installer's processes, as umu runs them: WINEPREFIX=<prefix>/pfx/.
         std::fs::create_dir_all(dir.join("prefix")).unwrap();
-        std::os::unix::fs::symlink(".", dir.join("prefix/pfx")).unwrap();
+        crate::sys::fs::symlink(".", dir.join("prefix/pfx")).unwrap();
         let want = std::fs::canonicalize(dir.join("prefix")).unwrap();
         assert!(same_prefix(format!("{}/pfx/", dir.join("prefix").display()).as_bytes(), &want));
         assert!(same_prefix(dir.join("prefix").to_string_lossy().as_bytes(), &want));

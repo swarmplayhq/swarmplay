@@ -5,13 +5,14 @@
 //! A dedicated Tokio worker owns the engine; the UI reads bounded snapshots once per second.
 //! Our manifest restores unfinished transfers paused, not via rqbit's session persistence.
 
+use crate::sys::libc;
 use anyhow::{bail, ensure, Context, Result};
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, Session, SessionOptions, TorrentStatsState};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use crate::sys::fs::{MetadataExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -925,7 +926,7 @@ fn required_space(bytes: &[u8], folder: &Path, selected: Option<&[usize]>) -> Re
 }
 
 fn available_space(folder: &Path) -> Result<u64> {
-    use std::os::unix::ffi::OsStrExt;
+    use crate::sys::ffi::OsStrExt;
     let path = std::ffi::CString::new(folder.as_os_str().as_bytes())?;
     let mut stat = std::mem::MaybeUninit::<libc::statvfs>::uninit();
     ensure!(unsafe { libc::statvfs(path.as_ptr(), stat.as_mut_ptr()) } == 0, tr!("Cannot check destination free space"));
@@ -2220,6 +2221,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn vpn_only_downloads_wait_run_bound_to_the_vpn_and_stop_when_it_drops() {
         runtime().block_on(async {
             let temp = tempfile::tempdir().unwrap();
@@ -2552,6 +2554,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn owned_folder_rejects_unowned_and_linked_markers_and_resets_permissions() {
         let temp = tempfile::tempdir().unwrap();
         let job = job(temp.path(), "0123456789abcdef0123456789abcdef01234567");
@@ -2560,7 +2563,7 @@ mod tests {
         let original = temp.path().join("marker-target");
         std::fs::write(&original, &job.key).unwrap();
         let marker = job.folder.join(MARKER);
-        std::os::unix::fs::symlink(&original, &marker).unwrap();
+        crate::sys::fs::symlink(&original, &marker).unwrap();
         assert!(owned_folder(&job).is_err());
         std::fs::remove_file(&marker).unwrap();
         std::fs::hard_link(&original, &marker).unwrap();
@@ -2573,7 +2576,7 @@ mod tests {
         assert_eq!(owned_folder(&job).unwrap(), job.folder);
         assert_eq!(std::fs::metadata(&job.folder).unwrap().mode() & 0o777, 0o700);
         std::fs::remove_dir_all(&job.folder).unwrap();
-        std::os::unix::fs::symlink(temp.path(), &job.folder).unwrap();
+        crate::sys::fs::symlink(temp.path(), &job.folder).unwrap();
         assert!(owned_folder(&job).is_err());
     }
 
@@ -2599,6 +2602,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn space_check_uses_missing_and_sparse_files_not_saved_verified_progress() {
         let temp = tempfile::tempdir().unwrap();
         let (key, bytes) = metadata(&[&["payload"]], None, false);
@@ -2740,6 +2744,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn delete_removes_only_the_downloads_own_folder() {
         let rt = runtime();
         let temp = tempfile::tempdir().unwrap();
@@ -2751,7 +2756,7 @@ mod tests {
         let done = rt.block_on(wait_job(&manager, &key, |job| job.state == State::Complete));
         let outside = temp.path().join("precious.txt");
         std::fs::write(&outside, b"keep me").unwrap();
-        std::os::unix::fs::symlink(&outside, done.folder.join("link")).unwrap();
+        crate::sys::fs::symlink(&outside, done.folder.join("link")).unwrap();
         manager.action(&key, "delete").unwrap();
         rt.block_on(async {
             tokio::time::timeout(Duration::from_secs(10), async {
@@ -2921,6 +2926,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_drive_is_found_for_a_folder_that_doesnt_exist_yet() {
         let temp = tempfile::tempdir().unwrap();
         let a = drive(&temp.path().join("not/made/yet")).unwrap();
@@ -3075,12 +3081,13 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn rejects_unowned_symlink_hardlink_and_traversal_destinations() {
         let temp = tempfile::tempdir().unwrap();
         assert!(check_path(temp.path(), Path::new("../escape")).is_err());
         assert!(check_path(temp.path(), Path::new("/etc/passwd")).is_err());
         assert!(check_path(temp.path(), Path::new("folder\\escape")).is_err());
-        std::os::unix::fs::symlink("/tmp", temp.path().join("link")).unwrap();
+        crate::sys::fs::symlink("/tmp", temp.path().join("link")).unwrap();
         assert!(check_path(temp.path(), Path::new("link/file")).is_err());
         std::fs::write(temp.path().join("original"), "fixture").unwrap();
         std::fs::hard_link(temp.path().join("original"), temp.path().join("alias")).unwrap();

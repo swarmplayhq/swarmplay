@@ -3,10 +3,13 @@
 //! offset, cluster number, chain and name is checked, so a damaged or hostile image fails with an
 //! error instead of reading outside the image or naming a path outside the installer's stage.
 //! The image is read from a file, or from inside a PlayStation PFS image (`pfs.rs`).
+// Only the installer reads these, and on Windows it isn't built yet (docs/WINDOWS.md, phase 3).
+#![cfg_attr(not(unix), allow(dead_code))]
 
 use tr::tr;
 use anyhow::{ensure, Context, Result};
-use std::{fs::File, os::unix::fs::FileExt};
+use crate::sys::fs::FileExt;
+use std::fs::File;
 
 /// Bytes an exFAT image is read from: a file, or an image nested in another one.
 pub trait Image: std::fmt::Debug {
@@ -426,7 +429,7 @@ mod tests {
     #[test]
     fn damaged_or_hostile_images_fail() {
         let good = build::image(&[("eboot.bin", b"x")], false);
-        assert!(Volume::open(File::open("/dev/null").unwrap()).is_err());
+        assert!(Volume::open(File::open(if cfg!(windows) { "NUL" } else { "/dev/null" }).unwrap()).is_err());
         // Truncated download.
         let mut f = tempfile::NamedTempFile::new().unwrap();
         f.write_all(&good[..good.len() - 512]).unwrap();

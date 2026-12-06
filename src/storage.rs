@@ -8,11 +8,12 @@
 //! screenshots, everything else) and its free space; the sizes are counted in the background
 //! when Storage is opened (at most once a minute).
 
+use crate::sys::libc;
 use crate::app::*;
 use crate::settings::SId;
 use crate::{util, SettingData};
 use std::collections::HashMap;
-use std::os::unix::fs::MetadataExt;
+use crate::sys::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -584,6 +585,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn folders_follow_a_drive_mounted_somewhere_else() {
         let mut cfg = Config { storage: vec!["/run/media/me/games".into()], install_dir: "/run/media/me/games/SwarmPlay/Games".into(),
             download_dir: "~/Downloads/SwarmPlay".into(), game_dirs: vec!["~/Games/SwarmPlay".into(), "/run/media/me/games/SwarmPlay/Games".into()], ..Default::default() };
@@ -602,6 +604,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_folder_from_before_drives_were_remembered_follows_the_drive_of_its_name() {
         let mut cfg = Config { game_dirs: vec!["/run/media/me/games/installed".into(), "/run/media/system/games/SwarmPlay/Games".into()], ..Default::default() };
         let now = [drive("/run/media/system/games", "u1"), drive("/run/media/me/Ventoy", "u2")];
@@ -615,6 +618,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn names_drives_and_places_folders_under_swarmplay() {
         assert_eq!(drive_name("/"), "Internal storage");
         assert_eq!(drive_name("/var/home"), "Internal storage");

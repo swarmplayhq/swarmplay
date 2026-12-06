@@ -7,6 +7,7 @@
 //! which ✕ mounts (udisksctl). Then the folders on the chosen one: "Use this folder" first, then
 //! its folders to go into; ○ goes up, and back to the drives from a drive's top.
 
+use crate::sys::libc;
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::settings::SId;
@@ -442,7 +443,7 @@ impl App {
             }
             PickFor::Picture => return,
             PickFor::Place => {
-                let dev = |p: &Path| { use std::os::unix::fs::MetadataExt; std::fs::metadata(p).map(|m| m.dev()).unwrap_or(0) };
+                let dev = |p: &Path| { use crate::sys::fs::MetadataExt; std::fs::metadata(p).map(|m| m.dev()).unwrap_or(0) };
                 if self.storage_places().iter().any(|p| p.dev == dev(dir) && p.added.is_none()) {
                     // Already a place: a folder on it becomes where new games go instead.
                     self.note_setting(SId::StorageAdd, &tr!("That drive is already in the list: press it to put new games there"), 0);

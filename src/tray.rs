@@ -10,8 +10,12 @@
 //!
 //! The icon is drawn here, white dots in the shape of SwarmPlay's logo (assets/swarmplay.svg) on
 //! nothing, as the bar's own symbolic icons are, at the sizes bars ask for.
+//!
+//! Windows has no session bus: no icon there yet (docs/WINDOWS.md, phase 4).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
 
 use crate::app::*;
+#[cfg(unix)]
 use ksni::blocking::TrayMethods;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tr::tr;
@@ -99,6 +103,7 @@ fn run(action: Action) {
     }));
 }
 
+#[cfg(unix)]
 impl ksni::Tray for SwarmTray {
     fn id(&self) -> String {
         crate::util::APP_NAME.into()
@@ -152,10 +157,25 @@ impl ksni::Tray for SwarmTray {
     }
 }
 
+#[cfg(unix)]
 pub type Handle = ksni::blocking::Handle<SwarmTray>;
+
+/// No icon on Windows yet: a handle that's never made.
+#[cfg(not(unix))]
+pub struct Handle;
+
+#[cfg(not(unix))]
+impl Handle {
+    pub fn update(&self, _change: impl FnOnce(&mut SwarmTray)) {}
+    pub fn shutdown(&self) {}
+}
+
+#[cfg(not(unix))]
+pub fn start(_downloads: String) {}
 
 /// Put the icon up, on a thread of its own (connecting to the bus can take a moment); the handle
 /// comes back to the app. Fails quietly: one line in the log.
+#[cfg(unix)]
 pub fn start(downloads: String) {
     std::thread::Builder::new().name("tray".into()).spawn(move || {
         let tray = SwarmTray::new(downloads);
@@ -237,6 +257,7 @@ mod tests {
     /// `cargo test -- --ignored the_icon_registers`. The icon shows for a moment.
     #[test]
     #[ignore]
+    #[cfg(unix)]
     fn the_icon_registers_with_the_watcher() {
         let handle = SwarmTray::new("1 download · 10%".into()).spawn().expect("a StatusNotifierWatcher on the session bus");
         std::thread::sleep(std::time::Duration::from_millis(800));

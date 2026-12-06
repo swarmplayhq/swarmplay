@@ -14,6 +14,7 @@
 //!   Notifications show in a little window of their own, in the corner. Where neither works, PS
 //!   brings the launcher up instead.
 
+use crate::sys::libc;
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::overlay::{self, Desktop, Helper};

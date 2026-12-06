@@ -8,6 +8,7 @@
 //! its own, made up on the PC, and the login goes in through curl's standard input rather than
 //! its arguments, where any program could read it.
 
+use crate::sys::libc;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -498,7 +499,7 @@ pub fn install_own(progress: &dyn Fn(u64, u64)) -> Result<(), String> {
     std::fs::create_dir_all(dir.join("config")).map_err(|e| e.to_string())?;
     let image = dir.join("Sunshine.AppImage");
     crate::kyty::download_file(OWN_URL, OWN_SIZE, OWN_SHA256, &image, progress)?;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::sys::fs::PermissionsExt;
     std::fs::set_permissions(&image, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_dir_all(dir.join("squashfs-root"));
     let ok = Command::new(&image).arg("--appimage-extract").current_dir(&dir).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());

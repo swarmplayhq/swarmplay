@@ -4,6 +4,8 @@
 //! connections fail instead of falling back to the real address. VPNs can also be added from a
 //! provider's file and switched on and off through NetworkManager.
 
+#[cfg(unix)]
+use crate::sys::libc;
 use std::collections::HashSet;
 use tr::tr;
 use std::path::Path;
@@ -53,6 +55,7 @@ fn list_in(root: &Path, addressed: &HashSet<String>) -> Vec<Vpn> {
 }
 
 /// Interfaces with an IPv4 or global IPv6 address.
+#[cfg(unix)]
 fn addressed() -> HashSet<String> {
     let mut names = HashSet::new();
     let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
@@ -82,6 +85,12 @@ fn addressed() -> HashSet<String> {
     }
     unsafe { libc::freeifaddrs(list) };
     names
+}
+
+/// Windows: no VPN interfaces are told apart yet (docs/WINDOWS.md), so none is "connected".
+#[cfg(not(unix))]
+fn addressed() -> HashSet<String> {
+    HashSet::new()
 }
 
 /// The connected VPN to download through: `preferred` when it's connected, otherwise (with no

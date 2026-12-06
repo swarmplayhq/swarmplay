@@ -2,6 +2,7 @@
 //! Output paths are chosen here, never by libarchive. All filesystem traversal uses
 //! pinned directory descriptors and O_NOFOLLOW, including source reads and cleanup.
 
+use crate::sys::libc;
 use tr::tr;
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -1263,7 +1264,7 @@ fn pc_archives(source: &Source, plan: &Plan) -> Result<Vec<PcArchive>> {
         // A YAD Simple Installer may have any name (`.run`, `.sh`, `hades_v1.38177_wine_repack`).
         let file = source.file(&e.path)?;
         let mut magic = [0u8; 2];
-        if std::os::unix::fs::FileExt::read_exact_at(&file, &mut magic, 0).is_err() || &magic != b"#!" { continue; }
+        if crate::sys::fs::FileExt::read_exact_at(&file, &mut magic, 0).is_err() || &magic != b"#!" { continue; }
         if (e.path.to_ascii_lowercase().ends_with(".sh") && gog_installer(source, &e.path)?) || ysi_payload(&file)?.is_some() {
             installers.insert(e.path.clone());
         }
@@ -1314,7 +1315,7 @@ enum Payload { Rar, Seekable, Stream }
 /// then the game's archive as its last `arcsz` bytes, compressed however its maker chose): where
 /// that archive starts and what it is. None for anything else.
 fn ysi_payload(file: &File) -> Result<Option<(u64, Payload)>> {
-    use std::os::unix::fs::FileExt;
+    use crate::sys::fs::FileExt;
     let len = file.metadata()?.len();
     let mut head = vec![0u8; len.min(64 * 1024) as usize];
     file.read_exact_at(&mut head, 0)?;
@@ -1689,8 +1690,8 @@ mod uninstall_tests {
         fs::write(game.join("eboot.bin"), b"not a program").unwrap();
         let outside = temp.path().join("precious.txt");
         fs::write(&outside, b"keep me").unwrap();
-        std::os::unix::fs::symlink(&outside, game.join("sce_sys").join("link")).unwrap();
-        std::os::unix::fs::symlink(temp.path(), game.join("dir-link")).unwrap();
+        crate::sys::fs::symlink(&outside, game.join("sce_sys").join("link")).unwrap();
+        crate::sys::fs::symlink(temp.path(), game.join("dir-link")).unwrap();
         // Its update beside it goes too; a folder that only looks like one stays.
         let patch = temp.path().join("library").join("CUSA00001-patch");
         fs::create_dir_all(patch.join("sce_sys")).unwrap();
@@ -1796,7 +1797,7 @@ mod tests {
     use std::time::{Duration, Instant};
     use super::*;
     use sha2::{Digest, Sha256};
-    use std::os::unix::fs::symlink;
+    use crate::sys::fs::symlink;
     const KEY: &str = "0123456789abcdef0123456789abcdef01234567";
     const PARAM: &[u8] = br#"{"titleId":"PPSA12345","localizedParameters":{"en-US":{"titleName":"Generated fixture"}}}"#;
 
@@ -2829,7 +2830,7 @@ mod link_tests {
         let tmp = tempfile::tempdir().unwrap();
         let real = fs::canonicalize(tmp.path()).unwrap();
         fs::create_dir(real.join("elsewhere")).unwrap();
-        std::os::unix::fs::symlink(real.join("elsewhere"), real.join("link")).unwrap();
+        crate::sys::fs::symlink(real.join("elsewhere"), real.join("link")).unwrap();
         assert_eq!(system_resolved(&real.join("link/game")).unwrap(), real.join("link/game"));
         assert!(Dir::absolute(&real.join("link"), false).is_err());
         assert!(Dir::absolute(&real.join("link/game"), true).is_err());

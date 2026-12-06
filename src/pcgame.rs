@@ -104,6 +104,7 @@ pub enum Probe {
 
 impl Probe {
     /// Should be executable after installing (torrents drop the flag).
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub fn runnable(self) -> bool {
         matches!(self, Probe::Elf { .. } | Probe::AppImage | Probe::Script)
     }
@@ -368,7 +369,7 @@ pub fn windows_runner() -> Option<(PathBuf, &'static str)> {
 pub fn which(tool: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join(tool)).find(|p| {
-        use std::os::unix::fs::PermissionsExt;
+        use crate::sys::fs::PermissionsExt;
         p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
     })
 }

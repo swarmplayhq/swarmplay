@@ -6,6 +6,7 @@
 //! Recording: the Record card on the in-game panel, or Share held down, starts and stops it
 //! (src/overlay.rs does the recording on each desktop).
 
+use crate::sys::libc;
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::util;

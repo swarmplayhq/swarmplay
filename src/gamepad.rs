@@ -1,8 +1,12 @@
 //! Controller input straight from evdev (/dev/input/event*). No udev/SDL dependency.
 //! Works for DualSense, DualShock 4, Xbox and most pads with the standard Linux mapping,
 //! and keeps working while a game has focus (needed for the PS button toggle).
+//! Windows reads no controller yet (docs/WINDOWS.md, phase 2): `spawn` starts nothing there.
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
 
+use crate::sys::libc;
 use std::collections::HashMap;
+#[cfg(unix)]
 use std::os::fd::RawFd;
 use std::time::{Duration, Instant};
 
@@ -39,6 +43,7 @@ const HOLD: Duration = Duration::from_millis(600);
 /// it (src/overlay.rs says when to pause them instead).
 pub static GRAB: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+#[cfg(unix)]
 fn set_grab(fd: RawFd, on: bool) {
     // EVIOCGRAB = _IOW('E', 0x90, int)
     let req = (1u64 << 30) | (4u64 << 16) | ((b'E' as u64) << 8) | 0x90;
@@ -82,6 +87,7 @@ struct AbsInfo {
     resolution: i32,
 }
 
+#[cfg(unix)]
 fn abs_info(fd: RawFd, axis: u16) -> Option<AbsInfo> {
     // EVIOCGABS(axis) = _IOR('E', 0x40 + axis, struct input_absinfo)
     let req = (2u64 << 30) | ((std::mem::size_of::<AbsInfo>() as u64) << 16) | ((b'E' as u64) << 8) | (0x40 + axis as u64);
@@ -90,6 +96,7 @@ fn abs_info(fd: RawFd, axis: u16) -> Option<AbsInfo> {
     (r >= 0 && info.maximum > info.minimum).then_some(info)
 }
 
+#[cfg(unix)]
 struct Device {
     fd: RawFd,
     path: String,
@@ -182,6 +189,7 @@ pub fn status() -> String {
     }
 }
 
+#[cfg(unix)]
 fn open_device(path: &str) -> Option<Device> {
     let c = std::ffi::CString::new(path).ok()?;
     let fd = unsafe { libc::open(c.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC) };
@@ -203,12 +211,16 @@ pub fn spawn(emit: impl Fn(Pad) + Send + 'static) {
     // Screenshot runs and tests: never the real controller (they'd read it, and the overlay would
     // grab it away from a game being played).
     if std::env::var_os("SWARMPLAY_NO_PAD").is_some() { return; }
+    #[cfg(not(unix))]
+    { let _ = emit; }
+    #[cfg(unix)]
     std::thread::Builder::new()
         .name("gamepad".into())
         .spawn(move || run(emit))
         .ok();
 }
 
+#[cfg(unix)]
 fn run(emit: impl Fn(Pad)) {
     let mut devices: Vec<Device> = Vec::new();
     let mut last_scan = Instant::now() - Duration::from_secs(60);

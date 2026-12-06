@@ -2,7 +2,11 @@
 //! itself shipped until 0.8, as a standalone command-line tool. It is downloaded the first time a
 //! PKG release is installed and checked against a pinned SHA-256, then kept under
 //! ~/.local/share/swarmplay/pkg-extractor.
+// Only the installer reads these, and on Windows it isn't built yet (docs/WINDOWS.md, phase 3).
+#![cfg_attr(not(unix), allow(dead_code))]
 
+#[cfg(unix)]
+use crate::sys::libc;
 use tr::tr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -70,7 +74,7 @@ fn install() -> Result<PathBuf, String> {
     let unzipped = crate::shad::unzip_one(&zip, "pkg_extractor.AppImage", &appimage);
     let _ = std::fs::remove_file(&zip);
     unzipped?;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::sys::fs::PermissionsExt;
     std::fs::set_permissions(&appimage, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     // Unpacked once, so it runs without FUSE.
     let unpacked = Command::new(&appimage).arg("--appimage-extract").current_dir(&staging)
@@ -263,7 +267,7 @@ thread_local! {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use std::os::unix::process::ExitStatusExt;
+    use crate::sys::process::ExitStatusExt;
 
     /// A stand-in extractor with the real one's habits: it writes with stdio, ignores every
     /// result, and always prints its success lines. Named like the real binary so the guard
@@ -348,6 +352,7 @@ int main(int argc, char **argv) {
     }
 
     #[test]
+    #[cfg(unix)]
     fn only_a_complete_clean_run_counts_as_extracted() {
         let ok = std::process::ExitStatus::from_raw(0);
         let full = "PKG write guard active\nExtracting pkg to x\n\r      Extracting file 1 of 2\r      Extracting file 2 of 2\nTHE END x\n";

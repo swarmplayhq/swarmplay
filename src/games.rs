@@ -6,13 +6,15 @@
 //!
 //! Opened from Settings → Games, a drive's "Games" line in Storage, and a game's Information.
 
+#[cfg(unix)]
+use crate::sys::libc;
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::{util, GameRowData};
 use anyhow::{bail, ensure, Context, Result};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use crate::sys::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -97,12 +99,23 @@ fn delete_folder(real: &Path) -> Result<()> {
 }
 
 /// Rename, never over something already there (a plain rename replaces an empty folder).
+#[cfg(unix)]
 fn rename_noreplace(from: &Path, to: &Path) -> Result<()> {
-    use std::os::unix::ffi::OsStrExt;
+    use crate::sys::ffi::OsStrExt;
     let c = |p: &Path| std::ffi::CString::new(p.as_os_str().as_bytes()).context("NUL in path");
     let (a, b) = (c(from)?, c(to)?);
     let r = unsafe { libc::renameat2(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_NOREPLACE) };
     ensure!(r == 0, tr!("{} already has a folder of that name", to.display()));
+    Ok(())
+}
+
+/// Windows' move without its "replace" flag never goes over anything already there.
+#[cfg(windows)]
+fn rename_noreplace(from: &Path, to: &Path) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let r = unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(w(from).as_ptr(), w(to).as_ptr(), 0) };
+    ensure!(r != 0, tr!("{} already has a folder of that name", to.display()));
     Ok(())
 }
 
@@ -146,7 +159,7 @@ pub fn copy_tree(from: &Path, to: &Path, done: &AtomicU64, cancel: &AtomicBool) 
             let m = std::fs::symlink_metadata(&s)?;
             let ft = m.file_type();
             if ft.is_symlink() {
-                std::os::unix::fs::symlink(std::fs::read_link(&s)?, &d)?;
+                crate::sys::fs::symlink(std::fs::read_link(&s)?, &d)?;
             } else if ft.is_dir() {
                 std::fs::create_dir(&d)?;
                 dirs.push((d.clone(), m.clone()));
@@ -531,6 +544,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn only_a_game_inside_a_game_folder_can_be_deleted() {
         let temp = tempfile::tempdir().unwrap();
         let games = temp.path().join("Games");
@@ -542,19 +556,20 @@ mod tests {
         std::fs::create_dir_all(games.join("Notes")).unwrap();
         assert!(deletable(&games.join("Notes"), &dirs).is_err(), "a folder that isn't a game");
         game(&temp.path().join("Elsewhere"));
-        std::os::unix::fs::symlink(temp.path().join("Elsewhere"), games.join("Linked")).unwrap();
+        crate::sys::fs::symlink(temp.path().join("Elsewhere"), games.join("Linked")).unwrap();
         assert!(deletable(&games.join("Linked"), &dirs).is_err(), "a link, never what it points to");
         assert!(deletable(&temp.path().join("Elsewhere"), &dirs).is_err(), "outside the game folders");
     }
 
     #[test]
+    #[cfg(unix)]
     fn deleting_hides_the_folder_at_once_and_spares_what_links_point_to() {
         let temp = tempfile::tempdir().unwrap();
         let games = temp.path().join("Games");
         game(&games.join("Gone"));
         let precious = temp.path().join("precious.txt");
         std::fs::write(&precious, "keep").unwrap();
-        std::os::unix::fs::symlink(&precious, games.join("Gone/link")).unwrap();
+        crate::sys::fs::symlink(&precious, games.join("Gone/link")).unwrap();
         let real = deletable(&games.join("Gone"), &[games.clone()]).unwrap();
         delete_folder(&real).unwrap();
         assert!(!games.join("Gone").exists(), "gone from the list at once");
@@ -578,13 +593,14 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_copy_keeps_files_links_and_permissions_and_can_be_cancelled() {
         let temp = tempfile::tempdir().unwrap();
         let from = temp.path().join("from");
         game(&from);
         std::fs::create_dir_all(from.join("data/deep")).unwrap();
         std::fs::write(from.join("data/deep/save.bin"), vec![7u8; 100_000]).unwrap();
-        std::os::unix::fs::symlink("../start.sh", from.join("data/run")).unwrap();
+        crate::sys::fs::symlink("../start.sh", from.join("data/run")).unwrap();
         let (done, cancel) = (AtomicU64::new(0), AtomicBool::new(false));
         copy_tree(&from, &temp.path().join("to"), &done, &cancel).unwrap();
         let to = temp.path().join("to");

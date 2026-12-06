@@ -2,8 +2,9 @@
 //! (5.13+). Used for the PKG extractor: it builds output paths from names stored inside the
 //! package, so a crafted PKG could otherwise write anywhere the user can.
 
+use crate::sys::libc;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-use std::os::unix::process::CommandExt;
+use crate::sys::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 

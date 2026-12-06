@@ -412,7 +412,7 @@ impl Config {
 }
 
 fn is_executable(m: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::PermissionsExt;
+    use crate::sys::fs::PermissionsExt;
     m.permissions().mode() & 0o111 != 0
 }
 

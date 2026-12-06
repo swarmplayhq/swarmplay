@@ -1,5 +1,6 @@
 //! Small shared helpers: paths, logging, HTTP, text cleanup.
 
+use crate::sys::libc;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -93,7 +94,7 @@ fn move_legacy_dir(base: &Path) -> std::io::Result<bool> {
         return Ok(false);
     }
     std::fs::rename(&old, &new)?;
-    if let Err(e) = std::os::unix::fs::symlink(APP_NAME, &old) {
+    if let Err(e) = crate::sys::fs::symlink(APP_NAME, &old) {
         eprintln!("moved {} to {}, but no link was left at the old name: {e}", old.display(), new.display());
     }
     Ok(true)
@@ -161,7 +162,7 @@ pub fn delete_in_background(doomed: PathBuf, remove: impl FnOnce() -> anyhow::Re
 /// any left right inside `dirs`. Only this user's own hidden `.swarmplay-deleting-` folders (or `.azrak-deleting-`, from before); links
 /// in them are removed, never followed.
 pub fn finish_deletes(dirs: Vec<PathBuf>) {
-    use std::os::unix::fs::MetadataExt;
+    use crate::sys::fs::MetadataExt;
     let noted: Vec<PathBuf> = std::fs::read_to_string(config_dir().join("deleting.txt")).unwrap_or_default().lines().map(PathBuf::from).collect();
     // Deletes started from now on are this run's own, going already.
     let started = now_nanos();
@@ -456,6 +457,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
     fn the_old_azrak_folder_becomes_swarmplays_with_a_link_left_and_its_lists_rewritten() {
         let base = tempfile::tempdir().unwrap();
         let old = base.path().join("azrak");
@@ -477,11 +479,12 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn an_old_folder_linked_to_another_drive_moves_as_the_link() {
         let base = tempfile::tempdir().unwrap();
         let elsewhere = tempfile::tempdir().unwrap();
         std::fs::write(elsewhere.path().join("jobs.json"), "[]").unwrap();
-        std::os::unix::fs::symlink(elsewhere.path(), base.path().join("azrak")).unwrap();
+        crate::sys::fs::symlink(elsewhere.path(), base.path().join("azrak")).unwrap();
         assert_eq!(in_base(base.path().into()), base.path().join("azrak"), "used before it moves");
         assert!(move_legacy_dir(base.path()).unwrap());
         assert_eq!(std::fs::read_link(base.path().join("swarmplay")).unwrap(), elsewhere.path());
