@@ -58,14 +58,15 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [ ] gamepad: `gilrs` backend behind the existing gamepad API (Guide/PS button, battery)
 - [ ] audio: `cpal` sink for UI sounds/music
 
-**3. Games work** (`feat/windows-games`)
-- [ ] storage/folder_pick/downloads: drive letters, free space, volume ids
-- [ ] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, Toolhelp32 detection, SetForegroundWindow on switch
-- [ ] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, wait for job empty
-- [ ] games.rs move/copy (MoveFileEx no-replace)
+**3. Games work** (3a `feat/windows-games`: everything but the installer; 3b: installer/rar/libarchive)
+- [x] storage/folder_pick/downloads: drive letters, free space, volume serials as drive ids (src/winsys.rs)
+- [x] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, WM_CLOSE then end the job, SetForegroundWindow on switch
+- [x] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, done when the job empties (or 20 s after setup.exe while only its after-install wizards remain); QuickSFV ended; its own DirectX/VC++ steps run as on Windows
+- [x] games.rs move/copy (MoveFileEx no-replace; volume serial as the drive)
 - [ ] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
 - [ ] rar.rs UTF-16 `wchar_t`; libarchive on Windows (bundle `archive.dll` or crates)
-- [ ] shad.rs Windows asset; kyty.rs if a Windows build exists
+- [x] shad.rs `shadps4-win64-*.zip`; kyty.rs `*-Windows-x64.zip` (both unpacked whole, `current` and Kyty's data folders as junctions)
+- Known gaps (3a): emulators started outside SwarmPlay aren't detected on Windows (no command lines of other programs); a game/installer whose manifest demands administrator rights gets a clear error (no UAC elevation yet); shadPS4's save folder on Windows not verified (trophies.rs still reads the Linux one)
 
 **4. Desktop polish** (`feat/windows-desktop`)
 - [ ] tray (`tray-icon`), autostart (HKCU Run), toasts, Power menu (SetSuspendState / shutdown)
