@@ -572,6 +572,7 @@ impl App {
 mod tests {
     use super::*;
 
+    #[cfg_attr(not(unix), allow(unused_imports))]
     use crate::config::{Config, KnownDrive};
 
     fn drive(at: &str, uuid: &str) -> (PathBuf, String) { (PathBuf::from(at), uuid.into()) }

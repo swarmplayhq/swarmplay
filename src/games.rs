@@ -537,6 +537,7 @@ impl App {
 mod tests {
     use super::*;
 
+    #[cfg_attr(not(unix), allow(dead_code))]
     fn game(dir: &Path) {
         std::fs::create_dir_all(dir).unwrap();
         std::fs::write(dir.join("start.sh"), "#!/bin/sh\n").unwrap();

@@ -267,6 +267,7 @@ thread_local! {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    #[cfg_attr(not(unix), allow(unused_imports))]
     use crate::sys::process::ExitStatusExt;
 
     /// A stand-in extractor with the real one's habits: it writes with stdio, ignores every
