@@ -36,19 +36,50 @@ pub fn tz_offset_hours() -> u64 {
     *OFF
 }
 
+#[cfg(unix)]
 pub fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
+/// The user's profile folder (`C:\Users\<name>`): Windows sets USERPROFILE, not HOME.
+#[cfg(windows)]
+pub fn home() -> PathBuf {
+    ["USERPROFILE", "HOME"].iter().find_map(|v| std::env::var_os(v).filter(|p| !p.is_empty())).map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
+}
+
+#[cfg(unix)]
 pub fn config_base() -> PathBuf { std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")) }
+#[cfg(unix)]
 fn data_base() -> PathBuf { std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".local").join("share")) }
+#[cfg(unix)]
 fn cache_base() -> PathBuf { std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".cache")) }
 
+#[cfg(unix)]
 pub fn config_dir() -> PathBuf { in_base(config_base()) }
+#[cfg(unix)]
 pub fn data_dir() -> PathBuf { in_base(data_base()) }
+#[cfg(unix)]
 pub fn cache_dir() -> PathBuf { in_base(cache_base()) }
 
+/// Windows' own places: the settings in the roaming `%APPDATA%` (small, they follow the user), the
+/// emulators and the cache under `%LOCALAPPDATA%` (big, this PC's), in folders of their own.
+#[cfg(windows)]
+pub fn config_base() -> PathBuf { known_dir("APPDATA", r"AppData\Roaming") }
+#[cfg(windows)]
+fn local_base() -> PathBuf { known_dir("LOCALAPPDATA", r"AppData\Local").join(APP_NAME) }
+#[cfg(windows)]
+fn known_dir(var: &str, under_home: &str) -> PathBuf {
+    std::env::var_os(var).filter(|p| !p.is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(under_home))
+}
+#[cfg(windows)]
+pub fn config_dir() -> PathBuf { config_base().join(APP_NAME) }
+#[cfg(windows)]
+pub fn data_dir() -> PathBuf { local_base().join("data") }
+#[cfg(windows)]
+pub fn cache_dir() -> PathBuf { local_base().join("cache") }
+
 /// SwarmPlay's folder in `base`; the old one while it couldn't be moved (and has not been).
+#[cfg_attr(windows, allow(dead_code))]
 fn in_base(base: PathBuf) -> PathBuf {
     let new = base.join(APP_NAME);
     let old = base.join(LEGACY_NAME);
@@ -56,6 +87,7 @@ fn in_base(base: PathBuf) -> PathBuf {
     if !new.exists() && old.is_dir() { old } else { new }
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn is_link(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink())
 }
@@ -64,6 +96,7 @@ fn is_link(p: &Path) -> bool {
 /// ~/.cache/swarmplay become …/swarmplay. A link stays at the old name, so paths saved before (an
 /// emulator's settings, a Wine prefix) still lead there; the settings' own copies of those paths
 /// are rewritten. Nothing is moved if a SwarmPlay folder is already there.
+#[cfg(unix)]
 pub fn move_legacy_dirs() {
     let mut moved = Vec::new();
     for base in [config_base(), data_base(), cache_base()] {
@@ -85,9 +118,14 @@ pub fn move_legacy_dirs() {
     }
 }
 
+/// SwarmPlay never ran on Windows under its old name: nothing to move.
+#[cfg(windows)]
+pub fn move_legacy_dirs() {}
+
 /// True when it moved. An old folder that is itself a link (to another drive) moves as the link.
 /// Once moved it counts as moved, even if the link back can't be made: the settings' paths are
 /// rewritten either way.
+#[cfg_attr(windows, allow(dead_code))]
 fn move_legacy_dir(base: &Path) -> std::io::Result<bool> {
     let (old, new) = (base.join(LEGACY_NAME), base.join(APP_NAME));
     if new.exists() || !old.is_dir() {
@@ -102,6 +140,7 @@ fn move_legacy_dir(base: &Path) -> std::io::Result<bool> {
 
 /// The JSON files right under `dir` and a level down (settings, download and install lists) with
 /// `from/…` written as `to/…`.
+#[cfg_attr(windows, allow(dead_code))]
 fn rewrite_paths(dir: &Path, from: &Path, to: &Path) {
     let (from, to) = (format!("{}/", from.display()), format!("{}/", to.display()));
     let mut files = Vec::new();
@@ -182,6 +221,17 @@ pub fn finish_deletes(dirs: Vec<PathBuf>) {
             if noted.contains(&path) && (!ours || std::fs::symlink_metadata(&path).is_err()) { note_delete(&path, false); }
         }
     });
+}
+
+/// Open a file, folder or web address with what Windows opens it with (Explorer, the browser, the
+/// default player), as `xdg-open` does on Linux. Fire and forget, as there.
+#[cfg(windows)]
+pub fn shell_open(target: &std::ffi::OsStr) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let wide: Vec<u16> = target.encode_wide().chain([0]).collect();
+    let verb: Vec<u16> = "open".encode_utf16().chain([0]).collect();
+    unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), wide.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL); }
 }
 
 pub fn expand_home(p: &str) -> PathBuf {

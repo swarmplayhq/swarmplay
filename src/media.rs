@@ -330,7 +330,10 @@ impl App {
         } else {
             // No libmpv: the desktop's own player.
             audio::play(Sound::Select);
+            #[cfg(unix)]
             let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+            #[cfg(windows)]
+            crate::util::shell_open(std::ffi::OsStr::new(&path));
         }
     }
 

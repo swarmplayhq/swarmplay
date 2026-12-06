@@ -817,9 +817,25 @@ pub fn watch_exit_signals() {
     }
 }
 
-/// Windows closes a program through its window (winit's close), not signals.
-#[cfg(not(unix))]
-pub fn watch_exit_signals() {}
+/// Windows has no signals: a launcher run from a console gets Ctrl+C, Ctrl+Break and the console
+/// closing as events instead, and they close it the usual way (as SIGTERM does on Unix). The
+/// handler runs on a thread of its own; returning from it on a console close ends the process, so
+/// it waits up to 5 s for the launcher to close first. A second Ctrl+C ends it at once.
+#[cfg(windows)]
+pub fn watch_exit_signals() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use windows_sys::Win32::System::Console::{SetConsoleCtrlHandler, CTRL_BREAK_EVENT, CTRL_CLOSE_EVENT, CTRL_C_EVENT};
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    unsafe extern "system" fn on_ctrl(event: u32) -> windows_sys::core::BOOL {
+        let name = match event { CTRL_C_EVENT => "Ctrl+C", CTRL_BREAK_EVENT => "Ctrl+Break", CTRL_CLOSE_EVENT => "the console closing", _ => return 0 };
+        crate::log!("quitting: {name}");
+        if ASKED.swap(true, Relaxed) { std::process::exit(130); }
+        let _ = slint::invoke_from_event_loop(|| { slint::quit_event_loop().ok(); });
+        if event == CTRL_CLOSE_EVENT { std::thread::sleep(Duration::from_secs(5)); }
+        1
+    }
+    unsafe { SetConsoleCtrlHandler(Some(on_ctrl), 1); }
+}
 
 // ====================================================================== startup
 
@@ -4479,6 +4495,9 @@ impl App {
 }
 
 pub fn open_url(url: &str) {
+    #[cfg(windows)]
+    crate::util::shell_open(std::ffi::OsStr::new(url));
+    #[cfg(unix)]
     let _ = std::process::Command::new("xdg-open")
         .arg(url)
         .stdout(std::process::Stdio::null())

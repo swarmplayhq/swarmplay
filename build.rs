@@ -52,4 +52,54 @@ fn main() {
         let mo = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join(format!("{lang}.mo"));
         file.save_as_mofile(mo.to_str().unwrap());
     }
+
+    // Windows: the exe gets SwarmPlay's icon (Explorer, the taskbar, shortcuts) and its version
+    // (Properties → Details). Made where the build runs on Windows; a cross build goes without.
+    #[cfg(windows)]
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        windows_resources();
+    }
+}
+
+#[cfg(windows)]
+fn windows_resources() {
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let icon = std::fs::canonicalize("assets/swarmplay.ico").expect("assets/swarmplay.ico");
+    let version = std::env::var("CARGO_PKG_VERSION").unwrap();
+    let mut parts: Vec<u32> = version.split(|c: char| !c.is_ascii_digit()).filter_map(|p| p.parse().ok()).take(3).collect();
+    parts.resize(4, 0);
+    let numbers = parts.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+    // rc.exe reads `\\` as one backslash in a quoted path; canonicalize's `\\?\` it doesn't know.
+    let icon = icon.to_string_lossy().trim_start_matches(r"\\?\").replace('\\', r"\\");
+    let rc = format!(r#"1 ICON "{icon}"
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "SwarmPlay"
+      VALUE "FileDescription", "SwarmPlay"
+      VALUE "FileVersion", "{version}"
+      VALUE "InternalName", "swarmplay"
+      VALUE "OriginalFilename", "swarmplay.exe"
+      VALUE "ProductName", "SwarmPlay"
+      VALUE "ProductVersion", "{version}"
+      VALUE "LegalCopyright", "MIT License"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+"#);
+    let path = out.join("swarmplay.rc");
+    std::fs::write(&path, rc).unwrap();
+    embed_resource::compile(&path, embed_resource::NONE).manifest_required().unwrap();
+    println!("cargo:rerun-if-changed=assets/swarmplay.ico");
 }

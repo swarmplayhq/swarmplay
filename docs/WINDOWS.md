@@ -5,7 +5,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 **Status (keep this current; it's the only record if a machine is lost — push often):**
 - Start: 2026-12-06, from `main` @ d79dba1 (v1.52.1). An earlier attempt on Linux was lost unpushed.
-- Current phase: 2 (phase 1, it builds and its tests pass on Windows, is PR `feat/windows-build`)
+- Current phase: 3 (phase 1 PR #101 and phase 2 PR #102 merged; 3a is PR #103 `feat/windows-games`)
 - This PC: Rust (CARGO_HOME/RUSTUP_HOME) and build output (CARGO_TARGET_DIR) live on `D:\dev` (the SSD is small);
   set those three env vars in every shell before `cargo`.
 
@@ -47,16 +47,17 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - Done when: `cargo build --release` produces `swarmplay.exe` and the window opens.
 
 **2. Runs as a Windows app** (`feat/windows-core`)
-- [ ] util paths → `dirs`: config/data `%APPDATA%\swarmplay`, cache `%LOCALAPPDATA%\swarmplay\cache`; one helper used by update.rs/pkgx.rs too
+- [x] paths (util.rs): settings `%APPDATA%\swarmplay`, emulators `%LOCALAPPDATA%\swarmplay\data`, cache
+      `%LOCALAPPDATA%\swarmplay\cache`, home = `USERPROFILE` (no crate needed). update.rs's menu icon (XDG_DATA_HOME)
+      is phase 5; remote/tailnet/background still name XDG folders (phase 4).
 - [x] ipc: named pipe + single-instance (done in phase 1)
 - [ ] renderer: femtovg (OpenGL) drew only a white window on Windows 11 + NVIDIA, so Windows defaults to
       `winit-software` (main.rs). Look into femtovg there (or Slint's Skia/D3D renderer) for full-screen speed.
-- [ ] Until paths move, `HOME` unset on Windows falls back to `/tmp` (= `C:\tmp`): fix in the paths step first.
-- [ ] app.rs: exit signals are a no-op on Windows; log/close cleanly on `WM_ENDSESSION`/console Ctrl+C
-- [ ] `windows_subsystem = "windows"` (no console), exe icon + version info (`winres`/`embed-resource`)
-- [ ] `xdg-open` → `opener`; time via `localtime_s` or `time` crate
-- [ ] gamepad: `gilrs` backend behind the existing gamepad API (Guide/PS button, battery)
-- [ ] audio: `cpal` sink for UI sounds/music
+- [x] app.rs: Ctrl+C, Ctrl+Break and a closing console close it the usual way (SetConsoleCtrlHandler). Logoff/shutdown (`WM_ENDSESSION`) still ends it without the clean close: later
+- [x] release builds are `windows_subsystem = "windows"`; they print to the terminal they were started from (AttachConsole), else to `%LOCALAPPDATA%\swarmplay\swarmplay.log` (previous run: `swarmplay.previous.log`). Icon `assets/swarmplay.ico` (rendered from the SVG) + version info, from build.rs via embed-resource
+- [x] `xdg-open` → `util::shell_open` (ShellExecuteW) on Windows; local time via `localtime_s` (src/sys.rs, phase 1)
+- [x] gamepad: gilrs (Windows.Gaming.Input) behind the same API; the Guide button of Xbox pads through XInputGetStateEx (WGI hides it). No exclusive grab on Windows. Pad battery: phase 4
+- [x] audio: WASAPI through cpal (`audio::wasapi`), resampled to the device's rate and channels
 
 **3. Games work** (3a `feat/windows-games`: everything but the installer; 3b: installer/rar/libarchive)
 - [x] storage/folder_pick/downloads: drive letters, free space, volume serials as drive ids (src/winsys.rs)

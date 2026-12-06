@@ -1,5 +1,9 @@
 //! SwarmPlay: a fast, native console-style game launcher for Linux.
 
+// A release build on Windows is a windowed program: no console window opens behind it. Debug
+// builds keep theirs, for the log.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 mod audio;
 mod background;
@@ -148,7 +152,56 @@ fn raise_open_files() -> Option<(u64, u64)> {
 #[cfg(not(unix))]
 fn raise_open_files() -> Option<(u64, u64)> { None }
 
+/// Whether this run borrowed the console of the terminal it was started from (see below).
+#[cfg(windows)]
+static ON_TERMINAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A windowed program on Windows has nowhere to print. Started from a terminal, it prints there
+/// (`swarmplay --version`, `--help`, `--overlay`); started from Explorer or the Start menu, the log
+/// goes to `%LOCALAPPDATA%\swarmplay\swarmplay.log`.
+#[cfg(windows)]
+fn find_somewhere_to_print() {
+    use windows_sys::Win32::System::Console::{AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE};
+    unsafe {
+        // A debug build has its own console; a redirect's handles are kept.
+        if !GetStdHandle(STD_ERROR_HANDLE).is_null() { return; }
+        if AttachConsole(ATTACH_PARENT_PROCESS) != 0 { ON_TERMINAL.store(true, std::sync::atomic::Ordering::Relaxed); return; }
+    }
+    log_to_file();
+}
+
+/// The launcher itself starting (not a command to the running one): a terminal it was started
+/// from is let go, so a Ctrl+C typed there later doesn't quit it, and the log goes to the file.
+#[cfg(windows)]
+fn leave_the_terminal() {
+    if ON_TERMINAL.swap(false, std::sync::atomic::Ordering::Relaxed) {
+        unsafe { windows_sys::Win32::System::Console::FreeConsole(); }
+        log_to_file();
+    }
+}
+
+/// stdout and stderr to `swarmplay.log`. A new run starts it afresh (the last one's kept as
+/// `swarmplay.previous.log`); while a SwarmPlay runs (this one only hands it a command, or is
+/// about to), it's added to instead, so the running one's log is never moved away under it.
+#[cfg(windows)]
+fn log_to_file() {
+    use std::os::windows::io::IntoRawHandle;
+    use windows_sys::Win32::System::Console::{SetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
+    let Some(dir) = util::data_dir().parent().map(std::path::Path::to_path_buf) else { return };
+    let _ = std::fs::create_dir_all(&dir);
+    let log = dir.join("swarmplay.log");
+    if !ipc::running() { let _ = std::fs::rename(&log, dir.join("swarmplay.previous.log")); }
+    let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&log) else { return };
+    let handle = file.into_raw_handle();
+    unsafe {
+        SetStdHandle(STD_ERROR_HANDLE, handle as _);
+        SetStdHandle(STD_OUTPUT_HANDLE, handle as _);
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    find_somewhere_to_print();
     raise_open_files();
     // No "There is no disk in the drive" boxes from Windows when a folder on an empty card reader
     // or a removed drive is looked at: the call just fails.
@@ -245,6 +298,8 @@ fn main() {
     // still open), before anything reads the settings: the folders still named after Azrak
     // Launcher become SwarmPlay's.
     util::move_legacy_dirs();
+    #[cfg(windows)]
+    leave_the_terminal();
     // First: a signal that ends the launcher is logged (see app.rs).
     app::watch_exit_signals();
     if force_sync {
