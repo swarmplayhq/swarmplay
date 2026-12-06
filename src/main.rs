@@ -85,6 +85,8 @@ mod psn;
 mod sessions;
 mod settings;
 mod sys;
+#[cfg(windows)]
+mod winsys;
 mod util;
 mod versions;
 mod words;
