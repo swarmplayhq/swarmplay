@@ -276,15 +276,24 @@ mod wasapi {
     use std::cell::RefCell;
     use std::collections::VecDeque;
     use std::ffi::c_void;
-    use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::{Duration, Instant};
 
     pub struct Wasapi {
-        /// The stream playing and the way blocks go to it; one at a time, on the audio thread.
-        open: RefCell<Option<(cpal::Stream, SyncSender<Vec<i16>>)>>,
+        /// The stream playing and the queue it plays from; one at a time, on the audio thread.
+        open: RefCell<Option<(cpal::Stream, Arc<Queue>)>>,
     }
 
     /// What `open_pcm` hands back: the stream lives in `Wasapi`, so this only says it's open.
     const OPEN: *mut c_void = 1 as *mut c_void;
+
+    /// Blocks queued for the device at most: 5 × 5 ms, ALSA's 25 ms.
+    const QUEUED: usize = 5;
+
+    /// How long `write` waits for room before deciding the device is gone (it takes a block
+    /// every 5 ms while it plays).
+    const GIVE_UP: Duration = Duration::from_millis(200);
 
     impl Wasapi {
         pub const MISSING: &str = "no sound device";
@@ -294,28 +303,35 @@ mod wasapi {
             Some(Wasapi { open: RefCell::new(None) })
         }
 
+        /// The current default device, as it is now (a headset plugged in since is used).
         pub fn open_pcm(&self) -> Option<*mut c_void> {
             let device = cpal::default_host().default_output_device()?;
             let supported = device.default_output_config().ok()?;
             let (format, config) = (supported.sample_format(), supported.config());
-            // Two blocks queued at most: `write` waits for room, as ALSA's does.
-            let (tx, rx) = sync_channel::<Vec<i16>>(2);
-            let mut feed = Feed::new(rx, config.sample_rate, config.channels as usize);
-            let error = |e| crate::log!("audio: {e}");
+            let queue = Arc::new(Queue::new(QUEUED));
+            let mut feed = Feed::new(queue.clone(), config.sample_rate, config.channels as usize);
+            // The device unplugged or switched: the stream stops for good; `write` notices.
+            let failing = queue.clone();
+            let error = move |e| { crate::log!("audio: {e}"); failing.fail(); };
             let stream = match format {
                 cpal::SampleFormat::F32 => device.build_output_stream(config, move |out: &mut [f32], _: &_| feed.fill(out, |s| s as f32 / 32768.0), error, None),
                 cpal::SampleFormat::I16 => device.build_output_stream(config, move |out: &mut [i16], _: &_| feed.fill(out, |s| s), error, None),
                 other => { crate::log!("audio: the device wants {other:?} samples, sounds disabled"); return None; }
             }.map_err(|e| crate::log!("audio: {e}")).ok()?;
             stream.play().ok()?;
-            *self.open.borrow_mut() = Some((stream, tx));
+            *self.open.borrow_mut() = Some((stream, queue));
             Some(OPEN)
         }
 
-        /// Interleaved stereo frames at 48 kHz.
+        /// Interleaved stereo frames at 48 kHz. Waits for room, as ALSA's does; a device that
+        /// stopped taking blocks is let go, and the next sound opens the default one again.
         pub fn write(&self, _pcm: *mut c_void, samples: &[i16]) {
-            let tx = self.open.borrow().as_ref().map(|(_, tx)| tx.clone());
-            if let Some(tx) = tx { let _ = tx.send(samples.to_vec()); }
+            let queue = self.open.borrow().as_ref().map(|(_, q)| q.clone());
+            let Some(queue) = queue else { return };
+            if !queue.push(samples.to_vec(), GIVE_UP) {
+                crate::log!("audio: the device stopped playing; it's opened again for the next sound");
+                self.open.borrow_mut().take();
+            }
         }
 
         pub fn close_pcm(&self, _pcm: *mut c_void) {
@@ -323,10 +339,52 @@ mod wasapi {
         }
     }
 
-    /// The device's side: blocks from the audio thread, played at the device's rate and channels.
+    /// The blocks between the audio thread and the device's callback.
+    struct Queue {
+        blocks: Mutex<VecDeque<Vec<i16>>>,
+        room: Condvar,
+        max: usize,
+        failed: AtomicBool,
+    }
+
+    impl Queue {
+        fn new(max: usize) -> Queue {
+            Queue { blocks: Mutex::new(VecDeque::new()), room: Condvar::new(), max, failed: AtomicBool::new(false) }
+        }
+
+        /// Queue `block` once there's room. False: the device failed, or took nothing for `give_up`.
+        fn push(&self, block: Vec<i16>, give_up: Duration) -> bool {
+            let deadline = Instant::now() + give_up;
+            let Ok(mut blocks) = self.blocks.lock() else { return false };
+            while blocks.len() >= self.max {
+                let now = Instant::now();
+                if self.failed.load(Ordering::Relaxed) || now >= deadline { return false; }
+                blocks = match self.room.wait_timeout(blocks, deadline - now) { Ok((b, _)) => b, Err(_) => return false };
+            }
+            if self.failed.load(Ordering::Relaxed) { return false; }
+            blocks.push_back(block);
+            true
+        }
+
+        /// The next block for the device, if one came; makes room for the audio thread.
+        fn pop(&self) -> Option<Vec<i16>> {
+            let block = self.blocks.lock().ok()?.pop_front();
+            if block.is_some() { self.room.notify_one(); }
+            block
+        }
+
+        fn fail(&self) {
+            self.failed.store(true, Ordering::Relaxed);
+            // Taken under the lock, so a `push` between its check and its wait still hears it.
+            let _held = self.blocks.lock();
+            self.room.notify_all();
+        }
+    }
+
+    /// The device's side: blocks from the queue, played at the device's rate and channels.
     struct Feed {
-        rx: Receiver<Vec<i16>>,
-        queue: VecDeque<[i16; 2]>,
+        queue: Arc<Queue>,
+        frames: VecDeque<[i16; 2]>,
         /// How far one device frame moves through ours (48 kHz / the device's rate), and where it is.
         step: f64,
         pos: f64,
@@ -334,22 +392,20 @@ mod wasapi {
     }
 
     impl Feed {
-        fn new(rx: Receiver<Vec<i16>>, rate: u32, channels: usize) -> Feed {
-            Feed { rx, queue: VecDeque::new(), step: super::RATE as f64 / rate.max(1) as f64, pos: 0.0, channels: channels.max(1) }
+        fn new(queue: Arc<Queue>, rate: u32, channels: usize) -> Feed {
+            Feed { queue, frames: VecDeque::new(), step: super::RATE as f64 / rate.max(1) as f64, pos: 0.0, channels: channels.max(1) }
         }
 
         fn fill<T: Copy + Default>(&mut self, out: &mut [T], convert: impl Fn(i16) -> T) {
             for frame in out.chunks_mut(self.channels) {
                 // Enough of ours for this frame and the next one (to blend between); silence when
                 // nothing came in time.
-                while self.queue.len() < self.pos as usize + 2 {
-                    match self.rx.try_recv() {
-                        Ok(block) => self.queue.extend(block.chunks_exact(2).map(|s| [s[0], s[1]])),
-                        Err(_) => break,
-                    }
+                while self.frames.len() < self.pos as usize + 2 {
+                    let Some(block) = self.queue.pop() else { break };
+                    self.frames.extend(block.chunks_exact(2).map(|s| [s[0], s[1]]));
                 }
                 let i = self.pos as usize;
-                let (a, b) = (self.queue.get(i).copied(), self.queue.get(i + 1).copied());
+                let (a, b) = (self.frames.get(i).copied(), self.frames.get(i + 1).copied());
                 let t = self.pos.fract() as f32;
                 let mix = |c: usize| match (a, b) {
                     (Some(a), Some(b)) => (a[c] as f32 + (b[c] as f32 - a[c] as f32) * t) as i16,
@@ -357,11 +413,12 @@ mod wasapi {
                     _ => 0,
                 };
                 for (c, sample) in frame.iter_mut().enumerate() {
-                    *sample = if c < 2 { convert(mix(c.min(if self.channels == 1 { 0 } else { 1 }))) } else { T::default() };
+                    // Ours on the first two; a single-channel device gets the left.
+                    *sample = if c < 2 { convert(mix(if self.channels == 1 { 0 } else { c })) } else { T::default() };
                 }
                 if a.is_some() { self.pos += self.step; }
-                let used = (self.pos as usize).min(self.queue.len());
-                self.queue.drain(..used);
+                let used = (self.pos as usize).min(self.frames.len());
+                self.frames.drain(..used);
                 self.pos -= used as f64;
             }
         }
@@ -373,10 +430,10 @@ mod wasapi {
 
         #[test]
         fn blocks_play_through_at_the_devices_rate_and_channels() {
-            let (tx, rx) = sync_channel(4);
+            let queue = Arc::new(Queue::new(4));
             // 48 kHz in, 24 kHz out: every other frame; four channels: ours on the first two.
-            let mut feed = Feed::new(rx, 24_000, 4);
-            tx.send((0..8).flat_map(|i| [i * 100, -i * 100]).collect()).unwrap();
+            let mut feed = Feed::new(queue.clone(), 24_000, 4);
+            assert!(queue.push((0..8).flat_map(|i| [i * 100, -i * 100]).collect(), GIVE_UP));
             let mut out = vec![0i16; 4 * 3];
             feed.fill(&mut out, |s| s);
             assert_eq!(out, [0, 0, 0, 0, 200, -200, 0, 0, 400, -400, 0, 0]);
@@ -384,11 +441,31 @@ mod wasapi {
 
         #[test]
         fn nothing_queued_is_silence() {
-            let (_tx, rx) = sync_channel::<Vec<i16>>(1);
-            let mut feed = Feed::new(rx, 48_000, 2);
+            let mut feed = Feed::new(Arc::new(Queue::new(1)), 48_000, 2);
             let mut out = vec![7f32; 6];
             feed.fill(&mut out, |s| s as f32);
             assert_eq!(out, [0.0; 6]);
+        }
+
+        #[test]
+        fn a_full_queue_waits_for_room_and_gives_up_on_a_device_that_stopped() {
+            let queue = Arc::new(Queue::new(1));
+            assert!(queue.push(vec![1, 1], GIVE_UP));
+            // Nobody takes it: given up after the wait, not stuck.
+            let started = Instant::now();
+            assert!(!queue.push(vec![2, 2], Duration::from_millis(30)));
+            assert!(started.elapsed() >= Duration::from_millis(30) && started.elapsed() < Duration::from_secs(2));
+            // The device takes one a moment later: the wait ends with room.
+            let device = { let q = queue.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(20)); q.pop() }) };
+            assert!(queue.push(vec![3, 3], Duration::from_secs(5)));
+            assert_eq!(device.join().unwrap(), Some(vec![1, 1]));
+            // The stream failed: a waiting write gives up at once, and so does the next.
+            let failer = { let q = queue.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(20)); q.fail() }) };
+            let started = Instant::now();
+            assert!(!queue.push(vec![4, 4], Duration::from_secs(5)));
+            assert!(started.elapsed() < Duration::from_secs(2), "the failure ends the wait");
+            failer.join().unwrap();
+            assert!(!queue.push(vec![5, 5], Duration::from_secs(5)));
         }
     }
 }
