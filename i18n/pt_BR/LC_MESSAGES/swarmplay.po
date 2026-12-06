@@ -1886,6 +1886,14 @@ msgstr "Abrir a imagem exFAT dentro da imagem PFS"
 msgid "PKG changed while installing"
 msgstr "O PKG mudou durante a instalação"
 
+#: src/installer.rs
+msgid "PKG packages can't be installed on Windows yet"
+msgstr "Pacotes PKG ainda não podem ser instalados no Windows"
+
+#: src/installer.rs src/installer/walk.rs
+msgid "This archive format can't be installed on Windows"
+msgstr "Este formato de arquivo compactado não pode ser instalado no Windows"
+
 #: src/installer.rs src/rar.rs
 msgid "Password-protected archives are unsupported"
 msgstr "Arquivos compactados com senha não têm suporte"

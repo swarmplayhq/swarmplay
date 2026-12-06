@@ -42,9 +42,9 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | catalog.rs | RuTracker catalogs | P (PC "linux" source means native Windows games here) |
 | downloads.rs (3k) | librqbit torrents | W: statvfs→`GetDiskFreeSpaceExW`, mountinfo, uid/nlink checks, allocated size |
 | vpn.rs | bind torrents to a VPN interface | W: `GetAdaptersAddresses`, bind by IP (no SO_BINDTODEVICE); drop nmcli import |
-| installer.rs (2.8k) | **security boundary**: offline extraction with dir fds + O_NOFOLLOW, libarchive dlopen | W (hardest; Windows uses stubs/installer.rs until then): handle-relative opens + reparse-point rejection (`cap-std` or NtCreateFile), MoveFileEx no-replace, reserved names/ADS/case/long paths, refuse symlinks; libarchive→bundled dll or crates |
+| installer.rs (2.9k) + installer/{unix,windows,walk}.rs | **security boundary**: offline extraction through pinned dir handles that never follow links; libarchive (Linux) | ✓: windows.rs = `NtCreateFile` relative to the parent handle + `FILE_OPEN_REPARSE_POINT`/`OBJ_DONT_REPARSE`, reparse points refused, `FILE_CREATE`, rename without replace, owner SID check, Windows name rules + case collisions; walk.rs = zip/7z/tar(.gz) in pure Rust on the pinned handles; archive symlinks and PKG refused on Windows |
 | package.rs | can a release be installed (by file names) | P |
-| rar.rs | unrar_sys | W: `wchar_t` is UTF-16 (non-BMP names); probe ✓ temp file |
+| rar.rs | unrar_sys | ✓ (`wchar_t` UTF-16 on Windows; volumes named through the pinned folder's final path) |
 | exfat.rs, pfs.rs, sfo.rs | exFAT / PFS images, param.sfo | P |
 | repack.rs | Inno Setup repacks via Wine | W: run `setup.exe /VERYSILENT …` natively in a Job Object; drop prefix/wineserver/pactl |
 | pcgame.rs | how a PC game starts, manifest | W: prefer `.exe`, no umu/wine, `which` with PATHEXT |

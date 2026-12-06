@@ -63,8 +63,8 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [ ] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, Toolhelp32 detection, SetForegroundWindow on switch
 - [ ] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, wait for job empty
 - [ ] games.rs move/copy (MoveFileEx no-replace)
-- [ ] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
-- [ ] rar.rs UTF-16 `wchar_t`; libarchive on Windows (bundle `archive.dll` or crates)
+- [x] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
+- [x] rar.rs UTF-16 `wchar_t`; libarchive on Windows → pure-Rust zip/7z/tar(.gz) (installer/walk.rs); bz2/xz/zst tarballs refused
 - [ ] shad.rs Windows asset; kyty.rs if a Windows build exists
 
 **4. Desktop polish** (`feat/windows-desktop`)
