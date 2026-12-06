@@ -99,7 +99,7 @@ impl AppWindow {
 }
 
 const HELP: &str = "\
-SwarmPlay â€” a console-style game launcher for Linux
+SwarmPlay — a console-style game launcher for Linux
 
 USAGE:
     swarmplay [OPTIONS]
@@ -127,7 +127,7 @@ OPTIONS:
 
 /// A PC game's torrent has thousands of files, and the download engine keeps every one open while
 /// it writes them. Programs started from the desktop get 1024 open files at most, far too few:
-/// starting such a download failed with "error opening â€¦ in read/write mode". The soft limit goes
+/// starting such a download failed with "error opening … in read/write mode". The soft limit goes
 /// up to what the system allows (the hard limit, capped), as Steam does; games started from here
 /// inherit it, which Wine's esync wants too.
 #[cfg(unix)]
