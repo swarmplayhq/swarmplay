@@ -20,14 +20,19 @@ fn flag(name: &str) -> bool {
 
 /// Running on SwarmPlayOS (or pretending to, for screenshots: `SWARMPLAY_OS=1`).
 pub fn on_os() -> bool {
-    flag("SWARMPLAY_OS") || Path::new(MARKER).exists() || Path::new(LEGACY_MARKER).exists()
+    // SwarmPlayOS is Linux: on Windows a stray C:\usr\lib\… must not turn the console side on.
+    cfg!(unix) && (flag("SWARMPLAY_OS") || Path::new(MARKER).exists() || Path::new(LEGACY_MARKER).exists())
 }
 
 /// Run a system tool and wait at most `seconds` (some wait forever for missing hardware, e.g.
 /// bluetoothctl without a Bluetooth adapter).
 fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String> {
     use std::process::Stdio;
-    let mut child = Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+    let mut cmd = Command::new(program);
+    // Windows: console tools (shutdown.exe) without a console window flashing up.
+    #[cfg(windows)]
+    crate::windesk::no_window(&mut cmd);
+    let mut child = cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|_| tr!("{program} isn't installed", program))?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
     while child.try_wait().map_err(|e| e.to_string())?.is_none() {
@@ -360,11 +365,23 @@ pub enum PcPower {
 
 /// The command for each: systemd's, which logind lets the active local user run (polkit's
 /// allow_active; with someone else logged in too it may ask for a password).
+#[cfg(unix)]
 pub fn power_command(what: PcPower) -> (&'static str, &'static [&'static str]) {
     match what {
         PcPower::Rest => ("systemctl", &["suspend"]),
         PcPower::Off => ("systemctl", &["poweroff"]),
         PcPower::Restart => ("systemctl", &["reboot"]),
+    }
+}
+
+/// Windows: shutdown.exe, which any signed-in user may run, at once (/t 0). Rest mode isn't a
+/// command here (`power` asks Windows to sleep directly); this is only what tests look at.
+#[cfg(windows)]
+pub fn power_command(what: PcPower) -> (&'static str, &'static [&'static str]) {
+    match what {
+        PcPower::Rest => ("SetSuspendState", &[]),
+        PcPower::Off => ("shutdown", &["/s", "/t", "0"]),
+        PcPower::Restart => ("shutdown", &["/r", "/t", "0"]),
     }
 }
 
@@ -375,7 +392,19 @@ pub fn power_with(what: PcPower, run: impl Fn(&str, &[&str]) -> Result<String, S
 }
 
 /// Do it. A minute at most: polkit may ask for a password first.
+#[cfg(unix)]
 pub fn power(what: PcPower) -> Result<(), String> {
+    power_with(what, |program, args| run_for(60, program, args))
+}
+
+/// Windows: sleep (not hibernate) through powrprof, which needs no privilege; off and restart
+/// through shutdown.exe.
+#[cfg(windows)]
+pub fn power(what: PcPower) -> Result<(), String> {
+    if what == PcPower::Rest {
+        let ok = unsafe { windows_sys::Win32::System::Power::SetSuspendState(false, false, false) };
+        return if ok { Ok(()) } else { Err(std::io::Error::last_os_error().to_string()) };
+    }
     power_with(what, |program, args| run_for(60, program, args))
 }
 
@@ -411,6 +440,15 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(windows)]
+    fn on_windows_off_and_restart_are_shutdown_exe_at_once() {
+        assert_eq!(power_command(PcPower::Off), ("shutdown", &["/s", "/t", "0"][..]));
+        assert_eq!(power_command(PcPower::Restart), ("shutdown", &["/r", "/t", "0"][..]));
+        assert!(!on_os(), "never SwarmPlayOS on Windows");
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn each_power_choice_runs_systemds_command_and_says_why_it_failed() {
         // A stand-in runs nothing: it remembers what it was asked and answers as told.
         let asked = std::cell::RefCell::new(Vec::new());

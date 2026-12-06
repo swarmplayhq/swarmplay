@@ -218,13 +218,54 @@ pub fn detect() -> Specs {
     if let Some(specs) = std::env::var("SWARMPLAY_PRETEND_PC").ok().and_then(|s| pretend(&s)) {
         return specs;
     }
-    let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
-    let meminfo = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
-    let mut specs = parse_cpu(&cpuinfo);
-    specs.ram_gb = meminfo.lines().find_map(|l| l.strip_prefix("MemTotal:"))
-        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<f32>().ok())
-        .map(|kb| kb / 1024.0 / 1024.0).unwrap_or(0.0);
+    #[cfg(unix)]
+    let mut specs = {
+        let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+        let meminfo = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+        let mut specs = parse_cpu(&cpuinfo);
+        specs.ram_gb = meminfo.lines().find_map(|l| l.strip_prefix("MemTotal:"))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<f32>().ok())
+            .map(|kb| kb / 1024.0 / 1024.0).unwrap_or(0.0);
+        specs
+    };
+    #[cfg(windows)]
+    let mut specs = windows_cpu();
     specs.gpus = probe_gpus();
+    specs
+}
+
+/// Where Windows keeps the first processor's name and maker.
+#[cfg(windows)]
+const CPU_KEY: &str = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
+
+/// Windows: the processor's name (the registry), its threads and cores, the x86-64-v3
+/// instructions (asked of the processor itself) and the memory (GlobalMemoryStatusEx).
+#[cfg(windows)]
+fn windows_cpu() -> Specs {
+    use windows_sys::Win32::System::SystemInformation::{GetLogicalProcessorInformation, GlobalMemoryStatusEx, MEMORYSTATUSEX, SYSTEM_LOGICAL_PROCESSOR_INFORMATION};
+    let mut specs = Specs::default();
+    specs.cpu = crate::windesk::reg_get(crate::windesk::HKLM, CPU_KEY, "ProcessorNameString").map(|s| s.trim().to_string()).unwrap_or_default();
+    specs.threads = std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1);
+    // Physical cores: one RelationProcessorCore entry each.
+    let mut bytes = 0u32;
+    unsafe { GetLogicalProcessorInformation(std::ptr::null_mut(), &mut bytes) };
+    let n = bytes as usize / std::mem::size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION>();
+    let mut info: Vec<SYSTEM_LOGICAL_PROCESSOR_INFORMATION> = vec![unsafe { std::mem::zeroed() }; n];
+    let cores = if n > 0 && unsafe { GetLogicalProcessorInformation(info.as_mut_ptr(), &mut bytes) } != 0 {
+        info.iter().filter(|i| i.Relationship == 0).count() as u32
+    } else { 0 };
+    specs.cores = if cores == 0 { specs.threads } else { cores };
+    #[cfg(target_arch = "x86_64")]
+    {
+        specs.x86_64_v3 = is_x86_feature_detected!("avx") && is_x86_feature_detected!("avx2") && is_x86_feature_detected!("bmi1")
+            && is_x86_feature_detected!("bmi2") && is_x86_feature_detected!("fma") && is_x86_feature_detected!("f16c")
+            && is_x86_feature_detected!("movbe") && is_x86_feature_detected!("lzcnt");
+    }
+    let mut mem: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    mem.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    if unsafe { GlobalMemoryStatusEx(&mut mem) } != 0 {
+        specs.ram_gb = mem.ullTotalPhys as f32 / (1u64 << 30) as f32;
+    }
     specs
 }
 
@@ -244,6 +285,7 @@ fn pretend(text: &str) -> Option<Specs> {
     })
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 fn parse_cpu(text: &str) -> Specs {
     let mut specs = Specs::default();
     let mut cores = std::collections::HashSet::new();
@@ -532,9 +574,13 @@ pub fn free_gb(dir: &Path) -> Option<f64> {
 /// The processor is AMD's: Settings offers KytyPS5's AMD patches only then. Read once.
 pub fn cpu_is_amd() -> bool {
     static AMD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *AMD.get_or_init(|| std::fs::read_to_string("/proc/cpuinfo").is_ok_and(|text| amd_vendor(&text)))
+    #[cfg(unix)]
+    return *AMD.get_or_init(|| std::fs::read_to_string("/proc/cpuinfo").is_ok_and(|text| amd_vendor(&text)));
+    #[cfg(windows)]
+    return *AMD.get_or_init(|| crate::windesk::reg_get(crate::windesk::HKLM, CPU_KEY, "VendorIdentifier").is_some_and(|v| v.contains("AuthenticAMD")));
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 fn amd_vendor(cpuinfo: &str) -> bool {
     cpuinfo.lines().find(|l| l.starts_with("vendor_id")).is_some_and(|l| l.contains("AuthenticAMD"))
 }

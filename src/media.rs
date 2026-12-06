@@ -29,8 +29,25 @@ pub fn videos_dir() -> PathBuf {
     user_dir("XDG_VIDEOS_DIR", "VIDEOS", "~/Videos").join("SwarmPlay")
 }
 
+/// Windows: the Pictures / Videos folder Explorer shows (it may be moved, to OneDrive or another
+/// drive), else the English name under the profile.
+#[cfg(windows)]
+fn user_dir(_var: &str, key: &str, fallback: &str) -> PathBuf {
+    use windows_sys::Win32::UI::Shell::{SHGetKnownFolderPath, FOLDERID_Pictures, FOLDERID_Videos};
+    let id = if key == "PICTURES" { &FOLDERID_Pictures } else { &FOLDERID_Videos };
+    let mut path = std::ptr::null_mut();
+    let found = unsafe { SHGetKnownFolderPath(id, 0, std::ptr::null_mut(), &mut path) } >= 0 && !path.is_null();
+    let dir = found.then(|| unsafe {
+        let len = (0..).take_while(|&i| *path.add(i) != 0).count();
+        PathBuf::from(String::from_utf16_lossy(std::slice::from_raw_parts(path, len)))
+    });
+    unsafe { windows_sys::Win32::System::Com::CoTaskMemFree(path.cast()) };
+    dir.unwrap_or_else(|| util::expand_home(fallback))
+}
+
 /// The user's Pictures / Videos folder: the environment's, else user-dirs.dirs (the folder in the
 /// person's language, "Imagens"), else the English name.
+#[cfg(unix)]
 fn user_dir(var: &str, key: &str, fallback: &str) -> PathBuf {
     if let Some(p) = std::env::var_os(var) { return PathBuf::from(p); }
     let dirs = std::fs::read_to_string(util::expand_home("~/.config/user-dirs.dirs")).unwrap_or_default();
@@ -38,6 +55,7 @@ fn user_dir(var: &str, key: &str, fallback: &str) -> PathBuf {
 }
 
 /// `XDG_PICTURES_DIR="$HOME/Imagens"` → `~/Imagens`.
+#[cfg_attr(not(unix), allow(dead_code))]
 fn from_user_dirs(text: &str, key: &str) -> Option<String> {
     let want = format!("XDG_{key}_DIR=");
     let line = text.lines().map(str::trim).find(|l| l.starts_with(&want))?;

@@ -15,10 +15,27 @@ pub struct Battery {
 
 /// The PC's own batteries (not a controller's or a mouse's, which report `scope=Device`), as one:
 /// laptops with two add up.
+#[cfg(unix)]
 pub fn read() -> Option<Battery> {
     read_from(Path::new("/sys/class/power_supply"))
 }
 
+/// Windows: what the taskbar's battery shows (GetSystemPowerStatus). A desktop says it has none.
+#[cfg(windows)]
+pub fn read() -> Option<Battery> {
+    let mut s: windows_sys::Win32::System::Power::SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    if unsafe { windows_sys::Win32::System::Power::GetSystemPowerStatus(&mut s) } == 0 { return None; }
+    from_status(s.ACLineStatus, s.BatteryFlag, s.BatteryLifePercent)
+}
+
+/// SYSTEM_POWER_STATUS's fields: 128 in the flags is "no system battery", 255 "unknown".
+#[cfg_attr(not(windows), allow(dead_code))]
+fn from_status(ac_line: u8, flags: u8, percent: u8) -> Option<Battery> {
+    if flags == 255 || flags & 128 != 0 || percent > 100 { return None; }
+    Some(Battery { percent, plugged: ac_line == 1 || flags & 8 != 0 })
+}
+
+#[cfg_attr(not(unix), allow(dead_code))]
 fn read_from(root: &Path) -> Option<Battery> {
     let read = |dir: &Path, file: &str| std::fs::read_to_string(dir.join(file)).ok().map(|s| s.trim().to_string());
     let (mut now, mut full, mut percents) = (0u64, 0u64, Vec::new());
@@ -67,10 +84,18 @@ fn read_from(root: &Path) -> Option<Battery> {
 /// A controller's battery (a DualSense, a Switch Pro, an Xbox pad over Bluetooth): what the
 /// kernel reports for the devices it powers (`scope=Device`), for Home's Welcome. Mice and
 /// keyboards report the same way; the controller is the one whose name says so.
+#[cfg(unix)]
 pub fn controllers() -> Vec<Battery> {
     controllers_from(Path::new("/sys/class/power_supply"))
 }
 
+/// Windows: what the controller reader hears from each pad (gilrs; wired ones say nothing).
+#[cfg(windows)]
+pub fn controllers() -> Vec<Battery> {
+    crate::gamepad::batteries().into_iter().map(|(percent, plugged)| Battery { percent, plugged }).collect()
+}
+
+#[cfg_attr(not(unix), allow(dead_code))]
 fn controllers_from(root: &Path) -> Vec<Battery> {
     let read = |dir: &Path, file: &str| std::fs::read_to_string(dir.join(file)).ok().map(|s| s.trim().to_string());
     let Ok(dir) = std::fs::read_dir(root) else { return Vec::new() };
@@ -90,6 +115,14 @@ fn controllers_from(root: &Path) -> Vec<Battery> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_power_status_shows_a_laptop_battery_and_nothing_on_a_desktop() {
+        assert_eq!(from_status(0, 1, 76), Some(Battery { percent: 76, plugged: false }), "high, on battery");
+        assert_eq!(from_status(1, 8, 40), Some(Battery { percent: 40, plugged: true }), "charging");
+        assert_eq!(from_status(1, 128, 255), None, "no system battery");
+        assert_eq!(from_status(255, 255, 255), None, "unknown");
+    }
 
     fn supply(root: &Path, name: &str, files: &[(&str, &str)]) {
         let dir = root.join(name);
