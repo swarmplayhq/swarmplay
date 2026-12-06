@@ -7388,3 +7388,7 @@ msgstr "Unidade {letter}"
 #: src/shad.rs
 msgid "the download holds a file it shouldn't ({})"
 msgstr "o download tem um arquivo que não deveria ter ({})"
+
+#: src/repack.rs
+msgid "The repack's installer is still running with administrator rights and SwarmPlay can't stop it: close it yourself"
+msgstr "O instalador do repack continua rodando com permissões de administrador e o SwarmPlay não consegue pará-lo: feche-o você mesmo"

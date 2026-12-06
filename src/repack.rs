@@ -367,19 +367,31 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
     let _ = std::fs::create_dir_all(&log);
     let log = log.join(format!("repack-{}.log", crate::pcgame::folder_name(&r.name)));
     let plain = crate::winsys::plain;
-    let mut child = Command::new(&r.setup)
-        .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/SP-"])
+    let mut command = Command::new(&r.setup);
+    command.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/SP-"])
         .arg(format!("/DIR={}", plain(dest).display())).arg(format!("/LOG={}", plain(&log).display()))
         .current_dir(&r.dir)
-        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-        .spawn()
+        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    // In a job from its first instruction, so what it starts is in it too.
+    let (mut child, job) = crate::winsys::start(&mut command, 0)
         .map_err(|e| if crate::winsys::needs_admin(&e) { tr!("The repack's installer asks for administrator rights, which SwarmPlay can't give it: run its setup.exe yourself") } else { tr!("Couldn't start the installer: {e}", e) })?;
-    let job = crate::winsys::Job::new().ok().filter(|job| job.assign(&child).is_ok());
     crate::log!("repack: installing {} into {}", r.name, dest.display());
     let total = r.size();
-    let stop = |child: &mut std::process::Child| {
+    // Everything of it ended: its job, and what runs outside it (the part Windows elevated after
+    // asking, or all of it when it has no job), found by who started what before anything ends.
+    // What can't be ended (elevated, it's out of reach) is said: it would go on writing.
+    let stop = |child: &mut std::process::Child| -> Result<(), String> {
+        let all = crate::winsys::processes();
+        let mut left = crate::winsys::descendants(child.id(), &all);
+        if let Some(job) = &job { left.extend(job.pids()); }
+        left.sort_unstable();
+        left.dedup();
         if !job.as_ref().is_some_and(|j| j.terminate()) { let _ = child.kill(); }
         let _ = child.wait();
+        let stuck: Vec<u32> = left.into_iter().filter(|p| crate::winsys::alive(*p) && !crate::winsys::kill(*p)).collect();
+        if stuck.is_empty() { return Ok(()); }
+        crate::log!("repack: its installer's processes {stuck:?} couldn't be ended");
+        Err(tr!("The repack's installer is still running with administrator rights and SwarmPlay can't stop it: close it yourself"))
     };
     let (mut ticks, mut done, mut setup_gone) = (0u32, 0u64, None::<Instant>);
     loop {
@@ -391,7 +403,7 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
         if pids.is_empty() && !setup_running { break; }
         if !setup_running && setup_gone.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(20) { break; }
         if cancel.load(Ordering::Relaxed) {
-            stop(&mut child);
+            stop(&mut child)?;
             return Err(tr!("Cancelled"));
         }
         // Its check of every installed file (QuickSFV), minutes long: the archives were checked
@@ -408,7 +420,7 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
         // The drive full while still unpacking: the unpacker fails at its next write and deletes
         // everything it wrote.
         if ticks % 4 == 0 && done < total * 97 / 100 && crate::downloads::free_space(dest).is_some_and(|free| free < FULL) {
-            stop(&mut child);
+            stop(&mut child)?;
             crate::log!("repack: {} stopped, its drive is full", r.name);
             return Err(no_room(dest, room_needed(total, None), crate::downloads::free_space(dest).unwrap_or(0)));
         }
