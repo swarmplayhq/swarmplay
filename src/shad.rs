@@ -8,6 +8,9 @@
 //! The release is a zip holding an AppImage. It is unpacked once (`--appimage-extract`), so
 //! running it needs no FUSE. shadPS4 keeps saves and settings in ~/.local/share/shadPS4, which
 //! every version shares.
+//!
+//! On Windows the release is a zip holding `shadPS4.exe`, unpacked whole into its version's
+//! folder, and `current` is a junction (Windows makes links only for administrators).
 
 use tr::tr;
 use crate::util::{atomic_write, http_json, now_secs};
@@ -43,6 +46,13 @@ pub fn root() -> PathBuf {
 }
 
 /// The managed emulator to launch (stable path across updates).
+#[cfg(windows)]
+pub fn emulator() -> PathBuf {
+    root().join("current").join("shadPS4.exe")
+}
+
+/// The managed emulator to launch (stable path across updates).
+#[cfg(unix)]
 pub fn emulator() -> PathBuf {
     root().join("current").join("squashfs-root").join("AppRun")
 }
@@ -73,7 +83,13 @@ pub fn pretty(tag: &str) -> String {
     tag.trim_start_matches('v').trim_start_matches('.').to_string()
 }
 
-/// The latest official (not pre-release) Linux build.
+/// The release's build for this system: Linux's (an AppImage in a zip) or Windows' (the program
+/// in a zip).
+fn wanted(name: &str, windows: bool) -> bool {
+    name.starts_with(if windows { "shadps4-win64" } else { "shadps4-linux" }) && name.ends_with(".zip")
+}
+
+/// The latest official (not pre-release) build for this system.
 pub fn latest_release() -> Result<Release, String> {
     let v = http_json(&format!("https://api.github.com/repos/{REPO}/releases/latest"))?;
     let tag = v["tag_name"].as_str().ok_or("no releases found")?.to_string();
@@ -81,8 +97,8 @@ pub fn latest_release() -> Result<Release, String> {
         .as_array()
         .into_iter()
         .flatten()
-        .find(|a| a["name"].as_str().is_some_and(|n| n.starts_with("shadps4-linux") && n.ends_with(".zip")))
-        .ok_or("this release has no Linux build")?;
+        .find(|a| a["name"].as_str().is_some_and(|n| wanted(n, cfg!(windows))))
+        .ok_or(if cfg!(windows) { "this release has no Windows build" } else { "this release has no Linux build" })?;
     Ok(Release {
         tag,
         url: asset["browser_download_url"].as_str().unwrap_or("").to_string(),
@@ -93,6 +109,45 @@ pub fn latest_release() -> Result<Release, String> {
 
 /// Pull the one file whose name ends with `suffix` out of a zip (stored or deflated).
 pub(crate) fn unzip_one(zip: &Path, suffix: &str, dest: &Path) -> Result<(), String> {
+    let mut found = false;
+    zip_walk(zip, &|name| name.ends_with(suffix), &mut |_, data| {
+        std::fs::write(dest, &data).map_err(|e| e.to_string())?;
+        found = true;
+        Ok(true)
+    })?;
+    if found { Ok(()) } else { Err(tr!("no {suffix} in the download", suffix)) }
+}
+
+/// Unpack a whole zip into `dest` (Windows' emulator builds are a folder of files). A name that
+/// would land outside it (`..`, a drive, a root) or that Windows can't keep as given refuses the
+/// whole download.
+#[cfg(any(windows, test))]
+pub(crate) fn unzip_all(zip: &Path, dest: &Path) -> Result<usize, String> {
+    std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
+    let mut files = 0;
+    zip_walk(zip, &|_| true, &mut |name, data| {
+        let name = name.replace('\\', "/");
+        let folder = name.ends_with('/');
+        let rel = name.trim_end_matches('/');
+        if !crate::pcgame::safe_relative(rel) || !rel.split('/').all(crate::downloads::windows_name) {
+            return Err(tr!("the download holds a file it shouldn't ({})", rel));
+        }
+        let path = rel.split('/').fold(dest.to_path_buf(), |path, part| path.join(part));
+        if folder {
+            std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+        } else {
+            if let Some(parent) = path.parent() { std::fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+            std::fs::write(&path, &data).map_err(|e| e.to_string())?;
+            files += 1;
+        }
+        Ok(false)
+    })?;
+    Ok(files)
+}
+
+/// Each file of a zip (stored or deflated) that `want` picks, unpacked and checked against its
+/// checksum, handed to `take`, which says whether that was the last one needed.
+fn zip_walk(zip: &Path, want: &dyn Fn(&str) -> bool, take: &mut dyn FnMut(&str, Vec<u8>) -> Result<bool, String>) -> Result<(), String> {
     let bytes = std::fs::read(zip).map_err(|e| e.to_string())?;
     let u16_at = |o: usize| bytes.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).ok_or_else(|| tr!("damaged zip"));
     let u32_at = |o: usize| bytes.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize).ok_or_else(|| tr!("damaged zip"));
@@ -107,7 +162,7 @@ pub(crate) fn unzip_one(zip: &Path, suffix: &str, dest: &Path) -> Result<(), Str
         let (name_len, extra, comment, local) = (u16_at(at + 28)?, u16_at(at + 30)?, u16_at(at + 32)?, u32_at(at + 42)?);
         let name = String::from_utf8_lossy(bytes.get(at + 46..at + 46 + name_len).ok_or_else(|| tr!("damaged zip"))?).into_owned();
         at += 46 + name_len + extra + comment;
-        if !name.ends_with(suffix) {
+        if !want(&name) {
             continue;
         }
         if u32_at(local)? != 0x0403_4b50 {
@@ -129,14 +184,19 @@ pub(crate) fn unzip_one(zip: &Path, suffix: &str, dest: &Path) -> Result<(), Str
         if data.len() != size || check.sum() as usize != crc {
             return Err(tr!("download is corrupted (zip checksum mismatch)"));
         }
-        return std::fs::write(dest, &data).map_err(|e| e.to_string());
+        if take(&name, data)? {
+            return Ok(());
+        }
     }
-    Err(tr!("no {suffix} in the download", suffix))
+    Ok(())
 }
 
 /// Whether a binary runs here (prints its CLI banner).
 fn runs(emulator: &Path) -> bool {
-    let Ok(mut child) = Command::new(emulator).arg("--help").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return false };
+    let mut command = Command::new(emulator);
+    #[cfg(windows)]
+    crate::winsys::no_console(&mut command);
+    let Ok(mut child) = command.arg("--help").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return false };
     let start = std::time::Instant::now();
     while child.try_wait().ok().flatten().is_none() {
         if start.elapsed() > std::time::Duration::from_secs(10) {
@@ -151,6 +211,13 @@ fn runs(emulator: &Path) -> bool {
     text.contains("shadPS4")
 }
 
+#[cfg(windows)]
+fn switch_current(tag: &str) -> Result<(), String> {
+    let r = root();
+    crate::winsys::repoint(&r.join("versions").join(tag), &r.join("current")).map_err(|e| e.to_string())
+}
+
+#[cfg(unix)]
 fn switch_current(tag: &str) -> Result<(), String> {
     let r = root();
     let tmp = r.join("current.new");
@@ -159,7 +226,62 @@ fn switch_current(tag: &str) -> Result<(), String> {
     std::fs::rename(&tmp, r.join("current")).map_err(|e| e.to_string())
 }
 
+/// Download, verify, unpack and activate a release on Windows. Keeps the previous version for
+/// rollback.
+#[cfg(windows)]
+pub fn install(rel: &Release, progress: &dyn Fn(String, f32)) -> Result<(), String> {
+    let r = root();
+    let versions = r.join("versions");
+    std::fs::create_dir_all(&versions).map_err(|e| e.to_string())?;
+    let zip = r.join(format!("{}.zip.part", rel.tag));
+    let last = std::cell::Cell::new(u64::MAX);
+    crate::kyty::download_file(&rel.url, rel.size, &rel.sha256, &zip, &|done, total| {
+        let pct = if total > 0 { done * 100 / total } else { 0 };
+        if pct != last.get() {
+            last.set(pct);
+            progress(tr!("Downloading shadPS4 {} · {}%", pretty(&rel.tag), pct), pct as f32 / 100.0 * 0.85);
+        }
+    })
+    .inspect_err(|_| {
+        let _ = std::fs::remove_file(&zip);
+    })?;
+
+    progress(tr!("Installing shadPS4…"), 0.9);
+    let staging = versions.join(format!("{}.tmp", rel.tag));
+    let _ = std::fs::remove_dir_all(&staging);
+    let fail = |e: String| {
+        let _ = std::fs::remove_dir_all(&staging);
+        e
+    };
+    let unzipped = unzip_all(&zip, &staging);
+    let _ = std::fs::remove_file(&zip);
+    unzipped.map_err(fail)?;
+    if !runs(&staging.join("shadPS4.exe")) {
+        return Err(fail(tr!("the downloaded shadPS4 does not run on this system")));
+    }
+    let final_dir = versions.join(&rel.tag);
+    let _ = std::fs::remove_dir_all(&final_dir);
+    std::fs::rename(&staging, &final_dir).map_err(|e| e.to_string())?;
+
+    let mut st = load_state();
+    if st.installed != rel.tag {
+        st.previous = std::mem::take(&mut st.installed);
+    }
+    st.installed = rel.tag.clone();
+    st.latest = rel.tag.clone();
+    if st.skip == rel.tag {
+        st.skip.clear();
+    }
+    st.last_check = now_secs();
+    switch_current(&rel.tag)?;
+    save_state(&st);
+    cleanup(&st);
+    crate::log!("shadPS4 installed: {}", rel.tag);
+    Ok(())
+}
+
 /// Download, verify, unpack and activate a release. Keeps the previous version for rollback.
+#[cfg(unix)]
 pub fn install(rel: &Release, progress: &dyn Fn(String, f32)) -> Result<(), String> {
     let r = root();
     let versions = r.join("versions");
@@ -298,6 +420,24 @@ mod tests {
         bad[60] ^= 0xff; // corrupt the compressed data
         std::fs::write(&src, &bad).unwrap();
         assert!(unzip_one(&src, ".AppImage", &dest).is_err());
+        // A whole zip, unpacked into a folder (Windows' builds).
+        std::fs::write(&src, &zip).unwrap();
+        let folder = t.path().join("all");
+        assert_eq!(unzip_all(&src, &folder).unwrap(), 1);
+        assert_eq!(std::fs::read(folder.join("Shadps4-sdl.AppImage")).unwrap(), payload);
+        // A name leading out of the folder refuses it all.
+        let mut out = zip.clone();
+        for at in [30, central as usize + 46] { out[at..at + 3].copy_from_slice(b"../"); }
+        std::fs::write(&src, &out).unwrap();
+        assert!(unzip_all(&src, &t.path().join("out2")).is_err());
+        assert!(!t.path().join("out2").join("..").join("ps4-sdl.AppImage").exists());
+    }
+
+    #[test]
+    fn picks_the_build_for_this_system() {
+        assert!(wanted("shadps4-linux-sdl-0.21.0.zip", false) && !wanted("shadps4-linux-sdl-0.21.0.zip", true));
+        assert!(wanted("shadps4-win64-sdl-0.21.0.zip", true) && !wanted("shadps4-win64-sdl-0.21.0.zip", false));
+        assert!(!wanted("shadps4-macos-sdl-0.21.0.zip", true) && !wanted("shadps4-macos-sdl-0.21.0.zip", false));
     }
 }
 
