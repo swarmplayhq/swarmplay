@@ -419,6 +419,10 @@ mod tests {
         let r = pick_release_for(&list, true).unwrap();
         assert_eq!((r.tag.as_str(), r.url.as_str()), ("KytyPS5-2026-12-04-d3e3251", "https://x/KytyPS5-2026-12-04-d3e3251-Windows-x64.zip"));
         assert_eq!(pick_release_for(&list, false).unwrap().tag, "KytyPS5-2026-12-05-aaaaaaa");
+        // No Windows build in any recent release: nothing is picked (so nothing is downloaded).
+        let linux_only = serde_json::Value::Array(vec![rel("KytyPS5-2026-12-05-aaaaaaa", "2026-12-05T10:00:00Z",
+            vec![asset("KytyPS5-2026-12-05-aaaaaaa-Linux-x86_64.tar.gz"), asset("KytyPS5-2026-12-05-aaaaaaa-macOS-x86_64.zip")])]);
+        assert!(pick_release_for(&linux_only, true).is_err());
     }
 
     use super::*;

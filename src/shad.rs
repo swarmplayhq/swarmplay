@@ -92,13 +92,19 @@ fn wanted(name: &str, windows: bool) -> bool {
 /// The latest official (not pre-release) build for this system.
 pub fn latest_release() -> Result<Release, String> {
     let v = http_json(&format!("https://api.github.com/repos/{REPO}/releases/latest"))?;
+    release_for(&v, cfg!(windows))
+}
+
+/// A release's build for Windows (`windows`) or Linux; an error when it has none (then nothing
+/// is downloaded).
+fn release_for(v: &serde_json::Value, windows: bool) -> Result<Release, String> {
     let tag = v["tag_name"].as_str().ok_or("no releases found")?.to_string();
     let asset = v["assets"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|a| a["name"].as_str().is_some_and(|n| wanted(n, cfg!(windows))))
-        .ok_or(if cfg!(windows) { "this release has no Windows build" } else { "this release has no Linux build" })?;
+        .find(|a| a["name"].as_str().is_some_and(|n| wanted(n, windows)))
+        .ok_or(if windows { "this release has no Windows build" } else { "this release has no Linux build" })?;
     Ok(Release {
         tag,
         url: asset["browser_download_url"].as_str().unwrap_or("").to_string(),
@@ -438,6 +444,13 @@ mod tests {
         assert!(wanted("shadps4-linux-sdl-0.21.0.zip", false) && !wanted("shadps4-linux-sdl-0.21.0.zip", true));
         assert!(wanted("shadps4-win64-sdl-0.21.0.zip", true) && !wanted("shadps4-win64-sdl-0.21.0.zip", false));
         assert!(!wanted("shadps4-macos-sdl-0.21.0.zip", true) && !wanted("shadps4-macos-sdl-0.21.0.zip", false));
+        let asset = |n: &str| serde_json::json!({ "name": n, "browser_download_url": format!("https://x/{n}"), "size": 1 });
+        let both = serde_json::json!({ "tag_name": "v.0.21.0", "assets": [asset("shadps4-linux-sdl-0.21.0.zip"), asset("shadps4-win64-sdl-0.21.0.zip")] });
+        assert_eq!(release_for(&both, true).unwrap().url, "https://x/shadps4-win64-sdl-0.21.0.zip");
+        assert_eq!(release_for(&both, false).unwrap().url, "https://x/shadps4-linux-sdl-0.21.0.zip");
+        // A release with no Windows build: nothing to download on Windows.
+        let linux_only = serde_json::json!({ "tag_name": "v.0.22.0", "assets": [asset("shadps4-linux-sdl-0.22.0.zip")] });
+        assert!(release_for(&linux_only, true).is_err());
     }
 }
 
