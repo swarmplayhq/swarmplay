@@ -40,6 +40,8 @@ pub struct Proc {
     pub parent: u32,
     /// Its program's file name, lower-case ("setup.tmp", "kyty_emulator.exe").
     pub exe: String,
+    /// When it started (Windows' 100 ns steps since 1601), 0 when Windows won't say.
+    pub created: u64,
 }
 
 /// Every process running now.
@@ -53,12 +55,23 @@ pub fn processes() -> Vec<Proc> {
         e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
         let mut ok = Process32FirstW(snap, &mut e) != 0;
         while ok {
-            out.push(Proc { pid: e.th32ProcessID, parent: e.th32ParentProcessID, exe: from_wide(&e.szExeFile).to_ascii_lowercase() });
+            out.push(Proc { pid: e.th32ProcessID, parent: e.th32ParentProcessID, exe: from_wide(&e.szExeFile).to_ascii_lowercase(), created: created(e.th32ProcessID) });
             ok = Process32NextW(snap, &mut e) != 0;
         }
         CloseHandle(snap);
     }
     out
+}
+
+/// When process `pid` started (100 ns steps since 1601), 0 when Windows won't say.
+fn created(pid: u32) -> u64 {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetProcessTimes, PROCESS_QUERY_LIMITED_INFORMATION};
+    let Some(h) = Opened::new(pid, PROCESS_QUERY_LIMITED_INFORMATION) else { return 0 };
+    let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    let (mut start, mut end, mut kernel, mut user) = (zero, zero, zero, zero);
+    if unsafe { GetProcessTimes(h.0, &mut start, &mut end, &mut kernel, &mut user) } == 0 { return 0; }
+    ((start.dwHighDateTime as u64) << 32) | start.dwLowDateTime as u64
 }
 
 /// A handle to process `pid` with `access`, closed when dropped.
@@ -196,18 +209,24 @@ pub fn start_group(command: &mut std::process::Command, flags: u32) -> io::Resul
 }
 
 /// The processes `pid` started, and theirs, from one look at what runs (`all`): what's left of an
-/// installer outside its job (one Windows elevated, or with no job at all).
+/// installer outside its job (one Windows elevated, or with no job at all). Windows keeps a dead
+/// parent's id in its children, and ids are used again: a process counts only if it started after
+/// the parent it names (an older one's parent was another process of that id). Processes Windows
+/// won't give a start time for aren't counted.
 pub fn descendants(pid: u32, all: &[Proc]) -> Vec<u32> {
-    let mut found = vec![pid];
+    let started = |pid: u32| all.iter().find(|p| p.pid == pid).map_or(0, |p| p.created);
+    let mut found = vec![(pid, started(pid))];
+    if found[0].1 == 0 { return Vec::new(); }
     let mut i = 0;
     while i < found.len() {
-        let parent = found[i];
-        let children: Vec<u32> = all.iter().filter(|p| p.parent == parent && p.pid != parent && !found.contains(&p.pid)).map(|p| p.pid).collect();
+        let (parent, since) = found[i];
+        let children: Vec<(u32, u64)> = all.iter()
+            .filter(|p| p.parent == parent && p.pid != parent && p.created != 0 && p.created >= since && !found.iter().any(|(f, _)| *f == p.pid))
+            .map(|p| (p.pid, p.created)).collect();
         found.extend(children);
         i += 1;
     }
-    found.remove(0);
-    found
+    found.into_iter().skip(1).map(|(p, _)| p).collect()
 }
 
 /// The running processes of the group `leader` leads (none if it isn't a tracked group).
@@ -273,6 +292,7 @@ pub fn activate(hwnd: HWND) -> bool {
         SetForegroundWindow(hwnd);
         if joined { AttachThreadInput(me, theirs, 0); }
         if in_front() { return true; }
+        // Last resort: the game in front may see a lone Alt press.
         keybd_event(VK_MENU as u8, 0, 0, 0);
         keybd_event(VK_MENU as u8, 0, KEYEVENTF_KEYUP, 0);
         SetForegroundWindow(hwnd);
@@ -480,11 +500,15 @@ mod tests {
 
     #[test]
     fn what_a_process_started_is_found_by_its_parents() {
-        let p = |pid, parent| Proc { pid, parent, exe: String::new() };
-        let all = [p(10, 1), p(11, 10), p(12, 11), p(13, 1), p(14, 12), p(10, 10)];
+        let p = |pid, parent, created| Proc { pid, parent, exe: String::new(), created };
+        // 15 names 10 as its parent but is older than 10: its parent was an earlier process with
+        // that id. 16 started under 15, so isn't 10's either. 17: no start time, not counted.
+        let all = [p(10, 1, 100), p(11, 10, 110), p(12, 11, 120), p(13, 1, 90), p(14, 12, 130), p(10, 10, 100),
+            p(15, 10, 50), p(16, 15, 60), p(17, 10, 0)];
         let mut found = descendants(10, &all);
         found.sort();
         assert_eq!(found, vec![11, 12, 14]);
+        assert!(descendants(99, &all).is_empty(), "a process not running has none");
     }
 
     #[test]
