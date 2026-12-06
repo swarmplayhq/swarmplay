@@ -1273,7 +1273,10 @@ pub fn user_name() -> String {
             .find(|f| f.len() > 4 && f[2] == uid)
             .map(|f| f[4].split(',').next().unwrap_or_default().trim().to_string())
     });
-    let name = gecos.filter(|n| !n.is_empty()).or_else(|| std::env::var("USER").ok()).or_else(|| std::env::var("USERNAME").ok()).unwrap_or_default();
+    let name = gecos.filter(|n| !n.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default();
+    // Windows has no /etc/passwd and calls the login USERNAME.
+    #[cfg(windows)]
+    let name = if name.is_empty() { std::env::var("USERNAME").unwrap_or_default() } else { name };
     name.split_whitespace().next().unwrap_or_default().to_string()
 }
 
