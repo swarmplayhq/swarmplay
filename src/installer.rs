@@ -1813,7 +1813,9 @@ mod tests {
     use sha2::{Digest, Sha256};
     #[cfg(unix)]
     use crate::sys::fs::symlink;
-    use crate::sys::fs::{MetadataExt, PermissionsExt};
+    use crate::sys::fs::PermissionsExt;
+    #[cfg(unix)]
+    use crate::sys::fs::MetadataExt;
     const KEY: &str = "0123456789abcdef0123456789abcdef01234567";
     const PARAM: &[u8] = br#"{"titleId":"PPSA12345","localizedParameters":{"en-US":{"titleName":"Generated fixture"}}}"#;
 
@@ -2524,8 +2526,11 @@ mod tests {
         let body = body.replace("$SFO", &s.to_string());
         fs::write(req.source.join(name), format!("KIND={kind}\nextract() {{ {body}; }}\n")).unwrap();
     }
+    #[cfg(unix)]
     const GAME: &str = "mkdir -p \"$1/CUSA12345/sce_sys\"; cp $SFO/gd.sfo \"$1/CUSA12345/sce_sys/param.sfo\"; echo game > \"$1/CUSA12345/eboot.bin\"";
+    #[cfg(unix)]
     const UPDATE: &str = "mkdir -p \"$1/CUSA12345-patch/sce_sys\"; cp $SFO/gp.sfo \"$1/CUSA12345-patch/sce_sys/param.sfo\"; echo patch > \"$1/CUSA12345-patch/eboot.bin\"";
+    #[cfg(unix)]
     const DLC: &str = "mkdir -p \"$1/CUSA12345/SEASONPASS/sce_sys\"; cp $SFO/ac.sfo \"$1/CUSA12345/SEASONPASS/sce_sys/param.sfo\"; echo new > \"$1/CUSA12345/SEASONPASS/data\"";
 
     #[cfg(unix)]

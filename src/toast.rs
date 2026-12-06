@@ -397,7 +397,12 @@ impl App {
                     None => self.switch_view(0, true),
                 }
             }
-            Action::File(path) => { let _ = std::process::Command::new("xdg-open").arg(path).spawn(); }
+            Action::File(path) => {
+                #[cfg(unix)]
+                let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+                #[cfg(windows)]
+                crate::util::shell_open(std::ffi::OsStr::new(&path));
+            }
             Action::Media(path) => { self.open_gallery_at(Some(path)); }
             Action::Restart => self.power_ask(crate::os::power::Power::App),
             Action::Settings(header) => {

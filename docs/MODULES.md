@@ -7,11 +7,11 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 ## Core, paths, config
 | File | What | Win |
 |---|---|---|
-| main.rs | entry, CLI flags (`--overlay`, `--overlay-host`, `--probe-gpu`, `--supports`), module list | ✓ builds; `raise_open_files` no-op on Windows |
+| main.rs | entry, CLI flags (`--overlay`, `--overlay-host`, `--probe-gpu`, `--supports`), module list | ✓ release = windowed subsystem; prints to the parent terminal or `swarmplay.log` (`find_somewhere_to_print`); `raise_open_files` no-op |
 | sys.rs | `crate::sys::{fs, ffi, process, libc}`: on Unix exactly `std::os::unix` + the `libc` crate; on Windows stand-ins (symlink → Unsupported, uid/dev/ino 0, `statvfs` via GetDiskFreeSpaceExW, `kill` via TerminateProcess, `localtime_r` with `tm_gmtoff`) | ✓ use it, not `std::os::unix`/bare `libc`, in shared code |
-| stubs/ | Windows builds of Linux-only modules, picked in main.rs with `#[cfg_attr(not(unix), path = "stubs/…")]`: installer (records only; installs refused), sandbox (confine refuses) | ✓ |
-| app.rs (5k) | App state, navigation, events, UI thread | W: exit signals no-op on Windows ✓; `xdg-open`→`opener`; gamescope fallbacks L |
-| util.rs | paths, logging, HTTP, text | W: XDG `config_base/data_base/cache_base`→`dirs` (%APPDATA%/%LOCALAPPDATA%); `localtime_r`; uid checks; `move_legacy_dirs` skip |
+| stubs/ | Windows builds of Linux-only modules, picked in main.rs with `#[cfg_attr(not(unix), path = "stubs/…")]`: sandbox (confine refuses) | ✓ |
+| app.rs (5k) | App state, navigation, events, UI thread | ✓ Ctrl+C/console close via SetConsoleCtrlHandler, `open_url` via `util::shell_open`; W: WM_ENDSESSION; gamescope fallbacks L |
+| util.rs | paths, logging, HTTP, text, `shell_open` (Windows) | ✓ Windows paths: `%APPDATA%/swarmplay`, `%LOCALAPPDATA%/swarmplay/{data,cache}`, home = USERPROFILE; legacy move skipped |
 | config.rs | settings JSON | P (gate chmod 0600; hide `game_gamescope`, wine pads) |
 | i18n.rs, words.rs | languages, player wording | P |
 | ipc.rs | `swarmplay --overlay/--home` → running instance, unix socket | ✓ per-user named pipe `\\.\pipe\swarmplay-<user>` (also the single-instance check) |
@@ -72,11 +72,11 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | overlay.rs | desktop detection, raise overlay (GNOME/KWin/xdotool), ffmpeg x11grab | W (new): `Desktop::Windows`, topmost window + SetForegroundWindow; capture gdigrab/WGC. No exclusive-fullscreen |
 | overlay_host.rs | overlay inside Gamescope's X display | L |
 | overlay_ui.rs | in-game panel | W: notify-send→toast; SIGSTOP pause → drop/NtSuspendProcess |
-| gamepad.rs | raw evdev + EVIOCGRAB | W (rewrite backend): `gilrs` or SDL; no exclusive grab. Windows now: `spawn` starts nothing |
-| audio.rs | synthesized UI sounds via ALSA dlopen | W: `cpal` (WASAPI) sink |
+| gamepad.rs | raw evdev + EVIOCGRAB (Linux); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
+| audio.rs | synthesized UI sounds; ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows) | ✓ |
 | sound.rs | volume/mute via pactl | W: `IAudioEndpointVolume` |
 | music.rs | Home music synthesis | P |
-| media.rs | screenshots/recordings gallery | W: known folders, `localtime`, `opener`, bundle ffmpeg |
+| media.rs | screenshots/recordings gallery | W: known folders (now `~/Pictures` under USERPROFILE), bundle ffmpeg; opening files ✓ |
 | battery.rs | /sys power_supply | W: `GetSystemPowerStatus`, pad battery via gilrs/XInput |
 | tray.rs | ksni tray over D-Bus | W: `tray-icon` + `muda` (ksni is a unix-only dependency ✓; Windows `Handle` stub) |
 | background.rs | autostart (.desktop), hide on close | W: HKCU `Run` key, toasts |
