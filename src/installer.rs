@@ -566,8 +566,12 @@ impl Plan {
         #[cfg(windows)]
         for i in entry.path.match_indices('/').map(|(i, _)| i).chain([entry.path.len()]) {
             let path = &entry.path[..i];
-            // Upper case, as NTFS compares names (its own table upcases them).
-            let seen = self.folded.entry(path.to_uppercase()).or_insert_with(|| path.to_string());
+            // `PROGRA~1`: NTFS's short name for another entry, which would open that one instead.
+            let leaf = path.rsplit('/').next().unwrap_or(path);
+            ensure!(!leaf.as_bytes().windows(2).any(|w| w[0] == b'~' && w[1].is_ascii_digit()), "Unsafe path component for Windows: {path}");
+            // Upper case, one letter for one as NTFS's own table compares names (`ß` stays `ß`).
+            let folded: String = path.chars().map(|c| { let mut up = c.to_uppercase(); match (up.next(), up.next()) { (Some(u), None) => u, _ => c } }).collect();
+            let seen = self.folded.entry(folded).or_insert_with(|| path.to_string());
             ensure!(seen == path, tr!("{} and {} differ only in letter case, which Windows doesn't tell apart", path, seen));
         }
         self.total = self.total.checked_add(entry.size).context("Output size overflow")?;
@@ -1503,8 +1507,13 @@ fn place_update(stage: &Stage, destination: &Path, game_root: &str, update: &str
     let patch = format!("{leaf}-patch");
     let inside = if game_root.is_empty() { Some(update) } else { update.strip_prefix(&format!("{game_root}/")) };
     let result = match inside {
-        // Shipped inside the game's folder, so it moved with it: move it out beside the game.
-        Some(rel) => os::rename_path(&destination.join(leaf).join(rel), &destination.join(&patch)),
+        // Shipped inside the game's folder, so it moved with it: move it out beside the game,
+        // through the folders' own handles, never over something there.
+        Some(rel) => (|| -> Result<()> {
+            let dest = Dir::absolute(destination, false)?;
+            let (parent, name) = dest.parent(&format!("{leaf}/{rel}"), false)?;
+            parent.rename(name.as_bytes(), &dest, patch.as_bytes())
+        })(),
         None => stage.publish(update, &patch),
     };
     match result {
@@ -2934,7 +2943,7 @@ mod tests {
         #[test]
         fn names_windows_reads_differently_are_refused_before_anything_is_written() {
             let bad = ["game/CON", "game/nul.txt", "game/com1.bin", "game/data:stream", "game/trailing.", "game/space ",
-                "AUX/eboot.bin", "game/a<b", "game/what?", "game/a|b"];
+                "AUX/eboot.bin", "game/a<b", "game/what?", "game/a|b", "game/PROGRA~1/x"];
             for name in bad {
                 let (_t, req) = fixture();
                 let entries = [("game/sce_sys/param.json", PARAM, b'0', ""), ("game/eboot.bin", b"x".as_slice(), b'0', ""), (name, b"x".as_slice(), b'0', "")];
@@ -2957,6 +2966,43 @@ mod tests {
                 assert!(format!("{error:#}").contains("letter case"), "{a} {b}: {error:#}");
                 assert!(!req.destination.exists());
             }
+        }
+
+        /// A folder any signed-in user may change, as `D:\` is: Authenticated Users, Modify,
+        /// inherited by what is made in it (the SID, so whatever the system's language).
+        fn open_to_everyone(path: &Path) {
+            fs::create_dir_all(path).unwrap();
+            let status = std::process::Command::new("icacls").arg(path).args(["/grant", "*S-1-5-11:(OI)(CI)M"])
+                .stdout(std::process::Stdio::null()).status().unwrap();
+            assert!(status.success());
+            assert!(super::super::os::dacl_sddl(path).contains(";AU)"));
+        }
+        fn private(path: &Path) {
+            let sddl = super::super::os::dacl_sddl(path);
+            assert!(sddl.starts_with("D:P") && !sddl.contains(";AU)") && !sddl.contains(";BU)") && !sddl.contains(";WD)"), "{}: {sddl}", path.display());
+        }
+
+        #[test]
+        fn what_the_installer_makes_only_this_user_may_open_whatever_the_folder_above_allows() {
+            let (t, mut req) = fixture();
+            let open = t.path().join("open");
+            open_to_everyone(&open);
+            req.destination = open.join("games");
+            let entries = [("game/sce_sys/param.json", PARAM, b'0', ""), ("game/eboot.bin", b"x".as_slice(), b'0', "")];
+            fs::write(req.source.join("game.tar"), tar(&entries)).unwrap();
+            let p = installs(&req);
+            private(&req.destination);
+            // Inside, what the installer made inherits only the private entries.
+            for path in [p.clone(), p.join("eboot.bin"), p.join("sce_sys/param.json")] {
+                let sddl = super::super::os::dacl_sddl(&path);
+                assert!(!sddl.contains(";AU)") && !sddl.contains(";BU)") && !sddl.contains(";WD)"), "{}: {sddl}", path.display());
+            }
+            // The records' folder, even one made by someone else's rules first, ends up private.
+            let store = open.join("installs");
+            fs::create_dir(&store).unwrap();
+            save_records(&store, &[]).unwrap();
+            private(&store);
+            clean(&req);
         }
 
         #[test]
@@ -3095,6 +3141,7 @@ mod tests {
 #[cfg(all(test, unix))]
 mod link_tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
 
     #[test]
     fn system_links_on_the_way_are_followed() {

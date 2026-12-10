@@ -127,7 +127,10 @@ fn zip(source: Joined, visit: &Visit) -> Result<()> {
 }
 
 fn seven(source: Joined, visit: &Visit) -> Result<()> {
-    let mut reader = sevenz_rust2::ArchiveReader::new(source, sevenz_rust2::Password::empty())
+    // Headers and each decoder's dictionary stay under 1 GiB (the library's own default is far
+    // larger): a crafted archive can't ask for more memory than an install may take.
+    const MEMORY_LIMIT_KB: usize = 1024 * 1024;
+    let mut reader = sevenz_rust2::ArchiveReader::new_with_memory_limit(source, sevenz_rust2::Password::empty(), MEMORY_LIMIT_KB)
         .map_err(|e| anyhow::anyhow!("{}: {e}", tr!("Open archive (unsupported format, missing volume, or password protection)")))?;
     // The callback's own error, kept: 7z's error type can only carry text.
     let mut failed = None;

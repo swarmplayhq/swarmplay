@@ -66,7 +66,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [ ] games.rs move/copy (MoveFileEx no-replace)
 - [x] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
 - [x] rar.rs UTF-16 `wchar_t`; libarchive on Windows → pure-Rust zip/7z/tar(.gz) (installer/walk.rs); bz2/xz/zst tarballs refused
-  - Residual: unrar opens RAR volumes by path (not pinned; needs write access to the user's own download); folders reached through a mount-point reparse point are refused; PKG and YSI non-RAR payloads refused; an Administrators-owned folder (made while run elevated) counts as the user's own
+  - Residual: unrar opens RAR volumes by path (not pinned; needs write access to the user's own download); folders reached through a mount-point reparse point are refused; PKG and YSI non-RAR payloads refused; a folder made while run elevated is owned by Administrators (the elevated token's default owner) and is refused by later normal runs. Hardening: what the installer makes gets a protected DACL (user + SYSTEM + Administrators, as Linux's 0700/0600); 8.3-looking archive names (`~` + digit) refused; 7z decoders capped at 1 GiB
 - [ ] shad.rs Windows asset; kyty.rs if a Windows build exists
 
 **4. Desktop polish** (`feat/windows-desktop`)

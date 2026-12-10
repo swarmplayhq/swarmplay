@@ -161,15 +161,6 @@ impl Stamp {
     }
 }
 
-/// Rename a path to another, never over something there (a PS4 update beside its game).
-pub(super) fn rename_path(from: &Path, to: &Path) -> Result<()> {
-    let from = CString::new(from.as_os_str().as_bytes())?;
-    let to = CString::new(to.as_os_str().as_bytes())?;
-    let r = unsafe { libc::renameat2(libc::AT_FDCWD, from.as_ptr(), libc::AT_FDCWD, to.as_ptr(), libc::RENAME_NOREPLACE) };
-    ensure!(r == 0, "{}", std::io::Error::last_os_error());
-    Ok(())
-}
-
 /// Making a game's programs runnable: torrents and archives often drop the flag.
 pub(super) fn make_executable(file: &File) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
