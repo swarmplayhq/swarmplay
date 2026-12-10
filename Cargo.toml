@@ -52,13 +52,25 @@ gilrs = "0.11.2"
 # src/winsys.rs (process trees, windows, drives, junctions).
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
     # The tray icon, autostart, power, sound volume, battery, monitors and this PC (src/windesk.rs and its users).
-    "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_HiDpi"] }
+    "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_HiDpi",
+    # The installer (src/installer/windows.rs): handle-relative opens, owners.
+    "Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_System_Kernel", "Win32_System_WindowsProgramming", "Win32_Security_Authorization"] }
+# The installer's archives on Windows (src/installer/windows.rs): Linux reads zip, 7z and tar through
+# the system's libarchive, which Windows doesn't have. Pure Rust, read from the installer's own
+# pinned file handles; RAR stays with unrar on both.
+zip = { version = "9", default-features = false, features = ["deflate-flate2", "deflate64"] }
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["deflate"] }
+tar = { version = "0.4", default-features = false }
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0.12"
 
 [dev-dependencies]
 tempfile = "3"
+
+# The installer's 7z tests on Windows make their archives (Linux's run the system's 7z).
+[target.'cfg(windows)'.dev-dependencies]
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["compress", "util"] }
 
 [build-dependencies]
 slint-build = "1.18"

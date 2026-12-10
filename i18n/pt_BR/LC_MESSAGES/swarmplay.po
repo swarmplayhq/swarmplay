@@ -1709,6 +1709,14 @@ msgstr "O item {} do arquivo compactado é um(a) {what}, que não tem suporte"
 msgid "Archive hardlinks are unsupported"
 msgstr "Hardlinks em arquivos compactados não têm suporte"
 
+#: src/installer/walk.rs
+msgid "Archive special files are forbidden"
+msgstr "Arquivos especiais em arquivos compactados são proibidos"
+
+#: src/installer.rs
+msgid "{} and {} differ only in letter case, which Windows doesn't tell apart"
+msgstr "{} e {} diferem só em maiúsculas e minúsculas, que o Windows não distingue"
+
 #: src/installer.rs
 msgid "Archive has unknown uncompressed size; cannot safely install"
 msgstr "O tamanho descompactado é desconhecido; não dá para instalar com segurança"
@@ -1901,6 +1909,14 @@ msgstr "Abrir a imagem exFAT dentro da imagem PFS"
 #: src/installer.rs
 msgid "PKG changed while installing"
 msgstr "O PKG mudou durante a instalação"
+
+#: src/installer.rs
+msgid "PKG packages can't be installed on Windows yet"
+msgstr "Pacotes PKG ainda não podem ser instalados no Windows"
+
+#: src/installer.rs src/installer/walk.rs
+msgid "This archive format can't be installed on Windows"
+msgstr "Este formato de arquivo compactado não pode ser instalado no Windows"
 
 #: src/installer.rs src/rar.rs
 msgid "Password-protected archives are unsupported"

@@ -12,7 +12,7 @@ use anyhow::{ensure, Context, Result};
 use std::{
     ffi::CString,
     fs::File,
-    os::raw::{c_char, c_int, c_long, c_uint},
+    os::raw::{c_char, c_int, c_uint},
     panic::AssertUnwindSafe,
     sync::{Mutex, MutexGuard},
 };
@@ -28,6 +28,13 @@ static LOCK: Mutex<()> = Mutex::new(());
 /// rust-lld; every archive then looks damaged. Reading this one first tells the two apart.
 const PROBE: &[u8] = b"Rar!\x1a\x07\x00\xcf\x90\x73\x00\x00\x0d\x00\x00\x00\x00\x00\x00\x00\x63\x56\x74\x00\x80\x21\x00\x05\x00\x00\x00\x05\x00\x00\x00\x03\x10\xb7\x01\x97\x00\x00\x21\x00\x14\x30\x01\x00\xa4\x81\x00\x00\x61azrak\x04\xb0\x7b\x00\x00\x07\x00";
 
+/// dll.hpp's LPARAM: `long` on Unix, pointer-sized on Windows, where `long` is 32 bits and would
+/// cut the State pointer passed through it in half.
+#[cfg(unix)]
+type LParam = std::os::raw::c_long;
+#[cfg(windows)]
+type LParam = isize;
+
 // unrar.dll's structures are packed to 1 byte (dll.hpp); unrar_sys's aren't, so every field after
 // the first pointer of its header is misplaced on 64-bit. These follow dll.hpp exactly.
 #[repr(C, packed)]
@@ -41,8 +48,8 @@ struct OpenData {
     cmt_size: c_uint,
     cmt_state: c_uint,
     flags: c_uint,
-    callback: Option<extern "C" fn(c_uint, c_long, c_long, c_long) -> c_int>,
-    user_data: c_long,
+    callback: Option<extern "C" fn(c_uint, LParam, LParam, LParam) -> c_int>,
+    user_data: LParam,
     op_flags: c_uint,
     cmt_buf_w: *mut libc::wchar_t,
     reserved: [c_uint; 25],
@@ -118,7 +125,7 @@ struct State {
     volumes: Vec<Vec<libc::wchar_t>>,
 }
 
-extern "C" fn callback(msg: c_uint, user: c_long, p1: c_long, p2: c_long) -> c_int {
+extern "C" fn callback(msg: c_uint, user: LParam, p1: LParam, p2: LParam) -> c_int {
     // SAFETY: `user` is the State boxed by Archive, which outlives its handle.
     let state = unsafe { &mut *(user as *mut State) };
     let fail = |state: &mut State, error: anyhow::Error| { state.error.get_or_insert(error); -1 };
@@ -138,7 +145,7 @@ extern "C" fn callback(msg: c_uint, user: c_long, p1: c_long, p2: c_long) -> c_i
             // SAFETY: a NUL-terminated wide string from unrar.
             let name = unsafe { wide(p1 as *const libc::wchar_t, 4096) };
             if p2 == 1 && state.volumes.contains(&name) { return 1; }
-            fail(state, anyhow::anyhow!(tr!("Missing RAR volume {}", text(&name).unwrap_or_default().rsplit('/').next().unwrap_or(""))))
+            fail(state, anyhow::anyhow!(tr!("Missing RAR volume {}", volume_name(&name))))
         }
         UCM_NEEDPASSWORD | UCM_NEEDPASSWORDW => fail(state, anyhow::anyhow!(tr!("Password-protected archives are unsupported"))),
         UCM_LARGEDICT => fail(state, anyhow::anyhow!(tr!("RAR needs a {} GiB dictionary; more memory than an install may take", p1 / (1024 * 1024)))),
@@ -156,9 +163,25 @@ unsafe fn wide(p: *const libc::wchar_t, max: usize) -> Vec<libc::wchar_t> {
     }
     out
 }
+/// A volume's file name, for the message about it.
+fn volume_name(name: &[libc::wchar_t]) -> String {
+    let path = text(name).unwrap_or_default();
+    std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// unrar's wide text: UTF-32 where `wchar_t` is 32 bits (Linux), UTF-16 on Windows.
+#[cfg(unix)]
 fn text(w: &[libc::wchar_t]) -> Result<String> {
     w.iter().map(|&c| char::from_u32(c as u32).context("Invalid character in RAR name")).collect()
 }
+#[cfg(windows)]
+fn text(w: &[libc::wchar_t]) -> Result<String> {
+    String::from_utf16(w).ok().context("Invalid character in RAR name")
+}
+#[cfg(unix)]
+fn to_wide(text: &str) -> Vec<libc::wchar_t> { text.chars().map(|c| c as libc::wchar_t).collect() }
+#[cfg(windows)]
+fn to_wide(text: &str) -> Vec<libc::wchar_t> { text.encode_utf16().collect() }
 
 /// One RAR set, read start to end: `next` a header, then `read` or `skip` its file.
 pub struct Archive {
@@ -179,7 +202,7 @@ impl Archive {
     fn open_unchecked(volumes: &[String]) -> Result<Self> {
         ensure!(!volumes.is_empty(), "No RAR volume");
         let lock = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let wide: Vec<Vec<libc::wchar_t>> = volumes.iter().map(|v| v.chars().map(|c| c as libc::wchar_t).collect()).collect();
+        let wide: Vec<Vec<libc::wchar_t>> = volumes.iter().map(|v| to_wide(v)).collect();
         let mut state = Box::new(State { sink: None, error: None, volumes: wide });
         let mut name = state.volumes[0].clone();
         name.push(0);
@@ -190,7 +213,7 @@ impl Archive {
         data.arc_name_w = name.as_ptr();
         data.open_mode = ffi::RAR_OM_EXTRACT;
         data.callback = Some(callback);
-        data.user_data = &mut *state as *mut State as c_long;
+        data.user_data = &mut *state as *mut State as LParam;
         let handle = unsafe { ffi::RAROpenArchiveEx(&data as *const OpenData as *const ffi::OpenArchiveDataEx) };
         let result = data.open_result;
         let archive = Self { handle, state, _lock: lock };

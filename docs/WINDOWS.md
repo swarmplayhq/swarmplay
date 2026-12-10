@@ -42,7 +42,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [x] Cargo.toml target sections: ksni unix-only; `windows-sys` 0.61 for Windows
 - [x] src/sys.rs (see Decisions); `#[cfg(unix)]` + Windows versions where the Unix call has no stand-in
       (exit signals, evdev pads, getifaddrs, memfd probe, dlopen → `vulkan-1.dll`, renameat2 → MoveFileExW)
-- [x] stubs: installer (records work; installing/deleting says "not available on Windows yet"), sandbox; ipc is real (named pipe)
+- [x] stubs: installer (records work; installing/deleting says "not available on Windows yet"; replaced by the real backend in phase 3), sandbox; ipc is real (named pipe)
 - [x] CI: `windows-latest` job (`cargo build --release --locked`, `cargo test --release --locked`) in ci.yml
 - Done when: `cargo build --release` produces `swarmplay.exe` and the window opens.
 
@@ -64,8 +64,9 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [x] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, WM_CLOSE then end the job, SetForegroundWindow on switch
 - [x] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, done when the job empties (or 20 s after setup.exe while only its after-install wizards remain); QuickSFV ended; its own DirectX/VC++ steps run as on Windows
 - [x] games.rs move/copy (MoveFileEx no-replace; volume serial as the drive)
-- [ ] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
-- [ ] rar.rs UTF-16 `wchar_t`; libarchive on Windows (bundle `archive.dll` or crates)
+- [x] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
+- [x] rar.rs UTF-16 `wchar_t`; libarchive on Windows → pure-Rust zip/7z/tar(.gz) (installer/walk.rs); bz2/xz/zst tarballs refused
+  - Residual: unrar opens RAR volumes by path (not pinned; needs write access to the user's own download); folders reached through a mount-point reparse point are refused; PKG and YSI non-RAR payloads refused; a folder made while run elevated is owned by Administrators (the elevated token's default owner) and is refused by later normal runs. Hardening: what the installer makes gets a protected DACL (user + SYSTEM + Administrators, as Linux's 0700/0600); 8.3-looking archive names (`~` + digit) refused; 7z decoders capped at 1 GiB
 - [x] shad.rs `shadps4-win64-*.zip`; kyty.rs `*-Windows-x64.zip` (both unpacked whole, `current` and Kyty's data folders as junctions)
 - Known gaps (3a): emulators started outside SwarmPlay aren't detected on Windows (no command lines of other programs); a game/installer whose manifest demands administrator rights gets a clear error (no UAC elevation yet); shadPS4's save folder on Windows not verified (trophies.rs still reads the Linux one)
 
