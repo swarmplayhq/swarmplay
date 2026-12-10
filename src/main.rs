@@ -321,11 +321,12 @@ fn main() {
     if std::env::var_os("SLINT_SCALE_FACTOR").is_none() {
         std::env::set_var("SLINT_SCALE_FACTOR", "1");
     }
-    // Only the winit backend is compiled in; make sure Slint picks the OpenGL renderer. On Windows
-    // it drew a white window (an NVIDIA card, Windows 11): the processor draws there until that's
-    // looked into (docs/WINDOWS.md).
+    // Only the winit backend is compiled in; make sure Slint picks the OpenGL renderer, on Windows
+    // too: the processor drawing a full-screen window ran at a handful of frames a second there.
+    // (The white window seen early in the port is gone.) SLINT_BACKEND=winit-software still forces
+    // the processor, for a machine whose OpenGL driver can't draw it.
     if std::env::var_os("SLINT_BACKEND").is_none() {
-        std::env::set_var("SLINT_BACKEND", if cfg!(windows) { "winit-software" } else { "winit-femtovg" });
+        std::env::set_var("SLINT_BACKEND", "winit-femtovg");
     }
     let ui = AppWindow::new().expect("could not create the window (is a graphical session running?)");
     // The window's app id (Wayland) and class (X11): the desktop matches it to swarmplay.desktop
