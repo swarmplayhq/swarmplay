@@ -196,7 +196,9 @@ mod tests {
         assert_eq!((g.platform, g.title_id.as_str(), g.name.as_str(), g.version.as_str()), (Platform::Ps4, "CUSA04118", "Firewatch", "01.08"));
     }
 
+    /// Linux only: a start script doesn't start anything on Windows.
     #[test]
+    #[cfg(unix)]
     fn finds_pc_games_installed_another_way_by_their_start_script() {
         let t = tempfile::tempdir().unwrap();
         // A Wine-packed "standalone" game: start (a script), its Wine and prefix beside it.
