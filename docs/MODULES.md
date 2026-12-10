@@ -40,26 +40,27 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | File | What | Win |
 |---|---|---|
 | catalog.rs | RuTracker catalogs | P (PC "linux" source means native Windows games here) |
-| downloads.rs (3k) | librqbit torrents | W: statvfs→`GetDiskFreeSpaceExW`, mountinfo, uid/nlink checks, allocated size |
+| downloads.rs (3k) | librqbit torrents | free space ✓ (`GetDiskFreeSpaceExW` via sys), `drive()` ✓ volume serial + root, names/links ✓; allocated size = length |
 | vpn.rs | bind torrents to a VPN interface | W: `GetAdaptersAddresses`, bind by IP (no SO_BINDTODEVICE); drop nmcli import |
 | installer.rs (2.8k) | **security boundary**: offline extraction with dir fds + O_NOFOLLOW, libarchive dlopen | W (hardest; Windows uses stubs/installer.rs until then): handle-relative opens + reparse-point rejection (`cap-std` or NtCreateFile), MoveFileEx no-replace, reserved names/ADS/case/long paths, refuse symlinks; libarchive→bundled dll or crates |
 | package.rs | can a release be installed (by file names) | P |
 | rar.rs | unrar_sys | W: `wchar_t` is UTF-16 (non-BMP names); probe ✓ temp file |
 | exfat.rs, pfs.rs, sfo.rs | exFAT / PFS images, param.sfo | P |
-| repack.rs | Inno Setup repacks via Wine | W: run `setup.exe /VERYSILENT …` natively in a Job Object; drop prefix/wineserver/pactl |
-| pcgame.rs | how a PC game starts, manifest | W: prefer `.exe`, no umu/wine, `which` with PATHEXT |
-| games.rs | installed games, move/copy | W: rename ✓ MoveFileExW (no replace); symlink copy |
-| storage.rs | Settings → Storage, free space, drives | W: `GetDiskFreeSpaceExW`, drive letters, volume serial |
-| folder_pick.rs | drive/folder picker (lsblk, udisksctl) | W: `GetLogicalDrives`/`GetDriveTypeW`, no mount step |
+| repack.rs | Inno Setup repacks via Wine | ✓ native `setup.exe /VERYSILENT …` in a Job Object (Wine helpers unix-only) |
+| pcgame.rs | how a PC game starts, manifest | ✓ only `.exe` chosen on Windows, `which` with PATHEXT |
+| games.rs | installed games, move/copy | ✓ MoveFileExW (no replace), volume serial as drive; a game holding links can't be copied |
+| storage.rs | Settings → Storage, free space, drives | ✓ drive letters, volume serial as id/UUID, names (label + letter) |
+| folder_pick.rs | drive/folder picker (lsblk, udisksctl) | ✓ home + drive letters, no mount step; its "not mounted" texts still Linux wording |
 | pkgx.rs, pkgguard.c, sandbox.rs | PS4 PKG extract under Landlock + LD_PRELOAD guard | L (v1: PKG installs off on Windows; sandbox stub refuses) |
 
 ## Games, sessions, emulators
 | File | What | Win |
 |---|---|---|
-| sessions.rs | launch/stop/switch games; xdotool, /proc, killpg, umu/wine | W: direct exe, Job Object, Toolhelp32, SetForegroundWindow |
+| sessions.rs | launch/stop/switch games; xdotool, /proc, killpg, umu/wine | ✓ direct exe, Job Object as the process group, WM_CLOSE, SetForegroundWindow; outside emulators not detected |
 | platform.rs | PS5/PS4/PC per game | P |
-| shad.rs | shadPS4 download (`shadps4-linux*.zip` AppImage) | W: `shadps4-win64-*.zip`, full extract, `shadPS4.exe`, no symlink |
-| kyty.rs | KytyPS5 download (Linux tar.gz) | W: Windows asset if published (check), zip, `.exe`, junction/pointer instead of symlinks |
+| shad.rs | shadPS4 download (`shadps4-linux*.zip` AppImage); zip reader | ✓ `shadps4-win64-*.zip` unpacked whole (`unzip_all`), `current` junction |
+| kyty.rs | KytyPS5 download (Linux tar.gz) | ✓ `*-Windows-x64.zip`, `kyty_emulator.exe`, junctions for `current` and data folders |
+| winsys.rs | Windows only: processes (Toolhelp), Job Objects, windows, drives/volumes, junctions | ✓ |
 | pc.rs | CPU/RAM/GPU check (/proc, libvulkan) | W: `sysinfo`; Vulkan probe ✓ `vulkan-1.dll` |
 | pc_pads.rs | Feral ports' prefs (L); Goldberg controller rename (P) | L/P |
 | wine_pads.rs | winebus in system.reg | L |

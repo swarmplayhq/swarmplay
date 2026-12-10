@@ -184,12 +184,21 @@ fn words(name: &str) -> Vec<String> {
 }
 
 /// Choose what starts a game, from its files (relative paths) and what each is. Returns the
-/// launch target with its kind, then the alternatives, best first.
+/// launch target with its kind, then the alternatives, best first. On Windows only its programs
+/// (`.exe`) can start it.
 pub fn choose(files: &[(String, Probe)], game_name: &str) -> Option<(String, Kind, Vec<String>)> {
+    choose_for(files, game_name, cfg!(windows))
+}
+
+/// `choose`, for Windows (`windows`: only `.exe` programs) or Linux (everything that runs there).
+fn choose_for(files: &[(String, Probe)], game_name: &str, windows: bool) -> Option<(String, Kind, Vec<String>)> {
     let name_words = words(game_name);
     let has_x64 = files.iter().any(|(_, p)| *p == Probe::Elf { x64: true });
     let mut scored: Vec<(i32, &str, Kind)> = Vec::new();
     for (path, probe) in files {
+        if windows && *probe != Probe::Exe {
+            continue;
+        }
         let depth = path.matches('/').count() as i32;
         let file = path.rsplit('/').next().unwrap_or(path);
         let lower = file.to_ascii_lowercase();
@@ -357,6 +366,7 @@ pub fn short_path(path: &str, other: &str) -> String {
 
 /// How a Windows game is started: umu-launcher (Proton, downloaded and kept up to date by umu
 /// itself) when installed, else the system's Wine. `None`: neither is installed.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn windows_runner() -> Option<(PathBuf, &'static str)> {
     for (tool, label) in [("umu-run", "Proton"), ("wine", "Wine")] {
         if let Some(path) = which(tool) {
@@ -366,6 +376,7 @@ pub fn windows_runner() -> Option<(PathBuf, &'static str)> {
     None
 }
 
+#[cfg(unix)]
 pub fn which(tool: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join(tool)).find(|p| {
@@ -374,9 +385,33 @@ pub fn which(tool: &str) -> Option<PathBuf> {
     })
 }
 
+/// A program on the PATH, as Windows finds it: by its name with each of PATHEXT's endings.
+#[cfg(windows)]
+#[allow(dead_code)]
+pub fn which(tool: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    let endings = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    std::env::split_paths(&path).find_map(|dir| {
+        std::iter::once("").chain(endings.split(';')).map(|e| dir.join(format!("{tool}{e}"))).find(|p| p.is_file())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Linux choice (these tests are about it, on any system).
+    fn choose(files: &[(String, Probe)], game_name: &str) -> Option<(String, Kind, Vec<String>)> {
+        choose_for(files, game_name, false)
+    }
+
+    #[test]
+    fn on_windows_a_game_starts_from_its_exe() {
+        use Probe::*;
+        let repack = files(&[("start", Script), ("game_info/data/Game.exe", Exe), ("wine/bin/wine64", Elf { x64: true }), ("Game.x86_64", Elf { x64: true })]);
+        assert_eq!(choose_for(&repack, "Game", true).unwrap(), ("game_info/data/Game.exe".into(), Kind::Windows, vec![]));
+        assert_eq!(choose_for(&files(&[("start.sh", Script), ("Neon.AppImage", AppImage)]), "Neon", true), None);
+    }
 
     #[test]
     fn a_manifest_of_the_old_name_is_read_and_seen() {

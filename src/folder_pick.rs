@@ -94,6 +94,7 @@ pub fn mounted(mountinfo: &str) -> Vec<(PathBuf, String)> {
 }
 
 /// Drives plugged in but not mounted, from `lsblk -J -b -o PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,TYPE`.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn unmounted(lsblk: &str) -> Vec<Drive> {
     fn walk(v: &serde_json::Value, out: &mut Vec<Drive>) {
         let kids = v.get("children").and_then(|c| c.as_array());
@@ -142,7 +143,25 @@ fn writable(path: &Path) -> bool {
     CString::new(path.as_os_str().as_encoded_bytes()).is_ok_and(|c| unsafe { libc::access(c.as_ptr(), libc::W_OK) } == 0)
 }
 
+/// Every drive to choose from on Windows: the home folder first, then each drive's letter
+/// (Windows mounts drives itself: nothing to mount here).
+#[cfg(windows)]
+fn drives() -> Vec<Drive> {
+    let home = util::expand_home("~");
+    let (free, total) = space(&home);
+    let mut list = vec![Drive { name: tr!("Home folder"), root: Some(home), device: String::new(), free, total, removable: false }];
+    for d in crate::winsys::drives() {
+        let (free, total) = space(&d.root);
+        // Too small for a game (a card reader's or a boot stick's little partition).
+        if total < 1 << 30 { continue; }
+        let device = d.root.to_string_lossy().into_owned();
+        list.push(Drive { name: crate::storage::drive_name(&device), root: Some(d.root), device, free, total, removable: d.removable });
+    }
+    list
+}
+
 /// Every drive to choose from, the home folder first.
+#[cfg(unix)]
 fn drives() -> Vec<Drive> {
     let home = util::expand_home("~");
     let (free, total) = space(&home);
@@ -168,6 +187,8 @@ fn folders(dir: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        // Windows' own at a drive's top: the recycle bin, restore points.
+        .filter(|e| !cfg!(windows) || !{ let n = e.file_name().to_string_lossy().into_owned(); n.starts_with('$') || n == "System Volume Information" })
         .map(|e| e.path()).collect();
     v.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
     v.truncate(500);

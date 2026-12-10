@@ -105,6 +105,7 @@ pub fn prepare(command: &mut Command, level: &str) {
 
 /// A native program, started through the `mangohud` wrapper when there is one: Vulkan games take the
 /// layer from `MANGOHUD=1` alone, OpenGL ones need the wrapper's library.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn program(target: &Path) -> Command {
     match available().then(|| crate::pcgame::which("mangohud")).flatten() {
         Some(wrapper) => {
