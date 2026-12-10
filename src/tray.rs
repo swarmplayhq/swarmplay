@@ -203,7 +203,12 @@ mod win {
         }
 
         pub fn shutdown(&self) {
-            unsafe { PostMessageW(self.0 as HWND, CLOSE, 0, 0) };
+            // Take the icon down now: the program may exit before the tray thread reads CLOSE,
+            // and an icon nobody deleted stays in the taskbar until the mouse passes over it.
+            unsafe {
+                Shell_NotifyIconW(NIM_DELETE, &data(self.0 as HWND));
+                PostMessageW(self.0 as HWND, CLOSE, 0, 0);
+            }
         }
     }
 
@@ -222,9 +227,17 @@ mod win {
         d
     }
 
+    /// Icons already loaded, by size: each size is loaded once and kept for the program's life
+    /// (not LR_SHARED, which is meant for standard sizes only).
+    static ICONS: Mutex<Vec<(i32, isize)>> = Mutex::new(Vec::new());
+
     /// SwarmPlay's icon from the program's resources (build.rs: icon 1), at `size` pixels.
     fn icon(size: i32) -> HICON {
-        unsafe { LoadImageW(GetModuleHandleW(std::ptr::null()), 1 as _, IMAGE_ICON, size, size, LR_DEFAULTCOLOR) as HICON }
+        let mut icons = ICONS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(&(_, h)) = icons.iter().find(|(s, _)| *s == size) { return h as HICON; }
+        let h = unsafe { LoadImageW(GetModuleHandleW(std::ptr::null()), 1 as _, IMAGE_ICON, size, size, LR_DEFAULTCOLOR) };
+        if !h.is_null() { icons.push((size, h as isize)); }
+        h as HICON
     }
 
     fn tip() -> String {

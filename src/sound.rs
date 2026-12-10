@@ -74,7 +74,7 @@ fn set_mute(on: bool) -> Result<(), String> {
 mod endpoint {
     use std::ffi::c_void;
     use windows_sys::core::GUID;
-    use windows_sys::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+    use windows_sys::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
 
     const CLSID_ENUMERATOR: GUID = GUID::from_u128(0xBCDE0395_E52F_467C_8E3D_C4579291692E);
     const IID_ENUMERATOR: GUID = GUID::from_u128(0xA95664D2_9614_4F35_A746_DE8DB63617E6);
@@ -97,8 +97,14 @@ mod endpoint {
     /// Hold the default device's volume control for `f`, on a thread of its own (COM set up there,
     /// whatever the caller's thread has).
     pub fn with<T: Send + 'static>(flow: i32, f: impl FnOnce(*mut c_void) -> Option<T> + Send + 'static) -> Option<T> {
+        /// CoUninitialize when the thread is done, whichever way it leaves (only if CoInitializeEx
+        /// succeeded, as COM asks).
+        struct Com(bool);
+        impl Drop for Com {
+            fn drop(&mut self) { if self.0 { unsafe { CoUninitialize() } } }
+        }
         std::thread::spawn(move || unsafe {
-            CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as u32);
+            let _com = Com(CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as u32) >= 0);
             let mut e = std::ptr::null_mut();
             if CoCreateInstance(&CLSID_ENUMERATOR, std::ptr::null_mut(), CLSCTX_ALL, &IID_ENUMERATOR, &mut e) < 0 || e.is_null() { return None; }
             // IMMDeviceEnumerator::GetDefaultAudioEndpoint(flow, eConsole, &device)

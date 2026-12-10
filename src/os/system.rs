@@ -397,15 +397,53 @@ pub fn power(what: PcPower) -> Result<(), String> {
     power_with(what, |program, args| run_for(60, program, args))
 }
 
-/// Windows: sleep (not hibernate) through powrprof, which needs no privilege; off and restart
-/// through shutdown.exe.
+/// Windows: sleep (not hibernate) through powrprof, which needs the shutdown privilege switched
+/// on in our token first (every user has it, off by default); off and restart through shutdown.exe.
 #[cfg(windows)]
 pub fn power(what: PcPower) -> Result<(), String> {
     if what == PcPower::Rest {
+        if let Err(e) = enable_shutdown_privilege() {
+            crate::log!("power: could not enable the shutdown privilege: {e}");
+        }
         let ok = unsafe { windows_sys::Win32::System::Power::SetSuspendState(false, false, false) };
-        return if ok { Ok(()) } else { Err(std::io::Error::last_os_error().to_string()) };
+        if ok { return Ok(()); }
+        let e = std::io::Error::last_os_error();
+        crate::log!("power: SetSuspendState failed: {e}");
+        return Err(e.to_string());
     }
     power_with(what, |program, args| run_for(60, program, args))
+}
+
+/// Switch SE_SHUTDOWN_NAME on in this process's token.
+#[cfg(windows)]
+fn enable_shutdown_privilege() -> Result<(), std::io::Error> {
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_SUCCESS, HANDLE, LUID};
+    use windows_sys::Win32::Security::{
+        AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME,
+        TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token) == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        let mut luid = LUID { LowPart: 0, HighPart: 0 };
+        let result = if LookupPrivilegeValueW(std::ptr::null(), SE_SHUTDOWN_NAME, &mut luid) == 0 {
+            Err(std::io::Error::last_os_error())
+        } else {
+            let wanted = TOKEN_PRIVILEGES {
+                PrivilegeCount: 1,
+                Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }],
+            };
+            // Succeeds even when the privilege wasn't granted; GetLastError says (NOT_ALL_ASSIGNED).
+            let ok = AdjustTokenPrivileges(token, 0, &wanted, 0, std::ptr::null_mut(), std::ptr::null_mut());
+            let last = GetLastError();
+            if ok == 0 || last != ERROR_SUCCESS { Err(std::io::Error::from_raw_os_error(last as i32)) } else { Ok(()) }
+        };
+        CloseHandle(token);
+        result
+    }
 }
 
 pub fn restart() -> Result<(), String> {
