@@ -10,6 +10,9 @@
 //!
 //! Kyty writes its data relative to its working directory, so each version folder gets symlinks
 //! to `data/`: saves and shader caches survive updates and rollbacks.
+//!
+//! On Windows the build is a zip (`kyty_emulator.exe` with its libraries), and the links are
+//! junctions (Windows makes links only for administrators).
 
 use tr::tr;
 use crate::util::{atomic_write, http_json, now_secs};
@@ -49,8 +52,11 @@ pub fn root() -> PathBuf {
 
 /// Stable emulator path for the managed install (survives updates).
 pub fn managed_emulator() -> PathBuf {
-    root().join("current").join("kyty_emulator")
+    root().join("current").join(PROGRAM)
 }
+
+/// The emulator's program in a build.
+const PROGRAM: &str = if cfg!(windows) { "kyty_emulator.exe" } else { "kyty_emulator" };
 
 pub fn is_managed(emulator: &Path) -> bool {
     emulator.starts_with(root())
@@ -92,10 +98,20 @@ pub fn tag_commit(tag: &str) -> &str {
 /// may have no Linux build yet (on 2026-10-14 it had only macOS's).
 pub fn latest_release() -> Result<Release, String> {
     let v = http_json(&format!("https://api.github.com/repos/{REPO}/releases?per_page=10"))?;
-    pick_release(&v)
+    pick_release_for(&v, cfg!(windows))
 }
 
-fn pick_release(releases: &serde_json::Value) -> Result<Release, String> {
+/// A release's build for this system: Linux's (a .tar.gz) or Windows' (a .zip).
+fn wanted(name: &str, windows: bool) -> bool {
+    if windows {
+        name.contains("Windows") && (name.contains("x64") || name.contains("x86_64")) && name.ends_with(".zip")
+    } else {
+        name.contains("Linux") && name.contains("x86_64") && name.ends_with(".tar.gz")
+    }
+}
+
+/// The newest release with a build for Windows (`windows`) or Linux.
+fn pick_release_for(releases: &serde_json::Value, windows: bool) -> Result<Release, String> {
     let mut list: Vec<&serde_json::Value> = releases.as_array().ok_or("no releases found")?.iter()
         .filter(|r| r["draft"].as_bool() != Some(true) && r["prerelease"].as_bool() != Some(true))
         .collect();
@@ -105,14 +121,14 @@ fn pick_release(releases: &serde_json::Value) -> Result<Release, String> {
     list.sort_by(|a, b| b["published_at"].as_str().unwrap_or("").cmp(a["published_at"].as_str().unwrap_or("")));
     list.into_iter().find_map(|r| {
         let asset = r["assets"].as_array()?.iter()
-            .find(|a| a["name"].as_str().is_some_and(|n| n.contains("Linux") && n.contains("x86_64") && n.ends_with(".tar.gz")))?;
+            .find(|a| a["name"].as_str().is_some_and(|n| wanted(n, windows)))?;
         Some(Release {
             tag: r["tag_name"].as_str()?.to_string(),
             url: asset["browser_download_url"].as_str().unwrap_or("").to_string(),
             size: asset["size"].as_u64().unwrap_or(0),
             sha256: asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("").to_string(),
         })
-    }).ok_or_else(|| "no recent release has a Linux build yet".to_string())
+    }).ok_or_else(|| if windows { "no recent release has a Windows build yet" } else { "no recent release has a Linux build yet" }.to_string())
 }
 
 /// The KytyPS5 build a game runs on: the managed build's tag, or a custom build's
@@ -129,7 +145,10 @@ pub fn version_for(emulator: &Path) -> String {
 pub fn binary_version(emulator: &Path) -> Option<(String, String)> {
     // Never hang on an odd binary: give it 3 s to print its banner.
     use std::io::Read as _;
-    let mut child = Command::new(emulator)
+    let mut command = Command::new(emulator);
+    #[cfg(windows)]
+    crate::winsys::no_console(&mut command);
+    let mut child = command
         .arg("--help")
         .current_dir(emulator.parent()?)
         .stdin(std::process::Stdio::null())
@@ -195,6 +214,31 @@ pub fn download_file(url: &str, size: u64, sha256: &str, dest: &Path, progress: 
     Ok(())
 }
 
+/// The shared data folders, joined into a version's folder on Windows (as junctions).
+#[cfg(windows)]
+fn link_data_dirs(version_dir: &Path) -> Result<(), String> {
+    let data = root().join("data");
+    for d in DATA_DIRS {
+        let shared = data.join(d);
+        std::fs::create_dir_all(&shared).map_err(|e| e.to_string())?;
+        let link = version_dir.join(d);
+        if let Ok(meta) = link.symlink_metadata() {
+            if !meta.file_type().is_symlink() && meta.is_dir() {
+                // A real folder shipped in the archive: fold its contents into the shared one.
+                crate::winsys::copy_missing(&link, &shared);
+                std::fs::remove_dir_all(&link).map_err(|e| e.to_string())?;
+            } else if meta.is_dir() || meta.file_type().is_symlink() {
+                std::fs::remove_dir(&link).map_err(|e| e.to_string())?;
+            } else {
+                std::fs::remove_file(&link).map_err(|e| e.to_string())?;
+            }
+        }
+        crate::winsys::junction(&shared, &link).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
 fn link_data_dirs(version_dir: &Path) -> Result<(), String> {
     let data = root().join("data");
     for d in DATA_DIRS {
@@ -232,13 +276,24 @@ pub fn import_data_from(emulator_dir: &Path) -> usize {
             continue;
         }
         let _ = std::fs::create_dir_all(&dst);
-        if Command::new("cp").args(["-a"]).arg(src.join(".")).arg(&dst).status().is_ok_and(|s| s.success()) {
+        #[cfg(unix)]
+        let ok = Command::new("cp").args(["-a"]).arg(src.join(".")).arg(&dst).status().is_ok_and(|s| s.success());
+        #[cfg(windows)]
+        let ok = crate::winsys::copy_missing(&src, &dst);
+        if ok {
             copied += 1;
         }
     }
     copied
 }
 
+#[cfg(windows)]
+fn switch_current(tag: &str) -> Result<(), String> {
+    let r = root();
+    crate::winsys::repoint(&r.join("versions").join(tag), &r.join("current")).map_err(|e| e.to_string())
+}
+
+#[cfg(unix)]
 fn switch_current(tag: &str) -> Result<(), String> {
     let r = root();
     let tmp = r.join("current.new");
@@ -252,7 +307,7 @@ pub fn install(rel: &Release, progress: &dyn Fn(String, f32)) -> Result<(), Stri
     let r = root();
     let versions = r.join("versions");
     std::fs::create_dir_all(&versions).map_err(|e| e.to_string())?;
-    let archive = r.join(format!("{}.tar.gz.part", rel.tag));
+    let archive = r.join(format!("{}.{}.part", rel.tag, if cfg!(windows) { "zip" } else { "tar.gz" }));
     let last = std::cell::Cell::new(0u64);
     download(rel, &archive, &|done, total| {
         let pct = if total > 0 { done * 100 / total } else { 0 };
@@ -269,7 +324,10 @@ pub fn install(rel: &Release, progress: &dyn Fn(String, f32)) -> Result<(), Stri
     let staging = versions.join(format!("{}.tmp", rel.tag));
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
     let ok = Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&staging).status().is_ok_and(|s| s.success());
+    #[cfg(windows)]
+    let ok = crate::shad::unzip_all(&archive, &staging).inspect_err(|e| crate::log!("KytyPS5: {e}")).is_ok();
     let _ = std::fs::remove_file(&archive);
     if !ok {
         let _ = std::fs::remove_dir_all(&staging);
@@ -277,12 +335,12 @@ pub fn install(rel: &Release, progress: &dyn Fn(String, f32)) -> Result<(), Stri
     }
     // Some archives wrap everything in one top-level folder.
     let mut dir = staging.clone();
-    if !dir.join("kyty_emulator").is_file() {
-        if let Some(inner) = std::fs::read_dir(&staging).ok().and_then(|rd| rd.flatten().map(|e| e.path()).find(|p| p.join("kyty_emulator").is_file())) {
+    if !dir.join(PROGRAM).is_file() {
+        if let Some(inner) = std::fs::read_dir(&staging).ok().and_then(|rd| rd.flatten().map(|e| e.path()).find(|p| p.join(PROGRAM).is_file())) {
             dir = inner;
         }
     }
-    let emu = dir.join("kyty_emulator");
+    let emu = dir.join(PROGRAM);
     if binary_version(&emu).is_none() {
         let _ = std::fs::remove_dir_all(&staging);
         return Err(tr!("the downloaded emulator does not run on this system"));
@@ -348,10 +406,23 @@ mod tests {
             rel("KytyPS5-2026-10-12-df5b9b9", "2026-10-12T13:17:34Z", vec![asset("KytyPS5-2026-10-12-df5b9b9-Linux-x86_64.tar.gz")]),
             beta,
         ]);
-        let r = pick_release(&list).unwrap();
+        let r = pick_release_for(&list, false).unwrap();
         assert_eq!(r.tag, "KytyPS5-2026-10-12-df5b9b9", "newest by date with a Linux build, never a pre-release");
         assert_eq!(r.sha256, "ab");
-        assert!(pick_release(&serde_json::Value::Array(vec![rel("only-mac", "2026-10-13T00:00:00Z", vec![asset("x-macOS.zip")])])).is_err());
+        assert!(pick_release_for(&serde_json::Value::Array(vec![rel("only-mac", "2026-10-13T00:00:00Z", vec![asset("x-macOS.zip")])]), false).is_err());
+        // On Windows: the newest with a Windows build.
+        let list = serde_json::Value::Array(vec![
+            rel("KytyPS5-2026-12-04-d3e3251", "2026-12-04T10:00:00Z", vec![asset("KytyPS5-2026-12-04-d3e3251-Linux-x86_64.tar.gz"),
+                asset("KytyPS5-2026-12-04-d3e3251-macOS-x86_64.zip"), asset("KytyPS5-2026-12-04-d3e3251-Windows-x64.zip")]),
+            rel("KytyPS5-2026-12-05-aaaaaaa", "2026-12-05T10:00:00Z", vec![asset("KytyPS5-2026-12-05-aaaaaaa-Linux-x86_64.tar.gz")]),
+        ]);
+        let r = pick_release_for(&list, true).unwrap();
+        assert_eq!((r.tag.as_str(), r.url.as_str()), ("KytyPS5-2026-12-04-d3e3251", "https://x/KytyPS5-2026-12-04-d3e3251-Windows-x64.zip"));
+        assert_eq!(pick_release_for(&list, false).unwrap().tag, "KytyPS5-2026-12-05-aaaaaaa");
+        // No Windows build in any recent release: nothing is picked (so nothing is downloaded).
+        let linux_only = serde_json::Value::Array(vec![rel("KytyPS5-2026-12-05-aaaaaaa", "2026-12-05T10:00:00Z",
+            vec![asset("KytyPS5-2026-12-05-aaaaaaa-Linux-x86_64.tar.gz"), asset("KytyPS5-2026-12-05-aaaaaaa-macOS-x86_64.zip")])]);
+        assert!(pick_release_for(&linux_only, true).is_err());
     }
 
     use super::*;

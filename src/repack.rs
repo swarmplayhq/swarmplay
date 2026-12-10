@@ -27,7 +27,9 @@
 //! - A full drive fails it near the end, after the longest wait ("Unable to write data to disk"):
 //!   the room is checked before it starts (`room_needed`), and a drive filling up ends it at once.
 
+#[cfg(unix)]
 use crate::sys::libc;
+#[cfg(unix)]
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -242,12 +244,14 @@ fn check_file(path: &Path, want: &str, buf: &mut [u8], done: &std::sync::atomic:
 /// Programs the installer starts that Wine refuses to run (switched off by name): its maker's site,
 /// its after-install check and Microsoft's setups, wizards waiting for clicks. Ones named otherwise
 /// are ended as soon as they're seen (`end_wizards`).
+#[cfg(unix)]
 const NOT_STARTED: &str = "winebrowser.exe=d;quicksfv.exe=d;dxwebsetup.exe=d;dxsetup.exe=d;\
     vcredist_x86.exe=d;vcredist_x64.exe=d;vc_redist.x86.exe=d;vc_redist.x64.exe=d";
 
 /// Install the repack into `dest`, with `prefix` as its Wine prefix (the one the game plays in).
 /// `progress(done, total)`: how far the installer has read into the archives. Returns once the
 /// game is in `dest`, with its manifest written.
+#[cfg(unix)]
 pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<(), String> {
     let (runner, label) = crate::pcgame::windows_runner()
         .ok_or_else(|| tr!("Install umu-launcher (Proton) or Wine to install Windows games"))?;
@@ -351,8 +355,95 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
     write_manifest(r, dest, topic)
 }
 
+/// Install the repack into `dest` on Windows, where its installer runs as itself: the same silent
+/// options, in a job holding it and everything it starts (Inno's `setup.exe` waits for the
+/// `setup.tmp` it unpacks, which may ask Windows for administrator rights). There is no prefix
+/// and none of Wine's workarounds; its own after-install steps (DirectX, Visual C++) run as the
+/// repack meant them to. Progress is how much has been written into `dest`.
+#[cfg(windows)]
+pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<(), String> {
+    std::fs::create_dir_all(dest.parent().unwrap_or(dest)).map_err(|e| e.to_string())?;
+    let log = crate::util::cache_dir().join("logs");
+    let _ = std::fs::create_dir_all(&log);
+    let log = log.join(format!("repack-{}.log", crate::pcgame::folder_name(&r.name)));
+    let plain = crate::winsys::plain;
+    let mut command = Command::new(&r.setup);
+    command.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/SP-"])
+        .arg(format!("/DIR={}", plain(dest).display())).arg(format!("/LOG={}", plain(&log).display()))
+        .current_dir(&r.dir)
+        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    // In a job from its first instruction, so what it starts is in it too.
+    let (mut child, job) = crate::winsys::start(&mut command, 0)
+        .map_err(|e| if crate::winsys::needs_admin(&e) { tr!("The repack's installer asks for administrator rights, which SwarmPlay can't give it: run its setup.exe yourself") } else { tr!("Couldn't start the installer: {e}", e) })?;
+    crate::log!("repack: installing {} into {}", r.name, dest.display());
+    let total = r.size();
+    // Everything of it ended: its job, and what runs outside it (the part Windows elevated after
+    // asking, or all of it when it has no job), found by who started what before anything ends.
+    // What can't be ended (elevated, it's out of reach) is said: it would go on writing.
+    let stop = |child: &mut std::process::Child| -> Result<(), String> {
+        let all = crate::winsys::processes();
+        let mut left = crate::winsys::descendants(child.id(), &all);
+        if let Some(job) = &job { left.extend(job.pids()); }
+        left.sort_unstable();
+        left.dedup();
+        if !job.as_ref().is_some_and(|j| j.terminate()) { let _ = child.kill(); }
+        let _ = child.wait();
+        let stuck: Vec<u32> = left.into_iter().filter(|p| crate::winsys::alive(*p) && !crate::winsys::kill(*p)).collect();
+        if stuck.is_empty() { return Ok(()); }
+        crate::log!("repack: its installer's processes {stuck:?} couldn't be ended");
+        Err(tr!("The repack's installer is still running with administrator rights and SwarmPlay can't stop it: close it yourself"))
+    };
+    let (mut ticks, mut done, mut setup_gone) = (0u32, 0u64, None::<Instant>);
+    loop {
+        let setup_running = child.try_wait().map_err(|e| e.to_string())?.is_none();
+        let pids = job.as_ref().map(|j| j.pids()).unwrap_or_default();
+        if setup_running { setup_gone = None; }
+        // Done when nothing of it runs; or when only what it started after (a setup wizard
+        // waiting for clicks, a check of every file) is left, a while after the installer itself.
+        if pids.is_empty() && !setup_running { break; }
+        if !setup_running && setup_gone.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(20) { break; }
+        if cancel.load(Ordering::Relaxed) {
+            stop(&mut child)?;
+            return Err(tr!("Cancelled"));
+        }
+        // Its check of every installed file (QuickSFV), minutes long: the archives were checked
+        // before (`verify`).
+        if ticks % 2 == 0 && !pids.is_empty() {
+            for p in crate::winsys::processes().into_iter().filter(|p| pids.contains(&p.pid) && p.exe.starts_with("quicksfv")) {
+                if crate::winsys::kill(p.pid) { crate::log!("repack: ended {}", p.exe); }
+            }
+        }
+        if ticks % 10 == 0 {
+            done = dir_size(dest).min(total);
+            progress(done, total);
+        }
+        // The drive full while still unpacking: the unpacker fails at its next write and deletes
+        // everything it wrote.
+        if ticks % 4 == 0 && done < total * 97 / 100 && crate::downloads::free_space(dest).is_some_and(|free| free < FULL) {
+            stop(&mut child)?;
+            crate::log!("repack: {} stopped, its drive is full", r.name);
+            return Err(no_room(dest, room_needed(total, None), crate::downloads::free_space(dest).unwrap_or(0)));
+        }
+        ticks += 1;
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    crate::log!("repack: installer for {} exited ({:?})", r.name, child.try_wait().ok().flatten());
+    // It says it succeeded either way: what's there tells (as on Linux).
+    let size = dir_size(dest);
+    if size < total / 2 {
+        let log_text = std::fs::read(&log).map(|b| String::from_utf8_lossy(&b).to_lowercase()).unwrap_or_default();
+        if log_text.contains("unable to write") || log_text.contains("not enough space") || log_text.contains("disk is full") {
+            return Err(no_room(dest, room_needed(total, None), crate::downloads::free_space(dest).unwrap_or(0)));
+        }
+        return Err(tr!("The repack couldn't be unpacked (see {})", log.display()));
+    }
+    progress(total, total);
+    write_manifest(r, dest, topic)
+}
+
 /// The Visual C++ runtimes the repack brings (its setup's wizards were ended), installed quietly
 /// into the game's prefix.
+#[cfg(unix)]
 fn runtimes(runner: &Path, label: &str, prefix: &Path, dest: &Path) {
     let mut found = Vec::new();
     let mut look = |dir: &Path| for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -382,26 +473,31 @@ fn runtimes(runner: &Path, label: &str, prefix: &Path, dest: &Path) {
 
 /// CPU time (in clock ticks, 100 a second) the installer's processes use in one half-second turn
 /// to count as working: a fifth of a core.
+#[cfg(unix)]
 const BUSY_TICKS: u64 = 10;
 
 /// The CPU time a process has used, in clock ticks (user + system).
+#[cfg(unix)]
 fn cpu_ticks(pid: u32) -> Option<u64> {
     stat_cpu(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
 }
 
 /// utime + stime from a /proc/<pid>/stat line. The name in brackets can hold spaces and
 /// brackets, so the fields are counted after its last ")".
+#[cfg(unix)]
 fn stat_cpu(stat: &str) -> Option<u64> {
     let mut fields = stat.get(stat.rfind(')')? + 1..)?.split_whitespace().skip(11);
     Some(fields.next()?.parse::<u64>().ok()? + fields.next()?.parse::<u64>().ok()?)
 }
 
 /// A process's name (as /proc has it, at most 15 characters), lower-case.
+#[cfg(unix)]
 fn comm(pid: u32) -> String {
     std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default().trim().to_ascii_lowercase()
 }
 
 /// A process's command line, lower-case (Wine's show the Windows one: `c:\windows\system32\cmd.exe /c …`).
+#[cfg(unix)]
 fn cmdline(pid: u32) -> String {
     let raw = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
     String::from_utf8_lossy(&raw).replace('\0', " ").to_lowercase()
@@ -435,6 +531,7 @@ fn collect_programs(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<(Strin
 /// The unpacker's helpers and their libraries, copied where Wine looks for programs started by
 /// name (see the module's notes); nothing already there is replaced. Returns what it put there, to
 /// take out after.
+#[cfg(unix)]
 fn place_helpers(prefix: &Path) -> Vec<PathBuf> {
     let temp = prefix.join("drive_c/users/steamuser/AppData/Local/Temp");
     let temp = if temp.is_dir() { temp } else { prefix.join(format!("drive_c/users/{}/AppData/Local/Temp", whoami())) };
@@ -461,6 +558,7 @@ fn place_helpers(prefix: &Path) -> Vec<PathBuf> {
 }
 
 /// FitGirl's `host.cmd`, emptied: it only edits the prefix's hosts file, in a console window.
+#[cfg_attr(windows, allow(dead_code))]
 fn quiet_host_cmd(dir: &Path) {
     let Ok(files) = std::fs::read_dir(dir) else { return };
     for f in files.flatten().map(|e| e.path()) {
@@ -473,16 +571,19 @@ fn quiet_host_cmd(dir: &Path) {
 
 const QUIET_CMD: &[u8] = b"@exit /b 0\r\n";
 
+#[cfg(unix)]
 fn whoami() -> String {
     std::env::var("USER").unwrap_or_else(|_| "steamuser".into())
 }
 
+#[cfg(unix)]
 fn cleanup(copied: &[PathBuf]) {
     for f in copied { let _ = std::fs::remove_file(f); }
 }
 
 /// How far the installer's processes are into each archive: the read position of every open
 /// `.bin` of this repack, in processes running in this prefix (and those processes).
+#[cfg(unix)]
 fn reading(prefix: &Path, r: &Repack) -> (Vec<(PathBuf, u64)>, Vec<u32>) {
     use crate::sys::fs::MetadataExt;
     let want = std::fs::canonicalize(prefix).unwrap_or_else(|_| prefix.to_path_buf());
@@ -511,6 +612,7 @@ fn reading(prefix: &Path, r: &Repack) -> (Vec<(PathBuf, u64)>, Vec<u32>) {
 }
 
 /// The processes in this prefix (what `reading` finds, without looking at their files).
+#[cfg(unix)]
 fn prefix_pids(prefix: &Path) -> Vec<u32> {
     let want = std::fs::canonicalize(prefix).unwrap_or_else(|_| prefix.to_path_buf());
     std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|p| {
@@ -522,6 +624,7 @@ fn prefix_pids(prefix: &Path) -> Vec<u32> {
 
 /// A process's WINEPREFIX is this prefix: umu hands Wine `<prefix>/pfx/` (a link to the prefix
 /// itself), with links in the path resolved (/home → /var/home on Fedora Atomic).
+#[cfg(unix)]
 fn same_prefix(value: &[u8], want: &Path) -> bool {
     let value = String::from_utf8_lossy(value);
     let value = value.trim_end_matches('/');
@@ -531,6 +634,7 @@ fn same_prefix(value: &[u8], want: &Path) -> bool {
 
 /// The windows a repack opens after installing, ended: its after-install check (QuickSFV) and
 /// Microsoft's DirectX and Visual C++ setups started without options (see the module's notes).
+#[cfg(unix)]
 fn end_wizards(pids: &[u32]) {
     for pid in pids {
         let name = comm(*pid);
@@ -544,6 +648,7 @@ fn end_wizards(pids: &[u32]) {
 }
 
 /// Mute what the installer's processes play (PulseAudio or PipeWire, through pactl).
+#[cfg(unix)]
 fn mute(pids: &[u32]) {
     if pids.is_empty() { return; }
     let Ok(out) = Command::new("pactl").args(["-f", "json", "list", "sink-inputs"]).output() else { return };
@@ -559,6 +664,7 @@ fn mute(pids: &[u32]) {
 }
 
 /// End the installer and everything it started in its prefix.
+#[cfg(unix)]
 fn stop(runner: &Path, label: &str, prefix: &Path, child: &mut std::process::Child) {
     unsafe { libc::kill(-(child.id() as i32), libc::SIGTERM); }
     let mut kill = Command::new(runner);
@@ -676,6 +782,7 @@ mod tests {
     /// On a repack installing now: `REPACK` its folder, `PREFIX` the prefix SwarmPlay gave it.
     #[test]
     #[ignore]
+    #[cfg(unix)]
     fn a_running_install_is_seen() {
         let (Ok(dir), Ok(prefix)) = (std::env::var("REPACK"), std::env::var("PREFIX")) else { return };
         let r = find(Path::new(&dir)).unwrap();

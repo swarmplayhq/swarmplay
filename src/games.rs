@@ -55,7 +55,11 @@ pub struct GamesView {
     pub touched: bool,
 }
 
+#[cfg(unix)]
 fn dev_of(p: &Path) -> u64 { std::fs::metadata(p).map_or(0, |m| m.dev()) }
+/// Which drive: its volume's serial number on Windows (its device number is 0 there).
+#[cfg(windows)]
+fn dev_of(p: &Path) -> u64 { crate::winsys::volume_id(p) }
 
 pub fn size_of(p: &Path) -> Option<u64> { SIZES.lock().unwrap().as_ref().and_then(|m| m.get(p).copied()) }
 
