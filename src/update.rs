@@ -50,11 +50,13 @@ pub struct Release {
 /// The menu icon install.sh puts in place.
 /// The menu icon's name (the same as util::APP_NAME, the data folders').
 pub const ICON_NAME: &str = "swarmplay";
+#[cfg(unix)]
 pub const ICON: &[u8] = include_bytes!("../assets/swarmplay.svg");
 
 /// Put the current menu icon in place of an older one. Automatic updates replace only the
 /// binary, so without this an updated launcher keeps the icon of the version first installed.
 /// Only an icon that install.sh put in the user's data folder is touched.
+#[cfg(unix)]
 pub fn refresh_menu_icon() {
 
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| crate::util::expand_home("~/.local/share"));
@@ -838,6 +840,35 @@ mod tests {
         remove_replaced(t.path());
         assert!(!aside.exists());
         assert!(exe.exists() && t.path().join("swarmplay.previous.exe").exists(), "only the replaced ones go");
+    }
+
+    /// A real release zip over a real, running SwarmPlay: `SWARMPLAY_TEST_ZIP=<zip>
+    /// SWARMPLAY_TEST_OLD=<an older swarmplay.exe> SWARMPLAY_TEST_VERSION=<the zip's version>
+    /// cargo test -- --ignored a_release_zip`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn a_release_zip_takes_the_place_of_a_running_swarmplay() {
+        let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("set {k}"));
+        let (zip, old, version) = (PathBuf::from(var("SWARMPLAY_TEST_ZIP")), PathBuf::from(var("SWARMPLAY_TEST_OLD")), var("SWARMPLAY_TEST_VERSION"));
+        let t = tempfile::tempdir().unwrap();
+        let exe = t.path().join(EXE);
+        std::fs::copy(&old, &exe).unwrap();
+        // Its own profile, so the real one is left alone; --background keeps the window shut.
+        let home = t.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        let mut running = Command::new(&exe).arg("--background").env("APPDATA", &home).env("LOCALAPPDATA", &home).env("SWARMPLAY_NO_PAD", "1").spawn().unwrap();
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(running.try_wait().unwrap().is_none(), "the old one runs");
+        let work = t.path().join(".swarmplay-update");
+        std::fs::create_dir_all(&work).unwrap();
+        swap_in(&zip, &exe, &work, &version).unwrap();
+        check_runs(&exe, &version).unwrap();
+        assert!(t.path().join("swarmplay.old.exe").exists() && t.path().join("swarmplay.previous.exe").exists());
+        let _ = running.kill();
+        let _ = running.wait();
+        remove_replaced(t.path());
+        assert!(!t.path().join("swarmplay.old.exe").exists());
     }
 
     #[cfg(windows)]
