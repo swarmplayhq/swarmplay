@@ -2,12 +2,16 @@
 //!
 //! The launcher checks at start and every 6 hours. A newer release is downloaded in the
 //! background, verified (SHA-256 from GitHub), test-run, and swapped in place of the running
-//! binary (Linux keeps the running program alive until it exits). The new version then starts
-//! on the next launch, or right away with **Restart now** (never while a game is running).
+//! binary (Linux keeps the running program alive until it exits; Windows lets the running one be
+//! renamed aside, never replaced, so it moves to `swarmplay.old.exe` and is deleted on the next
+//! start). The new version then starts on the next launch, or right away with **Restart now**
+//! (never while a game is running).
 
+#[cfg(unix)]
 use crate::sys::libc;
 use crate::app::*;
 use crate::util::{http_json, now_secs};
+#[cfg(unix)]
 use crate::sys::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,7 +20,21 @@ use std::time::Duration;
 /// SwarmPlay's repo: its releases (self-update) and its game catalog (the `catalog` branch).
 /// `SWARMPLAY_UPDATE_REPO` overrides where updates come from.
 pub const REPO: &str = "swarmplayhq/swarmplay";
+#[cfg(unix)]
 const ASSET: &str = "swarmplay-linux-x86_64.tar.gz";
+#[cfg(windows)]
+const ASSET: &str = "swarmplay-windows-x86_64.zip";
+/// The program's own file name in an install folder.
+#[cfg(windows)]
+const EXE: &str = "swarmplay.exe";
+/// A replaced SwarmPlay.exe, still running while it waits for the restart (Windows doesn't let a
+/// running program's file be deleted or overwritten, only renamed): `swarmplay.old*.exe`.
+#[cfg(windows)]
+const OLD: &str = "swarmplay.old";
+/// Windows has no exec: a restart starts the new SwarmPlay first, then this one ends. The new one
+/// waits for this process (its id here) to be gone, or it would find this one still answering as
+/// the running SwarmPlay and hand itself over to it.
+pub const REPLACES_ENV: &str = "SWARMPLAY_REPLACES";
 /// How often a running SwarmPlay asks for a new version (GitHub allows 60 asks an hour).
 const CHECK_INTERVAL: f64 = 30.0 * 60.0;
 
@@ -85,16 +103,24 @@ pub fn latest_release() -> Result<Release, String> {
     }
 }
 
+/// What a release without a build for this system says.
+fn no_build() -> String {
+    #[cfg(unix)]
+    return tr::tr!("this release has no Linux build yet");
+    #[cfg(windows)]
+    return tr::tr!("this release has no Windows build yet");
+}
+
 /// The latest release from its page: /releases/latest leads to /releases/tag/<tag>, and the build
 /// and its checksum are at fixed addresses under that tag.
 fn release_from_page(repo: &str) -> Result<Release, String> {
     let landed = crate::util::http_final_url(&format!("https://github.com/{repo}/releases/latest"))?;
     let tag = tag_of(&landed).ok_or_else(|| tr::tr!("no releases found"))?;
     let url = format!("https://github.com/{repo}/releases/download/{tag}/{ASSET}");
-    let sum = crate::util::http_get(&format!("{url}.sha256")).map_err(|_| tr::tr!("this release has no Linux build yet"))?;
+    let sum = crate::util::http_get(&format!("{url}.sha256")).map_err(|_| no_build())?;
     let sha256 = String::from_utf8_lossy(&sum).split_whitespace().next().unwrap_or("").to_string();
     if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(tr::tr!("this release has no Linux build yet"));
+        return Err(no_build());
     }
     // The size comes with the download itself.
     Ok(Release { version: tag.trim_start_matches('v').to_string(), url, size: 0, sha256 })
@@ -109,14 +135,20 @@ fn tag_of(url: &str) -> Option<String> {
 
 fn release_from_api(repo: &str) -> Result<Release, String> {
     let v = http_json(&format!("https://api.github.com/repos/{repo}/releases/latest"))?;
+    release_from_json(&v, &crate::util::http_get)
+}
+
+/// This system's build in a release as the API describes it (`get` fetches an older release's
+/// separate checksum file).
+fn release_from_json(v: &serde_json::Value, get: &dyn Fn(&str) -> Result<Vec<u8>, String>) -> Result<Release, String> {
     let tag = v["tag_name"].as_str().ok_or_else(|| tr::tr!("no releases found"))?;
     let assets = v["assets"].as_array().cloned().unwrap_or_default();
-    let asset = assets.iter().find(|a| a["name"] == ASSET).ok_or_else(|| tr::tr!("this release has no Linux build yet"))?;
+    let asset = assets.iter().find(|a| a["name"] == ASSET).ok_or_else(no_build)?;
     let mut sha256 = asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("").to_string();
     if sha256.is_empty() {
         // Older releases: a separate .sha256 file.
         if let Some(u) = assets.iter().find(|a| a["name"] == format!("{ASSET}.sha256")).and_then(|a| a["browser_download_url"].as_str()) {
-            if let Ok(b) = crate::util::http_get(u) {
+            if let Ok(b) = get(u) {
                 sha256 = String::from_utf8_lossy(&b).split_whitespace().next().unwrap_or("").to_string();
             }
         }
@@ -135,15 +167,176 @@ pub fn replaceable_exe() -> Result<PathBuf, String> {
     // Replaced already by an update waiting for a restart: Linux names it "… (deleted)", the
     // path is still where the newer one goes.
     let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)")).canonicalize().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let exe = installed_name(&plain(&exe));
     if exe.components().any(|c| c.as_os_str() == "target") && exe.parent().is_some_and(|p| p.ends_with("release") || p.ends_with("debug")) {
         return Err(tr::tr!("running from a source build (update with git pull + ./install.sh)"));
     }
     let dir = exe.parent().ok_or_else(|| tr::tr!("no install folder"))?;
-    let c = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
-    if unsafe { libc::access(c.as_ptr(), libc::W_OK) } != 0 {
-        return Err(tr::tr!("{} is not writable (installed system-wide? re-run the install command with sudo)", dir.display()));
+    #[cfg(unix)]
+    {
+        let c = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
+        if unsafe { libc::access(c.as_ptr(), libc::W_OK) } != 0 {
+            return Err(tr::tr!("{} is not writable (installed system-wide? re-run the install command with sudo)", dir.display()));
+        }
+    }
+    // Windows' access() only reads a folder's read-only flag, which says nothing about whether this
+    // user may write there (Program Files): try it.
+    #[cfg(windows)]
+    if !writable(dir) {
+        return Err(tr::tr!("{} is not writable (move the SwarmPlay folder to one of yours, such as %LOCALAPPDATA%\\Programs\\SwarmPlay)", dir.display()));
     }
     Ok(exe)
+}
+
+/// The new binary must run here and report the expected version.
+fn check_runs(bin: &Path, version: &str) -> Result<(), String> {
+    let out = Command::new(bin).arg("--version").env_remove("SWARMPLAY_PRETEND_VERSION").output();
+    let reported = out.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    if !reported.ends_with(version) {
+        return Err(tr::tr!("the new version does not run on this system ({})", if reported.is_empty() { tr::tr!("no output") } else { reported }));
+    }
+    Ok(())
+}
+
+/// A path without Windows' `\\?\` prefix (canonicalize adds it) when it's an ordinary drive path:
+/// what the user reads, and what a restart starts.
+#[cfg(windows)]
+fn plain(path: &Path) -> PathBuf {
+    let s = path.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.as_bytes().get(2) == Some(&b'\\') => PathBuf::from(rest),
+        _ => path.to_path_buf(),
+    }
+}
+
+/// Where the install's program is: a SwarmPlay replaced by an update runs on as `swarmplay.old*.exe`
+/// until it restarts, and the new one is `swarmplay.exe` next to it.
+#[cfg(windows)]
+fn installed_name(exe: &Path) -> PathBuf {
+    let replaced = exe.file_name().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().starts_with(OLD));
+    match exe.parent() {
+        Some(dir) if replaced => dir.join(EXE),
+        _ => exe.to_path_buf(),
+    }
+}
+
+#[cfg(windows)]
+fn writable(dir: &Path) -> bool {
+    let probe = dir.join(".swarmplay-write-test");
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
+        Ok(_) => std::fs::remove_file(&probe).is_ok(),
+        // Left over from a run that ended mid-check: the folder took it, so it's writable.
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => std::fs::remove_file(&probe).is_ok(),
+        Err(_) => false,
+    }
+}
+
+/// Rename without ever replacing what's at `to` (std's rename replaces).
+#[cfg(windows)]
+fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (f, t) = (wide(from), wide(to));
+    // SAFETY: both are NUL-terminated UTF-16 strings that outlive the call; flags 0 = no replace, same volume.
+    if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(f.as_ptr(), t.as_ptr(), 0) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// The first `swarmplay.old*.exe` name free in `dir` (one may still be running from an update
+/// installed earlier without a restart in between).
+#[cfg(windows)]
+fn aside_name(dir: &Path) -> PathBuf {
+    (1..).map(|n| dir.join(if n == 1 { format!("{OLD}.exe") } else { format!("{OLD}-{n}.exe") })).find(|p| !p.exists()).unwrap()
+}
+
+/// Put `new_bin` in place of the install's `exe`, which may be running: the running one is renamed
+/// aside (Windows allows that, not deleting or overwriting it), the new one moved in, and the
+/// old one put back if that fails, so the install always has a program. `mv` is the rename (tests
+/// make it fail).
+#[cfg(windows)]
+fn put_in_place(new_bin: &Path, exe: &Path, mv: &dyn Fn(&Path, &Path) -> std::io::Result<()>) -> Result<(), String> {
+    let dir = exe.parent().ok_or_else(|| tr::tr!("no install folder"))?;
+    // Kept for a manual rollback, as on Linux (swarmplay.previous).
+    let _ = std::fs::copy(exe, dir.join("swarmplay.previous.exe"));
+    let staged = dir.join(".swarmplay.new.exe");
+    let _ = std::fs::remove_file(&staged);
+    mv(new_bin, &staged).map_err(|e| e.to_string())?;
+    let aside = aside_name(dir);
+    if let Err(e) = mv(exe, &aside) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(e.to_string());
+    }
+    if let Err(e) = mv(&staged, exe) {
+        let back = mv(&aside, exe);
+        let _ = std::fs::remove_file(&staged);
+        crate::log!("update: couldn't move the new version in ({e}); the old one is back: {back:?}");
+        return Err(e.to_string());
+    }
+    Ok(())
+}
+
+/// Windows: the new swarmplay.exe out of the verified zip, test-run, then in place of this one.
+/// Only that one file is taken out, written to a name chosen here: an entry's own path is never
+/// used, so nothing in the archive can land anywhere else.
+#[cfg(windows)]
+fn swap_in(archive: &Path, exe: &Path, work: &Path, version: &str) -> Result<(), String> {
+    let new_bin = work.join(EXE);
+    crate::shad::unzip_one(archive, EXE, &new_bin).map_err(|e| {
+        crate::log!("update: {e}");
+        tr::tr!("could not unpack the update")
+    })?;
+    check_runs(&new_bin, version)?;
+    put_in_place(&new_bin, exe, &move_no_replace)
+}
+
+/// Windows: delete the `swarmplay.old*.exe` an update left running until the restart (one still
+/// running can't be deleted; it's tried again next time).
+#[cfg(windows)]
+pub fn remove_replaced(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        if name.starts_with(OLD) && name.ends_with(".exe") && std::fs::remove_file(e.path()).is_ok() {
+            crate::log!("removed {name}, left by the last update");
+        }
+    }
+}
+
+/// What a start does in the background once it's up: the menu icon on Linux, the program an
+/// update replaced on Windows.
+pub fn after_start() {
+    #[cfg(unix)]
+    refresh_menu_icon();
+    #[cfg(windows)]
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        remove_replaced(&dir);
+    }
+}
+
+/// A start that is a restart into a new version (Windows): wait, at most 15 s, for the SwarmPlay
+/// that started it to end, so this one doesn't find it still running and hand itself over to it.
+pub fn wait_for_previous() {
+    let Some(pid) = std::env::var(REPLACES_ENV).ok().and_then(|p| p.parse::<u32>().ok()) else { return };
+    // Not passed on to games and helpers this one starts.
+    std::env::remove_var(REPLACES_ENV);
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+        // SAFETY: a handle opened here, waited on and closed here; a null one (gone already) isn't touched.
+        unsafe {
+            let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !h.is_null() {
+                WaitForSingleObject(h, 15_000);
+                CloseHandle(h);
+            }
+        }
+    }
+    #[cfg(unix)]
+    let _ = pid;
 }
 
 /// Download, verify, test and swap in the new binary. Returns the installed version.
@@ -170,29 +363,35 @@ pub fn install(rel: &Release, exe: &Path, progress: &dyn Fn(String, f32)) -> Res
         return Err(e);
     }
     progress(tr::tr!("Installing SwarmPlay {}…", rel.version), 1.0);
-    let ok = Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&work).status().is_ok_and(|s| s.success());
-    let new_bin = work.join("swarmplay-linux-x86_64").join("swarmplay");
-    if !ok || !new_bin.is_file() {
+    #[cfg(unix)]
+    {
+        let ok = Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&work).status().is_ok_and(|s| s.success());
+        let new_bin = work.join("swarmplay-linux-x86_64").join("swarmplay");
+        if !ok || !new_bin.is_file() {
+            cleanup();
+            return Err(tr::tr!("could not unpack the update"));
+        }
+        if let Err(e) = check_runs(&new_bin, &rel.version) {
+            cleanup();
+            return Err(e);
+        }
+        let _ = std::fs::set_permissions(&new_bin, std::fs::Permissions::from_mode(0o755));
+        // Keep the old binary for a manual rollback, then swap atomically.
+        let _ = std::fs::copy(exe, dir.join("swarmplay.previous"));
+        // The copy updates kept under the old name, before SwarmPlay's own.
+        let _ = std::fs::remove_file(dir.join("azrak.previous"));
+        let staged = dir.join(".swarmplay.new");
+        std::fs::rename(&new_bin, &staged).map_err(|e| e.to_string())?;
+        let r = std::fs::rename(&staged, exe).map_err(|e| e.to_string());
         cleanup();
-        return Err(tr::tr!("could not unpack the update"));
+        r?;
     }
-    // The new binary must run here and report the expected version.
-    let out = Command::new(&new_bin).arg("--version").env_remove("SWARMPLAY_PRETEND_VERSION").output();
-    let reported = out.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    if !reported.ends_with(&rel.version) {
+    #[cfg(windows)]
+    {
+        let r = swap_in(&archive, exe, &work, &rel.version);
         cleanup();
-        return Err(tr::tr!("the new version does not run on this system ({})", if reported.is_empty() { tr::tr!("no output") } else { reported }));
+        r?;
     }
-    let _ = std::fs::set_permissions(&new_bin, std::fs::Permissions::from_mode(0o755));
-    // Keep the old binary for a manual rollback, then swap atomically.
-    let _ = std::fs::copy(exe, dir.join("swarmplay.previous"));
-    // The copy updates kept under the old name, before SwarmPlay's own.
-    let _ = std::fs::remove_file(dir.join("azrak.previous"));
-    let staged = dir.join(".swarmplay.new");
-    std::fs::rename(&new_bin, &staged).map_err(|e| e.to_string())?;
-    let r = std::fs::rename(&staged, exe).map_err(|e| e.to_string());
-    cleanup();
-    r?;
     crate::log!("SwarmPlay updated to {}", rel.version);
     Ok(())
 }
@@ -436,6 +635,9 @@ impl App {
         let Ok(exe) = std::env::current_exe() else { return };
         // current_exe() of a replaced binary reads "…/swarmplay (deleted)": use the path itself.
         let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)"));
+        // Windows: this one may be running as swarmplay.old*.exe, renamed aside by the update.
+        #[cfg(windows)]
+        let exe = installed_name(&exe);
         // Drop --monitor: after a display change the saved setting must win. Drop --background
         // too: a SwarmPlay started with the computer and restarted from its screen comes back on it.
         let mut args: Vec<String> = Vec::new();
@@ -458,6 +660,9 @@ impl App {
         let mut command = Command::new(&exe);
         command.args(&args).env_remove("SWARMPLAY_PRETEND_VERSION").env_remove(RESUME_ENV);
         if !going.is_empty() { command.env(RESUME_ENV, going.join(",")); }
+        // Windows starts the new one before this one ends (no exec): it waits for this process.
+        #[cfg(windows)]
+        command.env(REPLACES_ENV, std::process::id().to_string());
         let err = command.exec();
         let (seed, vpn, upload, bases) = { let c = self.cfg.lock().unwrap(); (c.seed_after_download, c.download_vpn(), c.upload_limit_mb, crate::storage::download_bases(&c)) };
         self.downloads = crate::downloads::Manager::load(seed, vpn, upload, &bases);
