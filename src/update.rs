@@ -284,7 +284,7 @@ fn put_in_place(new_bin: &Path, exe: &Path, mv: &dyn Fn(&Path, &Path) -> std::io
 #[cfg(windows)]
 fn swap_in(archive: &Path, exe: &Path, work: &Path, version: &str) -> Result<(), String> {
     let new_bin = work.join(EXE);
-    crate::shad::unzip_one(archive, EXE, &new_bin).map_err(|e| {
+    crate::shad::unzip_one(archive, &format!("/{EXE}"), &new_bin).map_err(|e| {
         crate::log!("update: {e}");
         tr::tr!("could not unpack the update")
     })?;
@@ -705,5 +705,169 @@ mod tests {
         assert!(is_newer("v1.10.0", "1.9.3"));
         assert!(!is_newer("1.2.0", "1.2.0"));
         assert!(!is_newer("1.1.0", "1.2.0"));
+    }
+
+    fn release_json(names: &[&str]) -> serde_json::Value {
+        let assets: Vec<_> = names.iter().map(|n| serde_json::json!({
+            "name": n, "browser_download_url": format!("https://x/{n}"), "size": 7, "digest": format!("sha256:{}", "a".repeat(64)),
+        })).collect();
+        serde_json::json!({ "tag_name": "v9.9.9", "assets": assets })
+    }
+
+    #[test]
+    fn a_release_gives_this_systems_build_and_never_the_other_one() {
+        let none = |_: &str| -> Result<Vec<u8>, String> { Err("offline".into()) };
+        let both = release_from_json(&release_json(&["swarmplay-linux-x86_64.tar.gz", "swarmplay-windows-x86_64.zip"]), &none).unwrap();
+        assert_eq!((both.version.as_str(), both.size), ("9.9.9", 7));
+        assert!(both.url.ends_with(ASSET), "{}", both.url);
+        let other = if cfg!(windows) { "swarmplay-linux-x86_64.tar.gz" } else { "swarmplay-windows-x86_64.zip" };
+        assert_eq!(release_from_json(&release_json(&[other]), &none).unwrap_err(), no_build());
+    }
+
+    #[test]
+    fn an_older_release_reads_its_checksum_file() {
+        let mut v = release_json(&[ASSET, &format!("{ASSET}.sha256")]);
+        v["assets"][0]["digest"] = serde_json::Value::Null;
+        let sum = |_: &str| -> Result<Vec<u8>, String> { Ok(format!("{}  {ASSET}\n", "b".repeat(64)).into_bytes()) };
+        assert_eq!(release_from_json(&v, &sum).unwrap().sha256, "b".repeat(64));
+    }
+
+    /// A zip with each entry stored (no compression), as a release's would be read.
+    #[cfg(windows)]
+    fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let (mut out, mut central) = (Vec::new(), Vec::new());
+        for (name, data) in entries {
+            let mut crc = flate2::Crc::new();
+            crc.update(data);
+            let (offset, len) = (out.len() as u32, data.len() as u32);
+            let common = |v: &mut Vec<u8>| {
+                for x in [20u16, 0, 0, 0, 0] { v.extend(x.to_le_bytes()); }
+                for x in [crc.sum(), len, len] { v.extend(x.to_le_bytes()); }
+                for x in [name.len() as u16, 0] { v.extend(x.to_le_bytes()); }
+            };
+            out.extend(0x0403_4b50u32.to_le_bytes());
+            common(&mut out);
+            out.extend(name.as_bytes());
+            out.extend(*data);
+            central.extend(0x0201_4b50u32.to_le_bytes());
+            central.extend(20u16.to_le_bytes());
+            common(&mut central);
+            for x in [0u16, 0, 0] { central.extend(x.to_le_bytes()); }
+            central.extend(0u32.to_le_bytes());
+            central.extend(offset.to_le_bytes());
+            central.extend(name.as_bytes());
+        }
+        let (at, size) = (out.len() as u32, central.len() as u32);
+        out.extend(central);
+        out.extend(0x0605_4b50u32.to_le_bytes());
+        for x in [0u16, 0, entries.len() as u16, entries.len() as u16] { out.extend(x.to_le_bytes()); }
+        for x in [size, at] { out.extend(x.to_le_bytes()); }
+        out.extend(0u16.to_le_bytes());
+        out
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_the_program_comes_out_of_the_update_and_only_where_it_is_asked_for() {
+        let t = tempfile::tempdir().unwrap();
+        let zip = t.path().join(ASSET);
+        std::fs::write(&zip, stored_zip(&[
+            ("swarmplay-windows-x86_64/README.md", b"readme"),
+            ("../../evil/swarmplay.exe", b"evil"),
+            ("swarmplay-windows-x86_64/swarmplay.exe", b"new"),
+        ])).unwrap();
+        let dest = t.path().join("work").join(EXE);
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        crate::shad::unzip_one(&zip, &format!("/{EXE}"), &dest).unwrap();
+        // The first match is taken, written to the name given: an entry's own path is never used.
+        assert_eq!(std::fs::read(&dest).unwrap(), b"evil");
+        assert!(!t.path().join("evil").exists() && !t.path().parent().unwrap().join("evil").exists());
+        assert_eq!(std::fs::read_dir(t.path().join("work")).unwrap().count(), 1);
+        let none = t.path().join("none.zip");
+        std::fs::write(&none, stored_zip(&[("swarmplay-windows-x86_64/README.md", b"readme")])).unwrap();
+        assert!(crate::shad::unzip_one(&none, &format!("/{EXE}"), &dest).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_replaced_swarmplay_knows_the_installs_program_and_paths_read_plainly() {
+        assert_eq!(installed_name(Path::new(r"C:\SP\swarmplay.old.exe")), PathBuf::from(r"C:\SP\swarmplay.exe"));
+        assert_eq!(installed_name(Path::new(r"C:\SP\SwarmPlay.OLD-3.exe")), PathBuf::from(r"C:\SP\swarmplay.exe"));
+        assert_eq!(installed_name(Path::new(r"C:\SP\swarmplay.exe")), PathBuf::from(r"C:\SP\swarmplay.exe"));
+        assert_eq!(plain(Path::new(r"\\?\D:\Games\SP\swarmplay.exe")), PathBuf::from(r"D:\Games\SP\swarmplay.exe"));
+        assert_eq!(plain(Path::new(r"\\?\UNC\srv\share\swarmplay.exe")), PathBuf::from(r"\\?\UNC\srv\share\swarmplay.exe"));
+    }
+
+    /// A copy of a Windows program that keeps running for a while, as the launcher does while it
+    /// updates itself (its file can be renamed, not deleted or overwritten).
+    #[cfg(windows)]
+    fn running_copy(dir: &Path) -> (PathBuf, std::process::Child) {
+        let exe = dir.join(EXE);
+        let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        std::fs::copy(system.join("System32").join("PING.EXE"), &exe).unwrap();
+        let child = Command::new(&exe).args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        (exe, child)
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_update_takes_the_place_of_the_running_program_and_the_old_one_goes_at_the_next_start() {
+        let t = tempfile::tempdir().unwrap();
+        let (exe, mut child) = running_copy(t.path());
+        assert!(std::fs::remove_file(&exe).is_err(), "a running program's file can't be deleted");
+        let old = std::fs::read(&exe).unwrap();
+        let new_bin = t.path().join("new.exe");
+        std::fs::write(&new_bin, b"new").unwrap();
+        put_in_place(&new_bin, &exe, &move_no_replace).unwrap();
+        assert_eq!(std::fs::read(&exe).unwrap(), b"new");
+        assert_eq!(std::fs::read(t.path().join("swarmplay.previous.exe")).unwrap(), old);
+        let aside = t.path().join("swarmplay.old.exe");
+        assert_eq!(std::fs::read(&aside).unwrap(), old);
+        assert!(!t.path().join(".swarmplay.new.exe").exists());
+        // A second update before a restart: the first old one still runs, the next takes another name.
+        std::fs::write(&new_bin, b"newer").unwrap();
+        put_in_place(&new_bin, &exe, &move_no_replace).unwrap();
+        assert_eq!(std::fs::read(&exe).unwrap(), b"newer");
+        assert!(t.path().join("swarmplay.old-2.exe").exists());
+        remove_replaced(t.path());
+        assert!(aside.exists(), "still running: tried again next time");
+        assert!(!t.path().join("swarmplay.old-2.exe").exists());
+        let _ = child.kill();
+        let _ = child.wait();
+        remove_replaced(t.path());
+        assert!(!aside.exists());
+        assert!(exe.exists() && t.path().join("swarmplay.previous.exe").exists(), "only the replaced ones go");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_update_that_cant_move_in_puts_the_running_program_back() {
+        let t = tempfile::tempdir().unwrap();
+        let (exe, mut child) = running_copy(t.path());
+        let old = std::fs::read(&exe).unwrap();
+        let new_bin = t.path().join("new.exe");
+        std::fs::write(&new_bin, b"new").unwrap();
+        // The third rename (the new one into place) fails; the rest are real.
+        let calls = std::cell::Cell::new(0);
+        let flaky = |from: &Path, to: &Path| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 3 { return Err(std::io::Error::other("disk said no")); }
+            move_no_replace(from, to)
+        };
+        assert!(put_in_place(&new_bin, &exe, &flaky).unwrap_err().contains("disk said no"));
+        assert_eq!(std::fs::read(&exe).unwrap(), old, "the running one is back in place");
+        assert!(!t.path().join("swarmplay.old.exe").exists() && !t.path().join(".swarmplay.new.exe").exists());
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_this_user_can_write_to_is_told_from_one_they_cant() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(writable(t.path()));
+        assert!(!t.path().join(".swarmplay-write-test").exists());
+        assert!(!writable(&t.path().join("missing")));
     }
 }
