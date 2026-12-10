@@ -184,6 +184,17 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
+    fn a_drive_letter_that_isnt_there_is_said_not_written_under_its_name() {
+        let letter = (b'D'..=b'Z').map(|l| l as char).find(|l| !Path::new(&format!("{l}:\\")).exists()).unwrap();
+        let gone = PathBuf::from(format!(r"{letter}:\SwarmPlay\Games"));
+        let error = destination(None, &gone, &std::env::temp_dir().join("torrent-x")).unwrap_err();
+        assert!(format!("{error}").contains("isn't connected"));
+        assert!(crate::storage::drive_connected(&std::env::temp_dir().join("anything")));
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn a_drive_that_isnt_connected_is_said_not_written_under_its_name() {
         let gone = Path::new("/run/media/nobody-here/unplugged/SwarmPlay/Games");
         let error = destination(None, gone, Path::new("/tmp/torrent-x")).unwrap_err();

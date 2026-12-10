@@ -31,7 +31,7 @@ fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String>
     let mut cmd = Command::new(program);
     // Windows: console tools (shutdown.exe) without a console window flashing up.
     #[cfg(windows)]
-    crate::windesk::no_window(&mut cmd);
+    crate::winsys::no_console(&mut cmd);
     let mut child = cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|_| tr!("{program} isn't installed", program))?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);

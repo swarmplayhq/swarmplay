@@ -7404,3 +7404,27 @@ msgstr "Instalar downloads ainda não está disponível no Windows"
 #: src/stubs/installer.rs
 msgid "Deleting installed games isn't available on Windows yet"
 msgstr "Excluir jogos instalados ainda não está disponível no Windows"
+
+#: src/sessions.rs
+msgid "This version of the game is made for Linux: download its Windows version to play it here"
+msgstr "Esta versão do jogo é feita para Linux: baixe a versão para Windows para jogar aqui"
+
+#: src/sessions.rs
+msgid "This game asks for administrator rights, which SwarmPlay can't give it: start it from its folder"
+msgstr "Este jogo pede permissões de administrador, que o SwarmPlay não pode dar: inicie-o pela pasta dele"
+
+#: src/repack.rs
+msgid "The repack's installer asks for administrator rights, which SwarmPlay can't give it: run its setup.exe yourself"
+msgstr "O instalador do repack pede permissões de administrador, que o SwarmPlay não pode dar: execute o setup.exe dele você mesmo"
+
+#: src/storage.rs
+msgid "Drive {letter}"
+msgstr "Unidade {letter}"
+
+#: src/shad.rs
+msgid "the download holds a file it shouldn't ({})"
+msgstr "o download tem um arquivo que não deveria ter ({})"
+
+#: src/repack.rs
+msgid "The repack's installer is still running with administrator rights and SwarmPlay can't stop it: close it yourself"
+msgstr "O instalador do repack continua rodando com permissões de administrador e o SwarmPlay não consegue pará-lo: feche-o você mesmo"

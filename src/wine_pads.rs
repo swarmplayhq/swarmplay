@@ -5,6 +5,8 @@
 //! Controller in Windows games, off by default). It isn't the default because SDL's copy keeps
 //! the Sony controller's ids but not its reports: a game made for the real one reads it wrong
 //! (Ghost of Tsushima: a stick held up). Proton gets the same through PROTON_PREFER_SDL.
+//! Windows games on Windows read controllers as they are: none of this is used there.
+#![cfg_attr(windows, allow(dead_code))]
 
 use std::path::{Path, PathBuf};
 

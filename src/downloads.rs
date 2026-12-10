@@ -643,7 +643,7 @@ fn check_names(relative: &Path) -> Result<()> {
 /// `NUL.txt` is still the device), and no trailing dot or space (Windows drops them, so two names
 /// would be one).
 #[cfg(any(windows, test))]
-fn windows_name(name: &str) -> bool {
+pub(crate) fn windows_name(name: &str) -> bool {
     if name.is_empty() || name.ends_with(['.', ' ']) || name.contains(['<', '>', ':', '"', '/', '|', '?', '*']) {
         return false;
     }
@@ -955,6 +955,7 @@ fn available_space(folder: &Path) -> Result<u64> {
 }
 
 /// What's mounted at `mount` (the last mount there wins), from /proc/self/mountinfo.
+#[cfg(unix)]
 fn mount_source(mount: &Path) -> Option<String> {
     let info = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
     // Spaces, tabs, newlines and backslashes in paths are written as octal escapes.
@@ -992,6 +993,15 @@ pub struct Drive {
     pub mount: PathBuf,
 }
 
+/// The drive a folder is on, on Windows: its volume (serial number, root folder).
+#[cfg(windows)]
+pub fn drive(path: &Path) -> Option<Drive> {
+    let existing = path.ancestors().find(|p| p.is_dir())?;
+    let mount = crate::winsys::volume_root(existing);
+    Some(Drive { free: available_space(existing).ok()?, dev: crate::winsys::volume_id(existing), source: None, mount })
+}
+
+#[cfg(unix)]
 pub fn drive(path: &Path) -> Option<Drive> {
     // Through links, to the folder itself: its drive is where it really is.
     let existing = path.ancestors().find(|p| p.is_dir())?.canonicalize().ok()?;

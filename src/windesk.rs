@@ -1,10 +1,7 @@
 //! Windows calls the desktop side of the launcher shares (the tray icon, autostart, power, this
-//! PC, bug reports): wide strings, a few registry values, and commands started without the console
-//! window a GUI program's child would otherwise flash up.
-//!
-//! (src/winsys.rs, from the games work, holds Windows helpers too; the two can become one later.)
+//! PC, bug reports): wide strings and a few registry values. Processes, windows, drives and
+//! commands without a console window are in src/winsys.rs.
 
-use std::os::windows::process::CommandExt;
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY, REG_SZ, RRF_RT_REG_SZ};
 
@@ -43,13 +40,6 @@ pub fn reg_delete(root: HKEY, key: &str, name: &str) -> std::io::Result<()> {
     let rc = unsafe { RegDeleteKeyValueW(root, key.as_ptr(), name.as_ptr()) };
     const NOT_FOUND: u32 = 2;
     if rc == ERROR_SUCCESS || rc == NOT_FOUND { Ok(()) } else { Err(std::io::Error::from_raw_os_error(rc as i32)) }
-}
-
-/// A console program (shutdown.exe, …) started from SwarmPlay: without this, Windows opens a
-/// console window for it in front of everything for as long as it runs.
-pub fn no_window(cmd: &mut std::process::Command) -> &mut std::process::Command {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    cmd.creation_flags(CREATE_NO_WINDOW)
 }
 
 #[cfg(test)]

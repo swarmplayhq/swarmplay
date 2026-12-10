@@ -92,6 +92,8 @@ mod sys;
 // Windows calls the desktop side shares: wide strings, the registry, commands without a console.
 #[cfg(windows)]
 mod windesk;
+#[cfg(windows)]
+mod winsys;
 mod util;
 mod versions;
 mod words;
@@ -204,6 +206,10 @@ fn main() {
     #[cfg(windows)]
     find_somewhere_to_print();
     raise_open_files();
+    // No "There is no disk in the drive" boxes from Windows when a folder on an empty card reader
+    // or a removed drive is looked at: the call just fails.
+    #[cfg(windows)]
+    unsafe { windows_sys::Win32::System::Diagnostics::Debug::SetErrorMode(0x0001 | 0x8000); }
     // `--supports FEATURE`: exit 0 when this launcher has it, so SwarmPlayOS can tell (older releases
     // reject the option). gamescope: it tags its window, so Gamescope shows it; os-install: the
     // USB stick's install screens (the stick's build checks the launcher it bundles has them).

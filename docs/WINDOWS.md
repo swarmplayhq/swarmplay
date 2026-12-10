@@ -5,7 +5,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 **Status (keep this current; it's the only record if a machine is lost — push often):**
 - Start: 2026-12-06, from `main` @ d79dba1 (v1.52.1). An earlier attempt on Linux was lost unpushed.
-- Current phase: 2 (phase 1, it builds and its tests pass on Windows, is PR `feat/windows-build`)
+- Current phase: 3 (phase 1 PR #101 and phase 2 PR #102 merged; 3a is PR #103 `feat/windows-games`)
 - This PC: Rust (CARGO_HOME/RUSTUP_HOME) and build output (CARGO_TARGET_DIR) live on `D:\dev` (the SSD is small);
   set those three env vars in every shell before `cargo`.
 
@@ -59,14 +59,15 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [x] gamepad: gilrs (Windows.Gaming.Input) behind the same API; the Guide button of Xbox pads through XInputGetStateEx (WGI hides it). No exclusive grab on Windows. Pad battery: phase 4
 - [x] audio: WASAPI through cpal (`audio::wasapi`), resampled to the device's rate and channels
 
-**3. Games work** (`feat/windows-games`)
-- [ ] storage/folder_pick/downloads: drive letters, free space, volume ids
-- [ ] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, Toolhelp32 detection, SetForegroundWindow on switch
-- [ ] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, wait for job empty
-- [ ] games.rs move/copy (MoveFileEx no-replace)
+**3. Games work** (3a `feat/windows-games`: everything but the installer; 3b: installer/rar/libarchive)
+- [x] storage/folder_pick/downloads: drive letters, free space, volume serials as drive ids (src/winsys.rs)
+- [x] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, WM_CLOSE then end the job, SetForegroundWindow on switch
+- [x] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, done when the job empties (or 20 s after setup.exe while only its after-install wizards remain); QuickSFV ended; its own DirectX/VC++ steps run as on Windows
+- [x] games.rs move/copy (MoveFileEx no-replace; volume serial as the drive)
 - [ ] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
 - [ ] rar.rs UTF-16 `wchar_t`; libarchive on Windows (bundle `archive.dll` or crates)
-- [ ] shad.rs Windows asset; kyty.rs if a Windows build exists
+- [x] shad.rs `shadps4-win64-*.zip`; kyty.rs `*-Windows-x64.zip` (both unpacked whole, `current` and Kyty's data folders as junctions)
+- Known gaps (3a): emulators started outside SwarmPlay aren't detected on Windows (no command lines of other programs); a game/installer whose manifest demands administrator rights gets a clear error (no UAC elevation yet); shadPS4's save folder on Windows not verified (trophies.rs still reads the Linux one)
 
 **4. Desktop polish** (`feat/windows-desktop`)
 - [x] tray: Shell_NotifyIcon by hand (no tray-icon/muda crates: windows-sys already has it), click = Open, the same menu, back after Explorer restarts
