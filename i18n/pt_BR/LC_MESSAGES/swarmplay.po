@@ -7444,3 +7444,23 @@ msgstr "o download tem um arquivo que não deveria ter ({})"
 #: src/repack.rs
 msgid "The repack's installer is still running with administrator rights and SwarmPlay can't stop it: close it yourself"
 msgstr "O instalador do repack continua rodando com permissões de administrador e o SwarmPlay não consegue pará-lo: feche-o você mesmo"
+
+#: src/update.rs
+msgid "this release has no Windows build yet"
+msgstr "esta versão ainda não tem build para Windows"
+
+#: src/update.rs
+msgid "{} is not writable (move the SwarmPlay folder to one of yours, such as %LOCALAPPDATA%\\Programs\\SwarmPlay)"
+msgstr "não é possível gravar em {} (mova a pasta do SwarmPlay para uma sua, como %LOCALAPPDATA%\\Programs\\SwarmPlay)"
+
+#: src/update.rs
+msgid "this update has no checksum to check it with"
+msgstr "esta atualização não tem checksum para conferi-la"
+
+#: src/update.rs
+msgid "{e}; the previous version was put back from swarmplay.previous.exe"
+msgstr "{e}; a versão anterior foi restaurada de swarmplay.previous.exe"
+
+#: src/update.rs
+msgid "{e}; SwarmPlay is now {old}: rename it to swarmplay.exe"
+msgstr "{e}; o SwarmPlay agora é {old}: renomeie-o para swarmplay.exe"

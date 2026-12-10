@@ -5,7 +5,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 **Status (keep this current; it's the only record if a machine is lost — push often):**
 - Start: 2026-12-06, from `main` @ d79dba1 (v1.52.1). An earlier attempt on Linux was lost unpushed.
-- Current phase: 3 (phase 1 PR #101 and phase 2 PR #102 merged; 3a is PR #103 `feat/windows-games`)
+- Current phase: 5 in review (`feat/windows-release`, #106); phases 1–4 merged: PRs #101, #102, #103, #105 (3b), #104 (4)
 - This PC: Rust (CARGO_HOME/RUSTUP_HOME) and build output (CARGO_TARGET_DIR) live on `D:\dev` (the SSD is small);
   set those three env vars in every shell before `cargo`.
 
@@ -79,9 +79,26 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [ ] later: versions.rs/pcgame wording for Windows games ("Runs with Wine…") once phase 3a lands; output device switching (no public API)
 
 **5. Release** (`feat/windows-release`)
-- [ ] update.rs: Windows asset name, zip unpack, rename-aside replace, spawn+exit restart, `.old.exe` cleanup at start
-- [ ] release.yml: `windows-x86_64` job → `swarmplay-windows-x86_64.zip` + `.sha256` (exe, README, licenses via package-licenses.mjs)
-- [ ] README/site: Windows install section; first release tagged as a minor bump
+- [x] update.rs: asset `swarmplay-windows-x86_64.zip` (GitHub digest or `.sha256`, as on Linux); only
+      `…/swarmplay.exe` is taken out of it, to a name update.rs picks (an entry's path is never used); test-run with
+      `--version`; the running exe renamed aside to `swarmplay.old*.exe` (MoveFileEx, no replace), the new one moved in,
+      the old one put back if that fails; `swarmplay.previous.exe` kept for a manual rollback; `swarmplay.old*.exe`
+      deleted at the next start (`update::after_start`). Writable check by writing a probe file (access() can't tell on
+      Windows). Restart: spawn + exit, with `SWARMPLAY_REPLACES=<pid>:<start time>` so the new one waits for the old one to end
+      (`update::wait_for_previous`) instead of handing itself over to it through the pipe.
+- [x] release.yml: `windows-x86_64` job → `swarmplay-windows-x86_64.zip` (folder `swarmplay-windows-x86_64/` with the exe,
+      README, LICENSE, licenses/) + `.sha256`; zipped with Windows' own `tar.exe`. `package-licenses.mjs --target=…`
+      (Windows-only crates: clipboard-win, dasp_sample via upstream; gilrs/gilrs-core as README statements).
+- [x] README: Windows install section
+- [ ] first release tagged as a minor bump
 - [ ] smoke test on a clean Windows VM/PC: install from zip, download+install a game, play, self-update to a test tag
+
+**Known gaps in v1**
+- ◂ ▸ arrows render blank in the Sound help on Windows
+- Downloads subtitle still mentions VPN
+- Wine wording in versions.rs not reworded for Windows games
+- sound output device switching not on Windows
+- overlay and remote play not on Windows yet
+- PS4 PKG installs off
 
 **Later:** overlay (topmost window + capture via gdigrab/WGC), remote play (Sunshine/Tailscale on Windows), installer (Inno Setup), signing.

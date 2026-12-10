@@ -287,7 +287,9 @@ fn main() {
     }
     // One SwarmPlay at a time: the app grid's icon (or a second `swarmplay`) brings the running
     // one up, even from the background, and this one ends. A second `--background` (the session
-    // starting it again) leaves it be.
+    // starting it again) leaves it be. A restart into a new version first waits for the one that
+    // started it to end (Windows starts this one before ending that one).
+    crate::update::wait_for_previous();
     if background && crate::ipc::running() {
         eprintln!("SwarmPlay is already running");
         return;
