@@ -5,7 +5,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 **Status (keep this current; it's the only record if a machine is lost — push often):**
 - Start: 2026-12-06, from `main` @ d79dba1 (v1.52.1). An earlier attempt on Linux was lost unpushed.
-- Current phase: 3b/4/5 in review (phases 1, 2, 3a merged: PRs #101, #102, #103; 3b #105, 4 #104, 5 `feat/windows-release`)
+- Current phase: 5 in review (`feat/windows-release`, #106); phases 1–4 merged: PRs #101, #102, #103, #105 (3b), #104 (4)
 - This PC: Rust (CARGO_HOME/RUSTUP_HOME) and build output (CARGO_TARGET_DIR) live on `D:\dev` (the SSD is small);
   set those three env vars in every shell before `cargo`.
 
@@ -84,7 +84,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
       `--version`; the running exe renamed aside to `swarmplay.old*.exe` (MoveFileEx, no replace), the new one moved in,
       the old one put back if that fails; `swarmplay.previous.exe` kept for a manual rollback; `swarmplay.old*.exe`
       deleted at the next start (`update::after_start`). Writable check by writing a probe file (access() can't tell on
-      Windows). Restart: spawn + exit, with `SWARMPLAY_REPLACES=<pid>` so the new one waits for the old one to end
+      Windows). Restart: spawn + exit, with `SWARMPLAY_REPLACES=<pid>:<start time>` so the new one waits for the old one to end
       (`update::wait_for_previous`) instead of handing itself over to it through the pipe.
 - [x] release.yml: `windows-x86_64` job → `swarmplay-windows-x86_64.zip` (folder `swarmplay-windows-x86_64/` with the exe,
       README, LICENSE, licenses/) + `.sha256`; zipped with Windows' own `tar.exe`. `package-licenses.mjs --target=…`
@@ -92,5 +92,13 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - [x] README: Windows install section
 - [ ] first release tagged as a minor bump
 - [ ] smoke test on a clean Windows VM/PC: install from zip, download+install a game, play, self-update to a test tag
+
+**Known gaps in v1**
+- ◂ ▸ arrows render blank in the Sound help on Windows
+- Downloads subtitle still mentions VPN
+- Wine wording in versions.rs not reworded for Windows games
+- sound output device switching not on Windows
+- overlay and remote play not on Windows yet
+- PS4 PKG installs off
 
 **Later:** overlay (topmost window + capture via gdigrab/WGC), remote play (Sunshine/Tailscale on Windows), installer (Inno Setup), signing.
