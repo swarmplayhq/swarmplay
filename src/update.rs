@@ -105,6 +105,11 @@ pub fn latest_release() -> Result<Release, String> {
     }
 }
 
+/// A SHA-256 as hex: what every update is checked against before it's run.
+fn is_sha256(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// What a release without a build for this system says.
 fn no_build() -> String {
     #[cfg(unix)]
@@ -121,7 +126,7 @@ fn release_from_page(repo: &str) -> Result<Release, String> {
     let url = format!("https://github.com/{repo}/releases/download/{tag}/{ASSET}");
     let sum = crate::util::http_get(&format!("{url}.sha256")).map_err(|_| no_build())?;
     let sha256 = String::from_utf8_lossy(&sum).split_whitespace().next().unwrap_or("").to_string();
-    if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if !is_sha256(&sha256) {
         return Err(no_build());
     }
     // The size comes with the download itself.
@@ -154,6 +159,10 @@ fn release_from_json(v: &serde_json::Value, get: &dyn Fn(&str) -> Result<Vec<u8>
                 sha256 = String::from_utf8_lossy(&b).split_whitespace().next().unwrap_or("").to_string();
             }
         }
+    }
+    // No checksum, no update: the download would go unchecked and then be run.
+    if !is_sha256(&sha256) {
+        return Err(no_build());
     }
     Ok(Release {
         version: tag.trim_start_matches('v').to_string(),
@@ -234,17 +243,29 @@ fn writable(dir: &Path) -> bool {
     }
 }
 
-/// Rename without ever replacing what's at `to` (std's rename replaces).
+/// Rename without ever replacing what's at `to` (std's rename replaces). A new .exe is often held
+/// for a moment by an antivirus scan (Defender opens it as soon as it's written): such a refusal is
+/// tried again, for up to about 2 s.
 #[cfg(windows)]
 fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
+    const ACCESS_DENIED: i32 = 5;
+    const SHARING_VIOLATION: i32 = 32;
     let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
     let (f, t) = (wide(from), wide(to));
-    // SAFETY: both are NUL-terminated UTF-16 strings that outlive the call; flags 0 = no replace, same volume.
-    if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(f.as_ptr(), t.as_ptr(), 0) } == 0 {
-        return Err(std::io::Error::last_os_error());
+    let mut tries = 0;
+    loop {
+        // SAFETY: both are NUL-terminated UTF-16 strings that outlive the call; flags 0 = no replace, same volume.
+        if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileExW(f.as_ptr(), t.as_ptr(), 0) } != 0 {
+            return Ok(());
+        }
+        let e = std::io::Error::last_os_error();
+        tries += 1;
+        if tries >= 10 || !matches!(e.raw_os_error(), Some(ACCESS_DENIED | SHARING_VIOLATION)) {
+            return Err(e);
+        }
+        std::thread::sleep(Duration::from_millis(200));
     }
-    Ok(())
 }
 
 /// The first `swarmplay.old*.exe` name free in `dir` (one may still be running from an update
@@ -272,9 +293,17 @@ fn put_in_place(new_bin: &Path, exe: &Path, mv: &dyn Fn(&Path, &Path) -> std::io
         return Err(e.to_string());
     }
     if let Err(e) = mv(&staged, exe) {
-        let back = mv(&aside, exe);
         let _ = std::fs::remove_file(&staged);
-        crate::log!("update: couldn't move the new version in ({e}); the old one is back: {back:?}");
+        if let Err(back) = mv(&aside, exe) {
+            // The install must keep a program: the copy kept for a rollback, then.
+            let copied = std::fs::copy(dir.join("swarmplay.previous.exe"), exe);
+            crate::log!("update: couldn't move the new version in ({e}) nor the old one back ({back}); copied swarmplay.previous.exe in: {copied:?}");
+            return Err(match copied {
+                Ok(_) => tr::tr!("{e}; the previous version was put back from swarmplay.previous.exe", e),
+                Err(_) => tr::tr!("{e}; SwarmPlay is now {old}: rename it to swarmplay.exe", e, old = aside.display()),
+            });
+        }
+        crate::log!("update: couldn't move the new version in ({e}); the old one is back");
         return Err(e.to_string());
     }
     Ok(())
@@ -318,31 +347,59 @@ pub fn after_start() {
     }
 }
 
+/// What a restart passes in REPLACES_ENV: this process's id and when it started (Windows reuses
+/// ids, so the id alone could name some other program by the time the new one reads it).
+#[cfg(windows)]
+fn replaces_value() -> String {
+    // SAFETY: the current-process pseudo-handle needs no closing.
+    let started = unsafe { started(windows_sys::Win32::System::Threading::GetCurrentProcess()) };
+    format!("{}:{started}", std::process::id())
+}
+
+/// When the process behind `h` started (100 ns steps since 1601), 0 when Windows won't say.
+#[cfg(windows)]
+unsafe fn started(h: windows_sys::Win32::Foundation::HANDLE) -> u64 {
+    use windows_sys::Win32::Foundation::FILETIME;
+    let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    let (mut start, mut end, mut kernel, mut user) = (zero, zero, zero, zero);
+    if windows_sys::Win32::System::Threading::GetProcessTimes(h, &mut start, &mut end, &mut kernel, &mut user) == 0 { return 0; }
+    ((start.dwHighDateTime as u64) << 32) | start.dwLowDateTime as u64
+}
+
 /// A start that is a restart into a new version (Windows): wait, at most 15 s, for the SwarmPlay
 /// that started it to end, so this one doesn't find it still running and hand itself over to it.
+/// Only that very process is waited for: the same id and the same start time.
 pub fn wait_for_previous() {
-    let Some(pid) = std::env::var(REPLACES_ENV).ok().and_then(|p| p.parse::<u32>().ok()) else { return };
+    let Ok(value) = std::env::var(REPLACES_ENV) else { return };
     // Not passed on to games and helpers this one starts.
     std::env::remove_var(REPLACES_ENV);
+    let Some((pid, when)) = value.split_once(':').and_then(|(p, t)| Some((p.parse::<u32>().ok()?, t.parse::<u64>().ok()?))) else { return };
     #[cfg(windows)]
     {
         use windows_sys::Win32::Foundation::CloseHandle;
-        use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
-        // SAFETY: a handle opened here, waited on and closed here; a null one (gone already) isn't touched.
+        use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE};
+        // SAFETY: a handle opened here, checked, waited on and closed here; a null one (gone
+        // already) isn't touched. The start time is read from the same handle that's waited on.
         unsafe {
-            let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            let h = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if !h.is_null() {
-                WaitForSingleObject(h, 15_000);
+                if when != 0 && started(h) == when {
+                    WaitForSingleObject(h, 15_000);
+                }
                 CloseHandle(h);
             }
         }
     }
     #[cfg(unix)]
-    let _ = pid;
+    let _ = (pid, when);
 }
 
 /// Download, verify, test and swap in the new binary. Returns the installed version.
 pub fn install(rel: &Release, exe: &Path, progress: &dyn Fn(String, f32)) -> Result<(), String> {
+    // download_file checks only a checksum it's given: never install what nothing vouches for.
+    if !is_sha256(&rel.sha256) {
+        return Err(tr::tr!("this update has no checksum to check it with"));
+    }
     let dir = exe.parent().ok_or_else(|| tr::tr!("no install folder"))?;
     // Work next to the binary so the final rename stays on one filesystem.
     let work = dir.join(".swarmplay-update");
@@ -664,7 +721,7 @@ impl App {
         if !going.is_empty() { command.env(RESUME_ENV, going.join(",")); }
         // Windows starts the new one before this one ends (no exec): it waits for this process.
         #[cfg(windows)]
-        command.env(REPLACES_ENV, std::process::id().to_string());
+        command.env(REPLACES_ENV, replaces_value());
         let err = command.exec();
         let (seed, vpn, upload, bases) = { let c = self.cfg.lock().unwrap(); (c.seed_after_download, c.download_vpn(), c.upload_limit_mb, crate::storage::download_bases(&c)) };
         self.downloads = crate::downloads::Manager::load(seed, vpn, upload, &bases);
@@ -732,6 +789,23 @@ mod tests {
         v["assets"][0]["digest"] = serde_json::Value::Null;
         let sum = |_: &str| -> Result<Vec<u8>, String> { Ok(format!("{}  {ASSET}\n", "b".repeat(64)).into_bytes()) };
         assert_eq!(release_from_json(&v, &sum).unwrap().sha256, "b".repeat(64));
+    }
+
+    #[test]
+    fn a_release_or_update_without_a_checksum_is_never_installed() {
+        let mut v = release_json(&[ASSET]);
+        v["assets"][0]["digest"] = serde_json::Value::Null;
+        let none = |_: &str| -> Result<Vec<u8>, String> { Err("offline".into()) };
+        assert_eq!(release_from_json(&v, &none).unwrap_err(), no_build(), "no digest and no .sha256 file");
+        let junk = |_: &str| -> Result<Vec<u8>, String> { Ok(b"<html>not found</html>".to_vec()) };
+        let mut v = release_json(&[ASSET, &format!("{ASSET}.sha256")]);
+        v["assets"][0]["digest"] = serde_json::Value::Null;
+        assert_eq!(release_from_json(&v, &junk).unwrap_err(), no_build(), "a checksum file that isn't one");
+        let t = tempfile::tempdir().unwrap();
+        let rel = Release { version: "9.9.9".into(), url: "https://example.invalid/x".into(), size: 0, sha256: String::new() };
+        let err = install(&rel, &t.path().join("swarmplay"), &|_, _| {}).unwrap_err();
+        assert_eq!(err, tr::tr!("this update has no checksum to check it with"));
+        assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 0, "nothing downloaded or made");
     }
 
     /// A zip with each entry stored (no compression), as a release's would be read.
@@ -891,6 +965,79 @@ mod tests {
         assert!(!t.path().join("swarmplay.old.exe").exists() && !t.path().join(".swarmplay.new.exe").exists());
         let _ = child.kill();
         let _ = child.wait();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn when_neither_the_new_nor_the_old_program_moves_in_the_kept_copy_does() {
+        let t = tempfile::tempdir().unwrap();
+        let exe = t.path().join(EXE);
+        std::fs::write(&exe, b"old").unwrap();
+        let new_bin = t.path().join("new.exe");
+        std::fs::write(&new_bin, b"new").unwrap();
+        // The new one into place (3rd) and the old one back (4th) both fail.
+        let calls = std::cell::Cell::new(0);
+        let flaky = |from: &Path, to: &Path| {
+            calls.set(calls.get() + 1);
+            if calls.get() >= 3 { return Err(std::io::Error::other("disk said no")); }
+            move_no_replace(from, to)
+        };
+        let err = put_in_place(&new_bin, &exe, &flaky).unwrap_err();
+        assert!(err.contains("swarmplay.previous.exe"), "{err}");
+        assert_eq!(std::fs::read(&exe).unwrap(), b"old", "the install still has its program");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_rename_waits_out_a_scanner_holding_the_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let (from, to) = (t.path().join("a.exe"), t.path().join("b.exe"));
+        std::fs::write(&from, b"x").unwrap();
+        // Held with no sharing at all, as a scan can, and let go after 0.6 s.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&from).unwrap();
+        let release = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(600)); drop(held); });
+        move_no_replace(&from, &to).unwrap();
+        release.join().unwrap();
+        assert!(to.exists() && !from.exists());
+        // Never over something already there, and that isn't retried.
+        std::fs::write(&from, b"y").unwrap();
+        let start = std::time::Instant::now();
+        assert!(move_no_replace(&from, &to).is_err());
+        assert!(start.elapsed() < Duration::from_millis(500));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_restart_waits_only_for_the_very_swarmplay_that_started_it() {
+        let ping = |n: &str| {
+            let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+            Command::new(system.join("System32").join("PING.EXE")).args(["-n", n, "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap()
+        };
+        let start_of = |pid: u32| unsafe {
+            use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            let t = started(h);
+            windows_sys::Win32::Foundation::CloseHandle(h);
+            t
+        };
+        // Some other program behind the same id (a different start time): no waiting.
+        let mut other = ping("30");
+        std::env::set_var(REPLACES_ENV, format!("{}:{}", other.id(), start_of(other.id()) + 1));
+        let t0 = std::time::Instant::now();
+        wait_for_previous();
+        assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());
+        assert!(std::env::var(REPLACES_ENV).is_err(), "not passed on");
+        let _ = other.kill();
+        let _ = other.wait();
+        // The very one: waited for until it ends (about 2 s).
+        let mut previous = ping("3");
+        std::env::set_var(REPLACES_ENV, format!("{}:{}", previous.id(), start_of(previous.id())));
+        let t0 = std::time::Instant::now();
+        wait_for_previous();
+        assert!(t0.elapsed() >= Duration::from_millis(1200), "{:?}", t0.elapsed());
+        assert!(previous.try_wait().unwrap().is_some(), "it had ended");
+        assert!(replaces_value().starts_with(&format!("{}:", std::process::id())));
     }
 
     #[cfg(windows)]
