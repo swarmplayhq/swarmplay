@@ -15,7 +15,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | config.rs | settings JSON | P (gate chmod 0600; hide `game_gamescope`, wine pads) |
 | i18n.rs, words.rs | languages, player wording | P |
 | ipc.rs | `swarmplay --overlay/--home` → running instance, unix socket | ✓ per-user named pipe `\\.\pipe\swarmplay-<user>` (also the single-instance check) |
-| update.rs | self-update from GitHub releases; asset `swarmplay-linux-x86_64.tar.gz` | W: `…-windows-x86_64.zip`, rename running exe aside (`self_replace`), restart = spawn+exit, Start Menu shortcut instead of .desktop |
+| update.rs | self-update from GitHub releases; asset `swarmplay-linux-x86_64.tar.gz` / `swarmplay-windows-x86_64.zip` | ✓ Windows: zip's exe only, running exe renamed aside (`swarmplay.old*.exe`, removed next start), rollback, restart = spawn + exit with `SWARMPLAY_REPLACES` |
 | frame_stats.rs | draw smoothness log | P |
 | build.rs | Slint compile, .mo, pkgguard.so | ✓ pkgguard only on Linux (an empty file elsewhere) |
 

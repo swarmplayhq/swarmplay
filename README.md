@@ -9,7 +9,7 @@ its own project, with its own game catalog. Coming from Azrak Launcher? Its sett
 (`~/.config/azrak`, `~/.local/share/azrak`, `~/.cache/azrak`) move to SwarmPlay's folders on the first
 start, so switching keeps everything.
 
-A console-style home screen for Linux. Browse PS5, PS4 and PC games with their official artwork, download
+A console-style home screen for Linux and Windows. Browse PS5, PS4 and PC games with their official artwork, download
 and install them, and play them with the [KytyPS5](https://github.com/KytyPS5/KytyPS5) (PS5) and
 [shadPS4](https://github.com/shadps4-emu/shadPS4) (PS4) emulators, using a controller, keyboard or
 mouse.
@@ -47,6 +47,24 @@ mouse.
   SwarmPlay.
 
 ## Install
+
+### Windows
+
+You need Windows 10 or 11, 64-bit.
+
+1. Download [swarmplay-windows-x86_64.zip](https://github.com/swarmplayhq/swarmplay/releases/latest/download/swarmplay-windows-x86_64.zip).
+2. Extract it to a folder of yours, for example `%LOCALAPPDATA%\Programs\SwarmPlay` (not `Program Files`:
+   SwarmPlay updates itself in its own folder).
+3. Run `swarmplay.exe`. The build isn't signed yet, so Windows SmartScreen may say it protected your
+   PC: choose **More info → Run anyway**.
+
+Settings go to `%APPDATA%\swarmplay`, emulators and the cache to `%LOCALAPPDATA%\swarmplay`. To
+uninstall, delete the folder (and those two, to remove your settings and cache too).
+
+Not on Windows yet: the in-game overlay, remote play, Gamescope, the performance overlay and installing
+PS4 PKG files. Windows games run as they are, without Wine.
+
+### Linux
 
 You need 64-bit Linux: Ubuntu 22.04+, Debian 12+, Fedora 36+, Mint 21+, Arch or SteamOS 3.
 Open a terminal and run:
