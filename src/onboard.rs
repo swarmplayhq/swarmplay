@@ -78,6 +78,17 @@ fn wants(step: Step, id: SId) -> bool {
     }
 }
 
+/// Where a row goes on its page (Settings' order otherwise): "Who's playing?" starts with the
+/// avatar, then its colour, and the name, already filled in, comes last (as a PS5's does).
+fn rank(step: Step, id: SId) -> u8 {
+    match (step, id) {
+        (Step::Profile, SId::Avatar) => 0,
+        (Step::Profile, SId::AvatarColor) => 1,
+        (Step::Profile, SId::Name) => 2,
+        _ => 0,
+    }
+}
+
 /// A line on the page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Line {
@@ -283,15 +294,15 @@ impl App {
                 }
             }
             _ => {
-                for (id, r) in self.settings_ids.iter().zip(&self.settings_rows) {
-                    if wants(step, *id) {
-                        // No selection to show it under in the setup: what a row is for is
-                        // said under it, unless it has news of its own.
-                        let mut r = r.clone();
-                        if r.hint.is_empty() { r.hint = std::mem::take(&mut r.help); }
-                        rows.push(r);
-                        lines.push(Line::Setting(*id));
-                    }
+                let mut shown: Vec<(SId, &SettingData)> = self.settings_ids.iter().copied().zip(&self.settings_rows).filter(|(id, _)| wants(step, *id)).collect();
+                shown.sort_by_key(|(id, _)| rank(step, *id));
+                for (id, r) in shown {
+                    // No selection to show it under in the setup: what a row is for is
+                    // said under it, unless it has news of its own.
+                    let mut r = r.clone();
+                    if r.hint.is_empty() { r.hint = std::mem::take(&mut r.help); }
+                    rows.push(r);
+                    lines.push(Line::Setting(id));
                 }
             }
         }
@@ -594,5 +605,16 @@ mod tests {
         assert!(wants(Step::Internet, SId::WifiNet(3)));
         assert!(!wants(Step::Sound, SId::SoundMute));
         assert!(wants(Step::Profile, SId::Name));
+    }
+
+    #[test]
+    fn whos_playing_starts_with_the_avatar_and_ends_with_the_name() {
+        let mut rows = [SId::Name, SId::Avatar, SId::AvatarColor];
+        rows.sort_by_key(|id| rank(Step::Profile, *id));
+        assert_eq!(rows, [SId::Avatar, SId::AvatarColor, SId::Name]);
+        // Other pages keep Settings' order.
+        let mut sound = [SId::SoundOut, SId::SoundVolume, SId::Sounds];
+        sound.sort_by_key(|id| rank(Step::Sound, *id));
+        assert_eq!(sound, [SId::SoundOut, SId::SoundVolume, SId::Sounds]);
     }
 }

@@ -164,9 +164,19 @@ export component DownloadsPage inherits Rectangle {
         }
     }
 
+    // The left column ends before the list at the right (with a gap): the buttons never run under it.
+    property <length> col-w: min((960px * S.k), root.width - min((740px * S.k), root.width * 0.42) - (96px * S.k) - (120px * S.k) - (24px * S.k));
+    // The buttons with every label shown, out of sight, only to measure: when they don't fit the
+    // column, the ones that aren't the main one are icons (their name under the row when chosen).
+    measure := HorizontalLayout {
+        x: -(4000px * S.k); y: 0; spacing: (14px * S.k); visible: false;
+        for a in root.s.actions: Btn { data: a; h: (60px * S.k); }
+    }
+    property <bool> compact: measure.preferred-width > root.col-w;
+
     // The chosen download.
     if root.any: VerticalLayout {
-        x: (120px * S.k); y: (150px * S.k); width: (960px * S.k);
+        x: (120px * S.k); y: (150px * S.k); width: root.col-w;
         spacing: 0;
         alignment: start;
         HorizontalLayout {
@@ -261,10 +271,15 @@ export component DownloadsPage inherits Rectangle {
             spacing: (14px * S.k); alignment: start; height: (60px * S.k);
             for a[i] in root.s.actions: Btn {
                 data: a; h: (60px * S.k);
+                compact: root.compact && !a.primary && a.icon != "";
                 focused: root.focus-btn == i;
                 dim: root.focus-btn >= 0 && root.focus-btn != i;
                 clicked => { root.action(root.s.key, a.id); }
             }
+        }
+        if root.compact && root.focus-btn >= 0 && root.focus-btn < root.s.actions.length: Text {
+            height: (30px * S.k); text: root.s.actions[root.focus-btn].label; font-size: (18px * S.k); color: Theme.text2;
+            vertical-alignment: bottom;
         }
     }
 

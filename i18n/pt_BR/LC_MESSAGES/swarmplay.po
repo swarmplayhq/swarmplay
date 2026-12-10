@@ -7430,8 +7430,8 @@ msgid "This game asks for administrator rights, which SwarmPlay can't give it: s
 msgstr "Este jogo pede permissões de administrador, que o SwarmPlay não pode dar: inicie-o pela pasta dele"
 
 #: src/repack.rs
-msgid "The repack's installer asks for administrator rights, which SwarmPlay can't give it: run its setup.exe yourself"
-msgstr "O instalador do repack pede permissões de administrador, que o SwarmPlay não pode dar: execute o setup.exe dele você mesmo"
+msgid "The install needs administrator permission; it was declined"
+msgstr "A instalação precisa de permissão de administrador; ela foi recusada"
 
 #: src/storage.rs
 msgid "Drive {letter}"

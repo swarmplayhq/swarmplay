@@ -458,6 +458,48 @@ pub fn needs_admin(e: &io::Error) -> bool {
     e.raw_os_error() == Some(740)
 }
 
+/// "Error 1223": the person said No to Windows' administrator prompt (UAC).
+pub fn declined(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(1223)
+}
+
+/// A program Windows started with administrator rights (after the person accepted its prompt).
+/// It can't join a Job Object of ours nor be ended by us: it's waited on, nothing more.
+pub struct Elevated(HANDLE);
+
+unsafe impl Send for Elevated {}
+
+impl Elevated {
+    pub fn running(&self) -> bool {
+        use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
+        use windows_sys::Win32::System::Threading::WaitForSingleObject;
+        unsafe { WaitForSingleObject(self.0, 0) == WAIT_TIMEOUT }
+    }
+}
+
+impl Drop for Elevated {
+    fn drop(&mut self) { unsafe { CloseHandle(self.0); } }
+}
+
+/// Start `exe` with `params` (one command line string) in `dir` with the "runas" verb: Windows asks
+/// the person for administrator rights, and the program runs with them. Err(1223) is a No.
+pub fn start_elevated(exe: &Path, params: &str, dir: &Path) -> io::Result<Elevated> {
+    use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let (verb, file, params, dir) = (wide(OsStr::new("runas")), wide(exe.as_os_str()), wide(OsStr::new(params)), wide(dir.as_os_str()));
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = params.as_ptr();
+    info.lpDirectory = dir.as_ptr();
+    info.nShow = SW_SHOWNORMAL;
+    if unsafe { ShellExecuteExW(&mut info) } == 0 { return Err(io::Error::last_os_error()); }
+    if info.hProcess.is_null() { return Err(io::Error::other("Windows gave no process to wait for")); }
+    Ok(Elevated(info.hProcess))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

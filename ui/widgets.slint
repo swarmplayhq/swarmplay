@@ -192,7 +192,9 @@ export component Btn inherits Rectangle {
     property <bool> solid: focused || (data.primary && !dim);
     callback clicked();
     // Icon-only buttons show their label when selected or hovered.
-    property <bool> open: !data.round || focused || ta.has-hover;
+    // Not enough room in its row (`compact`): an icon that never opens, the page says its name.
+    in property <bool> compact: false;
+    property <bool> open: !compact && (!data.round || focused || ta.has-hover);
     height: h;
     width: !open ? h : max(data.primary ? (240px * S.k) : (0px * S.k), row.preferred-width);
     clip: true;

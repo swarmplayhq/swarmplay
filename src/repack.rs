@@ -126,6 +126,21 @@ pub fn scan(roots: &[PathBuf]) -> Vec<Repack> {
     found
 }
 
+/// The key of the download whose own `torrent-<key>` folder is this repack's folder or the one holding it.
+fn download_key(dir: &Path) -> Option<&str> {
+    fn key(p: &Path) -> Option<&str> { p.file_name()?.to_str()?.strip_prefix("torrent-").filter(|k| !k.is_empty()) }
+    key(dir).or_else(|| key(dir.parent()?))
+}
+
+/// A repack in a download's `torrent-<key>` folder is named by that download's release title
+/// (`title_of(key)`), not by the folder: that name is the torrent's key. No record: the folder's.
+pub fn name_from_download(r: &mut Repack, title_of: impl Fn(&str) -> Option<String>) {
+    let Some(title) = download_key(&r.dir).and_then(title_of).filter(|t| !t.trim().is_empty()) else { return };
+    let (name, maker) = repack_name(&title);
+    r.name = name;
+    if !maker.is_empty() { r.maker = maker; }
+}
+
 /// Inno Setup keeps its setup data after this mark (in the first tens of MB of the program).
 fn is_inno(setup: &Path) -> bool {
     const MARK: &[u8] = b"Inno Setup Setup Data (";
@@ -367,20 +382,33 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
     let _ = std::fs::create_dir_all(&log);
     let log = log.join(format!("repack-{}.log", crate::pcgame::folder_name(&r.name)));
     let plain = crate::winsys::plain;
+    let args: Vec<String> = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/SP-"].iter().map(|a| a.to_string())
+        .chain([format!("/DIR={}", plain(dest).display()), format!("/LOG={}", plain(&log).display())]).collect();
     let mut command = Command::new(&r.setup);
-    command.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/SP-"])
-        .arg(format!("/DIR={}", plain(dest).display())).arg(format!("/LOG={}", plain(&log).display()))
-        .current_dir(&r.dir)
+    command.args(&args).current_dir(&r.dir)
         .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    // In a job from its first instruction, so what it starts is in it too.
-    let (mut child, job) = crate::winsys::start(&mut command, 0)
-        .map_err(|e| if crate::winsys::needs_admin(&e) { tr!("The repack's installer asks for administrator rights, which SwarmPlay can't give it: run its setup.exe yourself") } else { tr!("Couldn't start the installer: {e}", e) })?;
+    // In a job from its first instruction, so what it starts is in it too. Most repacks' setup.exe
+    // asks for administrator rights (error 740): started again through Windows' own prompt, which
+    // the person answers. That one can't join a job of ours (it's waited on, and can't be ended).
+    let (mut run, job) = match crate::winsys::start(&mut command, 0) {
+        Ok((child, job)) => (Run::Own(child), job),
+        Err(e) if crate::winsys::needs_admin(&e) => {
+            crate::log!("repack: {} asks for administrator rights: starting it through Windows' prompt", r.name);
+            let started = crate::winsys::start_elevated(&r.setup, &command_line(&args), &r.dir).map_err(|e| start_failure(&e))?;
+            (Run::Admin(started), None)
+        }
+        Err(e) => return Err(start_failure(&e)),
+    };
     crate::log!("repack: installing {} into {}", r.name, dest.display());
     let total = r.size();
     // Everything of it ended: its job, and what runs outside it (the part Windows elevated after
     // asking, or all of it when it has no job), found by who started what before anything ends.
     // What can't be ended (elevated, it's out of reach) is said: it would go on writing.
-    let stop = |child: &mut std::process::Child| -> Result<(), String> {
+    let stop = |run: &mut Run| -> Result<(), String> {
+        let Run::Own(child) = run else {
+            crate::log!("repack: its installer runs with administrator rights and can't be ended from here");
+            return Err(tr!("The repack's installer is still running with administrator rights and SwarmPlay can't stop it: close it yourself"));
+        };
         let all = crate::winsys::processes();
         let mut left = crate::winsys::descendants(child.id(), &all);
         if let Some(job) = &job { left.extend(job.pids()); }
@@ -395,7 +423,7 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
     };
     let (mut ticks, mut done, mut setup_gone) = (0u32, 0u64, None::<Instant>);
     loop {
-        let setup_running = child.try_wait().map_err(|e| e.to_string())?.is_none();
+        let setup_running = run.running()?;
         let pids = job.as_ref().map(|j| j.pids()).unwrap_or_default();
         if setup_running { setup_gone = None; }
         // Done when nothing of it runs; or when only what it started after (a setup wizard
@@ -403,7 +431,7 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
         if pids.is_empty() && !setup_running { break; }
         if !setup_running && setup_gone.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(20) { break; }
         if cancel.load(Ordering::Relaxed) {
-            stop(&mut child)?;
+            stop(&mut run)?;
             return Err(tr!("Cancelled"));
         }
         // Its check of every installed file (QuickSFV), minutes long: the archives were checked
@@ -420,14 +448,14 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
         // The drive full while still unpacking: the unpacker fails at its next write and deletes
         // everything it wrote.
         if ticks % 4 == 0 && done < total * 97 / 100 && crate::downloads::free_space(dest).is_some_and(|free| free < FULL) {
-            stop(&mut child)?;
+            stop(&mut run)?;
             crate::log!("repack: {} stopped, its drive is full", r.name);
             return Err(no_room(dest, room_needed(total, None), crate::downloads::free_space(dest).unwrap_or(0)));
         }
         ticks += 1;
         std::thread::sleep(Duration::from_millis(500));
     }
-    crate::log!("repack: installer for {} exited ({:?})", r.name, child.try_wait().ok().flatten());
+    crate::log!("repack: installer for {} exited ({})", r.name, run.exit_note());
     // It says it succeeded either way: what's there tells (as on Linux).
     let size = dir_size(dest);
     if size < total / 2 {
@@ -439,6 +467,38 @@ pub fn install(r: &Repack, dest: &Path, _prefix: &Path, topic: i64, progress: &d
     }
     progress(total, total);
     write_manifest(r, dest, topic)
+}
+
+/// The installer as started: ours (in a job), or Windows' after the person accepted its prompt.
+#[cfg(windows)]
+enum Run { Own(std::process::Child), Admin(crate::winsys::Elevated) }
+
+#[cfg(windows)]
+impl Run {
+    fn running(&mut self) -> Result<bool, String> {
+        match self { Run::Own(c) => c.try_wait().map(|s| s.is_none()).map_err(|e| e.to_string()), Run::Admin(a) => Ok(a.running()) }
+    }
+    fn exit_note(&mut self) -> String {
+        match self { Run::Own(c) => format!("{:?}", c.try_wait().ok().flatten()), Run::Admin(_) => "with administrator rights".into() }
+    }
+}
+
+/// Why starting the installer failed, for the person: No to Windows' administrator prompt gets its
+/// own words.
+#[cfg(windows)]
+fn start_failure(e: &std::io::Error) -> String {
+    if crate::winsys::declined(e) { tr!("The install needs administrator permission; it was declined") } else { tr!("Couldn't start the installer: {e}", e) }
+}
+
+/// The arguments as one command line (what ShellExecute takes): those with spaces in quotes, and
+/// `/DIR=…`'s value too, as Inno reads it.
+#[cfg(windows)]
+fn command_line(args: &[String]) -> String {
+    args.iter().map(|a| match a.split_once('=') {
+        Some((k, v)) if k.starts_with('/') && v.contains(' ') => format!("{k}=\"{v}\""),
+        _ if a.contains(' ') => format!("\"{a}\""),
+        _ => a.clone(),
+    }).collect::<Vec<_>>().join(" ")
 }
 
 /// The Visual C++ runtimes the repack brings (its setup's wizards were ended), installed quietly
@@ -828,6 +888,49 @@ mod tests {
         assert_eq!(repack_name("Elden.Ring-DODI").0, "Elden Ring");
         assert_eq!(repack_name("Hades [DODI Repack]"), ("Hades".into(), "DODI".into()));
         assert_eq!(repack_name("Some Game").1, "");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn an_installer_that_asks_for_administrator_rights_is_started_through_windows_prompt() {
+        let asks = std::io::Error::from_raw_os_error(740);
+        assert!(crate::winsys::needs_admin(&asks), "740 is the one that goes on to the runas start");
+        assert!(!crate::winsys::declined(&asks));
+        for other in [2, 5, 193, 1223] { assert!(!crate::winsys::needs_admin(&std::io::Error::from_raw_os_error(other))); }
+        // The same arguments, as one line: Inno reads /DIR="…" with its quotes around the value.
+        let args = ["/VERYSILENT".to_string(), r"/DIR=C:\My Games\Hades".into(), r"/LOG=C:\logs\a.log".into()];
+        assert_eq!(command_line(&args), r#"/VERYSILENT /DIR="C:\My Games\Hades" /LOG=C:\logs\a.log"#);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn saying_no_to_the_administrator_prompt_is_said_plainly() {
+        let no = std::io::Error::from_raw_os_error(1223);
+        assert!(crate::winsys::declined(&no));
+        assert_eq!(start_failure(&no), "The install needs administrator permission; it was declined");
+        assert!(start_failure(&std::io::Error::from_raw_os_error(2)).starts_with("Couldn't start the installer"));
+    }
+
+    #[test]
+    fn a_repack_in_a_download_folder_is_named_by_the_download() {
+        let key = "0123456789abcdef0123456789abcdef01234567";
+        let repack = |dir: &str| Repack { dir: PathBuf::from(dir), setup: PathBuf::new(), name: repack_name(dir.rsplit('/').next().unwrap()).0,
+            maker: String::new(), bins: vec![], md5: None, languages: vec![] };
+        let title = |k: &str| (k == key).then(|| "Hades [FitGirl Repack]".to_string());
+        let mut own = repack(&format!("/games/torrent-{key}"));
+        name_from_download(&mut own, title);
+        assert_eq!((own.name.as_str(), own.maker.as_str()), ("Hades", "FitGirl"));
+        let mut inside = repack(&format!("/games/torrent-{key}/Some.Folder"));
+        name_from_download(&mut inside, title);
+        assert_eq!(inside.name, "Hades");
+        // No record of the download (deleted) or not a download's folder: the folder's name, as before.
+        let mut gone = repack(&format!("/games/torrent-{key}"));
+        let before = gone.name.clone();
+        name_from_download(&mut gone, |_| None);
+        assert_eq!(gone.name, before);
+        let mut plain = repack("/games/Celeste [FitGirl Repack]");
+        name_from_download(&mut plain, |_| Some("x".into()));
+        assert_eq!(plain.name, "Celeste");
     }
 
     #[test]

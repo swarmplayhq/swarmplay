@@ -62,7 +62,14 @@ impl App {
         let skip = self.downloads.left_out(key)?;
         let request = installer::Request { key: key.into(), topic: job.topic, name,
             source: job.folder, destination, expected_ids: ids, platform, skip };
-        self.installer.start(request)?;
+        // Windows: a seed holds its files open for writing, which the installer refuses to read
+        // beside (it never lets anyone rewrite a source mid-install): let go of, and shared again after.
+        let released = cfg!(windows) && self.downloads.release_for_install(key);
+        if let Err(error) = self.installer.start(request) {
+            if released { self.downloads.resume_sharing(key); }
+            return Err(error);
+        }
+        if released { self.seed_released.insert(key.into()); }
         self.install_failures.remove(key);
         self.install_states.insert(key.into(), installer::State::Inspecting);
         Ok(())
@@ -153,6 +160,9 @@ impl App {
             }
             // A failed one: the ring and its row say so.
         }
+        // An install that ended, however it did (or whose record is gone): its download shares again.
+        let ended: Vec<String> = self.seed_released.iter().filter(|key| !records.iter().any(|r| &r.key == *key && r.state.active())).cloned().collect();
+        for key in ended { self.seed_released.remove(&key); self.downloads.resume_sharing(&key); }
         self.install_states.retain(|key, _| records.iter().any(|record| &record.key == key));
         if register { self.rescan_library(); }
         if changed && self.overlay == Overlay::Hub { self.push_hub(); }
