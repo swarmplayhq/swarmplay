@@ -259,7 +259,7 @@ impl Default for Policy {
     }
 }
 
-enum Command { Prepare(Job), Begin { key: String, base: PathBuf, selected: Vec<usize>, install_to: Option<PathBuf> }, Discard(Job), Start(String), Pause(String), Cancel(String), Remove(String), Delete(String), Save, Reseed, StopSeed(String), Seed(String), SetSeedAfterDownload(bool), SetVpn(Option<String>), SetUpload(Option<NonZeroU32>), Shutdown }
+enum Command { Prepare(Job), Begin { key: String, base: PathBuf, selected: Vec<usize>, install_to: Option<PathBuf> }, Discard(Job), Start(String), Pause(String), Cancel(String), Remove(String), Delete(String), Save, Reseed, StopSeed(String), Seed(String), Release(String), Resume(String), SetSeedAfterDownload(bool), SetVpn(Option<String>), SetUpload(Option<NonZeroU32>), Shutdown }
 
 const VPN_WAIT: &str = "Waiting for your VPN: downloads only run through it (Settings → Downloads)";
 const FILES_CHANGED: &str = "The downloaded files were moved, changed or deleted, so this download can't seed. Remove it, or download it again.";
@@ -463,6 +463,28 @@ impl Manager {
         Ok(())
     }
 
+    /// Windows: an install opens its files so that no one can write them meanwhile, and the engine
+    /// keeps a seed's open for writing. A finished download that is sharing is let go of first:
+    /// true when it was (to be given to `resume_sharing` after the install, failed or not). Waits
+    /// until the files can be opened that way, or a few seconds; the install then says what's left.
+    pub fn release_for_install(&self, key: &str) -> bool {
+        let sharing = self.job(key).is_some_and(|job| job.state == State::Complete && (job.seeding || job.verifying));
+        if !sharing || self.tx.try_send(Command::Release(key.into())).is_err() { return false; }
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        while std::time::Instant::now() < end {
+            let quiet = self.job(key).is_some_and(|job| !job.seeding && !job.verifying);
+            if quiet && self.job(key).is_some_and(|job| files_not_open_for_writing(&job.folder)) { break; }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        true
+    }
+
+    /// After an install: a download let go of by `release_for_install` shares again (if sharing is
+    /// still allowed: the setting, or Share again pressed, is checked as for any seed).
+    pub fn resume_sharing(&self, key: &str) {
+        let _ = self.tx.try_send(Command::Resume(key.into()));
+    }
+
     /// Changes future completion behavior; enabling never starts a restored/stopped torrent.
     pub fn set_seed_after_download(&self, enabled: bool) -> Result<()> {
         self.tx.try_send(Command::SetSeedAfterDownload(enabled)).with_context(|| tr!("Download worker is busy or unavailable"))
@@ -565,6 +587,32 @@ fn secure_write(path: &Path, bytes: &[u8]) -> Result<()> {
     crate::util::atomic_write(path, bytes)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
     Ok(())
+}
+
+/// Every file under `dir` opens for reading with writers refused (how the installer opens its
+/// sources): no engine still holds one open for writing. Anything else that goes wrong opening
+/// isn't this question's (the install says it). Always true off Windows.
+fn files_not_open_for_writing(dir: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        const ERROR_SHARING_VIOLATION: i32 = 32;
+        let Ok(entries) = std::fs::read_dir(dir) else { return true };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else { continue };
+            let path = entry.path();
+            if kind.is_dir() { if !files_not_open_for_writing(&path) { return false; } }
+            else if kind.is_file() {
+                if let Err(error) = std::fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&path) {
+                    if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION) { return false; }
+                }
+            }
+        }
+        true
+    }
+    #[cfg(not(windows))]
+    { let _ = dir; true }
 }
 
 fn owned_folder(job: &Job) -> Result<PathBuf> {
@@ -1662,6 +1710,19 @@ impl Worker {
                                 self.stop_job(&key, State::Complete).await
                             } else { Ok(()) };
                             self.stop_idle_session().await;
+                            Some((key, result))
+                        },
+                        // An install needs the files closed (Windows): the seed stops, but isn't
+                        // "stopped by hand", so `Resume` brings it back as it was.
+                        Some(Command::Release(key)) => {
+                            let result = if self.job(&key).is_some_and(|job| job.state == State::Complete) {
+                                self.stop_job(&key, State::Complete).await
+                            } else { Ok(()) };
+                            self.stop_idle_session().await;
+                            Some((key, result))
+                        },
+                        Some(Command::Resume(key)) => {
+                            let result = self.seed(&key).await;
                             Some((key, result))
                         },
                         Some(Command::SetSeedAfterDownload(enabled)) => {
@@ -2771,6 +2832,30 @@ mod tests {
         manager.action(&key, "stop_seed").unwrap();
         rt.block_on(wait_job(&manager, &key, |job| job.state == State::Complete && !job.seeding && !job.verifying));
         manager.action(&key, "share").unwrap();
+        rt.block_on(wait_job(&manager, &key, |job| job.seeding));
+        manager.shutdown();
+    }
+
+    #[test]
+    fn a_seed_is_let_go_of_for_an_install_and_shares_again_after() {
+        let rt = runtime();
+        let temp = tempfile::tempdir().unwrap();
+        let (seeder, torrent, _, _) = rt.block_on(seeder(temp.path()));
+        let mut manager = Manager::new(temp.path().join("state"), local_policy(&seeder));
+        let key = manager.prepare(5, "Installed while shared", &torrent.as_magnet().to_string(), temp.path().join("dl"), crate::platform::Platform::Ps5).unwrap();
+        rt.block_on(wait_job(&manager, &key, |job| job.state == State::Ready));
+        manager.action(&key, "start").unwrap();
+        rt.block_on(wait_job(&manager, &key, |job| job.state == State::Complete));
+        // Not sharing: nothing to let go of, nothing to bring back.
+        assert!(!manager.release_for_install(&key));
+        manager.action(&key, "share").unwrap();
+        let sharing = rt.block_on(wait_job(&manager, &key, |job| job.state == State::Complete && job.seeding));
+        assert!(manager.release_for_install(&key));
+        let released = manager.job(&key).unwrap();
+        assert!(!released.seeding && !released.verifying && released.state == State::Complete);
+        assert!(released.shared_by_hand, "let go of isn't stopped by hand");
+        assert!(files_not_open_for_writing(&sharing.folder), "the files can be opened with writers refused");
+        manager.resume_sharing(&key);
         rt.block_on(wait_job(&manager, &key, |job| job.seeding));
         manager.shutdown();
     }

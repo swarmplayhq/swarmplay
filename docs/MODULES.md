@@ -46,7 +46,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | package.rs | can a release be installed (by file names) | P |
 | rar.rs | unrar_sys | ✓ (`wchar_t` UTF-16 on Windows; volumes named through the pinned folder's final path) |
 | exfat.rs, pfs.rs, sfo.rs | exFAT / PFS images, param.sfo | P |
-| repack.rs | Inno Setup repacks via Wine | ✓ native `setup.exe /VERYSILENT …` in a Job Object (Wine helpers unix-only) |
+| repack.rs | Inno Setup repacks via Wine | ✓ native `setup.exe /VERYSILENT …` in a Job Object; setup.exe that asks for administrator rights (740) is restarted with `ShellExecuteExW` "runas" (the person accepts UAC; waited on, can't be ended from here) (Wine helpers unix-only) |
 | pcgame.rs | how a PC game starts, manifest | ✓ only `.exe` chosen on Windows, `which` with PATHEXT |
 | games.rs | installed games, move/copy | ✓ MoveFileExW (no replace), volume serial as drive; a game holding links can't be copied |
 | storage.rs | Settings → Storage, free space, drives | ✓ drive letters, volume serial as id/UUID, names (label + letter) |

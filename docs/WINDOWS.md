@@ -63,7 +63,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 **3. Games work** (3a `feat/windows-games`: everything but the installer; 3b: installer/rar/libarchive)
 - [x] storage/folder_pick/downloads: drive letters, free space, volume serials as drive ids (src/winsys.rs)
 - [x] pcgame/sessions: run `.exe` with its folder as cwd, Job Object for stop/kill-tree, WM_CLOSE then end the job, SetForegroundWindow on switch
-- [x] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, done when the job empties (or 20 s after setup.exe while only its after-install wizards remain); QuickSFV ended; its own DirectX/VC++ steps run as on Windows
+- [x] repack: native `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=…` in a Job Object, done when the job empties (or 20 s after setup.exe while only its after-install wizards remain); QuickSFV ended; its own DirectX/VC++ steps run as on Windows; setup.exe manifests that require administrator (most FitGirl repacks, error 740) are started again with ShellExecuteExW "runas": UAC is the person's to accept, the process is waited on (outside the job; cancel or a full drive say "close it yourself"), a declined prompt says so
 - [x] games.rs move/copy (MoveFileEx no-replace; volume serial as the drive)
 - [x] installer.rs Windows backend (handle-relative, reject reparse points, name sanitizing) → `/security-review` + `/code-review`
 - [x] rar.rs UTF-16 `wchar_t`; libarchive on Windows → pure-Rust zip/7z/tar(.gz) (installer/walk.rs); bz2/xz/zst tarballs refused

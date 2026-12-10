@@ -333,6 +333,9 @@ pub struct App {
     pub install_states: HashMap<String, crate::installer::State>,
     /// Installs that couldn't start by themselves (why), until the player retries.
     pub install_failures: HashMap<String, String>,
+    /// Windows: seeds let go of for an install (its files can't be open for writing meanwhile),
+    /// sharing again when it ends.
+    pub seed_released: HashSet<String>,
     /// Folders chosen on the Download & install panel (download key, download, install): the
     /// defaults from now on once that download really starts (one that couldn't keeps them).
     pub chosen_dirs: Option<(String, String, String)>,
@@ -875,6 +878,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         games_sig: None,
         install_states: HashMap::new(),
         install_failures: HashMap::new(),
+        seed_released: HashSet::new(),
         chosen_dirs: None,
         tried_dirs: None,
         pending_uninstall: None,

@@ -57,7 +57,15 @@ impl App {
         });
     }
 
-    fn repacks_found(&mut self, found: Vec<Repack>) {
+    /// A download's release title by its key, for naming a repack that sits in its `torrent-<key>` folder.
+    fn download_title(&self) -> impl Fn(&str) -> Option<String> {
+        let titles: std::collections::HashMap<String, String> = self.downloads.snapshot().into_iter().map(|j| (j.key, j.name)).collect();
+        move |key| titles.get(key).cloned()
+    }
+
+    fn repacks_found(&mut self, mut found: Vec<Repack>) {
+        let title = self.download_title();
+        for r in &mut found { crate::repack::name_from_download(r, &title); }
         if found.len() != self.repacks.len() { crate::log!("repacks: {} on the drives", found.len()); }
         // One already installed (the Library has a PC game of that name) is a disc already copied.
         let installed: std::collections::HashSet<String> = self.locals.iter()
@@ -272,7 +280,7 @@ impl App {
         });
         let Some(mut r) = found else { return Ok(false) };
         // Named as the catalog names the game (the folder may be the torrent's).
-        if let Some(c) = cat { r.name = self.games[c].name.clone(); }
+        if let Some(c) = cat { r.name = self.games[c].name.clone(); } else { crate::repack::name_from_download(&mut r, self.download_title()); }
         // Installed already (before installs from a download were recorded): recorded now, so
         // Downloads says so and it isn't tried again.
         let dest = base.join(crate::pcgame::folder_name(&r.name));
