@@ -6,6 +6,7 @@ use crate::app::*;
 use crate::os::system::{self, Output};
 use crate::settings::SId;
 use crate::SettingData;
+#[cfg(unix)]
 use std::process::Command;
 use tr::tr;
 
@@ -20,17 +21,20 @@ pub struct State {
     pub mic_muted: Option<bool>,
 }
 
+#[cfg(unix)]
 fn pactl(args: &[&str]) -> Option<String> {
     let out = Command::new("pactl").args(args).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// "Volume: front-left: 64001 /  98% / -0.62 dB, ..." → 98.
+#[cfg_attr(not(unix), allow(dead_code))]
 fn parse_volume(text: &str) -> Option<u8> {
     let pct = text.split('%').next()?.rsplit(|c: char| !c.is_ascii_digit()).next()?;
     pct.parse::<u16>().ok().map(|v| v.min(150) as u8)
 }
 
+#[cfg(unix)]
 pub fn read() -> State {
     let volume = pactl(&["get-sink-volume", "@DEFAULT_SINK@"]).and_then(|t| parse_volume(&t));
     let muted = pactl(&["get-sink-mute", "@DEFAULT_SINK@"]).is_some_and(|t| t.contains("yes"));
@@ -40,6 +44,7 @@ pub fn read() -> State {
 
 /// The default input's mute, when it is a microphone (with none, PipeWire's default input is an
 /// output's monitor).
+#[cfg(unix)]
 fn mic_muted() -> Option<bool> {
     let name = pactl(&["get-default-source"])?;
     if name.trim().is_empty() || name.trim().ends_with(".monitor") { return None; }
@@ -47,16 +52,131 @@ fn mic_muted() -> Option<bool> {
 }
 
 /// Mute the microphone, or not.
+#[cfg(unix)]
 pub fn set_mic_muted(on: bool) -> Result<(), String> {
     pactl(&["set-source-mute", "@DEFAULT_SOURCE@", if on { "1" } else { "0" }]).map(|_| ()).ok_or_else(|| "pactl failed".into())
 }
 
+#[cfg(unix)]
 fn set_volume(percent: u8) -> Result<(), String> {
     pactl(&["set-sink-volume", "@DEFAULT_SINK@", &format!("{percent}%")]).map(|_| ()).ok_or_else(|| "pactl failed".into())
 }
 
+#[cfg(unix)]
 fn set_mute(on: bool) -> Result<(), String> {
     pactl(&["set-sink-mute", "@DEFAULT_SINK@", if on { "1" } else { "0" }]).map(|_| ()).ok_or_else(|| "pactl failed".into())
+}
+
+/// Windows: the default speakers' and microphone's volume control (Core Audio's
+/// IAudioEndpointVolume), through its COM methods by hand rather than a whole COM crate. Choosing
+/// the output isn't offered: Windows has no public way to change the default device.
+#[cfg(windows)]
+mod endpoint {
+    use std::ffi::c_void;
+    use windows_sys::core::GUID;
+    use windows_sys::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
+
+    const CLSID_ENUMERATOR: GUID = GUID::from_u128(0xBCDE0395_E52F_467C_8E3D_C4579291692E);
+    const IID_ENUMERATOR: GUID = GUID::from_u128(0xA95664D2_9614_4F35_A746_DE8DB63617E6);
+    const IID_VOLUME: GUID = GUID::from_u128(0x5CDF2C82_841E_4546_9722_0CF74078229A);
+    /// Which device: speakers (eRender) or the microphone (eCapture).
+    pub const SPEAKERS: i32 = 0;
+    pub const MIC: i32 = 1;
+
+    /// Method `index` of a COM object's table (IUnknown's three come first).
+    unsafe fn method<F: Copy>(obj: *mut c_void, index: usize) -> F {
+        let table = *(obj as *const *const usize);
+        std::mem::transmute_copy(&*table.add(index))
+    }
+
+    unsafe fn release(obj: *mut c_void) {
+        let f: unsafe extern "system" fn(*mut c_void) -> u32 = method(obj, 2);
+        f(obj);
+    }
+
+    /// Hold the default device's volume control for `f`, on a thread of its own (COM set up there,
+    /// whatever the caller's thread has).
+    pub fn with<T: Send + 'static>(flow: i32, f: impl FnOnce(*mut c_void) -> Option<T> + Send + 'static) -> Option<T> {
+        /// CoUninitialize when the thread is done, whichever way it leaves (only if CoInitializeEx
+        /// succeeded, as COM asks).
+        struct Com(bool);
+        impl Drop for Com {
+            fn drop(&mut self) { if self.0 { unsafe { CoUninitialize() } } }
+        }
+        std::thread::spawn(move || unsafe {
+            let _com = Com(CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as u32) >= 0);
+            let mut e = std::ptr::null_mut();
+            if CoCreateInstance(&CLSID_ENUMERATOR, std::ptr::null_mut(), CLSCTX_ALL, &IID_ENUMERATOR, &mut e) < 0 || e.is_null() { return None; }
+            // IMMDeviceEnumerator::GetDefaultAudioEndpoint(flow, eConsole, &device)
+            let default: unsafe extern "system" fn(*mut c_void, i32, i32, *mut *mut c_void) -> i32 = method(e, 4);
+            let mut device = std::ptr::null_mut();
+            let hr = default(e, flow, 0, &mut device);
+            release(e);
+            if hr < 0 || device.is_null() { return None; }
+            // IMMDevice::Activate(IID_IAudioEndpointVolume, …)
+            let activate: unsafe extern "system" fn(*mut c_void, *const GUID, u32, *const c_void, *mut *mut c_void) -> i32 = method(device, 3);
+            let mut volume = std::ptr::null_mut();
+            let hr = activate(device, &IID_VOLUME, CLSCTX_ALL, std::ptr::null(), &mut volume);
+            release(device);
+            if hr < 0 || volume.is_null() { return None; }
+            let out = f(volume);
+            release(volume);
+            out
+        }).join().ok().flatten()
+    }
+
+    /// 0.0–1.0 (GetMasterVolumeLevelScalar).
+    pub unsafe fn level(v: *mut c_void) -> Option<f32> {
+        let get: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 = method(v, 9);
+        let mut level = 0.0;
+        (get(v, &mut level) >= 0).then_some(level)
+    }
+
+    pub unsafe fn set_level(v: *mut c_void, level: f32) -> bool {
+        let set: unsafe extern "system" fn(*mut c_void, f32, *const GUID) -> i32 = method(v, 7);
+        set(v, level.clamp(0.0, 1.0), std::ptr::null()) >= 0
+    }
+
+    pub unsafe fn muted(v: *mut c_void) -> Option<bool> {
+        let get: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 = method(v, 15);
+        let mut on = 0;
+        (get(v, &mut on) >= 0).then_some(on != 0)
+    }
+
+    pub unsafe fn set_muted(v: *mut c_void, on: bool) -> bool {
+        let set: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 = method(v, 14);
+        set(v, on as i32, std::ptr::null()) >= 0
+    }
+}
+
+#[cfg(windows)]
+pub fn read() -> State {
+    let speakers = endpoint::with(endpoint::SPEAKERS, |v| unsafe { Some((endpoint::level(v)?, endpoint::muted(v).unwrap_or(false))) });
+    let mic_muted = endpoint::with(endpoint::MIC, |v| unsafe { endpoint::muted(v) });
+    State {
+        volume: speakers.map(|(level, _)| (level * 100.0).round().clamp(0.0, 100.0) as u8),
+        muted: speakers.is_some_and(|(_, m)| m),
+        outputs: Vec::new(),
+        output: None,
+        mic_muted,
+    }
+}
+
+#[cfg(windows)]
+pub fn set_mic_muted(on: bool) -> Result<(), String> {
+    endpoint::with(endpoint::MIC, move |v| unsafe { endpoint::set_muted(v, on).then_some(()) }).ok_or_else(|| "no microphone".into())
+}
+
+/// Windows' volume goes to 100%.
+#[cfg(windows)]
+fn set_volume(percent: u8) -> Result<(), String> {
+    let level = percent.min(100) as f32 / 100.0;
+    endpoint::with(endpoint::SPEAKERS, move |v| unsafe { endpoint::set_level(v, level).then_some(()) }).ok_or_else(|| "no speakers".into())
+}
+
+#[cfg(windows)]
+fn set_mute(on: bool) -> Result<(), String> {
+    endpoint::with(endpoint::SPEAKERS, move |v| unsafe { endpoint::set_muted(v, on).then_some(()) }).ok_or_else(|| "no speakers".into())
 }
 
 impl App {

@@ -71,9 +71,12 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - Known gaps (3a): emulators started outside SwarmPlay aren't detected on Windows (no command lines of other programs); a game/installer whose manifest demands administrator rights gets a clear error (no UAC elevation yet); shadPS4's save folder on Windows not verified (trophies.rs still reads the Linux one)
 
 **4. Desktop polish** (`feat/windows-desktop`)
-- [ ] tray (`tray-icon`), autostart (HKCU Run), toasts, Power menu (SetSuspendState / shutdown)
-- [ ] sound volume (IAudioEndpointVolume), battery, monitors via winit, pc.rs via `sysinfo` + `vulkan-1.dll`
-- [ ] Settings: hide Linux-only rows; reword "On Linux" labels; pt_BR texts (`scripts/i18n.sh`)
+- [x] tray: Shell_NotifyIcon by hand (no tray-icon/muda crates: windows-sys already has it), click = Open, the same menu, back after Explorer restarts
+- [x] autostart: HKCU Run value `SwarmPlay` = `"<exe>" --background`; notifications: the tray icon's (Windows shows them as toasts), click = Open
+- [x] Power menu: rest = SetSuspendState (sleep, not hibernate), off/restart = `shutdown /s|/r /t 0` with no console window
+- [x] sound volume, mute, mic mute (IAudioEndpointVolume through COM by hand); laptop battery (GetSystemPowerStatus) and pad batteries (gilrs); monitors (EnumDisplayMonitors); pc.rs and bug reports from the registry, cpuid and GlobalMemoryStatusEx (no `sysinfo` crate)
+- [x] Settings: Linux-only rows (and sections left empty) hidden; "on Linux" texts have Windows versions (compat results follow `compat::Os::HERE`); pt_BR by hand (no gettext here)
+- [ ] later: versions.rs/pcgame wording for Windows games ("Runs with Wine…") once phase 3a lands; output device switching (no public API)
 
 **5. Release** (`feat/windows-release`)
 - [ ] update.rs: Windows asset name, zip unpack, rename-aside replace, spawn+exit restart, `.old.exe` cleanup at start

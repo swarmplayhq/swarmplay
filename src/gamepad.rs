@@ -366,12 +366,22 @@ fn pads() -> Vec<(String, String)> {
     PADS.lock().map(|p| p.clone()).unwrap_or_default()
 }
 
+/// Each wireless controller's battery (percent, plugged in), as gilrs last reported it.
+#[cfg(windows)]
+static BATTERIES: std::sync::Mutex<Vec<(u8, bool)>> = std::sync::Mutex::new(Vec::new());
+
+/// For src/battery.rs: the controllers' batteries (wired ones and unknown levels left out).
+#[cfg(windows)]
+pub fn batteries() -> Vec<(u8, bool)> {
+    BATTERIES.lock().map(|b| b.clone()).unwrap_or_default()
+}
+
 #[cfg(windows)]
 use win::run;
 
 #[cfg(windows)]
 mod win {
-    use super::{Pad, HOLD, PADS};
+    use super::{Pad, BATTERIES, HOLD, PADS};
     use gilrs::{Axis, Button, EventType, Gilrs};
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
@@ -440,6 +450,23 @@ mod win {
             if !list.iter().any(|(n, _)| n == pad.name()) { list.push((pad.name().to_string(), vendor)); }
         }
         if let Ok(mut pads) = PADS.lock() { *pads = list; }
+        remember_batteries(gilrs);
+    }
+
+    /// What a pad says of its battery, as (percent, plugged in); None for wired or unknown.
+    pub(super) fn battery(info: gilrs::PowerInfo) -> Option<(u8, bool)> {
+        use gilrs::PowerInfo::*;
+        match info {
+            Discharging(p) => Some((p.min(100), false)),
+            Charging(p) => Some((p.min(100), true)),
+            Charged => Some((100, true)),
+            Wired | Unknown => None,
+        }
+    }
+
+    fn remember_batteries(gilrs: &Gilrs) {
+        let list: Vec<(u8, bool)> = gilrs.gamepads().filter_map(|(_, pad)| battery(pad.power_info())).collect();
+        if let Ok(mut b) = BATTERIES.lock() { *b = list; }
     }
 
     /// The same presses as the Linux reader: buttons when pressed, PS and Share told apart as a tap
@@ -454,6 +481,8 @@ mod win {
         if guide.is_none() { crate::log!("xinput1_4.dll not found: the Guide button of Xbox controllers isn't read"); }
         remember_pads(&gilrs);
         let started = Instant::now();
+        // Batteries drain slowly: looked at again every half minute.
+        let mut batteries_read = Instant::now();
         let mut held: HashMap<Pad, Instant> = HashMap::new();
         let (mut ps_was, mut ps_down, mut ps_held) = (false, None::<Instant>, false);
         let (mut share_was, mut share_down, mut share_held) = (false, None::<Instant>, false);
@@ -479,6 +508,10 @@ mod win {
                     _ => {}
                 }
                 next = gilrs.next_event();
+            }
+            if batteries_read.elapsed() > Duration::from_secs(30) {
+                batteries_read = Instant::now();
+                remember_batteries(&gilrs);
             }
             let pads: Vec<_> = gilrs.gamepads().map(|(_, p)| p).collect();
             let pressed = |b: Button| pads.iter().any(|p| p.is_pressed(b));
@@ -530,6 +563,16 @@ mod win {
             assert_eq!(map_button(Button::Start), Some(Pad::Options));
             // PS, Share and the d-pad are tap/hold or repeat, read from the state instead.
             for b in [Button::Mode, Button::Select, Button::DPadUp, Button::DPadLeft] { assert_eq!(map_button(b), None); }
+        }
+
+        #[test]
+        fn a_wireless_pads_battery_is_read_and_a_wired_one_says_nothing() {
+            use gilrs::PowerInfo;
+            assert_eq!(battery(PowerInfo::Discharging(35)), Some((35, false)));
+            assert_eq!(battery(PowerInfo::Charging(80)), Some((80, true)));
+            assert_eq!(battery(PowerInfo::Charged), Some((100, true)));
+            assert_eq!(battery(PowerInfo::Wired), None);
+            assert_eq!(battery(PowerInfo::Unknown), None);
         }
     }
 }

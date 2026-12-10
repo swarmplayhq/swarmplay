@@ -2,6 +2,7 @@
 
 use slint::winit_030::{winit, WinitWindowAccessor};
 use slint::ComponentHandle;
+#[cfg(unix)]
 use std::process::{Command, Stdio};
 
 #[derive(Clone, Debug)]
@@ -14,7 +15,46 @@ pub struct Monitor {
     pub primary: bool,
 }
 
+/// Windows: every display (EnumDisplayMonitors), named as winit names them ("\\.\DISPLAY1"), so
+/// the chosen one is found again when the window is placed.
+#[cfg(windows)]
+pub fn monitors() -> Vec<Monitor> {
+    use windows_sys::Win32::Foundation::{LPARAM, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW};
+    unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, list: LPARAM) -> windows_sys::core::BOOL {
+        let mut info: MONITORINFOEXW = std::mem::zeroed();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        if GetMonitorInfoW(monitor, &mut info as *mut MONITORINFOEXW as *mut _) != 0 {
+            let r = info.monitorInfo.rcMonitor;
+            (*(list as *mut Vec<Monitor>)).push(Monitor {
+                name: crate::windesk::from_wide(&info.szDevice),
+                w: (r.right - r.left).max(0) as u32,
+                h: (r.bottom - r.top).max(0) as u32,
+                x: r.left,
+                y: r.top,
+                primary: info.monitorInfo.dwFlags & 1 != 0,
+            });
+        }
+        1
+    }
+    // Real pixels, not ones scaled for a high-DPI display: winit asks the same once its window
+    // is made, but this runs before that.
+    unsafe {
+        use windows_sys::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+    let mut list: Vec<Monitor> = Vec::new();
+    unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(each), &mut list as *mut Vec<Monitor> as LPARAM) };
+    list
+}
+
+/// A display's name for people: Windows' "\\.\DISPLAY1" without the device prefix.
+pub fn monitor_label(name: &str) -> &str {
+    name.trim_start_matches(r"\\.\")
+}
+
 /// Connected displays from `xrandr --listmonitors` (X11). Empty on failure.
+#[cfg(unix)]
 pub fn monitors() -> Vec<Monitor> {
     let Ok(out) = Command::new("xrandr").arg("--listmonitors").stderr(Stdio::null()).output() else { return Vec::new() };
     let re = regex::Regex::new(r"^\s*\d+:\s*\+?(\*?)(\S+)\s+(\d+)/\d+x(\d+)/\d+([+-]\d+)([+-]\d+)").unwrap();

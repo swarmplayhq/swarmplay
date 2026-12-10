@@ -2225,7 +2225,12 @@ impl App {
                 if let Some(l) = app.locals.iter().position(|g| g.l.title_id == tid) {
                     let id = app.locals[l].l.id.clone();
                     let emulator = crate::platform::Platform::of_title_id(&tid).unwrap_or_default().emulator();
-                    app.note_game_brief(&id, &tr!("Rated: {} on Linux · it goes to {emulator} when you share your ratings in Settings", status.label(), emulator), false);
+                    let note = if cfg!(windows) {
+                        tr!("Rated: {} on Windows · it goes to {emulator} when you share your ratings in Settings", status.label(), emulator)
+                    } else {
+                        tr!("Rated: {} on Linux · it goes to {emulator} when you share your ratings in Settings", status.label(), emulator)
+                    };
+                    app.note_game_brief(&id, &note, false);
                 }
             });
         });

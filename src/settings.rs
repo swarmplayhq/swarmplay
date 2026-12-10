@@ -168,6 +168,29 @@ fn same_row(row: (SId, &str), rows: &[(SId, &str)]) -> Option<usize> {
 }
 
 
+/// Rows for what the Windows build doesn't have (docs/WINDOWS.md): Gamescope, MangoHud, Wine's
+/// controllers, the Linux in-game overlay and its captures, remote play (Sunshine and Tailscale as
+/// Linux runs them, Wake-on-LAN through NetworkManager) and the VPN rows (NetworkManager, and
+/// downloads bound to the VPN's interface).
+pub fn linux_only(id: SId) -> bool {
+    matches!(id, SId::GameGamescope | SId::PerfHud | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
+        | SId::ReplayLength | SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway
+        | SId::RemoteTailnet | SId::RemoteWake | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart
+        | SId::VpnOnly | SId::Vpn | SId::VpnAdd)
+}
+
+/// Drop the Linux-only rows, then any named section left with no rows under its header.
+fn hide_linux_only(rows: &mut Vec<(SId, SettingData)>) {
+    rows.retain(|(id, _)| !linux_only(*id));
+    let mut keep = vec![true; rows.len()];
+    for i in 0..rows.len() {
+        let empty = rows.get(i + 1).is_none_or(|(id, _)| *id == SId::Header);
+        if rows[i].0 == SId::Header && !rows[i].1.label.is_empty() && empty { keep[i] = false; }
+    }
+    let mut keep = keep.into_iter();
+    rows.retain(|_| keep.next().unwrap_or(true));
+}
+
 impl App {
     /// Sections in the order a player looks for them (as a console's: games and storage first,
     /// the system near the end); expert options folded under Advanced. Each row shows its value;
@@ -200,6 +223,8 @@ impl App {
         (r.value, r.value_kind) = if unshared > 0 { (tr!("{unshared} to share", unshared).into(), 3) } else { (tr!("Nothing new").into(), 0) };
         r.help = if self.my_results.games.is_empty() {
             tr!("Rate a game from its Options menu after you play it, then share it here").into()
+        } else if cfg!(windows) {
+            tr!("Tells the emulator teams which games work on Windows · needs a free GitHub account").into()
         } else {
             tr!("Tells the emulator teams which games work on Linux · needs a free GitHub account").into()
         };
@@ -215,7 +240,7 @@ impl App {
         header(&mut rows, "SCREEN");
         let mut r = row(3, &tr!("Display"));
         r.value = match self.monitors.iter().find(|m| m.name == cfg.monitor) {
-            Some(m) => format!("{} · {}×{}", m.name, m.w, m.h),
+            Some(m) => format!("{} · {}×{}", crate::display::monitor_label(&m.name), m.w, m.h),
             None => tr!("Primary display"),
         }
         .into();
@@ -358,6 +383,9 @@ impl App {
             r.danger = true;
             rows.push((SId::Quit, r));
         }
+
+        // Windows: what only works on Linux goes, and a section it leaves empty with it.
+        if cfg!(windows) { hide_linux_only(&mut rows); }
 
         // Each header starts a section (the left column); the last, unnamed one holds Quit (or
         // Restart and Shut down), under the sections.
@@ -1349,6 +1377,18 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linux_only_rows_and_the_sections_they_empty_go_on_windows() {
+        let h = |label: &str| (SId::Header, row(0, label));
+        let r = |id: SId| (id, row(2, "x"));
+        let mut rows = vec![h("SCREEN"), r(SId::Fullscreen), r(SId::GameGamescope), h("OVERLAY"), r(SId::OverlayHelper), r(SId::PerfHud),
+            h(crate::remote_ui::SECTION), r(SId::RemotePlay), r(SId::RemoteDevice(0)), h("DOWNLOADS"), r(SId::VpnOnly), r(SId::SeedCompleted),
+            h(""), r(SId::Quit)];
+        hide_linux_only(&mut rows);
+        let left: Vec<String> = rows.iter().map(|(id, d)| if *id == SId::Header { format!("[{}]", d.label) } else { format!("{id:?}") }).collect();
+        assert_eq!(left, ["[SCREEN]", "Fullscreen", "[DOWNLOADS]", "SeedCompleted", "[]", "Quit"]);
+    }
 
     #[test]
     fn selection_follows_its_row() {

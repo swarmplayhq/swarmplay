@@ -23,17 +23,17 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | File | What | Win |
 |---|---|---|
 | present.rs | app state → Slint models | P ("On Linux" labels to reword) |
-| settings.rs | Settings sheet | P; hide rows: gamescope, wine pads, SYSTEM, perf HUD |
+| settings.rs | Settings sheet | ✓ `linux_only()` rows (Gamescope, MangoHud, Wine pads, PC pad, overlay, remote play, VPN) and the sections they empty are dropped on Windows |
 | onboard.rs | first-run setup | P |
 | boot.rs, intro.rs, welcome.rs | start screen, power-on animation, Home first tile | P |
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
 | library.rs, library_layout.rs | installed-game scan, Library geometry | P |
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |
 | profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles, themes | P |
-| toast.rs | notifications | P |
+| toast.rs | notifications | ✓ desktop notices while hidden: the tray icon's notification (a Windows toast), click = Open |
 | control_center.rs | bottom panel | P (its cards use sound.rs / os) |
 | download_ui.rs, setup_ui.rs, install_ui.rs, repack_ui.rs, pc_ui.rs, kyty_ui.rs, shad_ui.rs, remote_ui.rs | UI for those modules | P (follow their module) |
-| images.rs, psn.rs, trophies.rs, results.rs, compat.rs | artwork, metadata, trophies, Kyty reports | P; compat's sysinfo (/proc, lspci) → `sysinfo` crate, filter `os-windows` |
+| images.rs, psn.rs, trophies.rs, results.rs, compat.rs | artwork, metadata, trophies, Kyty reports | P; compat ✓ `Os::HERE`: on Windows the lists' Windows results count (fields `on_linux`/`linux` mean "this system"), reports say Windows, system info from the registry |
 | trailer.rs | libmpv trailers (dlopen) | W: load `libmpv-2.dll` |
 
 ## Catalog, downloads, installs
@@ -60,8 +60,9 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | platform.rs | PS5/PS4/PC per game | P |
 | shad.rs | shadPS4 download (`shadps4-linux*.zip` AppImage); zip reader | ✓ `shadps4-win64-*.zip` unpacked whole (`unzip_all`), `current` junction |
 | kyty.rs | KytyPS5 download (Linux tar.gz) | ✓ `*-Windows-x64.zip`, `kyty_emulator.exe`, junctions for `current` and data folders |
-| winsys.rs | Windows only: processes (Toolhelp), Job Objects, windows, drives/volumes, junctions | ✓ |
-| pc.rs | CPU/RAM/GPU check (/proc, libvulkan) | W: `sysinfo`; Vulkan probe ✓ `vulkan-1.dll` |
+| winsys.rs | Windows only: processes (Toolhelp), Job Objects, windows, drives/volumes, junctions, `no_console` | ✓ |
+| windesk.rs | Windows only: wide strings, registry get/set/delete (autostart, this PC, compat) | ✓ |
+| pc.rs | CPU/RAM/GPU check (/proc, libvulkan) | ✓ CPU name/vendor from the registry, cores (GetLogicalProcessorInformation), x86-64-v3 (cpuid), RAM (GlobalMemoryStatusEx); Vulkan probe `vulkan-1.dll` |
 | pc_pads.rs | Feral ports' prefs (L); Goldberg controller rename (P) | L/P |
 | wine_pads.rs | winebus in system.reg | L |
 | gamescope.rs | games inside Gamescope, capture | L |
@@ -72,18 +73,18 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 |---|---|---|
 | overlay.rs | desktop detection, raise overlay (GNOME/KWin/xdotool), ffmpeg x11grab | W (new): `Desktop::Windows`, topmost window + SetForegroundWindow; capture gdigrab/WGC. No exclusive-fullscreen |
 | overlay_host.rs | overlay inside Gamescope's X display | L |
-| overlay_ui.rs | in-game panel | W: notify-send→toast; SIGSTOP pause → drop/NtSuspendProcess |
+| overlay_ui.rs | in-game panel | W (later: no Windows overlay in v1; its Settings rows are hidden, the GNOME-helper notice is Linux-only) |
 | gamepad.rs | raw evdev + EVIOCGRAB (Linux); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
 | audio.rs | synthesized UI sounds; ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows) | ✓ |
-| sound.rs | volume/mute via pactl | W: `IAudioEndpointVolume` |
+| sound.rs | volume/mute via pactl | ✓ IAudioEndpointVolume (COM by hand, `sound::endpoint`) for volume, mute, mic mute; no output switching (Windows has no public API) |
 | music.rs | Home music synthesis | P |
-| media.rs | screenshots/recordings gallery | W: known folders (now `~/Pictures` under USERPROFILE), bundle ffmpeg; opening files ✓ |
-| battery.rs | /sys power_supply | W: `GetSystemPowerStatus`, pad battery via gilrs/XInput |
-| tray.rs | ksni tray over D-Bus | W: `tray-icon` + `muda` (ksni is a unix-only dependency ✓; Windows `Handle` stub) |
-| background.rs | autostart (.desktop), hide on close | W: HKCU `Run` key, toasts |
-| display.rs | monitors via xrandr | W: winit `available_monitors()` |
+| media.rs | screenshots/recordings gallery | Pictures/Videos ✓ known folders (SHGetKnownFolderPath); capture: later (overlay); opening files ✓ |
+| battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`) |
+| tray.rs | ksni tray over D-Bus | ✓ Shell_NotifyIcon (no crate): click = Open, menu Open/downloads/Quit, back after Explorer restarts; `tray::notify` for toasts |
+| background.rs | autostart (.desktop), hide on close | ✓ HKCU `…\CurrentVersion\Run` value `SwarmPlay` = `"<exe>" --background`; hide on close as on Linux, tray brings it back |
+| display.rs | monitors via xrandr | ✓ EnumDisplayMonitors (per-monitor DPI), names as winit's (`\\.\DISPLAY1`), shown without the prefix |
 | remote.rs | Sunshine (flatpak/AppImage, systemctl) | W: Sunshine Windows install/service, `GetComputerNameW` |
 | remote_wake.rs | Wake-on-LAN via nmcli | L for v1 (hide) |
 | tailnet.rs | Tailscale tgz + systemd | W: detect `tailscale.exe` (installed service) |
 | os/ (mod, install, system, system_ui, wifi_join) | SwarmPlayOS only | L (keep wifi_join's text `field` component) |
-| os/power.rs | Power menu (also on desktops) | W: SetSuspendState, `shutdown /s|/r /t 0`; move out of `os` |
+| os/power.rs | Power menu (also on desktops) | ✓ rest = SetSuspendState (os/system.rs `power`), off/restart = `shutdown /s|/r /t 0` without a console window; `on_os()` is always false on Windows |

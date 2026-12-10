@@ -674,6 +674,7 @@ impl App {
                 // release's own technical text (versions, firmware, emulator notes) is in the Game Hub.
                 let desc = info.as_ref().map(|i| i.short.clone()).filter(|s| s.chars().count() > 30 && s.chars().any(|c| c.is_lowercase()))
                     .unwrap_or_else(|| match self.target_platform(t) {
+                        crate::platform::Platform::Pc if cfg!(windows) => tr!("Installed locally. Runs on Windows by itself, no emulator needed."),
                         crate::platform::Platform::Pc if self.pc_windows(t) => tr!("Installed locally. A Windows game, run with Proton or Wine."),
                         crate::platform::Platform::Pc => tr!("Installed locally. Runs on Linux by itself, no emulator needed."),
                         platform => tr!("Installed locally. Launches with the {} emulator.", platform.emulator()),
@@ -1454,8 +1455,9 @@ impl App {
         let ps4 = self.target_platform(t) == crate::platform::Platform::Ps4;
         let mut facts: Vec<(&str, String)> = vec![
             ("YOUR RESULT", ce.as_ref().filter(|e| e.mine).map(|e| e.status.meaning().to_string()).unwrap_or_default()),
-            ("ON LINUX", ce.as_ref().and_then(|e| e.linux).map(|l| l.meaning().to_string()).unwrap_or_else(|| tr!("Not tested yet"))),
-            ("ON WINDOWS", ce.as_ref().and_then(|e| e.windows).map(|w| w.meaning().to_string()).unwrap_or_default()),
+            // (On Windows the list's results for this system are Windows' own: one box, never empty.)
+            ("ON LINUX", if cfg!(windows) { String::new() } else { ce.as_ref().and_then(|e| e.linux).map(|l| l.meaning().to_string()).unwrap_or_else(|| tr!("Not tested yet")) }),
+            ("ON WINDOWS", ce.as_ref().and_then(|e| e.windows).map(|w| w.meaning().to_string()).unwrap_or_else(|| if cfg!(windows) { tr!("Not tested yet") } else { String::new() })),
             // Short values only: a fact box fits ~28 characters.
             ("LAST TESTED", ce.as_ref().map(|e| {
                 let d = util::fmt_date(util::parse_iso_date(&e.tested_date()));
@@ -1574,7 +1576,8 @@ impl App {
             facts.retain(|(k, _)| !matches!(*k, "YOUR RESULT" | "ON LINUX" | "ON WINDOWS" | "LAST TESTED" | "TESTED ON" | "TITLE ID" | "CONSOLE FIRMWARE NOTE" | "UPDATE"));
             if let Some(s) = &steam {
                 facts.push(("METACRITIC", s.metacritic.map(|m| m.to_string()).unwrap_or_default()));
-                facts.push(("STEAM", if s.linux { tr!("Has a Linux version") } else { tr!("Windows only on Steam") }));
+                // Whether Steam has a Linux version only matters on Linux.
+                if cfg!(unix) { facts.push(("STEAM", if s.linux { tr!("Has a Linux version") } else { tr!("Windows only on Steam") })); }
                 if !s.developers.is_empty() { facts.push(("DEVELOPER", s.developers.join(", "))); }
             }
             if let Some(m) = t.local.and_then(|l| self.locals[l].l.pc.as_ref()) {
@@ -1625,13 +1628,19 @@ impl App {
                 if e.mine {
                     seen.push(tr!("Your result on this PC: {}", low(e.status.meaning())));
                 }
+                // On Windows `linux` holds Windows' results (src/compat.rs `Os`), so the Windows line
+                // isn't said twice.
+                let windows = cfg!(windows);
                 match e.linux {
+                    Some(l) if e.mine && windows => seen.push(tr!("Others on Windows: {}", low(l.meaning()))),
                     Some(l) if e.mine => seen.push(tr!("Others on Linux: {}", low(l.meaning()))),
+                    Some(l) if windows => seen.push(tr!("On Windows: {}", low(l.meaning()))),
                     Some(l) => seen.push(tr!("On Linux: {}", low(l.meaning()))),
+                    None if !e.mine && windows => seen.push(tr!("On Windows: not tested yet")),
                     None if !e.mine => seen.push(tr!("On Linux: not tested yet")),
                     None => {}
                 }
-                if let Some(w) = e.windows {
+                if let Some(w) = e.windows.filter(|_| !windows) {
                     seen.push(tr!("On Windows: {}", low(w.meaning())));
                 } else if !e.on_linux && !e.mine {
                     seen.push(tr!("On {0}: {1}", e.source(), low(e.status.meaning())));

@@ -117,6 +117,30 @@ impl Status {
     }
 }
 
+/// Which system's results count: the one SwarmPlay runs on (Linux; Windows in the Windows build).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Os {
+    Linux,
+    Windows,
+}
+
+impl Os {
+    pub const HERE: Os = if cfg!(windows) { Os::Windows } else { Os::Linux };
+
+    pub fn name(self) -> &'static str {
+        match self { Os::Linux => "Linux", Os::Windows => "Windows" }
+    }
+
+    /// The key in KytyPS5's list ("linux") and in shadPS4's ("os-linux").
+    fn key(self) -> &'static str {
+        match self { Os::Linux => "linux", Os::Windows => "windows" }
+    }
+
+    fn shad_key(self) -> &'static str {
+        match self { Os::Linux => "os-linux", Os::Windows => "os-windows" }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Entry {
     /// The Linux result when someone tested on Linux; otherwise the best result elsewhere
@@ -138,9 +162,16 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// Where `status` comes from: "Linux", or the OS it was tested on instead.
+    /// Where `status` comes from: "Linux", or the OS it was tested on instead. (In the Windows
+    /// build `on_linux` and `linux` hold Windows' results: the system SwarmPlay runs on.)
     pub fn source(&self) -> &'static str {
+        self.source_on(Os::HERE)
+    }
+
+    fn source_on(&self, os: Os) -> &'static str {
         if self.on_linux {
+            os.name()
+        } else if os == Os::Windows && self.platforms.iter().any(|p| p == "Linux") {
             "Linux"
         } else if self.windows.is_some() {
             "Windows"
@@ -164,6 +195,19 @@ impl Entry {
 
     /// Chip text: "Playable on Linux", or "Playable on Windows · untested on Linux".
     pub fn chip_text(&self) -> String {
+        self.chip_text_on(Os::HERE)
+    }
+
+    fn chip_text_on(&self, os: Os) -> String {
+        if os == Os::Windows {
+            return if self.mine {
+                tr!("{} on Windows · your result", self.status.label())
+            } else if self.on_linux {
+                tr!("{} on Windows", self.status.label())
+            } else {
+                tr!("{} on {} · untested on Windows", self.status.label(), self.source_on(os))
+            };
+        }
         if self.mine {
             tr!("{} on Linux · your result", self.status.label())
         } else if self.on_linux {
@@ -281,13 +325,17 @@ fn shad_status(s: &str) -> Option<Status> {
 
 /// shadPS4's list: { "CUSA04118": { "os-linux": { "status": "status-ingame", "last_tested": … }, … } }.
 fn parse_shad(bytes: &[u8]) -> Option<Db> {
+    parse_shad_on(bytes, Os::HERE)
+}
+
+fn parse_shad_on(bytes: &[u8], here: Os) -> Option<Db> {
     let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
     let mut db = Db::new();
     for (tid, per_os) in v.as_object()? {
         let Some(per_os) = per_os.as_object() else { continue };
         let on = |os: &str| per_os.get(os).and_then(|e| e["status"].as_str()).and_then(shad_status);
         let Some(best) = per_os.values().filter_map(|e| e["status"].as_str().and_then(shad_status)).min() else { continue };
-        let linux = on("os-linux");
+        let linux = on(here.shad_key());
         let mut platforms: Vec<String> = per_os.keys().filter_map(|k| match k.as_str() {
             "os-linux" => Some("Linux".to_string()),
             "os-windows" => Some("Windows".to_string()),
@@ -296,7 +344,7 @@ fn parse_shad(bytes: &[u8]) -> Option<Db> {
         }).collect();
         platforms.sort();
         // The Linux report's test date, else the newest one.
-        let tested = per_os.get("os-linux").and_then(|e| e["last_tested"].as_str())
+        let tested = per_os.get(here.shad_key()).and_then(|e| e["last_tested"].as_str())
             .or_else(|| per_os.values().filter_map(|e| e["last_tested"].as_str()).max())
             .unwrap_or_default().to_string();
         db.insert(tid.to_uppercase(), Entry {
@@ -314,6 +362,10 @@ fn parse_shad(bytes: &[u8]) -> Option<Db> {
 }
 
 fn parse(bytes: &[u8]) -> Option<Db> {
+    parse_on(bytes, Os::HERE)
+}
+
+fn parse_on(bytes: &[u8], here: Os) -> Option<Db> {
     let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
     let mut db = Db::new();
     for (tid, e) in v.as_object()? {
@@ -333,7 +385,7 @@ fn parse(bytes: &[u8]) -> Option<Db> {
             .unwrap_or_default();
         platforms.sort();
         let on = |os: &str| plat.and_then(|p| p.get(os)).and_then(|l| l["status"].as_str()).and_then(Status::parse);
-        let linux = on("linux");
+        let linux = on(here.key());
         db.insert(
             tid.to_uppercase(),
             Entry {
@@ -416,12 +468,12 @@ pub fn report_url_for(name: &str, title_id: &str, emulator_version: &str, game_v
             Status::Logo => "Boots",
             Status::DoesntBoot => "Nothing",
         };
-        let details = format!("{} on Linux.", status.meaning_en());
+        let details = format!("{} on {}.", status.meaning_en(), Os::HERE.name());
         let log = log_excerpt(log);
         let mut url = format!("{SHAD_REPORT_FORM}&title={}", q(&format!("{title_id} - {name}")));
         for (field, value) in [
             ("game-name", name), ("game-serial", title_id), ("game-version", game_version),
-            ("emulator-version", emulator_version), ("emulation-status", label), ("Operating-System", "Linux"),
+            ("emulator-version", emulator_version), ("emulation-status", label), ("Operating-System", Os::HERE.name()),
             ("processor", &sys.cpu), ("graphics-card", &sys.gpu), ("emulation-description", &details), ("log", &log),
         ] {
             if !value.is_empty() {
@@ -431,10 +483,10 @@ pub fn report_url_for(name: &str, title_id: &str, emulator_version: &str, game_v
         return url;
     }
     let kyty_version = emulator_version;
-    let mut url = format!("{REPORT_FORM}&title={}", q(&format!("[GAME STATUS]: {name} (linux)")));
+    let mut url = format!("{REPORT_FORM}&title={}", q(&format!("[GAME STATUS]: {name} ({})", Os::HERE.key())));
     let sys = system_info();
     let log = log_excerpt(log);
-    let details = format!("{} on Linux.", status.meaning_en());
+    let details = format!("{} on {}.", status.meaning_en(), Os::HERE.name());
     for (field, value) in [
         ("game-title", name),
         ("game-id", title_id),
@@ -496,6 +548,32 @@ struct SystemInfo {
     ram: String,
 }
 
+/// Windows: the edition and build, the processor and the graphics cards from the registry (no
+/// program to run), the memory from what Windows counts.
+#[cfg(windows)]
+fn system_info() -> SystemInfo {
+    use crate::windesk::{reg_get, HKLM};
+    let nt = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    let get = |key: &str, name: &str| reg_get(HKLM, key, name).unwrap_or_default();
+    let mut product = get(nt, "ProductName");
+    let build: u32 = get(nt, "CurrentBuildNumber").parse().unwrap_or(0);
+    // Windows 11 still calls itself "Windows 10" there; its builds start at 22000.
+    if build >= 22000 { product = product.replacen("Windows 10", "Windows 11", 1); }
+    let os = format!("{product} {} (build {build})", get(nt, "DisplayVersion")).split_whitespace().collect::<Vec<_>>().join(" ");
+    let cpu = get(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString").trim().to_string();
+    // Display adapters: the class key's numbered subkeys, each with its DriverDesc.
+    let class = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+    let mut gpus: Vec<String> = (0..10).filter_map(|i| reg_get(HKLM, &format!(r"{class}\{i:04}"), "DriverDesc")).collect();
+    gpus.dedup();
+    let mut mem: windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    mem.dwLength = std::mem::size_of_val(&mem) as u32;
+    let ram = if unsafe { windows_sys::Win32::System::SystemInformation::GlobalMemoryStatusEx(&mut mem) } != 0 {
+        format!("{:.0} GB RAM", mem.ullTotalPhys as f64 / (1u64 << 30) as f64)
+    } else { String::new() };
+    SystemInfo { os, cpu, gpu: gpus.join("; "), ram }
+}
+
+#[cfg(unix)]
 fn system_info() -> SystemInfo {
     let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
     let field = |text: &str, key: &str| {
@@ -531,7 +609,7 @@ mod tests {
     #[test]
     fn parses_feed() {
         let json = br#"{"PPSA02929":{"status":"InGame","reports":2,"platforms":{"windows":{"status":"InGame","version":"0.2.2 (KytyPS5-2026-08-18-6bf6929)"},"linux":{"status":"MainMenu","version":"v0.3.0"}}},"PPSA1":{"status":"Weird"}}"#;
-        let db = parse(json).unwrap();
+        let db = parse_on(json, Os::Linux).unwrap();
         assert_eq!(db.len(), 1);
         let e = &db["PPSA02929"];
         // Linux wins over a better Windows result.
@@ -547,12 +625,12 @@ mod tests {
     #[test]
     fn windows_only_results_are_marked() {
         let json = br#"{"PPSA1":{"status":"InGame","platforms":{"windows":{"status":"InGame"}}},"PPSA2":{"status":"Logo"}}"#;
-        let db = parse(json).unwrap();
+        let db = parse_on(json, Os::Linux).unwrap();
         let w = &db["PPSA1"];
         assert!(!w.on_linux);
         assert_eq!(w.tag(), None, "covers show Linux results only");
         assert!(!w.in_game());
-        assert_eq!(w.chip_text(), "Playable on Windows · untested on Linux");
+        assert_eq!(w.chip_text_on(Os::Linux), "Playable on Windows · untested on Linux");
         assert_eq!(db["PPSA2"].tag(), None);
     }
 
@@ -560,7 +638,7 @@ mod tests {
     fn shadps4_list_and_ps4_report() {
         let json = br#"{"CUSA04118":{"os-linux":{"status":"status-ingame","last_tested":"2026-10-01T22:30:38Z"},"os-windows":{"status":"status-playable","last_tested":"2026-09-01T00:00:00Z"}},
             "CUSA00001":{"os-windows":{"status":"status-boots","last_tested":"2026-09-02T00:00:00Z"}},"CUSA00002":{"os-linux":{"status":"status-unknown"}}}"#;
-        let db = parse_shad(json).unwrap();
+        let db = parse_shad_on(json, Os::Linux).unwrap();
         let fw = &db["CUSA04118"];
         assert_eq!((fw.status, fw.on_linux, fw.windows), (Status::InGame, true, Some(Status::InGame)));
         assert_eq!(fw.tested_date(), "2026-10-01");
@@ -574,17 +652,30 @@ mod tests {
     }
 
     #[test]
+    fn on_windows_the_windows_results_count_and_linux_ones_are_the_other_system() {
+        let json = br#"{"PPSA1":{"status":"InGame","platforms":{"windows":{"status":"MainMenu"},"linux":{"status":"InGame"}}},
+            "PPSA2":{"status":"InGame","platforms":{"linux":{"status":"InGame"}}}}"#;
+        let db = parse_on(json, Os::Windows).unwrap();
+        assert_eq!((db["PPSA1"].status, db["PPSA1"].on_linux), (Status::MainMenu, true), "Windows' result, not Linux's better one");
+        assert_eq!(db["PPSA1"].chip_text_on(Os::Windows), "Menus only on Windows");
+        assert!(!db["PPSA2"].on_linux);
+        assert_eq!(db["PPSA2"].chip_text_on(Os::Windows), "Playable on Linux · untested on Windows");
+        let shad = br#"{"CUSA1":{"os-linux":{"status":"status-ingame"},"os-windows":{"status":"status-boots"}}}"#;
+        assert_eq!(parse_shad_on(shad, Os::Windows).unwrap()["CUSA1"].status, Status::Logo);
+    }
+
+    #[test]
     fn your_result_wins_on_this_pc() {
         let json = br#"{"PPSA1":{"status":"InGame","platforms":{"windows":{"status":"InGame"}}}}"#;
         let mut mine = crate::results::Results::default();
         mine.rate("PPSA1", "One", Status::Logo, "b", 1.0, "");
         mine.rate("PPSA9", "Nine", Status::InGame, "b", 1.0, "");
-        let db = with_mine(parse(json).unwrap(), &mine);
+        let db = with_mine(parse_on(json, Os::Linux).unwrap(), &mine);
         let e = &db["PPSA1"];
         assert!(e.mine && e.on_linux);
         assert_eq!(e.status, Status::Logo);
         assert_eq!(e.windows, Some(Status::InGame), "the community's results stay visible");
-        assert_eq!(e.chip_text(), "Logos only on Linux · your result");
+        assert_eq!(e.chip_text_on(Os::Linux), "Logos only on Linux · your result");
         assert_eq!(db["PPSA9"].tag().as_deref(), Some("Playable"));
         assert!(db["PPSA9"].in_game());
         assert!(!e.in_game(), "your Boots on this PC counts, not Windows' In-game");
@@ -598,7 +689,7 @@ mod tests {
             "WOLV":{"status":"Logo","platforms":{"windows":{"status":"Logo"}}},
             "MENU":{"status":"InGame","platforms":{"windows":{"status":"InGame"},"linux":{"status":"MainMenu"}}},
             "DEAD":{"status":"DoesntBoot","platforms":{"linux":{"status":"DoesntBoot"}}}}"#;
-        let db = parse(json).unwrap();
+        let db = parse_on(json, Os::Linux).unwrap();
         let good = Verdict::Good;
         let of = |id: &str, pc: Option<&Verdict>| Outlook::of(db.get(id), pc);
         assert_eq!(of("LIN", Some(&good)), Outlook::PlaysHere);
