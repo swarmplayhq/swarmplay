@@ -175,7 +175,8 @@ impl App {
             (_, Helper::Ready) => self.ov_show(),
             // No way above the game here: the launcher comes up, its Control Center open.
             (_, h) => {
-                if matches!(h, Helper::Missing | Helper::NeedsLogin) {
+                // (The GNOME helper is Linux's; on Windows the launcher just comes up.)
+                if cfg!(unix) && matches!(h, Helper::Missing | Helper::NeedsLogin) {
                     let body = if h == Helper::Missing { tr!("For the in-game overlay, install the GNOME helper: Settings → Overlay and captures → In-game overlay") }
                         else { tr!("Log out and in once to finish setting up the in-game overlay") };
                     let _ = std::process::Command::new("notify-send").args(["SwarmPlay", body.as_str()]).spawn();

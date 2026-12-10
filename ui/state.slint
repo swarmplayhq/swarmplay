@@ -24,6 +24,8 @@ export global AppState {
     in property <int> battery-percent;
     in property <bool> battery-plugged;
     in property <string> app-version;
+    // The Windows build (its version line says so).
+    in property <bool> on-windows;
     in property <RunningData> running;
     in property <string> status;
     in property <bool> status-busy;

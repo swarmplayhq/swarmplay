@@ -250,6 +250,10 @@ msgid "Rated: {} on Linux · it goes to {emulator} when you share your ratings i
 msgstr "Avaliado: {} no Linux · vai para o {emulator} quando você compartilhar suas avaliações em Configurações"
 
 #: src/app.rs
+msgid "Rated: {} on Windows · it goes to {emulator} when you share your ratings in Settings"
+msgstr "Avaliado: {} no Windows · vai para o {emulator} quando você compartilhar suas avaliações em Configurações"
+
+#: src/app.rs
 msgid "Release date"
 msgstr "Data de lançamento"
 
@@ -523,12 +527,24 @@ msgid "{} on Linux"
 msgstr "{} no Linux"
 
 #: src/compat.rs
+msgid "{} on Windows"
+msgstr "{} no Windows"
+
+#: src/compat.rs
 msgid "{} on Linux · your result"
 msgstr "{} no Linux · seu resultado"
 
 #: src/compat.rs
+msgid "{} on Windows · your result"
+msgstr "{} no Windows · seu resultado"
+
+#: src/compat.rs
 msgid "{} on {} · untested on Linux"
 msgstr "{} no {} · não testado no Linux"
+
+#: src/compat.rs
+msgid "{} on {} · untested on Windows"
+msgstr "{} no {} · não testado no Windows"
 
 #: src/config.rs
 msgctxt "Frame sync"
@@ -3359,6 +3375,10 @@ msgid "Installed locally. Runs on Linux by itself, no emulator needed."
 msgstr "Instalado localmente. Roda no Linux sozinho, sem precisar de emulador."
 
 #: src/present.rs
+msgid "Installed locally. Runs on Windows by itself, no emulator needed."
+msgstr "Instalado localmente. Roda no Windows sozinho, sem precisar de emulador."
+
+#: src/present.rs
 msgid "Installed on this PC"
 msgstr "Instalado neste PC"
 
@@ -3455,6 +3475,10 @@ msgid "On Linux: not tested yet"
 msgstr "No Linux: ainda não testado"
 
 #: src/present.rs
+msgid "On Windows: not tested yet"
+msgstr "No Windows: ainda não testado"
+
+#: src/present.rs
 msgid "On Linux: {}"
 msgstr "No Linux: {}"
 
@@ -3481,6 +3505,10 @@ msgstr "Abrir a galeria"
 #: src/present.rs
 msgid "Others on Linux: {}"
 msgstr "Outras pessoas no Linux: {}"
+
+#: src/present.rs
+msgid "Others on Windows: {}"
+msgstr "Outras pessoas no Windows: {}"
 
 #: src/present.rs
 msgid "PLAY TIME"
@@ -4968,6 +4996,10 @@ msgstr "Sistema"
 #: src/settings.rs
 msgid "Tells the emulator teams which games work on Linux · needs a free GitHub account"
 msgstr "Conta às equipes dos emuladores quais jogos funcionam no Linux · precisa de uma conta gratuita do GitHub"
+
+#: src/settings.rs
+msgid "Tells the emulator teams which games work on Windows · needs a free GitHub account"
+msgstr "Conta às equipes dos emuladores quais jogos funcionam no Windows · precisa de uma conta gratuita do GitHub"
 
 #: src/settings.rs
 msgid "Text size"
@@ -6992,6 +7024,10 @@ msgstr "Não definido"
 #: ui/screens/settings.slint:544
 msgid "Version {} · Linux"
 msgstr "Versão {} · Linux"
+
+#: ui/screens/settings.slint
+msgid "Version {} · Windows"
+msgstr "Versão {} · Windows"
 
 #: ui/screens/settings.slint:545
 msgid "PS5 games on KytyPS5 · PS4 games on shadPS4"

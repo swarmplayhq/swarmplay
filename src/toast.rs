@@ -420,6 +420,19 @@ impl App {
     fn desktop_notice(&mut self, id: u64) {
         let Some(n) = self.notes.get(id).cloned() else { return };
         let has_action = n.action != Action::None;
+        // Windows: the tray icon's notification; clicking it is Open.
+        #[cfg(windows)]
+        {
+            let (title, body) = (n.title.clone(), n.body.clone());
+            let open = move || {
+                let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
+                    app.show_window(false);
+                    if has_action { app.run_note_action(&n.action); }
+                }));
+            };
+            return crate::tray::notify(&title, &body, Some(Box::new(open)));
+        }
+        #[cfg(unix)]
         std::thread::spawn(move || {
             let mut cmd = std::process::Command::new("notify-send");
             cmd.args(["-a", "SwarmPlay", "-i", crate::update::ICON_NAME, &n.title, &n.body]);

@@ -20,14 +20,19 @@ fn flag(name: &str) -> bool {
 
 /// Running on SwarmPlayOS (or pretending to, for screenshots: `SWARMPLAY_OS=1`).
 pub fn on_os() -> bool {
-    flag("SWARMPLAY_OS") || Path::new(MARKER).exists() || Path::new(LEGACY_MARKER).exists()
+    // SwarmPlayOS is Linux: on Windows a stray C:\usr\lib\… must not turn the console side on.
+    cfg!(unix) && (flag("SWARMPLAY_OS") || Path::new(MARKER).exists() || Path::new(LEGACY_MARKER).exists())
 }
 
 /// Run a system tool and wait at most `seconds` (some wait forever for missing hardware, e.g.
 /// bluetoothctl without a Bluetooth adapter).
 fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String> {
     use std::process::Stdio;
-    let mut child = Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+    let mut cmd = Command::new(program);
+    // Windows: console tools (shutdown.exe) without a console window flashing up.
+    #[cfg(windows)]
+    crate::winsys::no_console(&mut cmd);
+    let mut child = cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|_| tr!("{program} isn't installed", program))?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
     while child.try_wait().map_err(|e| e.to_string())?.is_none() {
@@ -360,11 +365,23 @@ pub enum PcPower {
 
 /// The command for each: systemd's, which logind lets the active local user run (polkit's
 /// allow_active; with someone else logged in too it may ask for a password).
+#[cfg(unix)]
 pub fn power_command(what: PcPower) -> (&'static str, &'static [&'static str]) {
     match what {
         PcPower::Rest => ("systemctl", &["suspend"]),
         PcPower::Off => ("systemctl", &["poweroff"]),
         PcPower::Restart => ("systemctl", &["reboot"]),
+    }
+}
+
+/// Windows: shutdown.exe, which any signed-in user may run, at once (/t 0). Rest mode isn't a
+/// command here (`power` asks Windows to sleep directly); this is only what tests look at.
+#[cfg(windows)]
+pub fn power_command(what: PcPower) -> (&'static str, &'static [&'static str]) {
+    match what {
+        PcPower::Rest => ("SetSuspendState", &[]),
+        PcPower::Off => ("shutdown", &["/s", "/t", "0"]),
+        PcPower::Restart => ("shutdown", &["/r", "/t", "0"]),
     }
 }
 
@@ -375,8 +392,58 @@ pub fn power_with(what: PcPower, run: impl Fn(&str, &[&str]) -> Result<String, S
 }
 
 /// Do it. A minute at most: polkit may ask for a password first.
+#[cfg(unix)]
 pub fn power(what: PcPower) -> Result<(), String> {
     power_with(what, |program, args| run_for(60, program, args))
+}
+
+/// Windows: sleep (not hibernate) through powrprof, which needs the shutdown privilege switched
+/// on in our token first (every user has it, off by default); off and restart through shutdown.exe.
+#[cfg(windows)]
+pub fn power(what: PcPower) -> Result<(), String> {
+    if what == PcPower::Rest {
+        if let Err(e) = enable_shutdown_privilege() {
+            crate::log!("power: could not enable the shutdown privilege: {e}");
+        }
+        let ok = unsafe { windows_sys::Win32::System::Power::SetSuspendState(false, false, false) };
+        if ok { return Ok(()); }
+        let e = std::io::Error::last_os_error();
+        crate::log!("power: SetSuspendState failed: {e}");
+        return Err(e.to_string());
+    }
+    power_with(what, |program, args| run_for(60, program, args))
+}
+
+/// Switch SE_SHUTDOWN_NAME on in this process's token.
+#[cfg(windows)]
+fn enable_shutdown_privilege() -> Result<(), std::io::Error> {
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_SUCCESS, HANDLE, LUID};
+    use windows_sys::Win32::Security::{
+        AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME,
+        TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token) == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        let mut luid = LUID { LowPart: 0, HighPart: 0 };
+        let result = if LookupPrivilegeValueW(std::ptr::null(), SE_SHUTDOWN_NAME, &mut luid) == 0 {
+            Err(std::io::Error::last_os_error())
+        } else {
+            let wanted = TOKEN_PRIVILEGES {
+                PrivilegeCount: 1,
+                Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }],
+            };
+            // Succeeds even when the privilege wasn't granted; GetLastError says (NOT_ALL_ASSIGNED).
+            let ok = AdjustTokenPrivileges(token, 0, &wanted, 0, std::ptr::null_mut(), std::ptr::null_mut());
+            let last = GetLastError();
+            if ok == 0 || last != ERROR_SUCCESS { Err(std::io::Error::from_raw_os_error(last as i32)) } else { Ok(()) }
+        };
+        CloseHandle(token);
+        result
+    }
 }
 
 pub fn restart() -> Result<(), String> {
@@ -411,6 +478,15 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(windows)]
+    fn on_windows_off_and_restart_are_shutdown_exe_at_once() {
+        assert_eq!(power_command(PcPower::Off), ("shutdown", &["/s", "/t", "0"][..]));
+        assert_eq!(power_command(PcPower::Restart), ("shutdown", &["/r", "/t", "0"][..]));
+        assert!(!on_os(), "never SwarmPlayOS on Windows");
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn each_power_choice_runs_systemds_command_and_says_why_it_failed() {
         // A stand-in runs nothing: it remembers what it was asked and answers as told.
         let asked = std::cell::RefCell::new(Vec::new());

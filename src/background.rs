@@ -24,15 +24,18 @@
 use crate::app::*;
 use crate::audio;
 use slint::ComponentHandle;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tr::tr;
 
 /// The autostart entry's file name (the menu entry's, src/update.rs ICON_NAME).
+#[cfg(unix)]
 const ENTRY: &str = "swarmplay.desktop";
 
 /// ~/.config/autostart (or under XDG_CONFIG_HOME): where the desktop looks for what to start
 /// when someone logs in.
+#[cfg(unix)]
 pub fn autostart_dir() -> PathBuf {
     crate::util::config_base().join("autostart")
 }
@@ -48,6 +51,7 @@ fn this_binary() -> String {
 
 /// One argument of a desktop entry's Exec line, quoted as the Desktop Entry spec asks when it
 /// holds a space or another reserved character; `%` is always doubled (field codes).
+#[cfg(unix)]
 fn exec_arg(arg: &str) -> String {
     let arg = arg.replace('%', "%%");
     if !arg.chars().any(|c| " \t\n\"'\\><~|&;$*?#()`".contains(c)) {
@@ -63,6 +67,7 @@ fn exec_arg(arg: &str) -> String {
 }
 
 /// The autostart entry: the menu entry's name and icon (install.sh), started in the background.
+#[cfg(unix)]
 pub fn desktop_entry(binary: &str) -> String {
     format!("[Desktop Entry]
 Type=Application
@@ -79,11 +84,13 @@ X-GNOME-Autostart-enabled=true
 }
 
 /// Starts with the computer: the entry is there (whoever wrote it: install.sh --autostart too).
+#[cfg(unix)]
 pub fn autostart_in(dir: &Path) -> bool {
     dir.join(ENTRY).is_file()
 }
 
 /// Write the entry into `dir`, or take it away.
+#[cfg(unix)]
 pub fn set_autostart_in(dir: &Path, on: bool, binary: &str) -> std::io::Result<()> {
     let path = dir.join(ENTRY);
     if on {
@@ -97,12 +104,38 @@ pub fn set_autostart_in(dir: &Path, on: bool, binary: &str) -> std::io::Result<(
     }
 }
 
+#[cfg(unix)]
 pub fn autostart() -> bool {
     autostart_in(&autostart_dir())
 }
 
+#[cfg(unix)]
 pub fn set_autostart(on: bool) -> std::io::Result<()> {
     set_autostart_in(&autostart_dir(), on, &this_binary())
+}
+
+/// Windows' list of what starts when someone logs in (Task Manager → Startup apps shows it).
+#[cfg(windows)]
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+/// SwarmPlay's value in it.
+#[cfg(windows)]
+const RUN_VALUE: &str = "SwarmPlay";
+
+/// The Run value's command: this binary, quoted (paths have spaces), as `--background`.
+#[cfg(windows)]
+pub fn run_command(binary: &str) -> String {
+    format!("\"{binary}\" --background")
+}
+
+#[cfg(windows)]
+pub fn autostart() -> bool {
+    crate::windesk::reg_get(crate::windesk::HKCU, RUN_KEY, RUN_VALUE).is_some()
+}
+
+#[cfg(windows)]
+pub fn set_autostart(on: bool) -> std::io::Result<()> {
+    use crate::windesk::{reg_delete, reg_set, HKCU};
+    if on { reg_set(HKCU, RUN_KEY, RUN_VALUE, &run_command(&this_binary())) } else { reg_delete(HKCU, RUN_KEY, RUN_VALUE) }
 }
 
 /// What closing the window does: hide it (keep running), quit, or nothing (SwarmPlayOS, where the
@@ -185,6 +218,10 @@ impl App {
             self.told_hidden = true;
             // Once a run: closing the window didn't close SwarmPlay, and how to get it back.
             let (title, body) = (tr!("SwarmPlay is still running"), tr!("Downloads and sharing go on. Press the PS button, or open SwarmPlay again, to bring it back."));
+            // Windows: the tray icon's own notification (Windows shows it as a toast).
+            #[cfg(windows)]
+            crate::tray::notify(&title, &body, None);
+            #[cfg(unix)]
             std::thread::spawn(move || {
                 let _ = std::process::Command::new("notify-send").args(["-a", "SwarmPlay", "-i", crate::update::ICON_NAME, &title, &body])
                     .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
@@ -281,6 +318,7 @@ mod tests {
     use crate::gamepad::Pad;
 
     #[test]
+    #[cfg(unix)]
     fn the_autostart_entry_starts_this_binary_in_the_background() {
         let e = desktop_entry("/home/ana/.local/bin/swarmplay");
         assert!(e.starts_with("[Desktop Entry]\n"));
@@ -290,6 +328,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn exec_paths_are_quoted_when_the_spec_asks() {
         assert_eq!(exec_arg("/usr/bin/swarmplay"), "/usr/bin/swarmplay");
         assert_eq!(exec_arg("/home/ana/My Games/swarmplay"), "\"/home/ana/My Games/swarmplay\"");
@@ -298,6 +337,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn starting_with_the_computer_writes_and_removes_the_entry() {
         let dir = std::env::temp_dir().join(format!("swarmplay-autostart-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -309,6 +349,12 @@ mod tests {
         assert!(!autostart_in(&dir));
         set_autostart_in(&dir, false, "/usr/bin/swarmplay").expect("already off is fine");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn on_windows_the_run_value_starts_this_binary_quoted_in_the_background() {
+        assert_eq!(run_command(r"C:\Program Files\SwarmPlay\swarmplay.exe"), r#""C:\Program Files\SwarmPlay\swarmplay.exe" --background"#);
     }
 
     #[test]
