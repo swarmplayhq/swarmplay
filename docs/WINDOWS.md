@@ -51,8 +51,9 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
       `%LOCALAPPDATA%\swarmplay\cache`, home = `USERPROFILE` (no crate needed). update.rs's menu icon (XDG_DATA_HOME)
       is phase 5; remote/tailnet/background still name XDG folders (phase 4).
 - [x] ipc: named pipe + single-instance (done in phase 1)
-- [ ] renderer: femtovg (OpenGL) drew only a white window on Windows 11 + NVIDIA, so Windows defaults to
-      `winit-software` (main.rs). Look into femtovg there (or Slint's Skia/D3D renderer) for full-screen speed.
+- [x] renderer: Windows uses femtovg (OpenGL) like Linux since 1.53.1; the processor (`winit-software`)
+      ran full screen at a few fps. The early white window no longer happens (Windows 11 + NVIDIA).
+      `SLINT_BACKEND=winit-software` forces the processor on a machine whose OpenGL can't draw it.
 - [x] app.rs: Ctrl+C, Ctrl+Break and a closing console close it the usual way (SetConsoleCtrlHandler). Logoff/shutdown (`WM_ENDSESSION`) still ends it without the clean close: later
 - [x] release builds are `windows_subsystem = "windows"`; they print to the terminal they were started from (AttachConsole), else to `%LOCALAPPDATA%\swarmplay\swarmplay.log` (previous run: `swarmplay.previous.log`). Icon `assets/swarmplay.ico` (rendered from the SVG) + version info, from build.rs via embed-resource
 - [x] `xdg-open` → `util::shell_open` (ShellExecuteW) on Windows; local time via `localtime_s` (src/sys.rs, phase 1)
