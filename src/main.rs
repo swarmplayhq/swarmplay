@@ -76,7 +76,6 @@ mod gamepad;
 mod i18n;
 mod game_groups;
 mod images;
-#[cfg_attr(not(unix), path = "stubs/installer.rs")]
 mod installer;
 mod install_ui;
 mod kyty;

@@ -9,7 +9,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 |---|---|---|
 | main.rs | entry, CLI flags (`--overlay`, `--overlay-host`, `--probe-gpu`, `--supports`), module list | ✓ release = windowed subsystem; prints to the parent terminal or `swarmplay.log` (`find_somewhere_to_print`); `raise_open_files` no-op |
 | sys.rs | `crate::sys::{fs, ffi, process, libc}`: on Unix exactly `std::os::unix` + the `libc` crate; on Windows stand-ins (symlink → Unsupported, uid/dev/ino 0, `statvfs` via GetDiskFreeSpaceExW, `kill` via TerminateProcess, `localtime_r` with `tm_gmtoff`) | ✓ use it, not `std::os::unix`/bare `libc`, in shared code |
-| stubs/ | Windows builds of Linux-only modules, picked in main.rs with `#[cfg_attr(not(unix), path = "stubs/…")]`: installer (records only; installs refused), sandbox (confine refuses) | ✓ |
+| stubs/ | Windows builds of Linux-only modules, picked in main.rs with `#[cfg_attr(not(unix), path = "stubs/…")]`: sandbox (confine refuses) | ✓ |
 | app.rs (5k) | App state, navigation, events, UI thread | ✓ Ctrl+C/console close via SetConsoleCtrlHandler, `open_url` via `util::shell_open`; W: WM_ENDSESSION; gamescope fallbacks L |
 | util.rs | paths, logging, HTTP, text, `shell_open` (Windows) | ✓ Windows paths: `%APPDATA%/swarmplay`, `%LOCALAPPDATA%/swarmplay/{data,cache}`, home = USERPROFILE; legacy move skipped |
 | config.rs | settings JSON | P (gate chmod 0600; hide `game_gamescope`, wine pads) |
@@ -42,9 +42,9 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | catalog.rs | RuTracker catalogs | P (PC "linux" source means native Windows games here) |
 | downloads.rs (3k) | librqbit torrents | free space ✓ (`GetDiskFreeSpaceExW` via sys), `drive()` ✓ volume serial + root, names/links ✓; allocated size = length |
 | vpn.rs | bind torrents to a VPN interface | W: `GetAdaptersAddresses`, bind by IP (no SO_BINDTODEVICE); drop nmcli import |
-| installer.rs (2.8k) | **security boundary**: offline extraction with dir fds + O_NOFOLLOW, libarchive dlopen | W (hardest; Windows uses stubs/installer.rs until then): handle-relative opens + reparse-point rejection (`cap-std` or NtCreateFile), MoveFileEx no-replace, reserved names/ADS/case/long paths, refuse symlinks; libarchive→bundled dll or crates |
+| installer.rs (2.9k) + installer/{unix,windows,walk}.rs | **security boundary**: offline extraction through pinned dir handles that never follow links; libarchive (Linux) | ✓: windows.rs = `NtCreateFile` relative to the parent handle + `FILE_OPEN_REPARSE_POINT`/`OBJ_DONT_REPARSE`, reparse points refused, `FILE_CREATE`, rename without replace, owner SID check, Windows name rules + case collisions; walk.rs = zip/7z/tar(.gz) in pure Rust on the pinned handles; archive symlinks and PKG refused on Windows |
 | package.rs | can a release be installed (by file names) | P |
-| rar.rs | unrar_sys | W: `wchar_t` is UTF-16 (non-BMP names); probe ✓ temp file |
+| rar.rs | unrar_sys | ✓ (`wchar_t` UTF-16 on Windows; volumes named through the pinned folder's final path) |
 | exfat.rs, pfs.rs, sfo.rs | exFAT / PFS images, param.sfo | P |
 | repack.rs | Inno Setup repacks via Wine | ✓ native `setup.exe /VERYSILENT …` in a Job Object (Wine helpers unix-only) |
 | pcgame.rs | how a PC game starts, manifest | ✓ only `.exe` chosen on Windows, `which` with PATHEXT |
