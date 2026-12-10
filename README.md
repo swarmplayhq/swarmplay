@@ -53,9 +53,10 @@ mouse.
 You need Windows 10 or 11, 64-bit.
 
 1. Download [swarmplay-windows-x86_64.zip](https://github.com/swarmplayhq/swarmplay/releases/latest/download/swarmplay-windows-x86_64.zip).
-2. Extract it to a folder of yours, for example `%LOCALAPPDATA%\Programs\SwarmPlay` (not `Program Files`:
-   SwarmPlay updates itself in its own folder).
-3. Run `swarmplay.exe`. The build isn't signed yet, so Windows SmartScreen may say it protected your
+2. Extract it somewhere of yours, for example into `%LOCALAPPDATA%\Programs` (not `Program Files`:
+   SwarmPlay updates itself in its own folder). That makes a `swarmplay-windows-x86_64` folder; you can
+   rename it, to `SwarmPlay` for instance.
+3. Run `swarmplay.exe` in that folder. The build isn't signed yet, so Windows SmartScreen may say it protected your
    PC: choose **More info → Run anyway**.
 
 Settings go to `%APPDATA%\swarmplay`, emulators and the cache to `%LOCALAPPDATA%\swarmplay`. To

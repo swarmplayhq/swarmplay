@@ -79,8 +79,19 @@ jobs:
           node scripts/package-licenses.mjs "dist/$NAME" --allow-upstream --target=x86_64-pc-windows-msvc
           # Windows' own bsdtar writes a zip with forward slashes, as the zip format wants.
           (cd dist && /c/Windows/System32/tar.exe -a -c -f "$NAME.zip" "$NAME")
-          (cd dist && sha256sum "$NAME.zip" > "$NAME.zip.sha256")
+          # "<hash>  <name>" as on Linux (Git Bash's sha256sum writes "<hash> *<name>").
+          h=$(sha256sum "dist/$NAME.zip" | cut -d' ' -f1)
+          printf '%s  %s\n' "$h" "$NAME.zip" > "dist/$NAME.zip.sha256"
+          cat "dist/$NAME.zip.sha256"
           ls -la dist
+      - name: Check the zip updates a running SwarmPlay
+        # What self-update does with it, over the build that's running: a broken zip stops here,
+        # before it's uploaded.
+        env:
+          SWARMPLAY_TEST_ZIP: dist/${{ env.NAME }}.zip
+          SWARMPLAY_TEST_OLD: target/release/swarmplay.exe
+        run: |
+          SWARMPLAY_TEST_VERSION="${TAG#v}" cargo test --release --locked -- --ignored a_release_zip_takes_the_place_of_a_running_swarmplay
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
