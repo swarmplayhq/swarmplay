@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Node 22+, standard library only. Run after the locked Linux release build.
+// Node 22+, standard library only. Run after the locked release build (Linux by default;
+// --target=x86_64-pc-windows-msvc for the Windows one: the crates that build differ).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
@@ -15,10 +16,12 @@ const FALLBACK_REPOS = new Set([
   'rodrimati1992/assert_cfg', 'slint-ui/slint', 'brendanzab/gl-rs',
   'boinkor-net/governor', 'ikatson/rqbit', 'nical/lyon',
   'mondeja/rspolib', 'DioxusLabs/taffy', 'muja/unrar.rs',
+  // Windows build only: the clipboard (through winit) and cpal's sample types.
+  'DoumanAsh/clipboard-win', 'rustaudio/sample',
 ]);
 // Reviewed repositories that moved since their crates were published. GitHub redirects the
 // old name, but requests never follow redirects, so ask the new location directly.
-const MOVED_REPOS = new Map([['brendanzab/gl-rs', 'rust-windowing/gl-rs']]);
+const MOVED_REPOS = new Map([['brendanzab/gl-rs', 'rust-windowing/gl-rs'], ['rustaudio/sample', 'RustAudio/dasp']]);
 // Crates that ship no license text anywhere (not in the package, not in their repository), reviewed
 // one publication at a time: the license their Cargo.toml declares is the one their own README
 // states, so the README is kept as the statement, with that license's standard text naming the
@@ -27,6 +30,11 @@ const STATEMENT_ONLY = new Map([
   ['tr@0.1.11', { license: 'MIT', readme: 'The `tr` crate is licensed under the [MIT](https://opensource.org/licenses/MIT) license.' }],
   // Its MIT text is only in each source file's header ("Copyright (c) Project Nayuki"), its author.
   ['qrcodegen@1.8.0', { license: 'MIT', file: 'Readme.markdown', readme: 'Open-source code under the permissive MIT License' }],
+  // Windows build only (controllers): the project is on GitLab, which the upstream fallback doesn't
+  // read, and its crates ship no license text (gilrs's LICENSE is the bundled SDL controller
+  // database's, not its own). Both READMEs state Apache-2.0 and MIT; MIT is the one kept.
+  ['gilrs@0.11.2', { license: 'Apache-2.0 OR MIT', readme: 'This project is licensed under the terms of both the Apache License (Version' }],
+  ['gilrs-core@0.6.8', { license: 'Apache-2.0 OR MIT', readme: 'This project is licensed under the terms of both the Apache License (Version' }],
 ]);
 export const MIT_TEXT = holders => `MIT License
 
@@ -202,7 +210,7 @@ async function upstreamDocuments(pkg, allowUpstream, cache) {
   } };
 }
 
-export async function packageLicenses({ output, cargo = process.env.CARGO || 'cargo', allowUpstream = false }) {
+export async function packageLicenses({ output, cargo = process.env.CARGO || 'cargo', allowUpstream = false, target = TARGET }) {
   const releaseRoot = await fs.realpath(output);
   const destination = path.join(releaseRoot, 'licenses');
   const docDestination = path.join(releaseRoot, 'THIRD-PARTY-NOTICES.md');
@@ -212,8 +220,8 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
   }
   const run = args => execFileSync(cargo, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'] });
-  const metadata = JSON.parse(run(['metadata', '--locked', '--offline', '--filter-platform', TARGET, '--format-version', '1']));
-  const packages = selectPackages(metadata, run(['tree', '--locked', '--offline', '--target', TARGET,
+  const metadata = JSON.parse(run(['metadata', '--locked', '--offline', '--filter-platform', target, '--format-version', '1']));
+  const packages = selectPackages(metadata, run(['tree', '--locked', '--offline', '--target', target,
     '--edges', 'normal,build', '--prefix', 'none', '--format', '{p}']));
   if (!packages.some(p => p.name === 'slint' && p.version === '1.18.1') ||
       !packages.some(p => p.name === 'librqbit' && p.version === '9.0.1')) {
@@ -221,7 +229,7 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
   }
   const stage = await fs.mkdtemp(path.join(releaseRoot, '.license-stage-'));
   const cache = new Map();
-  const inventory = { schemaVersion: 1, target: TARGET,
+  const inventory = { schemaVersion: 1, target,
     scope: 'Active default-feature normal/build crates; build-time crates conservatively retained; no dev-only or unused optional crates',
     certification: false, cargoLockSha256: sha256(await fs.readFile(path.join(ROOT, 'Cargo.lock'))),
     packages: [], assets: [], supplementalLicenses: [], reviewNotes: [
@@ -258,7 +266,8 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
       // A vendored library's license (unrar_sys's vendor/unrar/license.txt) isn't the crate's own.
       const own = documents.filter(d => !d.relative.startsWith('vendor/'));
       const statementOnly = STATEMENT_ONLY.get(key(pkg));
-      if (statementOnly && !own.length) {
+      // Only a top-level text is the crate's own (gilrs's SDL_GameControllerDB/LICENSE isn't).
+      if (statementOnly && !own.some(d => !d.relative.includes('/') && LICENSE_TEXT.test(d.relative))) {
         const readmeName = statementOnly.file ?? 'README.md';
         const readme = await fs.readFile(path.join(path.dirname(pkg.manifest_path), readmeName));
         if (expression !== statementOnly.license || !readme.toString('utf8').includes(statementOnly.readme)) {
@@ -308,11 +317,13 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  if (!args[0] || args.some((arg, i) => i > 0 && arg !== '--allow-upstream')) {
-    console.error('Usage: node scripts/package-licenses.mjs RELEASE_DIRECTORY [--allow-upstream]');
+  const target = args.find(arg => arg.startsWith('--target='))?.slice('--target='.length) ?? TARGET;
+  if (!args[0] || !/^[\w.-]+$/.test(target) ||
+      args.some((arg, i) => i > 0 && arg !== '--allow-upstream' && !arg.startsWith('--target='))) {
+    console.error('Usage: node scripts/package-licenses.mjs RELEASE_DIRECTORY [--allow-upstream] [--target=TRIPLE]');
     process.exitCode = 1;
   } else {
-    packageLicenses({ output: args[0], allowUpstream: args.includes('--allow-upstream') }).catch(error => {
+    packageLicenses({ output: args[0], allowUpstream: args.includes('--allow-upstream'), target }).catch(error => {
       // Do not print Cargo stderr, credentials, environment or complete metadata.
       console.error(`License packaging failed: ${error.status !== undefined ? 'Cargo failed (locked/offline dependency cache required)' : error.message}`);
       process.exitCode = 1;
