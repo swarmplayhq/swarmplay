@@ -88,3 +88,8 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | tailnet.rs | Tailscale tgz + systemd | W: detect `tailscale.exe` (installed service) |
 | os/ (mod, install, system, system_ui, wifi_join) | SwarmPlayOS only | L (keep wifi_join's text `field` component) |
 | os/power.rs | Power menu (also on desktops) | ✓ rest = SetSuspendState (os/system.rs `power`), off/restart = `shutdown /s|/r /t 0` without a console window; `on_os()` is always false on Windows |
+
+## Packaging (outside src/)
+| File | What | Win |
+|---|---|---|
+| packaging/windows/swarmplay.iss | Inno Setup 6 script for `SwarmPlay-Setup-x86_64.exe` (per user, no UAC, folder page, en + pt_BR; uninstall removes self-update leftovers and this install's autostart value, never settings or games); built by release.yml from the zip's folder | ✓ Windows only |

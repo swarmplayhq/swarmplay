@@ -51,7 +51,7 @@ jobs:
           gh release upload "$TAG" "dist/$NAME.tar.gz" "dist/$NAME.tar.gz.sha256" --clobber
 
   # The same release for Windows 10/11 x64: a zip with swarmplay.exe in a folder, which
-  # self-update (src/update.rs) reads by that name.
+  # self-update (src/update.rs) reads by that name, and an installer made of the same folder.
   windows-x86_64:
     runs-on: windows-latest
     env:
@@ -92,8 +92,27 @@ jobs:
           SWARMPLAY_TEST_OLD: target/release/swarmplay.exe
         run: |
           SWARMPLAY_TEST_VERSION="${TAG#v}" cargo test --release --locked -- --ignored a_release_zip_takes_the_place_of_a_running_swarmplay
+      - name: Build the installer
+        # Inno Setup 6 (packaging/windows/swarmplay.iss) from the folder the zip was made of, so both
+        # hold the same exe. The zip stays: self-update reads it.
+        run: |
+          iscc=$(command -v iscc || true)
+          for d in "/c/Program Files (x86)/Inno Setup 6" "/c/Program Files/Inno Setup 6"; do
+            if [ -z "$iscc" ] && [ -x "$d/ISCC.exe" ]; then iscc="$d/ISCC.exe"; fi
+          done
+          if [ -z "$iscc" ]; then
+            choco install innosetup -y --no-progress
+            iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          fi
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+          "$iscc" //Qp "//DAppVersion=$version" "//DDistDir=$(cygpath -w "$PWD/dist/$NAME")" "//DOutDir=$(cygpath -w "$PWD/dist")" packaging/windows/swarmplay.iss
+          setup=SwarmPlay-Setup-x86_64.exe
+          h=$(sha256sum "dist/$setup" | cut -d' ' -f1)
+          printf '%s  %s\n' "$h" "$setup" > "dist/$setup.sha256"
+          cat "dist/$setup.sha256"
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$TAG" "dist/$NAME.zip" "dist/$NAME.zip.sha256" --clobber
+          gh release upload "$TAG" "dist/$NAME.zip" "dist/$NAME.zip.sha256" \
+            dist/SwarmPlay-Setup-x86_64.exe dist/SwarmPlay-Setup-x86_64.exe.sha256 --clobber

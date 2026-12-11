@@ -5,7 +5,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 **Status (keep this current; it's the only record if a machine is lost — push often):**
 - Start: 2026-12-06, from `main` @ d79dba1 (v1.52.1). An earlier attempt on Linux was lost unpushed.
-- Current phase: 5 in review (`feat/windows-release`, #106); phases 1–4 merged: PRs #101, #102, #103, #105 (3b), #104 (4)
+- Current phase: 6 (installer, `feat/windows-installer`, v1.53.3); phases 1–5 merged: PRs #101, #102, #103, #105 (3b), #104 (4), #106 (5)
 - This PC: Rust (CARGO_HOME/RUSTUP_HOME) and build output (CARGO_TARGET_DIR) live on `D:\dev` (the SSD is small);
   set those three env vars in every shell before `cargo`.
 
@@ -26,6 +26,9 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 
 ## Answered (2026-12-06: the user took the recommendations)
 - v1 without the in-game overlay and remote play; portable zip only; unsigned (SmartScreen warning accepted).
+- 2026-12-10: an installer too (the user expected one): Inno Setup 6, per user (`PrivilegesRequired=lowest`, no UAC,
+  default `%LOCALAPPDATA%\Programs\SwarmPlay`, folder page always shown so another drive can be picked), fixed AppId,
+  en + pt_BR. The zip stays: self-update downloads it and replaces the exe in place, whichever way it was installed.
 - Still to check: does KytyPS5 publish a Windows build? (shadPS4 does: `shadps4-win64-*.zip`.)
 
 ## Phases (one PR each unless noted; tick when merged)
@@ -91,7 +94,7 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
       README, LICENSE, licenses/) + `.sha256`; zipped with Windows' own `tar.exe`. `package-licenses.mjs --target=…`
       (Windows-only crates: clipboard-win, dasp_sample via upstream; gilrs/gilrs-core as README statements).
 - [x] README: Windows install section
-- [ ] first release tagged as a minor bump
+- [x] first release tagged as a minor bump (v1.53.0, #107)
 - [ ] smoke test on a clean Windows VM/PC: install from zip, download+install a game, play, self-update to a test tag
 
 **Known gaps in v1**
@@ -102,4 +105,14 @@ Windows 10/11 x64 and updates itself. SwarmPlayOS stays Linux-only. Per-file det
 - overlay and remote play not on Windows yet
 - PS4 PKG installs off
 
-**Later:** overlay (topmost window + capture via gdigrab/WGC), remote play (Sunshine/Tailscale on Windows), installer (Inno Setup), signing.
+**6. Installer** (`feat/windows-installer`)
+- [x] `packaging/windows/swarmplay.iss` → `SwarmPlay-Setup-x86_64.exe` (+ `.sha256`), built in release.yml's `windows-x86_64`
+      job by `iscc /DAppVersion=<Cargo.toml version>` from the folder the zip is made of (choco installs Inno Setup if the runner lacks it)
+- [x] Start menu shortcut, optional desktop one (unchecked task), "Launch SwarmPlay" at the end; `CloseApplications=yes`
+      (Restart Manager closes a running SwarmPlay on upgrade/uninstall); icon `assets/swarmplay.ico`
+- [x] uninstall: deletes self-update's leftovers (`swarmplay.old*.exe`, `swarmplay.previous.exe`, `.swarmplay-update`) and the HKCU
+      Run value `SwarmPlay` when it starts this install's exe; keeps `%APPDATA%\swarmplay`, `%LOCALAPPDATA%\swarmplay` and games
+- [x] tested here: silent install to a D: folder, shortcut, HKCU uninstall entry, `--version`, silent uninstall
+- [ ] first release with it: v1.53.3
+
+**Later:** overlay (topmost window + capture via gdigrab/WGC), remote play (Sunshine/Tailscale on Windows), signing.

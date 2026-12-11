@@ -52,15 +52,30 @@ mouse.
 
 You need Windows 10 or 11, 64-bit.
 
+**The installer (recommended):**
+
+1. Download [SwarmPlay-Setup-x86_64.exe](https://github.com/swarmplayhq/swarmplay/releases/latest/download/SwarmPlay-Setup-x86_64.exe)
+   and run it. The build isn't signed yet, so Windows SmartScreen may say it protected your PC: choose
+   **More info → Run anyway**.
+2. It installs for you alone, without asking for administrator rights, into `%LOCALAPPDATA%\Programs\SwarmPlay`
+   or a folder you choose (another drive, `D:\SwarmPlay` for instance). It adds SwarmPlay to the Start
+   menu, and to the desktop if you tick it.
+
+SwarmPlay then updates itself. To uninstall: **Settings → Apps → Installed apps → SwarmPlay → Uninstall**.
+That keeps your settings and games.
+
+**Or the portable zip**, to run SwarmPlay from a folder without installing it:
+
 1. Download [swarmplay-windows-x86_64.zip](https://github.com/swarmplayhq/swarmplay/releases/latest/download/swarmplay-windows-x86_64.zip).
 2. Extract it somewhere of yours, for example into `%LOCALAPPDATA%\Programs` (not `Program Files`:
    SwarmPlay updates itself in its own folder). That makes a `swarmplay-windows-x86_64` folder; you can
    rename it, to `SwarmPlay` for instance.
-3. Run `swarmplay.exe` in that folder. The build isn't signed yet, so Windows SmartScreen may say it protected your
-   PC: choose **More info → Run anyway**.
+3. Run `swarmplay.exe` in that folder (SmartScreen: **More info → Run anyway**, as above).
 
-Settings go to `%APPDATA%\swarmplay`, emulators and the cache to `%LOCALAPPDATA%\swarmplay`. To
-uninstall, delete the folder (and those two, to remove your settings and cache too).
+To uninstall the portable one, delete its folder.
+
+Either way, settings go to `%APPDATA%\swarmplay`, emulators and the cache to `%LOCALAPPDATA%\swarmplay`:
+delete those two as well to remove your settings and cache too.
 
 Not on Windows yet: the in-game overlay, remote play, Gamescope, the performance overlay and installing
 PS4 PKG files. Windows games run as they are, without Wine.
