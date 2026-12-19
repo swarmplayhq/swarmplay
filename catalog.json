@@ -1,0 +1,30 @@
+{
+  "refreshed_at": "2026-12-19T08:32:46.156Z",
+  "files": {
+    "ps5-topics.json": {
+      "sha256": "8dac1299aac7771e5dfced73ce241079be34239cea810113d934a72123fccfff",
+      "bytes": 3400882,
+      "topics": 889
+    },
+    "ps4-topics.json": {
+      "sha256": "9ce96e54264e49ad50f2bd5870c9d542aad512bb730afabd55cc86e85c59a498",
+      "bytes": 10670832,
+      "topics": 3473
+    },
+    "linux-topics.json": {
+      "sha256": "b142bb7b690e47fa865968f59dbde33980c7c6f170e3283d5cdcfee55abd9a0a",
+      "bytes": 14436022,
+      "topics": 2704
+    },
+    "wine-topics.json": {
+      "sha256": "45fccdd0feacbe21eac4097ee3f5ba471350e74c3f0ebcaaf664ba50996c81fe",
+      "bytes": 7376571,
+      "topics": 1373
+    },
+    "fitgirl-topics.json": {
+      "sha256": "39fd208e948a3e32d89becda3dde76611a54679d62781261faea62f486ae2f36",
+      "bytes": 33983714,
+      "topics": 7348
+    }
+  }
+}
