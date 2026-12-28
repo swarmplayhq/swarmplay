@@ -9,6 +9,8 @@
 use crate::util::{cache_dir, config_dir, data_dir};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
+use crate::config::Config;
 
 /// The layer, built by build.rs (empty where there's none: Windows, other processors).
 const LAYER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/swarmplay_framegen.so"));
@@ -18,6 +20,13 @@ const ENABLE: &str = "SWARMPLAY_FRAMEGEN";
 /// The choices, as saved in the config: how many frames are shown for each of the game's.
 pub const LEVELS: [&str; 4] = ["Off", "2x", "3x", "4x"];
 pub const QUALITIES: [&str; 2] = ["Performance", "Quality"];
+/// As many as the screen has room for, the game never slowed; or always that many, evenly, the game
+/// held to the pace they fit at.
+pub const PACES: [&str; 2] = ["Free", "Even"];
+
+/// What the screen SwarmPlay is on shows in a second (0: not known), for games outside a Gamescope.
+static SCREEN_HZ: AtomicU32 = AtomicU32::new(0);
+pub fn set_screen_hz(hz: u32) { SCREEN_HZ.store(hz, Ordering::Relaxed); }
 
 pub fn label(level: &str) -> String {
     match index(level) { 0 => tr::tr!("Off"), i => LEVELS[i].into() }
@@ -25,6 +34,16 @@ pub fn label(level: &str) -> String {
 
 pub fn quality_label(key: &str) -> String {
     if key == "Quality" { tr::tr!("Quality") } else { tr::tr!("Performance") }
+}
+
+pub fn pace_label(key: &str) -> String {
+    if key == "Even" { tr::tr!("Even steps") } else { tr::tr!("Keep the game's speed") }
+}
+
+/// The choices as they come with SwarmPlay: off, light, and never in the game's way.
+pub fn reset(cfg: &mut Config) {
+    let new = Config::default();
+    (cfg.framegen, cfg.framegen_quality, cfg.framegen_pace) = (new.framegen, new.framegen_quality, new.framegen_pace);
 }
 
 /// A choice's place in LEVELS (an unknown one is Off).
@@ -45,18 +64,19 @@ pub fn available() -> bool {
 fn config_path() -> PathBuf { config_dir().join("framegen.conf") }
 fn status_path() -> PathBuf { cache_dir().join("framegen.status") }
 
-fn config_text(level: &str, quality: &str) -> String {
-    format!("# Written by SwarmPlay (Settings → Screen and video → Frame generation): changes here are replaced.\nframes={}\nquality={}\n",
-        index(level) + 1, if quality == "Quality" { "quality" } else { "performance" })
+fn config_text(cfg: &Config, hz: u32) -> String {
+    format!("# Written by SwarmPlay (Settings → Screen and video → Frame generation): changes here are replaced.\nframes={}\nquality={}\npace={}\nhz={}\n",
+        index(&cfg.framegen) + 1, if cfg.framegen_quality == "Quality" { "quality" } else { "performance" },
+        if cfg.framegen_pace == "Even" { "even" } else { "free" }, if hz == 0 { 60 } else { hz })
 }
 
-/// The config file, at a choice; a running game takes it up at once.
-pub fn write(level: &str, quality: &str) {
+/// The config file, at the player's choices; a running game takes them up at once.
+pub fn write(cfg: &Config) {
     if !available() { return; }
-    let (path, text) = (config_path(), config_text(level, quality));
+    let (path, text) = (config_path(), config_text(cfg, SCREEN_HZ.load(Ordering::Relaxed)));
     if std::fs::read_to_string(&path).is_ok_and(|t| t == text) { return; }
     match put(&path, text.as_bytes()) {
-        Ok(()) => crate::log!("frame generation: {level}, {quality}"),
+        Ok(()) => crate::log!("frame generation: {}, {}, {}", cfg.framegen, cfg.framegen_quality, cfg.framegen_pace),
         Err(e) => crate::log!("couldn't write {}: {e}", path.display()),
     }
 }
@@ -88,16 +108,17 @@ fn install(ours: &Path, data: &Path) -> std::io::Result<()> {
     put(&data.join("vulkan/implicit_layer.d/VkLayer_SWARMPLAY_frame_generation.json"), manifest(&library).as_bytes())
 }
 
-/// A game's command with the layer in it, at the player's choice.
-pub fn prepare(command: &mut Command, level: &str, quality: &str) {
+/// A game's command with the layer in it, at the player's choices; `hz`: its Gamescope's, if it has one.
+pub fn prepare(command: &mut Command, cfg: &Config, hz: Option<u32>) {
     if !available() { return; }
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| crate::util::expand_home("~/.local/share"));
     if let Err(e) = install(&data_dir(), &data) { return crate::log!("frame generation: couldn't put the layer in place: {e}"); }
-    write(level, quality);
+    if let Some(hz) = hz.filter(|hz| *hz > 0) { set_screen_hz(hz); }
+    write(cfg);
     let _ = std::fs::remove_file(status_path());
     command.env(ENABLE, "1").env("SWARMPLAY_FRAMEGEN_CONFIG", config_path()).env("SWARMPLAY_FRAMEGEN_STATUS", status_path());
     // One of them at a time: Lossless Scaling's layer (both its versions) would make frames of ours.
-    if index(level) > 0 { command.env("DISABLE_LSFG", "1").env("DISABLE_LSFGVK", "1"); }
+    if index(&cfg.framegen) > 0 { command.env("DISABLE_LSFG", "1").env("DISABLE_LSFGVK", "1"); }
 }
 
 /// What the layer says it's doing (framegen/src/conf.rs writes it each second).
@@ -112,12 +133,14 @@ pub fn status() -> Option<Status> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
-/// The choice and how it's going, for under the panel's button: "2x · 30 → 60".
+/// The choice and how it's going, for under the panel's button: "2x · 30 → 60", or "2x · 60 fps"
+/// for a game that fills the screen by itself.
 pub fn words(level: &str, status: Option<&Status>) -> String {
     let name = label(level);
     match status {
         _ if index(level) == 0 => name,
         Some(s) if s.state == "on" && s.shown_fps > s.game_fps + 1.0 => format!("{name} · {:.0} → {:.0}", s.game_fps, s.shown_fps),
+        Some(s) if s.state == "idle" => format!("{name} · {:.0} fps", s.game_fps),
         Some(s) if s.state == "failed" || s.state == "unsupported" => tr::tr!("Not in this game"),
         _ => name,
     }
@@ -140,13 +163,23 @@ mod tests {
         assert_eq!(step("4x", 1), "Off");
         assert_eq!(step("Off", -1), "4x");
         assert_eq!(index("8x"), 0);
-        assert!(config_text("2x", "Performance").ends_with("frames=2\nquality=performance\n"));
-        assert!(config_text("nonsense", "").ends_with("frames=1\nquality=performance\n"));
+        let cfg = |level: &str, quality: &str, pace: &str| Config { framegen: level.into(), framegen_quality: quality.into(), framegen_pace: pace.into(), ..Default::default() };
+        assert!(config_text(&cfg("2x", "Performance", "Even"), 144).ends_with("frames=2\nquality=performance\npace=even\nhz=144\n"));
+        assert!(config_text(&cfg("nonsense", "", ""), 0).ends_with("frames=1\nquality=performance\npace=free\nhz=60\n"));
+    }
+
+    #[test]
+    fn as_it_comes_its_off_and_never_slows_a_game() {
+        let mut cfg = Config { framegen: "4x".into(), framegen_quality: "Quality".into(), framegen_pace: "Even".into(), text_size: 130, ..Default::default() };
+        reset(&mut cfg);
+        assert_eq!((cfg.framegen.as_str(), cfg.framegen_quality.as_str(), cfg.framegen_pace.as_str()), ("Off", "Performance", "Free"));
+        assert_eq!(cfg.text_size, 130, "nothing else changes");
     }
 
     #[test]
     fn the_panel_says_what_the_game_draws_and_what_shows() {
         assert_eq!(words("2x", Some(&at("on", 30.2, 60.1))), "2x · 30 → 60");
+        assert_eq!(words("2x", Some(&at("idle", 59.8, 59.8))), "2x · 60 fps", "nothing to fill");
         assert_eq!(words("2x", None), "2x", "nothing heard yet");
         assert_eq!(words("2x", Some(&at("off", 60.0, 60.0))), "2x", "not taken up yet");
     }

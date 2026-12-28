@@ -213,7 +213,7 @@ impl App {
         restart_words(&self.power.next, downloads, installing)
     }
 
-    fn power_push(&self) {
+    pub fn power_push(&self) {
         let ui = self.ui();
         let p = &self.power;
         let delete = (p.what == Some(Power::Delete)).then(|| self.delete_words());

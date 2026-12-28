@@ -9,6 +9,7 @@ Lossless Scaling, no lsfg-vk) and copies nothing from them.
 | Part | Where |
 |---|---|
 | The Vulkan layer, loaded into the game | `framegen/` (its own crate, a `.so`) |
+| How many frames, and which moments (tested against a simulated game and screen) | `framegen/src/pace.rs` |
 | The shaders (WGSL, compiled to SPIR-V by naga in `framegen/build.rs`) | `framegen/shaders/` |
 | Putting the layer in place, turning it on for a game, its config file | `src/framegen.rs` |
 | Settings → Screen and video; PS in a game → Frames | `src/overlay_ui.rs`, `src/settings.rs`, `ui/overlay.slint` |
@@ -30,11 +31,27 @@ Lossless Scaling, no lsfg-vk) and copies nothing from them.
    that keeps the game's HUD and text still. After a scene cut nothing is blended.
 4. The new frame is presented, then the game's. V-Sync (FIFO) spaces them evenly.
 
+## Pace
+
+Presenting with V-Sync, every frame made takes a turn on the screen, and the game waits for its own.
+
+- **Keep the game's speed** (`pace=free`, how SwarmPlay comes): the layer works out how fast the
+  game is by itself and makes only as many as the screen has room for, 2x to 4x being the most. 30
+  fps at 60 Hz: one in between. 45: frames at the screen's own moments, the game's frames themselves
+  moved to them. 60: none, nothing is copied, and the panel says `2x · 60 fps`. A game kept waiting
+  by the screen looks slow, so every few seconds one of ours is left out: a game that was waiting
+  comes sooner, and gets its room back.
+- **Even steps** (`pace=even`): always 2, 3 or 4 for each of the game's. Smoother at an odd rate,
+  but a game the screen can't fit is held back (60 fps at 60 Hz with 2x plays at 30).
+
+`hz=` is the screen's rate, the Gamescope's when the game has one.
+
 ## Limits
 
 - It adds up to one of the game's frames of delay (33 ms at 30 fps), as any interpolation does.
-- It can't go over the screen's refresh rate: at 60 Hz, 2x is for games running at about 30. One
-  already at 60 is held to 30 to make room, so the panel says so when it's turned on there.
+- It can't go over the screen's refresh rate: at 60 Hz it does nothing for a game already at 60. In
+  even steps such a game is held to 30, so the panel says so when it's turned on there.
+- The graphics card does the work: a game already taking all of it draws somewhat fewer frames.
 - Some games tie their speed to their frame rate and play in slow motion when held back. Storm
   Connections does (its title screen takes 54 s at 60 fps, 70 s capped to 30 by MangoHud with this
   off, 75 s with 2x at about 28): it's the game's doing, not the layer's.
@@ -48,4 +65,5 @@ Lossless Scaling, no lsfg-vk) and copies nothing from them.
 - [x] 2. The motion search and the new frames, measured offline (`framegen/examples/offline.rs`)
 - [x] 3. Presenting them: in vkcube, then in a real game under Proton and Gamescope
 - [x] 4. Settings, the PS panel, translations, embedding in the binary
-- [ ] 5. A per-game choice, 32-bit games, a frame count that follows the screen, Windows
+- [x] 5. As many frames as the screen has room for, without slowing the game
+- [ ] 6. A per-game choice, 32-bit games, Windows

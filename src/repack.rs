@@ -24,6 +24,9 @@
 //!   muted as soon as it starts playing.
 //! - It reports success even when unpacking failed (it deletes what it wrote): the result is checked
 //!   by its size, and progress is how far its processes have read into the `.bin` files.
+//! - Its installer says it went well even when a file of the game came out wrong (FIFA 16's sound,
+//!   whose converter stopped half way: a black screen later). So the game is checked against the
+//!   list the repack leaves in it (`damaged`), what QuickSFV would have done, on every core.
 //! - A full drive fails it near the end, after the longest wait ("Unable to write data to disk"):
 //!   the room is checked before it starts (`room_needed`), and a drive filling up ends it at once.
 
@@ -177,16 +180,20 @@ fn md5_file(dir: &Path) -> Option<PathBuf> {
 /// The list's lines ("d2a7…5 *..\fg-01.bin"), for the files that are there: a selective file left
 /// out of the download isn't missing.
 pub fn md5_entries(list: &Path, dir: &Path) -> Vec<(PathBuf, String)> {
+    md5_lines(list).into_iter().filter_map(|(name, hash)| Some((dir.join(name.rsplit('/').next().filter(|f| !f.is_empty())?), hash)))
+        .filter(|(p, _)| p.is_file()).collect()
+}
+
+/// A list's names, with `/` between folders, and hashes.
+fn md5_lines(list: &Path) -> Vec<(String, String)> {
     let Ok(text) = std::fs::read(list) else { return Vec::new() };
     String::from_utf8_lossy(&text).lines().filter_map(|line| {
         let line = line.trim();
         if line.starts_with(';') || line.is_empty() { return None; }
         let (hash, name) = line.split_once(char::is_whitespace)?;
         let name = name.trim().trim_start_matches('*').replace('\\', "/");
-        let file = name.rsplit('/').next()?;
-        (hash.len() == 32 && hash.bytes().all(|b| b.is_ascii_hexdigit()) && !file.is_empty())
-            .then(|| (dir.join(file), hash.to_ascii_lowercase()))
-    }).filter(|(p, _)| p.is_file()).collect()
+        (hash.len() == 32 && hash.bytes().all(|b| b.is_ascii_hexdigit()) && !name.is_empty()).then(|| (name, hash.to_ascii_lowercase()))
+    }).collect()
 }
 
 /// Room an install needs on its drive: the game installed (its page's size, or about twice its
@@ -210,13 +217,89 @@ pub fn no_room(dest: &Path, need: u64, free: u64) -> String {
 /// file is named: getting it again from the torrent mends it.
 pub fn verify(r: &Repack, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<(), String> {
     let Some(list) = &r.md5 else { return Ok(()) };
-    let entries = md5_entries(list, &r.dir);
+    let failed = std::sync::Mutex::new(None::<String>);
+    check_all(&md5_entries(list, &r.dir), progress, cancel, &|path, matches| {
+        let e = match matches {
+            Ok(true) => return true,
+            Ok(false) => tr!("{} is damaged: check the download again in your torrent app", path.file_name().unwrap_or_default().to_string_lossy()),
+            Err(e) => e,
+        };
+        failed.lock().unwrap().get_or_insert(e);
+        false
+    });
+    match failed.into_inner().unwrap() { Some(e) => Err(e), None => Ok(()) }
+}
+
+/// The installed game's files that aren't what the repack's own list says (FitGirl leaves it in
+/// `_Redist`), by their place in it; none when it has no list. One that isn't there isn't counted:
+/// a language left out, or a name written in another alphabet.
+pub fn damaged(dest: &Path, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Vec<String> {
+    let Some((list, entries)) = installed_entries(dest) else { return Vec::new() };
+    let start = Instant::now();
+    let bad = std::sync::Mutex::new(Vec::new());
+    check_all(&entries, progress, cancel, &|path, matches| {
+        if cancel.load(Ordering::Relaxed) { return false; }
+        if matches != Ok(true) {
+            // What the unpacker left beside it (`x.big_`, half done) says where it stopped.
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let beside: Vec<String> = path.parent().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten()
+                .filter(|e| e.file_name().to_string_lossy().starts_with(&name))
+                .map(|e| format!("{} ({} bytes)", e.file_name().to_string_lossy(), e.metadata().map_or(0, |m| m.len()))).collect();
+            crate::log!("repack: {} isn't what its list says{}: {}", path.display(), matches.err().map(|e| format!(" ({e})")).unwrap_or_default(), beside.join(", "));
+            bad.lock().unwrap().push(path.strip_prefix(dest).unwrap_or(path).to_string_lossy().into_owned());
+        }
+        true
+    });
+    let mut bad = bad.into_inner().unwrap();
+    bad.sort();
+    crate::log!("repack: {} files checked with {} in {} s, {} damaged", entries.len(), list.display(), start.elapsed().as_secs(), bad.len());
+    bad
+}
+
+/// The list left in an installed game, and the files of it that are there.
+fn installed_entries(dest: &Path) -> Option<(PathBuf, Vec<(PathBuf, String)>)> {
+    let folder = |name: &str| std::fs::read_dir(dest).ok()?.flatten().map(|e| e.path()).find(|p| p.is_dir() && p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(name)));
+    [folder("_Redist"), folder("MD5"), Some(dest.to_path_buf())].into_iter().flatten().find_map(|dir| {
+        let list = std::fs::read_dir(&dir).ok()?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("md5")))?;
+        let entries: Vec<_> = md5_lines(&list).into_iter().filter_map(|(name, hash)| Some((inside(dest, &dir, &name)?, hash))).collect();
+        (!entries.is_empty()).then_some((list, entries))
+    })
+}
+
+/// The file `name` ("../data/x.big", as seen from `from`) in `dest`, whatever its letters' case;
+/// none when it isn't there, or would be outside.
+fn inside(dest: &Path, from: &Path, name: &str) -> Option<PathBuf> {
+    let mut parts: Vec<String> = from.strip_prefix(dest).ok()?.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    if name.starts_with('/') { return None; }
+    for part in name.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => { parts.pop()?; }
+            p if p.contains(':') => return None,
+            p => parts.push(p.into()),
+        }
+    }
+    let mut at = dest.to_path_buf();
+    for part in &parts {
+        let exact = at.join(part);
+        at = if exact.symlink_metadata().is_ok() { exact } else {
+            std::fs::read_dir(&at).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == part.to_lowercase())?.path()
+        };
+        // A link could lead anywhere.
+        if at.symlink_metadata().ok()?.file_type().is_symlink() { return None; }
+    }
+    at.is_file().then_some(at)
+}
+
+/// Each file against its MD5, several at once; `each` hears whether it matches, or why it couldn't
+/// be read, and says whether to go on.
+fn check_all(entries: &[(PathBuf, String)], progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool, each: &(dyn Fn(&Path, Result<bool, String>) -> bool + Sync)) {
     let total: u64 = entries.iter().filter_map(|(p, _)| p.metadata().ok()).map(|m| m.len()).sum();
     // Several files at once: one core reads ~600 MB/s, an SSD gives a few GB/s.
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8).min(entries.len().max(1));
     let next = std::sync::atomic::AtomicUsize::new(0);
     let done = std::sync::atomic::AtomicU64::new(0);
-    let failed = std::sync::Mutex::new(None::<String>);
+    let ended = AtomicBool::new(false);
     std::thread::scope(|scope| {
         for _ in 0..threads {
             scope.spawn(|| {
@@ -224,21 +307,17 @@ pub fn verify(r: &Repack, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicB
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some((path, want)) = entries.get(i) else { return };
-                    if failed.lock().unwrap().is_some() { return; }
-                    if let Err(e) = check_file(path, want, &mut buf, &done, total, progress, cancel) {
-                        failed.lock().unwrap().get_or_insert(e);
-                        return;
-                    }
+                    if ended.load(Ordering::Relaxed) { return; }
+                    if !each(path, check_file(path, want, &mut buf, &done, total, progress, cancel)) { return ended.store(true, Ordering::Relaxed); }
                 }
             });
         }
     });
-    match failed.into_inner().unwrap() { Some(e) => Err(e), None => Ok(()) }
 }
 
-/// One archive against its MD5; `done` counts what every file read so far.
+/// Whether a file matches its MD5; `done` counts what every file read so far.
 fn check_file(path: &Path, want: &str, buf: &mut [u8], done: &std::sync::atomic::AtomicU64, total: u64,
-    progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<(), String> {
+    progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<bool, String> {
     let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut md5 = Md5::new();
     loop {
@@ -249,11 +328,7 @@ fn check_file(path: &Path, want: &str, buf: &mut [u8], done: &std::sync::atomic:
         let d = done.fetch_add(n as u64, Ordering::Relaxed) + n as u64;
         progress(d, total);
     }
-    if md5.hex() != want {
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        return Err(tr!("{} is damaged: check the download again in your torrent app", name));
-    }
-    Ok(())
+    Ok(md5.hex() == want)
 }
 
 /// Programs the installer starts that Wine refuses to run (switched off by name): its maker's site,
@@ -275,6 +350,7 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
     let log = crate::util::cache_dir().join("logs");
     let _ = std::fs::create_dir_all(&log);
     let log = log.join(format!("repack-{}.log", crate::pcgame::folder_name(&r.name)));
+    let wine_log = log.with_extension("wine.log");
     let windows = |p: &Path| format!("Z:{}", p.display());
     let mut command = Command::new(&runner);
     command.arg(&r.setup)
@@ -283,10 +359,14 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
         .current_dir(&r.dir).env("WINEPREFIX", prefix)
         // Its maker's site, opened at the end, and the windows it opens after installing
         // (QuickSFV, Microsoft's setups: see the module's notes) never start; the runtimes go in after.
-        .env("WINEDLLOVERRIDES", NOT_STARTED).env("WINEDEBUG", "-all")
+        .env("WINEDLLOVERRIDES", NOT_STARTED).env("WINEDEBUG", "-all,err+all")
         .env_remove("MANGOHUD").env_remove("MANGOHUD_CONFIGFILE")
         .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
         .process_group(0);
+    // What Wine and the unpackers complain of: the only trace of one that stopped half way.
+    let _ = std::fs::remove_file(&wine_log);
+    let errors = std::fs::OpenOptions::new().create(true).append(true).open(&wine_log).ok();
+    if let Some(f) = errors.as_ref().and_then(|f| f.try_clone().ok()) { command.stderr(f); }
     if label == "Proton" {
         command.env("GAMEID", "umu-default").env("PROTONPATH", "GE-Proton");
     }
@@ -300,6 +380,7 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
     let mut last_done = 0u64;
     let mut last_cpu = 0u64;
     let mut ticks = 0u32;
+    let mut least = u64::MAX;
     let (mut saw_setup, mut setup_gone) = (false, None::<Instant>);
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? { break Some(status); }
@@ -331,6 +412,9 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
         last_cpu = cpu;
         if done != last_done || busy { last_done = done; last_move = Instant::now(); }
         progress(done, total);
+        if ticks % 4 == 0 { least = least.min(crate::downloads::free_space(dest).unwrap_or(u64::MAX)); }
+        // Something complaining without end doesn't fill the drive with it.
+        if ticks % 40 == 0 { if let Some(f) = errors.as_ref().filter(|f| f.metadata().is_ok_and(|m| m.len() > 64 << 20)) { let _ = f.set_len(0); } }
         // The drive full while still unpacking: the unpacker fails at its next write and deletes
         // everything it wrote (an install that got to the end with little left isn't touched).
         if ticks % 4 == 0 && done < total * 97 / 100 && crate::downloads::free_space(dest).is_some_and(|free| free < FULL) {
@@ -353,7 +437,8 @@ pub fn install(r: &Repack, dest: &Path, prefix: &Path, topic: i64, progress: &dy
         }
     };
     cleanup(&copied);
-    crate::log!("repack: installer for {} exited ({})", r.name, status.map(|s| s.to_string()).unwrap_or_else(|| "its session ended".into()));
+    crate::log!("repack: installer for {} exited ({}); least room on the drive meanwhile: {} MB", r.name,
+        status.map(|s| s.to_string()).unwrap_or_else(|| "its session ended".into()), least >> 20);
     // It says it succeeded either way: what's there tells. (Unpacked games are bigger than their
     // compressed archives; a failed unpack leaves a few MB, or nothing.)
     let size = dir_size(dest);
@@ -823,6 +908,28 @@ mod tests {
         split.update(&long[..37]); split.update(&long[37..500]); split.update(&long[500..]);
         assert_eq!(split.hex(), md5(&long), "fed in pieces, the same");
         assert_eq!(md5(b"The quick brown fox jumps over the lazy dog"), "9e107d9d372bb6826bd81d3542a419d6");
+    }
+
+    #[test]
+    fn an_installed_game_is_checked_against_the_list_left_in_it() {
+        let t = tempfile::tempdir().unwrap();
+        let game = t.path().join("FIFA");
+        std::fs::create_dir_all(game.join("_Redist")).unwrap();
+        std::fs::create_dir_all(game.join("Data/Win32")).unwrap();
+        std::fs::write(game.join("Data/Win32/good.big"), b"good").unwrap();
+        std::fs::write(game.join("Data/Win32/audio1.big"), b"half").unwrap();
+        std::fs::write(game.join("Data/Win32/audio1.big_"), b"ha").unwrap();
+        std::fs::write(t.path().join("secret"), b"x").unwrap();
+        let (good, other) = (md5(b"good"), md5(b"whole"));
+        std::fs::write(game.join("_Redist/fitgirl.md5"), format!("; QuickSFV\r\n{good} *..\\data\\win32\\Good.big\r\n{other} *..\\Data\\Win32\\audio1.big\r\n\
+            {other} *..\\Data\\left out.big\r\n{other} *..\\..\\secret\r\n{other} *C:\\secret\r\n")).unwrap();
+        let go = AtomicBool::new(false);
+        assert_eq!(installed_entries(&game).unwrap().1.len(), 2, "nothing outside the game, nor what isn't there");
+        assert_eq!(damaged(&game, &|_, _| {}, &go), [Path::new("Data").join("Win32").join("audio1.big").to_string_lossy()]);
+        std::fs::write(game.join("Data/Win32/audio1.big"), b"whole").unwrap();
+        assert!(damaged(&game, &|_, _| {}, &go).is_empty());
+        std::fs::remove_dir_all(game.join("_Redist")).unwrap();
+        assert!(damaged(&game, &|_, _| {}, &go).is_empty(), "no list, nothing to say");
     }
 
     #[test]

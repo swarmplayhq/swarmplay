@@ -534,7 +534,7 @@ impl Sessions {
             }
             crate::pc_pads::prepare(&game.path, &cfg.pc_pad);
             crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
-            crate::framegen::prepare(&mut command, &cfg.framegen, &cfg.framegen_quality);
+            crate::framegen::prepare(&mut command, &cfg, screen.map(|s| s.hz));
             return self.spawn(&mut inner, game, command, true, screen);
         }
         let ps4 = game.platform == crate::platform::Platform::Ps4;
@@ -571,7 +571,7 @@ impl Sessions {
         let mut command = Command::new(&emu);
         command.args(&args).current_dir(emu.parent().unwrap_or(Path::new("/")));
         crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
-        crate::framegen::prepare(&mut command, &cfg.framegen, &cfg.framegen_quality);
+        crate::framegen::prepare(&mut command, &cfg, screen.map(|s| s.hz));
         // In Gamescope the emulator is one of its group: the whole group is the session.
         self.spawn(&mut inner, game, command, screen.is_some(), screen)
     }

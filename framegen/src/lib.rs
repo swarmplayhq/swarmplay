@@ -8,12 +8,14 @@
 
 pub mod conf;
 pub mod engine;
+pub mod pace;
 mod swap;
 
 use ash::vk::{self, Handle};
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -68,6 +70,8 @@ pub(crate) struct Dev {
     pub queues: Mutex<HashMap<vk::Queue, u32>>,
     pub swaps: Mutex<HashMap<vk::SwapchainKHR, Arc<Mutex<swap::Swap>>>>,
     pub watch: Mutex<conf::Watch>,
+    /// How long the game waited for an image to draw on since its last frame (ns): the screen's doing, not its own.
+    pub waited: AtomicU64,
     /// Semaphores a presentation may still be waiting on: freed with the device.
     pub spent: Arc<Mutex<Vec<vk::Semaphore>>>,
 }
@@ -137,7 +141,7 @@ unsafe extern "system" fn create_device(physical: vk::PhysicalDevice, info: *con
             memory: inst.fns.get_physical_device_memory_properties(physical),
             families: inst.fns.get_physical_device_queue_family_properties(physical),
             tick: inst.fns.get_physical_device_properties(physical).limits.timestamp_period,
-            inst, queues: Default::default(), swaps: Default::default(), watch: Mutex::new(conf::Watch::new()), spent: Default::default(),
+            inst, queues: Default::default(), swaps: Default::default(), watch: Mutex::new(conf::Watch::new()), waited: AtomicU64::new(0), spent: Default::default(),
         };
         lock(&DEVICES).insert(key(handle.as_raw()), Arc::new(d));
         r
@@ -181,6 +185,25 @@ unsafe extern "system" fn destroy_swapchain(device: vk::Device, swapchain: vk::S
     if let Some(s) = &d.swap { (s.destroy_swapchain_khr)(device, swapchain, alloc); }
 }
 
+unsafe extern "system" fn acquire(device: vk::Device, swapchain: vk::SwapchainKHR, timeout: u64, semaphore: vk::Semaphore, fence: vk::Fence, index: *mut u32) -> vk::Result {
+    let Some(d) = dev(device.as_raw()) else { return BAD };
+    let Some(s) = &d.swap else { return BAD };
+    timed(&d, || (s.acquire_next_image_khr)(device, swapchain, timeout, semaphore, fence, index))
+}
+
+unsafe extern "system" fn acquire2(device: vk::Device, info: *const vk::AcquireNextImageInfoKHR, index: *mut u32) -> vk::Result {
+    let Some(d) = dev(device.as_raw()) else { return BAD };
+    let Some(s) = &d.swap else { return BAD };
+    timed(&d, || (s.acquire_next_image2_khr)(device, info, index))
+}
+
+fn timed(d: &Dev, f: impl FnOnce() -> vk::Result) -> vk::Result {
+    let start = std::time::Instant::now();
+    let r = f();
+    d.waited.fetch_add(start.elapsed().as_nanos() as u64, Ordering::Relaxed);
+    r
+}
+
 unsafe extern "system" fn queue_present(queue: vk::Queue, info: *const vk::PresentInfoKHR) -> vk::Result {
     let Some(d) = dev(queue.as_raw()) else { return BAD };
     guard(BAD, || swap::present(&d, queue, &*info))
@@ -201,6 +224,8 @@ fn ours(name: &CStr) -> vk::PFN_vkVoidFunction {
         b"vkGetDeviceQueue2" => f!(get_queue2, vk::PFN_vkGetDeviceQueue2),
         b"vkCreateSwapchainKHR" => f!(create_swapchain, vk::PFN_vkCreateSwapchainKHR),
         b"vkDestroySwapchainKHR" => f!(destroy_swapchain, vk::PFN_vkDestroySwapchainKHR),
+        b"vkAcquireNextImageKHR" => f!(acquire, vk::PFN_vkAcquireNextImageKHR),
+        b"vkAcquireNextImage2KHR" => f!(acquire2, vk::PFN_vkAcquireNextImage2KHR),
         b"vkQueuePresentKHR" => f!(queue_present, vk::PFN_vkQueuePresentKHR),
         _ => None,
     }
