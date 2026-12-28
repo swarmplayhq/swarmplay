@@ -29,7 +29,7 @@ use tr::tr;
 
 /// Items of the panel: the top row, then the bottom row (ui/overlay.slint's order).
 const TOP: usize = 5;
-const ITEMS: usize = 12;
+const ITEMS: usize = 13;
 /// The Create menu's items: Screenshot, Record, Save recent gameplay, Media gallery.
 const CREATE: i32 = 4;
 
@@ -426,7 +426,7 @@ impl App {
         let v = self.sound.volume;
         // The settings read once: a guard taken inside the struct below lives to its end, so a
         // second lock there (text_k() takes one too) would wait for itself, freezing the launcher.
-        let (hud, reduce_motion, big_focus) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.reduce_motion, c.big_focus) };
+        let (hud, frames, reduce_motion, big_focus) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.framegen.clone(), c.reduce_motion, c.big_focus) };
         let text_k = self.text_k();
         let (replay_ok, replay_sub) = self.replay_words();
         let (activity_title, activity_sub) = self.activity_words();
@@ -455,6 +455,8 @@ impl App {
             mic: match self.sound.mic_muted { None => -1, Some(false) => 0, Some(true) => 1 },
             perf_level: crate::perf_hud::index(&hud) as i32,
             perf_label: if crate::perf_hud::available() { crate::perf_hud::label(&hud) } else { tr!("Not installed") },
+            gen_level: crate::framegen::index(&frames) as i32,
+            gen_label: if crate::framegen::available() { crate::framegen::words(&frames, crate::framegen::status().as_ref()) } else { tr!("Not installed") },
             pad_battery: crate::battery::controllers().first().map(|b| format!("{}%", b.percent)).unwrap_or_default(),
             clock: self.clock.clone(),
             toast: self.ov_toast_now.clone(),
@@ -587,7 +589,22 @@ impl App {
                 self.ov_push();
             }
             9 => audio::play(Sound::Move),
-            10 => { self.ov_home(); self.open_settings(); }
+            // Frames: none made, then 2, 3, 4 shown for each of the game's; the game takes it up at once.
+            10 if crate::framegen::available() => {
+                let now = self.cfg.lock().unwrap().framegen.clone();
+                // Asked before it's on: afterwards the game is held to a share of the screen's rate.
+                let hz = self.screen_hz();
+                if crate::framegen::index(&now) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
+                    // The answer to the player's own press: shown over the game, whatever else is kept quiet.
+                    self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("This game already runs at {} fps", hz),
+                        &tr!("This may put it in slow motion"), crate::toast::Action::None, "framegen", true);
+                }
+                self.set_framegen(crate::framegen::step(&now, 1));
+                audio::play(Sound::Select);
+                self.ov_push();
+            }
+            10 => audio::play(Sound::Move),
+            11 => { self.ov_home(); self.open_settings(); }
             _ => { self.ov_home(); self.open_power_menu(); }
         }
     }
@@ -777,6 +794,42 @@ impl App {
         crate::perf_hud::write(level);
     }
 
+    /// The refresh rate of the screen SwarmPlay (and its games) are on; 0: unknown.
+    fn screen_hz(&self) -> u32 {
+        self.ui().window().with_winit_window(|win: &winit::window::Window| {
+            win.current_monitor().or_else(|| win.primary_monitor())?.refresh_rate_millihertz().map(|m| (m + 500) / 1000)
+        }).flatten().unwrap_or(0)
+    }
+
+    /// Settings → Screen and video: frame generation, and how carefully once it's on.
+    pub fn framegen_rows(&self, cfg: &crate::config::Config) -> Vec<(SId, SettingData)> {
+        if !crate::framegen::available() { return Vec::new(); }
+        let mut r = SettingData { kind: 3, label: tr!("Frame generation").into(), ..Default::default() };
+        r.value = crate::framegen::label(&cfg.framegen).into();
+        r.help = tr!("Makes frames between the game's: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it").into();
+        let mut rows = vec![(SId::FrameGen, r)];
+        if crate::framegen::index(&cfg.framegen) > 0 {
+            let mut r = SettingData { kind: 3, label: tr!("Frame generation quality").into(), ..Default::default() };
+            r.value = crate::framegen::quality_label(&cfg.framegen_quality).into();
+            r.help = tr!("Quality follows small things better, and takes more of the graphics card").into();
+            rows.push((SId::FrameGenQuality, r));
+        }
+        rows
+    }
+
+    /// Frame generation at a choice: saved, and in the running game at once.
+    pub fn set_framegen(&mut self, level: &str) {
+        self.save_cfg(|c| c.framegen = level.to_string());
+        let quality = self.cfg.lock().unwrap().framegen_quality.clone();
+        crate::framegen::write(level, &quality);
+    }
+
+    pub fn set_framegen_quality(&mut self, quality: &str) {
+        self.save_cfg(|c| c.framegen_quality = quality.to_string());
+        let level = self.cfg.lock().unwrap().framegen.clone();
+        crate::framegen::write(&level, quality);
+    }
+
     pub fn overlay_helper_pressed(&mut self) {
         match self.ov_helper {
             Helper::Missing => match overlay::install_gnome_helper() {
@@ -824,10 +877,10 @@ mod tests {
 
     #[test]
     fn the_panel_rows_match_the_window() {
-        // ui/overlay.slint: Back, Close, Activity, Downloads, Create | Home, Notifications, Sound, Mic, FPS, Settings, Power.
-        assert_eq!((TOP, ITEMS), (5, 12));
+        // ui/overlay.slint: Back, Close, Activity, Downloads, Create | Home, Notifications, Sound, Mic, FPS, Frames, Settings, Power.
+        assert_eq!((TOP, ITEMS), (5, 13));
         assert_eq!(crate::control_center::step(ITEMS, TOP, 4, Act::Right), None, "the top row ends at Create");
         assert_eq!(crate::control_center::step(ITEMS, TOP, 3, Act::Down), Some(5), "down lands on Home");
-        assert_eq!(crate::control_center::step(ITEMS, TOP, 11, Act::Up), Some(0), "up lands on Back to game");
+        assert_eq!(crate::control_center::step(ITEMS, TOP, 12, Act::Up), Some(0), "up lands on Back to game");
     }
 }

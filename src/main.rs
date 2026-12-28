@@ -42,6 +42,7 @@ mod tray;
 mod sound;
 mod storage;
 mod folder_pick;
+mod framegen;
 mod games;
 mod game_library;
 mod store;

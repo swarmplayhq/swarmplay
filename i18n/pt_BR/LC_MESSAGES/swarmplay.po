@@ -2861,6 +2861,42 @@ msgstr "capturas de tela não estão disponíveis no {}"
 msgid "this desktop"
 msgstr "este ambiente"
 
+#: src/framegen.rs
+msgid "Not in this game"
+msgstr "Não neste jogo"
+
+#: src/framegen.rs
+msgid "Quality"
+msgstr "Qualidade"
+
+#: src/framegen.rs
+msgid "Performance"
+msgstr "Desempenho"
+
+#: src/overlay_ui.rs
+msgid "Quality follows small things better, and takes more of the graphics card"
+msgstr "Qualidade acompanha melhor as coisas pequenas e exige mais da placa de vídeo"
+
+#: src/overlay_ui.rs
+msgid "Frame generation quality"
+msgstr "Qualidade da geração de quadros"
+
+#: src/overlay_ui.rs
+msgid "Makes frames between the game's: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
+msgstr "Cria quadros entre os do jogo: 30 por segundo parecem 60 · adiciona um pequeno atraso · no jogo, PS → Quadros muda"
+
+#: src/overlay_ui.rs
+msgid "Frame generation"
+msgstr "Geração de quadros"
+
+#: src/overlay_ui.rs
+msgid "This may put it in slow motion"
+msgstr "Assim ele pode ficar em câmera lenta"
+
+#: src/overlay_ui.rs
+msgid "This game already runs at {} fps"
+msgstr "Este jogo já roda a {} fps"
+
 #: src/overlay_ui.rs
 msgid "Can't save recent gameplay"
 msgstr "Não foi possível salvar a jogabilidade recente"
@@ -6305,6 +6341,10 @@ msgstr "Nenhum controle ainda"
 msgctxt "Setup"
 msgid "Next"
 msgstr "Avançar"
+
+#: ui/overlay.slint
+msgid "Frames"
+msgstr "Quadros"
 
 #: ui/overlay.slint:119
 msgid "PLAYING"

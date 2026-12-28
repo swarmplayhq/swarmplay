@@ -1,0 +1,33 @@
+[package]
+name = "swarmplay-framegen"
+version = "0.1.0"
+edition = "2021"
+description = "SwarmPlay's frame generation: a Vulkan layer"
+license = "MIT"
+rust-version = "1.92"
+publish = false
+
+# On its own, not in the launcher's package: the launcher's build.rs builds it and embeds the .so.
+[workspace]
+
+[lib]
+name = "swarmplay_framegen"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ash = { version = "0.38", default-features = false, features = ["std", "debug"] }
+
+[build-dependencies]
+naga = { version = "31", default-features = false, features = ["wgsl-in", "spv-out"] }
+
+[dev-dependencies]
+ash = { version = "0.38", default-features = false, features = ["std", "loaded"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# A panic mustn't cross into the game's code: every entry point catches it (src/lib.rs).
+panic = "unwind"

@@ -48,6 +48,8 @@ pub struct OvState {
     pub mic: i32,
     pub perf_level: i32,
     pub perf_label: String,
+    pub gen_level: i32,
+    pub gen_label: String,
     pub pad_battery: String,
     pub clock: String,
     pub toast: Toast,
@@ -116,6 +118,8 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     w.set_mic(s.mic);
     w.set_perf_level(s.perf_level);
     w.set_perf_label(s.perf_label.as_str().into());
+    w.set_gen_level(s.gen_level);
+    w.set_gen_label(s.gen_label.as_str().into());
     w.set_pad_battery(s.pad_battery.as_str().into());
     w.set_clock(s.clock.as_str().into());
     w.set_toast(ToastData { title: s.toast.title.as_str().into(), sub: s.toast.sub.as_str().into(), icon: s.toast.icon.as_str().into(),

@@ -88,6 +88,9 @@ pub enum SId {
     ReplayLength,
     /// The performance overlay's level (src/perf_hud.rs).
     PerfHud,
+    /// Frame generation, and how carefully (src/framegen.rs).
+    FrameGen,
+    FrameGenQuality,
     // Storage (src/storage.rs)
     StoragePlace(u16),
     /// A line of a drive's legend: games, downloads, media, other.
@@ -173,7 +176,7 @@ fn same_row(row: (SId, &str), rows: &[(SId, &str)]) -> Option<usize> {
 /// Linux runs them, Wake-on-LAN through NetworkManager) and the VPN rows (NetworkManager, and
 /// downloads bound to the VPN's interface).
 pub fn linux_only(id: SId) -> bool {
-    matches!(id, SId::GameGamescope | SId::PerfHud | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
+    matches!(id, SId::GameGamescope | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
         | SId::ReplayLength | SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway
         | SId::RemoteTailnet | SId::RemoteWake | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart
         | SId::VpnOnly | SId::Vpn | SId::VpnAdd)
@@ -251,6 +254,7 @@ impl App {
         r.help = tr!("PS5 and PS4 games · off: they open in a window").into();
         rows.push((SId::Fullscreen, r));
         rows.extend(self.gamescope_row(&cfg));
+        rows.extend(self.framegen_rows(&cfg));
         let mut r = row(3, &tr!("Resolution (PS5 games)"));
         r.value = format!("{} × {}", cfg.width, cfg.height).into();
         r.help = tr!("Higher looks sharper · lower runs faster").into();
@@ -998,6 +1002,14 @@ impl App {
                 let next = crate::perf_hud::step(&self.cfg.lock().unwrap().perf_hud, dir);
                 self.set_perf_hud(next);
             }
+            SId::FrameGen => {
+                let next = crate::framegen::step(&self.cfg.lock().unwrap().framegen, dir);
+                self.set_framegen(next);
+            }
+            SId::FrameGenQuality => {
+                let now = self.cfg.lock().unwrap().framegen_quality == crate::framegen::QUALITIES[1];
+                self.set_framegen_quality(crate::framegen::QUALITIES[!now as usize]);
+            }
             SId::ReplayLength => {
                 let next = crate::overlay_ui::replay_step(self.cfg.lock().unwrap().replay_secs, dir);
                 self.save_cfg(|c| c.replay_secs = next);
@@ -1158,7 +1170,7 @@ impl App {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
-            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut | SId::TextSize => self.settings_change(i, 1),
+            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut | SId::TextSize => self.settings_change(i, 1),
             // A press turns it up a step (◂ ▸ go both ways).
             SId::SoundVolume => self.settings_change(i, 1),
             // A press turns it up, and round to off after 10.
@@ -1382,7 +1394,7 @@ mod tests {
     fn linux_only_rows_and_the_sections_they_empty_go_on_windows() {
         let h = |label: &str| (SId::Header, row(0, label));
         let r = |id: SId| (id, row(2, "x"));
-        let mut rows = vec![h("SCREEN"), r(SId::Fullscreen), r(SId::GameGamescope), h("OVERLAY"), r(SId::OverlayHelper), r(SId::PerfHud),
+        let mut rows = vec![h("SCREEN"), r(SId::Fullscreen), r(SId::GameGamescope), r(SId::FrameGen), r(SId::FrameGenQuality), h("OVERLAY"), r(SId::OverlayHelper), r(SId::PerfHud),
             h(crate::remote_ui::SECTION), r(SId::RemotePlay), r(SId::RemoteDevice(0)), h("DOWNLOADS"), r(SId::VpnOnly), r(SId::SeedCompleted),
             h(""), r(SId::Quit)];
         hide_linux_only(&mut rows);

@@ -17,13 +17,13 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | ipc.rs | `swarmplay --overlay/--home` → running instance, unix socket | ✓ per-user named pipe `\\.\pipe\swarmplay-<user>` (also the single-instance check) |
 | update.rs | self-update from GitHub releases; asset `swarmplay-linux-x86_64.tar.gz` / `swarmplay-windows-x86_64.zip` | ✓ Windows: zip's exe only, running exe renamed aside (`swarmplay.old*.exe`, removed next start), rollback, restart = spawn + exit with `SWARMPLAY_REPLACES` |
 | frame_stats.rs | draw smoothness log | P |
-| build.rs | Slint compile, .mo, pkgguard.so | ✓ pkgguard only on Linux (an empty file elsewhere) |
+| build.rs | Slint compile, .mo, pkgguard.so, frame generation layer | ✓ pkgguard only on Linux, the layer only on Linux x86_64 (an empty file elsewhere) |
 
 ## UI glue (Slint models, screens)
 | File | What | Win |
 |---|---|---|
 | present.rs | app state → Slint models | P ("On Linux" labels to reword) |
-| settings.rs | Settings sheet | ✓ `linux_only()` rows (Gamescope, MangoHud, Wine pads, PC pad, overlay, remote play, VPN) and the sections they empty are dropped on Windows |
+| settings.rs | Settings sheet | ✓ `linux_only()` rows (Gamescope, frame generation, MangoHud, Wine pads, PC pad, overlay, remote play, VPN) and the sections they empty are dropped on Windows |
 | onboard.rs | first-run setup | P |
 | boot.rs, intro.rs, welcome.rs | start screen, power-on animation, Home first tile | P |
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
@@ -67,6 +67,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | wine_pads.rs | winebus in system.reg | L |
 | gamescope.rs | games inside Gamescope, capture | L |
 | perf_hud.rs | MangoHud | L |
+| framegen.rs, framegen/ | frame generation: installing the Vulkan layer and its config; the layer itself (own crate, see FRAMEGEN.md) | L |
 
 ## Overlay, input, media, sound, desktop
 | File | What | Win |

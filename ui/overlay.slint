@@ -59,6 +59,9 @@ export component OverlayWindow inherits Window {
     // The performance overlay: its level (0 Off … 3 Full) and its name.
     in property <int> perf-level;
     in property <string> perf-label;
+    // Frame generation: its choice (0 Off, then 2x to 4x), and it with the frame rates ("2x · 30 → 60").
+    in property <int> gen-level;
+    in property <string> gen-label;
     in property <string> pad-battery;
     in property <string> clock;
     in property <ToastData> toast;
@@ -200,6 +203,7 @@ export component OverlayWindow inherits Window {
                 { label: root.vol-edit ? "◂ " + root.volume + " ▸" : root.volume, icon: 1 },
                 { label: root.mic < 0 ? @tr("No mic") : root.mic == 1 ? @tr("Mic muted") : @tr("Mic on"), icon: 6 },
                 { label: "FPS", icon: 4 },
+                { label: @tr("Frames"), icon: 7 },
                 { label: @tr("Settings"), icon: 2 },
                 { label: @tr("Power"), icon: 3 },
             ]: VerticalLayout {
@@ -217,7 +221,7 @@ export component OverlayWindow inherits Window {
                         animate transform-scale { duration: Motion.short; easing: Motion.standard; }
                         Image {
                             source: b.icon == 0 ? Icons.grid : b.icon == 1 ? Icons.sound : b.icon == 2 ? Icons.gear : b.icon == 4 ? Icons.gauge
-                                : b.icon == 5 ? Icons.bell : b.icon == 6 ? (root.mic == 1 ? Icons.mic-off : Icons.mic) : Icons.power;
+                                : b.icon == 7 ? Icons.film : b.icon == 5 ? Icons.bell : b.icon == 6 ? (root.mic == 1 ? Icons.mic-off : Icons.mic) : Icons.power;
                             colorize: f ? #0a0d18 : b.icon == 6 && root.mic == 1 ? #ff6b78 : b.icon == 6 && root.mic < 0 ? Theme.hint : Theme.text;
                             width: (30px * S.k); height: self.width;
                         }
@@ -243,20 +247,20 @@ export component OverlayWindow inherits Window {
                     animate height { duration: Motion.micro; easing: Motion.standard; }
                     Rectangle { x: 0; width: parent.width * clamp(root.volume-level, 0, 1); border-radius: parent.border-radius; background: Theme.accent.brighter(0.2); animate width { duration: Motion.micro; easing: Motion.standard; } }
                 }
-                // FPS: how much it shows, in three steps, and the level's name.
-                if b.icon == 4: HorizontalLayout {
+                // FPS: how much it shows, in three steps, and the level's name; Frames alike.
+                if b.icon == 4 || b.icon == 7: HorizontalLayout {
                     height: (4px * S.k);
                     spacing: (4px * S.k);
                     for n in 3: Rectangle {
                         border-radius: self.height / 2;
-                        background: root.perf-level > n ? Theme.accent.brighter(0.2) : #ffffff1f;
+                        background: (b.icon == 7 ? root.gen-level : root.perf-level) > n ? Theme.accent.brighter(0.2) : #ffffff1f;
                         animate background { duration: Motion.short; easing: Motion.standard; }
                     }
                 }
-                if b.icon == 4: Text {
-                    text: root.perf-label;
+                if b.icon == 4 || b.icon == 7: Text {
+                    text: b.icon == 7 ? root.gen-label : root.perf-label;
                     font-size: (14px * S.k);
-                    color: root.perf-level > 0 ? Theme.text2 : Theme.hint;
+                    color: (b.icon == 7 ? root.gen-level : root.perf-level) > 0 ? Theme.text2 : Theme.hint;
                     horizontal-alignment: center;
                     overflow: elide;
                 }
