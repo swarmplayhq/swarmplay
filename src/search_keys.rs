@@ -67,6 +67,23 @@ pub struct SearchKeys {
 /// The longest name kept (it shows on the start screen and under the avatar).
 const NAME_MAX: usize = 20;
 
+/// The next letter of a name is a capital: its first, and each word's. The keys show it, so a name
+/// typed with a controller doesn't come out as "ana" (a real keyboard types what it's told).
+fn capital_next(name: Option<&str>) -> bool {
+    name.is_some_and(|n| n.is_empty() || n.ends_with(' '))
+}
+
+/// A key's character as it is now.
+fn cased(c: char, capital: bool) -> char {
+    if capital { c.to_uppercase().next().unwrap_or(c) } else { c }
+}
+
+/// Whether a key's character is one to type. Page Up, Home, F5 and the like arrive as characters
+/// from Unicode's private area, which would go into a name as little boxes.
+fn types(c: char) -> bool {
+    !c.is_control() && !('\u{E000}'..='\u{F8FF}').contains(&c)
+}
+
 /// How many keys `row` has, with `suggestions` in the first.
 fn row_len(row: usize, suggestions: usize) -> usize {
     match row {
@@ -150,10 +167,11 @@ impl App {
         self.sk_push();
     }
 
-    /// The keyboard for a name: the one used now, ready to change.
+    /// The keyboard for a name: the one used now, ready to change (nothing in the setup until a
+    /// new player has said: a new profile's stand-in "Player 2" isn't theirs to rub out).
     pub fn open_name_keys(&mut self) {
         audio::play(Sound::Select);
-        let name = self.player_name();
+        let name = if self.onboard_unnamed() { String::new() } else { self.player_name() };
         self.sk = SearchKeys { row: 2, name: Some(name), ..Default::default() };
         self.push_overlay(Overlay::SearchKeys, Z_SEARCH_KEYS, 0);
         self.ui().invoke_focus_root();
@@ -197,7 +215,7 @@ impl App {
         self.on_search(q);
     }
 
-    fn sk_type(&mut self, c: char) {
+    pub(crate) fn sk_type(&mut self, c: char) {
         let q = format!("{}{}", self.sk_text(), c);
         self.sk_set_query(q);
     }
@@ -224,15 +242,16 @@ impl App {
     /// Done typing: the keyboard goes and the highlight goes to the first result.
     fn sk_done(&mut self) {
         if let Some(name) = self.sk.name.take() {
-            // Saved as typed; nothing typed goes back to the system's name.
+            // Kept as typed, even when it's the system's; nothing typed keeps the one there was.
             let name = name.trim().to_string();
-            let system = crate::app::user_name();
-            self.cfg.lock().unwrap().user_name = if name == system { String::new() } else { name };
-            self.cfg.lock().unwrap().save();
+            let named = !name.is_empty();
+            if named { self.save_cfg(|c| c.user_name = name); }
             audio::play(Sound::Select);
             self.push_user();
             self.back();
-            return self.refresh_settings();
+            self.refresh_settings();
+            if named { self.onboard_named(); }
+            return;
         }
         self.remember_search();
         self.back();
@@ -277,7 +296,7 @@ impl App {
             },
             r => {
                 if let Some(c) = rows(self.sk.accents)[r - 1].chars().nth(col) {
-                    self.sk_type(c);
+                    self.sk_type(cased(c, capital_next(self.sk.name.as_deref())));
                 }
                 Sound::Key
             }
@@ -339,10 +358,12 @@ impl App {
             self.act_search_keys(Act::Left);
         } else if k(Key::RightArrow) {
             self.act_search_keys(Act::Right);
+        } else if k(Key::PageDown) {
+            self.act_search_keys(Act::PageDown);
         } else if !ctrl && !alt {
             let mut chars = text.chars();
             if let (Some(c), None) = (chars.next(), chars.next()) {
-                if !c.is_control() {
+                if types(c) {
                     self.sk_type(c);
                     self.sk.typed = true;
                     self.sk_push();
@@ -377,11 +398,12 @@ impl App {
             crate::WjKey { label: label.into(), w: width, focused, accent, on: false, icon: "".into() };
         let m = |v: Vec<crate::WjKey>| -> slint::ModelRc<crate::WjKey> { std::rc::Rc::new(slint::VecModel::from(v)).into() };
         let width = WIDTH / suggestions.len().max(1) as f32;
+        let capital = capital_next(s.name.as_deref());
         let suggested: Vec<crate::WjKey> = suggestions.iter().enumerate()
             .map(|(c, (_, label))| key(label, width, s.row == SUGGESTIONS && s.col == c, false)).collect();
         ui.st().set_sk_suggestions_label(if suggestions.is_empty() { String::new() } else if self.query.trim().is_empty() { tr!("Recent searches") } else { tr!("Best matches") }.into());
         let mut rows: Vec<Vec<crate::WjKey>> = rows(s.accents).iter().enumerate().map(|(r, chars)| chars.chars().enumerate()
-            .map(|(c, ch)| key(&ch.to_string(), 1.0, s.row == r + 1 && s.col == c, false)).collect()).collect();
+            .map(|(c, ch)| key(&cased(ch, capital).to_string(), 1.0, s.row == r + 1 && s.col == c, false)).collect()).collect();
         rows.push(ACTIONS.iter().enumerate().map(|(c, (a, width))| {
             let label = match a {
                 Action::Space => tr!("Space"),
@@ -449,6 +471,24 @@ fn tell_apart<const N: usize>(names: &[String], details: impl Fn(usize) -> [Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_typed_with_a_controller_starts_each_word_with_a_capital() {
+        let mut name = String::new();
+        for c in "ana lúcia".chars() { name.push(cased(c, capital_next(Some(&name)))); }
+        assert_eq!(name, "Ana Lúcia");
+        assert!(!capital_next(None), "a search is typed as it is");
+    }
+
+    #[test]
+    fn keys_that_write_nothing_stay_out_of_what_is_typed() {
+        use slint::platform::Key;
+        for key in [Key::PageUp, Key::Home, Key::F5, Key::Delete] {
+            let text = slint::SharedString::from(key);
+            assert!(!text.chars().any(types), "{text:?}");
+        }
+        assert!("aÇ7 é-".chars().all(types));
+    }
 
     #[test]
     fn suggestions_by_one_name_are_told_apart() {

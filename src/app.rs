@@ -1247,11 +1247,11 @@ impl App {
 }
 
 impl App {
-    /// The name on the avatar and the start screen: the one chosen in the setup (or Settings),
-    /// else the system's.
+    /// The name on the avatar and the start screen: the one chosen in the setup (or Settings).
+    /// Empty while a new player hasn't said (config::shown_name).
     pub fn player_name(&self) -> String {
-        let chosen = self.cfg.lock().unwrap().user_name.trim().to_string();
-        if chosen.is_empty() { user_name() } else { chosen }
+        let c = self.cfg.lock().unwrap();
+        crate::config::shown_name(&c.user_name, c.setup_done, user_name)
     }
 
     /// The avatar everywhere (top bar, start screen, setup): its letter, colour and the name.
@@ -1284,8 +1284,8 @@ pub fn closing_sound(ov: Overlay) -> Sound {
     }
 }
 
-/// Who's signed in, for the avatar and the start screen: the first name of their real name when
-/// the system has one, else the login.
+/// Who's signed in to the system: the first name of their real name when it has one, else the
+/// login. Only for players set up before the setup asked for a name (config::shown_name).
 pub fn user_name() -> String {
     let gecos = std::fs::read_to_string("/etc/passwd").ok().and_then(|passwd| {
         let uid = unsafe { libc::getuid() }.to_string();
@@ -2596,6 +2596,10 @@ impl App {
         }
         if self.overlay == Overlay::SearchKeys {
             return self.search_keys_key(text, ctrl, alt);
+        }
+        // A real keyboard on the setup's name page just types.
+        if self.overlay == Overlay::Onboard && !ctrl && !alt && self.onboard_key(text) {
+            return true;
         }
         if self.overlay == Overlay::Remote && !ctrl && !alt && self.remote_key(text) {
             return true;

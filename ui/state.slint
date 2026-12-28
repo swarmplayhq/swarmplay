@@ -207,6 +207,8 @@ export global AppState {
     in property <[int]> onboard-page;
     in property <int> onboard-dir: 1;
     in property <bool> onboard-open;
+    // The page shown is fading out (the next one comes in once it has).
+    in property <bool> onboard-leaving;
     in property <string> ring-label;
     in property <string> ring-suffix;
     in property <string> ring-sizer;
@@ -440,6 +442,10 @@ export global AppState {
     // carries on from it instead of welcoming again.
     in property <bool> boot-stick;
     in property <bool> boot-ready;
+    // The arrival after the setup ("Welcome, Ana"), on a clock of its own.
+    in property <bool> boot-arriving;
+    in-out property <duration> boot-arrive-t0;
+    public function boot-arrive() { AppState.boot-arrive-t0 = animation-tick(); }
     in property <float> boot-progress;
     in property <string> boot-status;
     in property <string> boot-detail;

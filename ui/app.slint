@@ -327,8 +327,7 @@ export component AppWindow inherits Window {
         boot := BootScreen {}
 
         // ------------------------------------------------------------ INSTALL SWARMPLAYOS (USB stick)
-        // The first-run setup: the wallpaper (it changes live on the Look page) with the start
-        // screen's drifting lights, darkened, and the page over it. It fades in, a little large.
+        // The first-run setup: the start screen's light, and one question at a time in it.
         if AppState.onboard-open: ob := OnboardScreen {}
 
         // Choosing an avatar: the wallpaper, a title, the grid (your initial, your account's

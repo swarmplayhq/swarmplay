@@ -25,7 +25,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | present.rs | app state → Slint models | P ("On Linux" labels to reword) |
 | settings.rs | Settings sheet | ✓ `linux_only()` rows (Gamescope, frame generation, MangoHud, Wine pads, PC pad, overlay, remote play, VPN) and the sections they empty are dropped on Windows |
 | onboard.rs | first-run setup | P |
-| boot.rs, intro.rs, welcome.rs | start screen, power-on animation, Home first tile | P |
+| boot.rs, intro.rs, welcome.rs | start screen, the arrival after the setup (docs/ONBOARDING.md), power-on animation, Home first tile | P |
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
 | library.rs, library_layout.rs | installed-game scan, Library geometry | P |
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |

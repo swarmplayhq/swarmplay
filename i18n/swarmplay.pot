@@ -2234,10 +2234,6 @@ msgid "Accent colour"
 msgstr ""
 
 #: src/onboard.rs
-msgid "All set, {}"
-msgstr ""
-
-#: src/onboard.rs
 msgid "Choose your language"
 msgstr ""
 
@@ -2246,15 +2242,7 @@ msgid "Choose your look"
 msgstr ""
 
 #: src/onboard.rs
-msgid "Connect a controller"
-msgstr ""
-
-#: src/onboard.rs
 msgid "Connect to the internet"
-msgstr ""
-
-#: src/onboard.rs
-msgid "Connect your controller and press any button"
 msgstr ""
 
 #: src/onboard.rs src/os/system_ui.rs src/welcome.rs
@@ -2271,18 +2259,6 @@ msgid ""
 "system's settings, SwarmPlay notices"
 msgstr ""
 
-#: src/onboard.rs
-msgid "Here's what you chose · everything can be changed in Settings"
-msgstr ""
-
-#: src/onboard.rs
-msgid "How games open, and controllers in Windows games"
-msgstr ""
-
-#: src/onboard.rs
-msgid "How loud, where it plays, and the system's own sounds and music"
-msgstr ""
-
 #: src/onboard.rs src/os/system_ui.rs
 msgid "Internet"
 msgstr ""
@@ -2295,14 +2271,6 @@ msgstr ""
 msgid ""
 "New games and downloads go here · more places can be added in Settings → "
 "Storage"
-msgstr ""
-
-#: src/onboard.rs
-msgid "New games go to"
-msgstr ""
-
-#: src/onboard.rs
-msgid "Notifications and updates"
 msgstr ""
 
 #: src/onboard.rs src/present.rs
@@ -2329,36 +2297,8 @@ msgstr ""
 msgid "Sound"
 msgstr ""
 
-#: src/onboard.rs
-msgid "Start playing"
-msgstr ""
-
 #: src/onboard.rs src/theme.rs
 msgid "Wallpaper"
-msgstr ""
-
-#: src/onboard.rs
-msgid "Welcome to SwarmPlay"
-msgstr ""
-
-#: src/onboard.rs
-msgid "What tells you something, and keeping everything up to date"
-msgstr ""
-
-#: src/onboard.rs
-msgid "Where games go"
-msgstr ""
-
-#: src/onboard.rs
-msgid "Who's playing?"
-msgstr ""
-
-#: src/onboard.rs
-msgid "You can change it any time in Settings"
-msgstr ""
-
-#: src/onboard.rs
-msgid "Your name and colour, on your avatar and the start screen"
 msgstr ""
 
 #: src/os/install.rs
@@ -5168,10 +5108,6 @@ msgid "Text size"
 msgstr ""
 
 #: src/settings.rs
-msgid "The first-run setup: language, controller, look, sound, where games go"
-msgstr ""
-
-#: src/settings.rs
 msgid "The panel over your game, recent gameplay and the frame rate"
 msgstr ""
 
@@ -6491,10 +6427,6 @@ msgstr ""
 msgid "Continue"
 msgstr ""
 
-#: ui/onboard.slint:216
-msgid "No controller yet"
-msgstr ""
-
 #: ui/onboard.slint:259
 msgctxt "Setup"
 msgid "Next"
@@ -7268,4 +7200,104 @@ msgstr ""
 
 #: ui/widgets.slint:272
 msgid "● PLAYING"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Always ready"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Can you read this from where you play?"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Choose the size that's comfortable from your seat"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Choose what SwarmPlay does in the meantime"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Choose your avatar"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Closing SwarmPlay stops everything, and you choose when to update"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Connect your controller"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Downloads go on after you close SwarmPlay, and updates come by themselves"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Hold the controller's PS and Share buttons until its light flashes, then pair it here"
+msgstr ""
+
+#: src/onboard.rs
+msgid "It's how SwarmPlay greets you"
+msgstr ""
+
+#: src/onboard.rs
+msgid "New games and their downloads are kept there"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Only while it's open"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Play without the cable"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Plug it in with a USB cable"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Type a name to go on"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Use your system's network settings · SwarmPlay notices by itself"
+msgstr ""
+
+#: src/onboard.rs
+msgid "What's your name?"
+msgstr ""
+
+#: src/onboard.rs
+msgid "When you're not playing"
+msgstr ""
+
+#: src/onboard.rs
+msgid "Where should games go?"
+msgstr ""
+
+#: src/onboard.rs
+msgid "With a USB cable, or over Bluetooth in your system's settings"
+msgstr ""
+
+#: src/onboard.rs
+msgid "You're connected"
+msgstr ""
+
+#: src/settings.rs
+msgid "The first-run setup: language, text size, where games go, your name and avatar"
+msgstr ""
+
+#: ui/screens/boot.slint
+msgid "Welcome, {}"
+msgstr ""
+
+#: ui/screens/boot.slint
+msgid "SwarmPlay is ready for you"
+msgstr ""
+
+#: ui/screens/boot.slint
+msgid "Getting your games ready…"
 msgstr ""

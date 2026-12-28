@@ -1,8 +1,12 @@
 //! Welcome / boot screen.
 //!
-//! First run: loads the local catalog and downloads official artwork and the latest KytyPS5 build in
-//! parallel (one combined progress bar), then preloads the Home screen and the first Library
-//! page, so nothing is missing or still loading when the user gets in.
+//! After the first-run setup: the arrival (`boot_arrive`), the new player's avatar and "Welcome,
+//! Ana", then Home by itself (docs/ONBOARDING.md).
+//!
+//! A first run without the setup (its settings kept, its cache gone): loads the local catalog and
+//! downloads official artwork and the latest KytyPS5 build in parallel (one combined progress bar),
+//! then preloads the Home screen and the first Library page, so nothing is missing or still loading
+//! when the user gets in.
 //! Later runs: a short splash while the Home screen decodes from cache. If the emulator has
 //! gone missing, it is fetched here too.
 
@@ -27,6 +31,8 @@ pub struct Boot {
     /// Adding a user: who was playing before, to come back to if it's left.
     pub came_from: Option<usize>,
     pub first: bool,
+    /// The arrival after the setup: a first run that greets, and goes on to Home by itself.
+    pub arriving: bool,
     pub ready: bool,
     pub waiting_catalog: bool,
     pub waiting_art: bool,
@@ -56,6 +62,12 @@ pub struct Boot {
     pub kyty_note: String,
 }
 
+/// How long the arrival's greeting stays: its parts have come in by 3 s (ui/screens/boot.slint),
+/// then a moment to read it.
+const ARRIVAL: Duration = Duration::from_millis(5000);
+/// A press before this is the setup's last one held too long, not someone in a hurry.
+const ARRIVAL_SKIP: Duration = Duration::from_millis(2000);
+
 fn parse_fraction(s: &str) -> Option<f32> {
     let (a, b) = s.rsplit_once(' ')?.1.split_once('/')?;
     let (a, b): (f32, f32) = (a.parse().ok()?, b.parse().ok()?);
@@ -64,6 +76,16 @@ fn parse_fraction(s: &str) -> Option<f32> {
 
 impl App {
     pub fn boot_start(&mut self, first: bool) {
+        self.boot_begin(first, false);
+    }
+
+    /// The setup is done: the greeting, while what's left comes in, then Home.
+    pub fn boot_arrive(&mut self, first: bool) {
+        self.ui().st().invoke_boot_arrive();
+        self.boot_begin(first, true);
+    }
+
+    fn boot_begin(&mut self, first: bool, arriving: bool) {
         let cfg = self.cfg.lock().unwrap().clone();
         let managed = crate::kyty::is_managed(&cfg.emulator_path());
         // First start: always get the latest official KytyPS5 (unless the user turned updates off).
@@ -75,7 +97,9 @@ impl App {
         // start, and on the SwarmPlayOS USB stick every start is a first start.
         self.boot = Boot {
             active: true,
-            first,
+            // Arriving is a first run whatever was on disk: nobody is asked who's playing.
+            first: first || arriving,
+            arriving,
             waiting_catalog: self.games.is_empty(),
             started: Some(Instant::now()),
             pick: self.cfg.lock().unwrap().profile as i32 + 1,
@@ -84,7 +108,8 @@ impl App {
         };
         let ui = self.ui();
         ui.st().set_overlay(OVERLAY_BOOT);
-        ui.st().set_boot_first(first);
+        ui.st().set_boot_first(first || arriving);
+        ui.st().set_boot_arriving(arriving);
         ui.st().set_boot_pressed(false);
         // On the USB stick this comes right after "Welcome to SwarmPlayOS" (Try): not a second welcome.
         ui.st().set_boot_stick(crate::os::system::on_usb());
@@ -104,7 +129,7 @@ impl App {
             self.kyty_check(false);
         }
         self.boot_maybe_ready();
-        if !first {
+        if !first && !arriving {
             // Never keep a returning user waiting on a slow network (unless the emulator is missing).
             slint::Timer::single_shot(Duration::from_secs(5), || {
                 with_app(|app| {
@@ -355,7 +380,11 @@ impl App {
         self.boot_render();
         let ui = self.ui();
         ui.st().set_boot_progress(1.0);
-        if self.boot.first {
+        if self.boot.arriving {
+            ui.st().set_boot_ready(true);
+            let wait = ARRIVAL.saturating_sub(self.boot.started.map(|s| s.elapsed()).unwrap_or(ARRIVAL));
+            slint::Timer::single_shot(wait, || with_app(|app| if app.boot.arriving { app.boot_finish() }));
+        } else if self.boot.first {
             ui.st().set_boot_ready(true);
             audio::play(Sound::Select);
         } else if self.boot.chosen {
@@ -386,6 +415,9 @@ impl App {
         if !self.boot.active {
             return;
         }
+        if self.boot.arriving && self.boot.started.is_some_and(|s| s.elapsed() < ARRIVAL_SKIP) {
+            return;
+        }
         if !self.boot.ready {
             if !self.boot.first {
                 return;
@@ -394,7 +426,8 @@ impl App {
             self.boot.ready = true;
             self.push_all();
         }
-        audio::play(Sound::Start);
+        // The arrival has had its chord already.
+        audio::play(if self.boot.arriving { Sound::Select } else { Sound::Start });
         self.boot_finish();
     }
 

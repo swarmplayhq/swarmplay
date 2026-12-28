@@ -1,21 +1,22 @@
 import { Motion, S, Theme, Icons, Zone, OnboardData, SettingData } from "theme.slint";
-import { Btn, Switch, KeyCap, AvatarCircle } from "widgets.slint";
+import { Btn, KeyCap, Switch, AvatarCircle } from "widgets.slint";
 
-// The first-run setup (src/onboard.rs): one question a page, as a console's. The wallpaper and
-// its lights are behind it (app.slint); this is the page: the progress line, the question, its
-// rows (Settings' own) and the button that goes on. A new page slides in from the side it was
-// reached from, its rows one after another.
+// The first-run setup (src/onboard.rs, docs/ONBOARDING.md): one question a page, centred in the
+// light behind it (screens/onboard-screen.slint). The title always sits at the same height, so only
+// the question changes from page to page. The page answered fades out, then the next comes in from
+// the side it was reached from: title, words, answers, one after another.
 
 
 // One of the page's rows, drawn as Settings draws it (kind 2 a switch, 3 a ‹ choice ›, 4 a
-// button with its value, 7 a line to read).
+// button with its value, 7 a line to read), or the setup's own: 8 an answer, ticked when it's the
+// one in use, 9 the name's field.
 component OnboardRow inherits Rectangle {
     in property <SettingData> s;
     in property <bool> f;
     callback clicked();
     callback hovered();
     property <bool> info: s.kind == 7;
-    height: max((80px * S.k), words.preferred-height);
+    height: max(s.kind == 8 || s.kind == 9 ? (92px * S.k) : (80px * S.k), words.preferred-height);
     border-radius: (14px * S.k);
     background: f ? #ffffff1c : info ? #ffffff0a : ta.has-hover ? #ffffff0d : #0b112266;
     border-width: (3px * S.k);
@@ -29,15 +30,24 @@ component OnboardRow inherits Rectangle {
     words := VerticalLayout {
         x: 0; y: 0; width: parent.width; height: parent.height;
         padding-left: (24px * S.k) + (info && s.icon != "" ? (40px * S.k) : 0);
-        padding-right: (24px * S.k) + aside.width + (20px * S.k);
+        padding-right: s.kind == 9 ? (24px * S.k) : (24px * S.k) + aside.width + (20px * S.k);
         padding-top: (16px * S.k); padding-bottom: (16px * S.k);
         spacing: (5px * S.k);
         alignment: center;
-        Text { text: s.label; font-size: (21px * S.t); font-weight: 500; color: Theme.text; overflow: elide; }
+        // A field reads what's typed, or says what goes in it.
+        Text {
+            text: s.kind == 9 && s.value != "" ? s.value : s.label;
+            font-size: s.kind == 9 ? (30px * S.t) : s.kind == 8 ? (24px * S.t) : (21px * S.t);
+            font-weight: s.kind == 9 ? 400 : 500;
+            color: s.kind == 9 && s.value == "" ? Theme.text3 : Theme.text;
+            horizontal-alignment: s.kind == 9 ? center : left;
+            overflow: elide;
+        }
         if s.hint != "": Text {
             text: s.hint;
             font-size: (17px * S.t);
             wrap: word-wrap;
+            horizontal-alignment: s.kind == 9 ? center : left;
             color: s.hint-kind == 1 ? Theme.ok : s.hint-kind == 2 ? Theme.danger : #9ba6c0;
         }
     }
@@ -102,8 +112,18 @@ component OnboardRow inherits Rectangle {
             colorize: s.signal >= 3 ? Theme.text : s.signal == 2 ? Theme.text2 : Theme.warn;
             width: (24px * S.k); height: self.width;
         }
+        if s.kind == 8 && s.on: Image { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.text; width: (28px * S.k); height: self.width; }
         if s.kind == 4: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: #9ba6c0; width: (18px * S.k); height: self.width; }
     }
+}
+
+// One part of a page coming in: `delay` after the page began.
+component Arrive inherits Rectangle {
+    in property <duration> delay;
+    property <bool> shown: false;
+    init => { self.shown = true; }
+    opacity: self.shown ? 1 : 0;
+    animate opacity { duration: Motion.long; delay: root.delay; easing: Motion.standard; }
 }
 
 export component OnboardPage inherits Rectangle {
@@ -111,10 +131,15 @@ export component OnboardPage inherits Rectangle {
     // One number per page: a new one makes the page again (and plays its entrance).
     in property <[int]> page;
     in property <int> dir: 1;
+    // The page shown is on its way out.
+    in property <bool> leaving;
+    // The keyboard is up, with a field of its own: the page's steps aside (it would be half under it).
+    in property <bool> typing;
     in property <int> zone;
     in property <int> idx;
     in property <bool> pad-hints;
     in property <string> user-initial;
+    in property <string> user-name;
     in property <color> user-color;
     in property <image> user-picture;
     in property <bool> user-has-picture;
@@ -124,144 +149,158 @@ export component OnboardPage inherits Rectangle {
     // The first page: anywhere goes on, as any button does.
     if data.step == 0: TouchArea { mouse-cursor: pointer; clicked => { root.click(Zone.onboard, -1); } }
 
-    // The progress line, along the top (not on the first page).
-    if data.step > 0: Rectangle {
-        x: (96px * S.k); y: (56px * S.k);
-        width: parent.width - (192px * S.k); height: (4px * S.k);
-        border-radius: self.height / 2;
-        background: #ffffff1f;
-        Rectangle {
-            x: 0; height: parent.height;
-            width: parent.width * (root.data.count > 0 ? root.data.index / root.data.count : 0);
-            border-radius: parent.border-radius;
-            background: Theme.accent.brighter(0.2);
-            animate width { duration: Motion.page; easing: Motion.glide; }
-        }
-    }
-    if data.step > 0: Text {
-        x: parent.width - self.width - (96px * S.k); y: (72px * S.k);
-        text: data.index + " / " + data.count;
-        font-size: (16px * S.k); color: Theme.text3;
-    }
-
     for p in root.page: page-box := Rectangle {
         property <bool> came: false;
         init => { self.came = true; }
-        x: came ? 0 : root.dir * (48px * S.k);
-        opacity: came ? 1 : 0;
-        animate x { duration: Motion.long; easing: Motion.glide; }
-        animate opacity { duration: Motion.medium; easing: Motion.standard; }
+        x: root.leaving ? -root.dir * (24px * S.k) : came ? 0 : root.dir * (40px * S.k);
+        opacity: came && !root.leaving ? 1 : 0;
+        animate x { duration: root.leaving ? Motion.short : Motion.page; easing: root.leaving ? Motion.exit : Motion.glide; }
+        animate opacity { duration: root.leaving ? Motion.short : Motion.medium; easing: Motion.standard; }
 
-        // ---- Press any button: the logo, the welcome and the button, centred.
+        // ---- Connect your controller, then press its button: as the start screen asks every day.
         if root.data.step == 0: VerticalLayout {
+            property <float> pulse: (sin(animation-tick() / 1ms * 0.18deg) + 1) / 2;
             alignment: center;
-            spacing: 0;
+            spacing: (34px * S.k);
             HorizontalLayout {
                 alignment: center;
-                logo := Image {
-                    property <bool> grown: false;
-                    init => { self.grown = true; }
-                    source: Icons.app;
-                    width: (120px * S.k); height: self.width;
-                    image-fit: contain;
-                    transform-scale: grown ? 1 : 0.8;
-                    animate transform-scale { duration: Motion.slow; easing: Motion.glide; }
+                Rectangle {
+                    width: (132px * S.k); height: self.width;
+                    // The halo breathes while it waits.
+                    Rectangle {
+                        width: parent.width * (1.25 + pulse * 0.2); height: self.width;
+                        border-radius: self.width / 2;
+                        border-width: (2px * S.k);
+                        border-color: #ffffff;
+                        opacity: 0.28 - pulse * 0.2;
+                    }
+                    Rectangle {
+                        border-radius: self.width / 2;
+                        background: root.data.has-pad ? #ffffff2e : #ffffff14;
+                        border-width: (3px * S.k);
+                        border-color: #f5f7fbd9;
+                        animate background { duration: Motion.medium; easing: Motion.standard; }
+                        Image { source: Icons.gamepad; colorize: Theme.text; width: parent.width * 0.46; height: self.width; }
+                    }
                 }
             }
-            Rectangle { height: (36px * S.k); }
-            Text { text: root.data.title; font-size: (56px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center; }
-            Rectangle { height: (14px * S.k); }
-            Text { text: root.data.subtitle; font-size: (26px * S.k); color: Theme.text2; horizontal-alignment: center; }
-            Rectangle { height: (64px * S.k); }
-            // What to press, breathing.
-            HorizontalLayout {
-                alignment: center;
-                spacing: (12px * S.k);
-                opacity: 0.55 + 0.45 * (0.5 + 0.5 * sin(animation-tick() / 1ms * 0.18deg));
-                KeyCap { text: root.pad-hints ? "✕" : "Enter"; round: root.pad-hints; }
-                Text { text: @tr("Continue"); font-size: (20px * S.k); color: Theme.text2; vertical-alignment: center; }
-            }
+            Text { text: root.data.title; font-size: (44px * S.t); font-weight: 300; color: Theme.text; horizontal-alignment: center; }
+            Text { text: root.data.subtitle; font-size: (24px * S.t); color: Theme.text2; horizontal-alignment: center; }
+            Text { text: @tr("Or Enter on the keyboard"); font-size: (20px * S.t); color: Theme.text3; horizontal-alignment: center; }
         }
 
-        // ---- A question: its title and words on the left, the rows under them, the button at the
-        // bottom right.
-        if root.data.step > 0: Rectangle {
-            property <length> column-w: min((980px * S.k), parent.width - (192px * S.k));
-            VerticalLayout {
-                x: (96px * S.k); y: (120px * S.k);
-                width: column-w;
-                height: parent.height - (120px * S.k) - (150px * S.k);
-                spacing: 0;
-                alignment: start;
-                Text { text: root.data.title; font-size: (52px * S.t); font-weight: 700; color: Theme.text; overflow: elide; }
-                Rectangle { height: (12px * S.k); }
-                Text { text: root.data.subtitle; font-size: (22px * S.t); color: Theme.text2; wrap: word-wrap; }
-                Rectangle { height: (40px * S.k); }
+        // ---- A question, its answers under it, all down the middle.
+        if root.data.step > 0: VerticalLayout {
+            // A long list (Wi-Fi networks) starts higher, to fit.
+            property <bool> long: root.data.rows.length > 4;
+            property <length> column-w: min((820px * S.k), parent.width - (192px * S.k));
+            x: 0; y: long ? (64px * S.k) : (196px * S.k);
+            width: parent.width;
+            height: self.preferred-height;
+            spacing: 0;
+            Arrive {
+                height: title.preferred-height;
+                title := Text { width: parent.width - (192px * S.k); text: root.data.title; font-size: (52px * S.t); font-weight: 300; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; }
+            }
+            if root.data.subtitle != "": Rectangle { height: (14px * S.k); }
+            if root.data.subtitle != "": Arrive {
+                delay: Motion.step * 3;
+                height: words.preferred-height;
+                words := Text { width: min((1100px * S.k), parent.width - (192px * S.k)); text: root.data.subtitle; font-size: (24px * S.t); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
+            }
+            Rectangle { height: long ? (32px * S.k) : (56px * S.k); }
+            // The name's page: who it will be, nobody until there's a name; the avatar's: them, as
+            // they'll show.
+            if root.data.step == 7: Arrive {
+                delay: Motion.step * 5;
+                height: (150px * S.k);
+                property <bool> named: root.data.buttons.length > 0;
+                if named: AvatarCircle {
+                    y: 0;
+                    size: (110px * S.k);
+                    initial: root.user-initial; tint: root.user-color; picture: root.user-picture; has-picture: root.user-has-picture;
+                }
+                if !named: Rectangle {
+                    width: (110px * S.k); height: self.width; y: 0;
+                    border-radius: self.width / 2;
+                    background: #ffffff17;
+                    Image { source: Icons.user; colorize: Theme.text2; width: parent.width * 0.46; height: self.width; }
+                }
+            }
+            if root.data.step == 8: Arrive {
+                delay: Motion.step * 5;
+                height: (270px * S.k);
+                AvatarCircle {
+                    y: 0;
+                    size: (180px * S.k);
+                    initial: root.user-initial;
+                    tint: root.user-color;
+                    picture: root.user-picture;
+                    has-picture: root.user-has-picture;
+                    ring: true;
+                    drop-shadow-blur: (34px * S.k);
+                    drop-shadow-color: #ffffff40;
+                }
+                Text { y: (196px * S.k); width: column-w; text: root.user-name; font-size: (26px * S.t); color: Theme.text; horizontal-alignment: center; overflow: elide; }
+            }
+            HorizontalLayout {
+                alignment: center;
                 VerticalLayout {
-                    spacing: (8px * S.k);
+                    width: column-w;
+                    spacing: (10px * S.k);
+                    opacity: root.typing ? 0 : 1;
+                    animate opacity { duration: Motion.short; easing: Motion.standard; }
                     for r[i] in root.data.rows: OnboardRow {
                         property <bool> shown: false;
                         init => { self.shown = true; }
                         s: r;
                         f: root.zone == Zone.onboard && root.idx == i;
                         opacity: shown ? 1 : 0;
-                        transform-scale: shown ? 1 : 0.96;
-                        animate opacity { duration: Motion.base; delay: i * 45ms; easing: Motion.standard; }
-                        animate transform-scale { duration: Motion.long; delay: i * 45ms; easing: Motion.glide; }
+                        transform-scale: shown ? 1 : 0.97;
+                        animate opacity { duration: Motion.long; delay: Motion.step * (6 + i * 2); easing: Motion.standard; }
+                        animate transform-scale { duration: Motion.page; delay: Motion.step * (6 + i * 2); easing: Motion.glide; }
                         clicked => { root.click(Zone.onboard, i); }
                         hovered => { root.hover(Zone.onboard, i); }
                     }
-                    // Nothing to choose yet (no controller, no network): the words above say what to do.
-                    if root.data.rows.length == 0 && root.data.step == 2: Text {
-                        text: @tr("No controller yet");
-                        font-size: (20px * S.t);
-                        color: Theme.text3;
-                    }
                 }
             }
-            // Who's playing? and All set: the avatar, as it'll show.
-            if root.data.step == 4 || root.data.step == 10: AvatarCircle {
-                x: parent.width - self.width - (180px * S.k);
-                y: (200px * S.k);
-                size: (200px * S.k);
-                initial: root.user-initial;
-                tint: root.user-color;
-                picture: root.user-picture;
-                has-picture: root.user-has-picture;
-                ring: true;
-                drop-shadow-blur: (34px * S.k);
-                drop-shadow-color: root.user-color.brighter(0.4).with-alpha(0.6);
-            }
-            // The buttons, bottom right.
+            if root.data.rows.length > 0 && root.data.buttons.length > 0: Rectangle { height: (44px * S.k); }
             HorizontalLayout {
-                x: parent.width - self.width - (96px * S.k);
-                y: parent.height - (96px * S.k) - self.height;
-                width: self.preferred-width;
-                height: self.preferred-height;
-                spacing: (16px * S.k);
-                for b[k] in root.data.buttons: Btn {
-                    data: b;
-                    focused: root.zone == Zone.onboard && root.idx == root.data.rows.length + k;
-                    clicked => { root.click(Zone.onboard, root.data.rows.length + k); }
+                alignment: center;
+                opacity: root.typing ? 0 : 1;
+                for b[k] in root.data.buttons: Arrive {
+                    delay: Motion.step * 10;
+                    width: next.width; height: next.height;
+                    next := Btn {
+                        x: 0; y: 0;
+                        data: b;
+                        dim: root.idx < root.data.rows.length;
+                        focused: root.zone == Zone.onboard && root.idx == root.data.rows.length + k;
+                        clicked => { root.click(Zone.onboard, root.data.rows.length + k); }
+                    }
                 }
             }
         }
     }
 
-    // What the buttons do, bottom left.
+    // What the buttons do, bottom right as on the start screen.
     if data.step > 0: HorizontalLayout {
-        x: (96px * S.k);
+        x: parent.width - self.width - (96px * S.k);
         y: parent.height - (56px * S.k) - self.height;
         width: self.preferred-width;
         height: self.preferred-height;
-        spacing: (22px * S.k);
-        for h in root.pad-hints
-            ? [{ key: "✕", what: @tr("Select") }, { key: "○", what: root.data.from-settings || root.data.index > 1 ? @tr("Back") : "" }, { key: "R2", what: @tr("Setup" => "Next") }]
-            : [{ key: "Enter", what: @tr("Select") }, { key: "Esc", what: root.data.from-settings || root.data.index > 1 ? @tr("Back") : "" }]: HorizontalLayout {
-            visible: h.what != "";
-            spacing: (8px * S.k);
-            KeyCap { text: h.key; round: root.pad-hints && h.key.character-count == 1; }
-            Text { text: h.what; font-size: (17px * S.k); color: Theme.hint; vertical-alignment: center; }
+        spacing: (26px * S.k);
+        opacity: root.leaving ? 0 : 1;
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+        if root.data.can-back: HorizontalLayout {
+            spacing: (10px * S.k);
+            KeyCap { text: root.pad-hints ? "○" : "Esc"; round: root.pad-hints; }
+            Text { text: @tr("Back"); font-size: (18px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            spacing: (10px * S.k);
+            KeyCap { text: root.pad-hints ? "✕" : "Enter"; round: root.pad-hints; }
+            Text { text: @tr("Select"); font-size: (18px * S.k); color: Theme.hint; vertical-alignment: center; }
         }
     }
 }

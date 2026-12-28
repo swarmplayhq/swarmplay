@@ -250,7 +250,11 @@ impl App {
         self.toast_seq += 1;
         let in_game = self.in_game();
         let background = !in_game && !self.window_focused();
-        let show = route(&self.rules(), &note, now, in_game, background);
+        // Nothing talks over someone's first questions, nor their welcome: it waits in the list.
+        let show = match route(&self.rules(), &note, now, in_game, background) {
+            Show::Popup if self.first_start() => Show::ListOnly,
+            show => show,
+        };
         crate::log!("notification: {title} · {:?}", show);
         let sound = self.cfg.lock().unwrap().notify_sound;
         match show {

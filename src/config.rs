@@ -114,7 +114,7 @@ pub struct Config {
     /// The first-run setup (src/onboard.rs) was gone through. A settings file from before it
     /// existed counts as set up: someone who already uses the launcher never sees it by surprise.
     pub setup_done: bool,
-    /// The name on the avatar and the start screen (empty: the system's, see app::user_name).
+    /// The name on the avatar and the start screen (empty: nobody has said yet, see `shown_name`).
     pub user_name: String,
     /// The avatar's colour, one of theme::ACCENTS' names (empty: the accent colour).
     pub avatar_color: String,
@@ -240,6 +240,16 @@ fn present_text(key: &str) -> Option<String> {
         "Immediate" => tr::tr!("Frame sync" => "Uncapped"),
         _ => return None,
     })
+}
+
+/// The name someone goes by. The system account's name only stands in for a player set up before
+/// the setup asked for one (`setup_done`, nothing chosen), who has been seeing it all along; a new
+/// player is never called something they didn't type.
+pub fn shown_name(chosen: &str, setup_done: bool, system: impl FnOnce() -> String) -> String {
+    match chosen.trim() {
+        "" if setup_done => system(),
+        chosen => chosen.to_string(),
+    }
 }
 
 /// A settings file written before the first-run setup existed (it has no `setup_done`).
@@ -458,6 +468,31 @@ mod tests {
         assert_eq!(c.profile_id(), "p3", "never one that was someone else's still here");
         c.use_profile(0);
         assert_eq!((c.profile_id().as_str(), c.user_name.as_str()), ("p1", "Bia"));
+    }
+
+    #[test]
+    fn a_new_player_is_never_called_by_the_accounts_name() {
+        let system = || "system".to_string();
+        let new = Config::default();
+        assert_eq!(shown_name(&new.user_name, new.setup_done, system), "", "nothing until they say");
+        assert_eq!(shown_name(" Ana ", false, system), "Ana");
+        assert_eq!(shown_name("Ana", true, system), "Ana");
+    }
+
+    #[test]
+    fn a_name_just_said_is_the_one_on_the_start_screen() {
+        let mut c = Config::default();
+        c.keep_profile();
+        c.user_name = "Ana".into();
+        c.setup_done = true;
+        c.keep_profile();
+        assert_eq!(shown_name(&c.profiles[0].user_name, c.setup_done, || "system".into()), "Ana");
+    }
+
+    #[test]
+    fn someone_set_up_without_a_name_keeps_the_one_they_have_been_seeing() {
+        assert_eq!(shown_name("", true, || "system".into()), "system");
+        assert_eq!(shown_name("  ", true, || "system".into()), "system");
     }
 
     #[test]

@@ -576,10 +576,19 @@ impl App {
         if place.default {
             return self.note_setting(SId::StoragePlace(i as u16), &tr!("New games already go here"), 0);
         }
+        if let Err(e) = self.storage_put(&place) {
+            return self.note_setting(SId::StoragePlace(i as u16), &tr!("Can't use it: {e}", e), 2);
+        }
+        crate::audio::play(crate::audio::Sound::Select);
+        self.toast(&tr!("New games go here now"), &place.name, "disk", crate::toast::DONE);
+        self.refresh_settings();
+    }
+
+    /// New games and downloads go to `place` from now on (the setup answers with it too, without a
+    /// notification: its next page is the answer).
+    pub fn storage_put(&mut self, place: &Place) -> std::io::Result<()> {
         for dir in [&place.download, &place.install] {
-            if let Err(e) = std::fs::create_dir_all(util::expand_home(dir)) {
-                return self.note_setting(SId::StoragePlace(i as u16), &tr!("Can't use it: {e}", e), 2);
-            }
+            std::fs::create_dir_all(util::expand_home(dir))?;
         }
         {
             let mut c = self.cfg.lock().unwrap();
@@ -588,9 +597,7 @@ impl App {
             if !c.game_dir_paths().iter().any(|d| *d == util::expand_home(&place.install)) { c.game_dirs.push(place.install.clone()); }
             c.save();
         }
-        crate::audio::play(crate::audio::Sound::Select);
-        self.toast(&tr!("New games go here now"), &place.name, "disk", crate::toast::DONE);
-        self.refresh_settings();
+        Ok(())
     }
 
     /// "Add a place": the folder chosen in the picker.

@@ -1,91 +1,76 @@
-//! The first-run setup, as a console's: full screen, one question a page, the controller all it
-//! takes. A new install goes through it before the start screen (the catalog and emulators come
-//! in meanwhile); Settings → Launcher → Set up again opens it any time.
+//! The first-run setup, as a console's first start: full screen, one calm question a page, the
+//! controller all it takes, the highlight already on the likely answer. A new install goes through
+//! it right after the start-up logo (the catalog and emulators come in meanwhile) and arrives at
+//! Home; Settings → System → Set up again opens it any time. docs/ONBOARDING.md says why the pages
+//! are these, in this order.
 //!
-//! Each page shows Settings' own rows (the language, Wi-Fi, the theme, sound, folders…) and
-//! changes them the way Settings does, so the two never disagree and nothing is set twice. What
-//! a page opens (the folder picker, a Wi-Fi password, the name's keyboard) comes back to it.
+//! Most pages are answered in one press: the choice pressed is taken and the next page comes in.
+//! What a page opens (the drive picker, a Wi-Fi password, the name's keyboard) comes back to it.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::i18n::Lang;
 use crate::settings::SId;
 use crate::{ActionData, OnboardData, SettingData};
-use slint::{Model, VecModel};
+use slint::{ComponentHandle, Model, VecModel};
 use std::rc::Rc;
 use std::time::Duration;
 use tr::tr;
 
+/// The pages (ui/onboard.slint goes by the numbers).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// "Press any button": the controller (or keyboard) to be used.
+    /// "Connect your controller", then "Press the button on it" (or a key).
     Press = 0,
-    Language = 1,
-    Controller = 2,
+    /// Pairing over Bluetooth: SwarmPlayOS's (a desktop pairs in its own settings).
+    Controller = 1,
+    Language = 2,
     Internet = 3,
-    /// Who's playing?: the name and the avatar's colour.
-    Profile = 4,
-    Look = 5,
-    Sound = 6,
-    Storage = 7,
-    Playing = 8,
-    Notify = 9,
-    Done = 10,
+    TextSize = 4,
+    /// What happens while nobody plays: a console's rest mode presets.
+    Rest = 5,
+    Storage = 6,
+    Name = 7,
+    Avatar = 8,
+    /// Wallpaper and accent: a new user's (Add user), who has nothing else to set up.
+    Look = 9,
 }
 
-/// The pages a setup goes through. A controller already there needs no Controller page, nor
-/// does a desktop that's online need Internet; SwarmPlayOS always has both (it pairs and joins
-/// Wi-Fi itself). Opened from Settings, there's nothing to press first.
-pub fn steps(on_os: bool, online: bool, has_pad: bool, first_run: bool) -> Vec<Step> {
+/// The pages a setup goes through, in a console's order: the controller, the language, the network,
+/// the screen, power, then who's playing. A desktop that's online needs no Internet page and pairs
+/// its own controllers; SwarmPlayOS does both itself, and its launcher never closes (no Rest).
+/// Opened from Settings, there's nothing to press first.
+pub fn steps(on_os: bool, online: bool, first_run: bool) -> Vec<Step> {
     use Step::*;
-    let mut v = if first_run { vec![Press, Language] } else { vec![Language] };
-    if on_os || !has_pad {
-        v.push(Controller);
-    }
-    if on_os || !online {
-        v.push(Internet);
-    }
-    v.extend([Profile, Look, Sound, Storage, Playing, Notify, Done]);
-    v
+    let page = |shown: bool, step: Step| shown.then_some(step);
+    [page(first_run, Press), page(on_os, Controller), Some(Language), page(on_os || !online, Internet), Some(TextSize),
+        page(!on_os, Rest), Some(Storage), Some(Name), Some(Avatar)].into_iter().flatten().collect()
 }
 
-/// SWARMPLAY_ONBOARD=all: every page, whatever is connected (screenshots).
-fn every_page() -> bool {
-    std::env::var_os("SWARMPLAY_ONBOARD").is_some_and(|v| v == "all")
-}
+/// Add user's: who they are first, then what's theirs alone.
+const NEW_USER: [Step; 4] = [Step::Name, Step::Avatar, Step::Language, Step::Look];
 
-/// The pages for what's there now.
-fn pages(online: bool, has_pad: bool, first_run: bool) -> Vec<Step> {
-    if every_page() {
-        return steps(true, false, false, first_run);
+/// The pages for what's there now. SWARMPLAY_ONBOARD=all: every page, whatever is connected (screenshots).
+fn pages(online: bool, first_run: bool) -> Vec<Step> {
+    if std::env::var_os("SWARMPLAY_ONBOARD").is_some_and(|v| v == "all") {
+        let mut every = steps(true, false, first_run);
+        let at = every.iter().position(|s| *s == Step::Storage).unwrap_or(every.len());
+        every.insert(at, Step::Rest);
+        return every;
     }
-    steps(crate::os::system::on_os(), online, has_pad, first_run)
+    steps(crate::os::system::on_os(), online, first_run)
 }
 
-/// Settings' rows a page shows.
+/// Settings' rows a page shows (the others have choices of their own).
 fn wants(step: Step, id: SId) -> bool {
     use SId::*;
     match step {
         Step::Controller => matches!(id, BtPair | BtFound(_) | BtDevice(_)),
         Step::Internet => matches!(id, Internet | WifiNet(_) | WifiMore),
-        Step::Profile => matches!(id, Name | Avatar | AvatarColor),
+        Step::Storage => id == StorageAdd,
+        Step::Avatar => matches!(id, Avatar | AvatarColor),
         Step::Look => matches!(id, ThemeWallpaper | ThemeAccent),
-        Step::Sound => matches!(id, SoundVolume | SoundOut | SoundOutput | Sounds | HomeMusic),
-        Step::Storage => matches!(id, InstallDir | DownloadDir),
-        Step::Playing => matches!(id, Fullscreen | WineSdlPads | GameGamescope | OverlayHelper),
-        Step::Notify => matches!(id, NotifPopups | NotifGames | AutoUpdate),
         _ => false,
-    }
-}
-
-/// Where a row goes on its page (Settings' order otherwise): "Who's playing?" starts with the
-/// avatar, then its colour, and the name, already filled in, comes last (as a PS5's does).
-fn rank(step: Step, id: SId) -> u8 {
-    match (step, id) {
-        (Step::Profile, SId::Avatar) => 0,
-        (Step::Profile, SId::AvatarColor) => 1,
-        (Step::Profile, SId::Name) => 2,
-        _ => 0,
     }
 }
 
@@ -94,35 +79,49 @@ fn rank(step: Step, id: SId) -> u8 {
 enum Line {
     /// One of Settings' rows.
     Setting(SId),
-    /// A language to choose.
     Lang(Lang),
-    /// Something to read (a controller found, the summary at the end): never selected.
+    /// A text size, in percent: shown live while it's highlighted.
+    Text(u32),
+    /// Keep ready in the background (true), or only while it's open.
+    Rest(bool),
+    /// Where games go: one of Storage's places.
+    Place(usize),
+    /// The name's field.
+    Name,
+    /// Something to read (the network found): never selected.
     Info,
 }
 
-/// A button under the lines.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Button {
-    Next,
-    Finish,
+/// The preset the settings amount to, if any: someone who chose each switch in Settings has neither.
+fn rest_now(keep_running: bool, updates: bool) -> Option<bool> {
+    (keep_running == updates).then_some(keep_running)
 }
 
 pub struct Onboard {
     steps: Vec<Step>,
     at: usize,
     lines: Vec<Line>,
-    buttons: Vec<Button>,
-    /// Opened at startup (the start screen comes after; Some(first run)) or from Settings (None).
+    /// The page has its "Next" button (pages answered by choosing have none).
+    button: bool,
+    /// Opened at startup (Home comes after; Some(first run)) or from Settings (None).
     first_run: Option<bool>,
     /// Add user (src/profiles.rs): the short setup for a new profile, from the start screen.
     new_user: bool,
+    /// They've said their name (always true from Settings, where they have one).
+    named: bool,
+    /// Next was pressed without a name: the field says so.
+    asked_name: bool,
+    /// The page is fading out for the next: presses wait for it.
+    turning: bool,
     online: bool,
+    /// The network is being asked (a slow answer isn't asked for twice).
+    asking: bool,
     pads: Vec<String>,
     /// Bumped on every page change: the window builds the new page (and its entrance) afresh.
     page: i32,
-    /// Which way the last page change went (1 forward, -1 back): the page slides in from there.
+    /// Which way the last page change went (1 forward, -1 back): the page comes in from there.
     dir: i32,
-    /// Controllers and the network, read every couple of seconds while it's open.
+    /// Controllers, read every second while it's open.
     _watch: slint::Timer,
     /// The page's rows and buttons, changed in place: a row that changes isn't made again (its
     /// entrance would play again).
@@ -142,34 +141,61 @@ fn update<T: Clone + PartialEq + 'static>(model: &VecModel<T>, items: Vec<T>) {
     }
 }
 
+/// One of a page's choices (ui: kind 8), ticked when it's the one in use.
+fn choice(label: String, hint: String, on: bool) -> SettingData {
+    SettingData { kind: 8, label: label.into(), hint: hint.into(), on, ..Default::default() }
+}
+
 impl Onboard {
     fn step(&self) -> Step {
         self.steps[self.at]
     }
 
-    /// Where the highlight can go: the lines that can be chosen, then the buttons.
+    /// Where the highlight can go: the lines that can be chosen, then the button.
     fn stops(&self) -> Vec<usize> {
         let lines = self.lines.iter().enumerate().filter(|(_, l)| **l != Line::Info).map(|(i, _)| i);
-        lines.chain((0..self.buttons.len()).map(|b| self.lines.len() + b)).collect()
+        lines.chain(self.button.then_some(self.lines.len())).collect()
+    }
+
+    /// The page `dir` from here, if there's one to go to: "press the button" is no question to go
+    /// back to.
+    fn target(&self, dir: i32) -> Option<usize> {
+        let at = usize::try_from(self.at as i32 + dir).ok()?;
+        self.steps.get(at).filter(|s| **s != Step::Press).map(|_| at)
     }
 }
 
 impl App {
     /// Open the setup. `first_run`: at startup (Some), from Settings (None).
     pub fn onboard_open(&mut self, first_run: Option<bool>) {
-        let pads = crate::gamepad::connected();
+        self.onboard_begin(first_run, false);
+    }
+
+    /// The short setup for a new user (Add user on the start screen): who they are, their
+    /// language and their look. The start screen asks who's playing again at its end.
+    pub fn onboard_open_new_user(&mut self) {
+        self.onboard_begin(None, true);
+    }
+
+    fn onboard_begin(&mut self, first_run: Option<bool>, new_user: bool) {
         let online = !self.net_down;
         let watch = slint::Timer::default();
-        watch.start(slint::TimerMode::Repeated, Duration::from_secs(2), || with_app(|app| app.onboard_watch()));
+        watch.start(slint::TimerMode::Repeated, Duration::from_secs(1), || with_app(|app| app.onboard_watch()));
+        // A first run left half-way has the name typed then; a new user's is only a stand-in.
+        let named = !new_user && (first_run.is_none() || !self.cfg.lock().unwrap().user_name.trim().is_empty());
         self.ob = Some(Onboard {
-            steps: pages(online, !pads.is_empty(), first_run.is_some()),
+            steps: if new_user { NEW_USER.to_vec() } else { pages(online, first_run.is_some()) },
             at: 0,
             lines: Vec::new(),
-            buttons: Vec::new(),
+            button: false,
             first_run,
-            new_user: false,
+            new_user,
+            named,
+            asked_name: false,
+            turning: false,
             online,
-            pads,
+            asking: false,
+            pads: crate::gamepad::connected(),
             page: 1,
             dir: 1,
             _watch: watch,
@@ -178,76 +204,181 @@ impl App {
         });
         // The rows' state as it is now (as opening Settings does).
         self.sys_poll();
-        self.sound_polled = 0.0;
-        self.sound_poll();
-        self.ov_check_helper();
         self.build_settings();
         self.push_overlay(Overlay::Onboard, Z_ONBOARD, 0);
+        self.ui().st().set_onboard_leaving(false);
         self.ui().st().set_onboard_open(true);
         if first_run.is_none() {
             audio::play(Sound::Open);
         }
         self.onboard_push();
         self.onboard_focus_first();
-        // Online or not, for the Internet page: asked of the network itself, not guessed.
+        self.onboard_ask_network();
+    }
+
+    /// Online or not, for the Internet page: asked of the network itself, not guessed.
+    fn onboard_ask_network(&mut self) {
+        let Some(ob) = self.ob.as_mut() else { return };
+        if std::mem::replace(&mut ob.asking, true) {
+            return;
+        }
         std::thread::spawn(|| {
             let up = crate::util::network_up();
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.onboard_online(up)));
         });
     }
 
-    /// The short setup for a new user (Add user on the start screen): who they are, their
-    /// language and their look. The start screen asks who's playing again at its end.
-    pub fn onboard_open_new_user(&mut self) {
-        self.onboard_open(None);
-        if let Some(ob) = self.ob.as_mut() {
-            ob.new_user = true;
-            ob.steps = vec![Step::Profile, Step::Language, Step::Look, Step::Done];
-            ob.at = 0;
-        }
-        self.build_settings();
-        self.onboard_push();
-        self.onboard_focus_first();
-    }
-
     fn onboard_online(&mut self, up: bool) {
         let Some(ob) = self.ob.as_mut() else { return };
+        ob.asking = false;
         if ob.online != up {
             ob.online = up;
             self.onboard_restep();
         }
     }
 
-    /// Every 2 s while it's open: a controller plugged in (or paired) shows, and pages come and go
-    /// with it (never the one on screen).
+    /// Every second while it's open: a controller plugged in shows, and so does the network coming
+    /// up while there's none.
     fn onboard_watch(&mut self) {
         let Some(ob) = self.ob.as_mut() else { return };
         let pads = crate::gamepad::connected();
-        if pads == ob.pads {
-            return;
+        if pads != ob.pads {
+            let more = pads.len() > ob.pads.len();
+            ob.pads = pads;
+            if more && self.overlay == Overlay::Onboard {
+                audio::play(Sound::PadOn);
+            }
+            if self.in_setup() { self.onboard_push(); }
         }
-        let more = pads.len() > ob.pads.len();
-        ob.pads = pads;
-        if more && self.overlay == Overlay::Onboard {
-            audio::play(Sound::PadOn);
+        if self.ob.as_ref().is_some_and(|o| !o.online) {
+            self.onboard_ask_network();
         }
-        self.onboard_restep();
     }
 
-    /// The pages again (a controller or the network changed), staying on the one shown.
+    /// The pages again (the network changed), staying on the one shown.
     fn onboard_restep(&mut self) {
         let Some(ob) = self.ob.as_mut() else { return };
-        if ob.new_user {
-            return self.onboard_push();
-        }
-        let now = ob.step();
-        let next = pages(ob.online, !ob.pads.is_empty(), ob.first_run.is_some());
-        if let Some(at) = next.iter().position(|s| *s == now) {
-            ob.steps = next;
-            ob.at = at;
+        if !ob.new_user {
+            let now = ob.step();
+            let next = pages(ob.online, ob.first_run.is_some());
+            // The page on screen stays, even one no longer needed: Internet says it's connected.
+            if let Some(at) = next.iter().position(|s| *s == now) {
+                ob.steps = next;
+                ob.at = at;
+            }
         }
         if self.in_setup() {
             self.onboard_push();
+        }
+    }
+
+    /// The first page is up, waiting for any button (the PS button too: src/control_center.rs).
+    pub fn onboard_waits_for_press(&self) -> bool {
+        self.overlay == Overlay::Onboard && self.ob.as_ref().is_some_and(|o| o.step() == Step::Press)
+    }
+
+    /// The first start is still going on: about to ask, its questions, or the arrival after them.
+    pub fn first_start(&self) -> bool {
+        self.needs_setup || self.ob.as_ref().is_some_and(|o| o.first_run.is_some()) || (self.boot.active && self.boot.arriving)
+    }
+
+    /// The setup is asking a name nobody has typed yet.
+    pub fn onboard_unnamed(&self) -> bool {
+        self.ob.as_ref().is_some_and(|o| !o.named)
+    }
+
+    /// A name was typed: the field shows it, and the highlight goes to Next, which comes with it.
+    pub fn onboard_named(&mut self) {
+        let Some(ob) = self.ob.as_mut() else { return };
+        (ob.named, ob.asked_name) = (true, false);
+        self.onboard_push();
+        if let Some(ob) = self.ob.as_ref().filter(|o| o.step() == Step::Name) {
+            let next = ob.lines.len() as i32;
+            self.set_focus(Z_ONBOARD, next);
+        }
+    }
+
+    /// A key on the name's page: a letter opens the keyboard with it typed.
+    pub fn onboard_key(&mut self, text: &str) -> bool {
+        let mut chars = text.chars();
+        let (Some(c), None) = (chars.next(), chars.next()) else { return false };
+        if !c.is_alphanumeric() || !self.ob.as_ref().is_some_and(|o| o.step() == Step::Name && !o.turning) {
+            return false;
+        }
+        self.onboard_type_name();
+        self.search_keys_key(text, false, false)
+    }
+
+    fn onboard_type_name(&mut self) {
+        // It's being answered: the field stops asking.
+        if let Some(ob) = self.ob.as_mut() { ob.asked_name = false; }
+        self.onboard_push();
+        self.open_name_keys();
+    }
+
+    /// The rows of the page shown, and what each is.
+    fn onboard_rows(&self, ob: &Onboard) -> Vec<(Line, SettingData)> {
+        let step = ob.step();
+        let mut rows: Vec<(Line, SettingData)> = Vec::new();
+        match step {
+            Step::Language => rows.extend(Lang::ALL.into_iter().map(|l| (Line::Lang(l), choice(l.name().into(), String::new(), l == crate::i18n::current())))),
+            Step::TextSize => {
+                let now = self.cfg.lock().unwrap().text_size;
+                rows.extend(crate::theme::TEXT_SIZES.map(|s| (Line::Text(s), choice(crate::theme::text_size_label(s), String::new(), s == now))));
+            }
+            Step::Rest => {
+                let now = { let c = self.cfg.lock().unwrap(); rest_now(c.keep_running, c.app_auto_update) };
+                rows.push((Line::Rest(true), choice(tr!("Always ready"),
+                    tr!("Downloads go on after you close SwarmPlay, and updates come by themselves"), now == Some(true))));
+                rows.push((Line::Rest(false), choice(tr!("Only while it's open"),
+                    tr!("Closing SwarmPlay stops everything, and you choose when to update"), now == Some(false))));
+            }
+            Step::Storage => for (i, p) in self.storage_places().iter().enumerate().filter(|(_, p)| p.total > 0) {
+                let hint = format!("{} · {}", tr!("Free space: {}", crate::storage::size(p.free)), crate::util::display_path(&p.install));
+                rows.push((Line::Place(i), choice(p.name.clone(), hint, p.default)));
+            },
+            // Kind 9: the field. Its label shows while it's empty.
+            Step::Name => rows.push((Line::Name, SettingData {
+                kind: 9, label: tr!("Your name").into(), value: if ob.named { self.player_name() } else { String::new() }.into(),
+                hint: if ob.asked_name { tr!("Type a name to go on") } else { String::new() }.into(), hint_kind: 2, ..Default::default()
+            })),
+            Step::Internet if !crate::os::system::on_os() => {
+                let (value, kind, icon) = if ob.online { (tr!("Connected"), 1, "check") } else { (tr!("Not connected"), 2, "alert") };
+                rows.push((Line::Info, SettingData { kind: 7, label: tr!("Internet").into(), value: value.into(), value_kind: kind, icon: icon.into(), ..Default::default() }));
+            }
+            _ => {}
+        }
+        rows.extend(self.settings_ids.iter().zip(&self.settings_rows).filter(|(id, _)| wants(step, **id)).map(|(id, r)| {
+            // No selection to show it under in the setup: what a row is for is said under it,
+            // unless it has news of its own.
+            let mut r = r.clone();
+            if r.hint.is_empty() { r.hint = std::mem::take(&mut r.help); }
+            (Line::Setting(*id), r)
+        }));
+        rows
+    }
+
+    /// The question and the line under it.
+    fn onboard_words(&self, ob: &Onboard) -> (String, String) {
+        let on_os = crate::os::system::on_os();
+        match ob.step() {
+            Step::Press => match ob.pads.first() {
+                Some(pad) => (tr!("Press the button on your controller"), pad.clone()),
+                None if on_os => (tr!("Connect your controller"), tr!("Plug it in with a USB cable")),
+                None => (tr!("Connect your controller"), tr!("With a USB cable, or over Bluetooth in your system's settings")),
+            },
+            Step::Controller => (tr!("Play without the cable"),
+                tr!("Hold the controller's PS and Share buttons until its light flashes, then pair it here")),
+            Step::Language => (tr!("Choose your language"), String::new()),
+            Step::Internet if ob.online && !on_os => (tr!("You're connected"), tr!("Games, their pictures and updates come from the internet")),
+            Step::Internet if on_os => (tr!("Connect to the internet"), tr!("Games, their pictures and updates come from the internet")),
+            Step::Internet => (tr!("Connect to the internet"), tr!("Use your system's network settings · SwarmPlay notices by itself")),
+            Step::TextSize => (tr!("Can you read this from where you play?"), tr!("Choose the size that's comfortable from your seat")),
+            Step::Rest => (tr!("When you're not playing"), tr!("Choose what SwarmPlay does in the meantime")),
+            Step::Storage => (tr!("Where should games go?"), tr!("New games and their downloads are kept there")),
+            Step::Name => (tr!("What's your name?"), tr!("It's how SwarmPlay greets you")),
+            Step::Avatar => (tr!("Choose your avatar"), String::new()),
+            Step::Look => (tr!("Choose your look"), tr!("A wallpaper and an accent colour · they show right away")),
         }
     }
 
@@ -255,110 +386,37 @@ impl App {
     pub fn onboard_push(&mut self) {
         let Some(ob) = self.ob.as_ref() else { return };
         let step = ob.step();
-        let name = self.player_name();
-        let mut rows: Vec<SettingData> = Vec::new();
-        let mut lines: Vec<Line> = Vec::new();
-        let info = |label: String, value: String, icon: &str| SettingData {
-            kind: 7, label: label.into(), value: value.into(), icon: icon.into(), value_kind: 1, ..Default::default()
+        let (lines, rows): (Vec<Line>, Vec<SettingData>) = self.onboard_rows(ob).into_iter().unzip();
+        let (title, sub) = self.onboard_words(ob);
+        // Pages answered by choosing need no button, nor does a name until there is one.
+        let button = match step {
+            Step::Controller | Step::Internet | Step::Avatar | Step::Look => true,
+            Step::Name => ob.named,
+            _ => false,
         };
-        match step {
-            Step::Language => {
-                for l in Lang::ALL {
-                    let on = l == crate::i18n::current();
-                    rows.push(SettingData { kind: 4, label: l.name().into(), icon: if on { "check".into() } else { "".into() }, value_kind: 1, on, ..Default::default() });
-                    lines.push(Line::Lang(l));
-                }
-            }
-            Step::Controller if !crate::os::system::on_os() => {
-                for p in &ob.pads {
-                    rows.push(info(p.clone(), tr!("Connected"), "check"));
-                    lines.push(Line::Info);
-                }
-            }
-            Step::Internet if !crate::os::system::on_os() => {
-                let (value, kind, icon) = if ob.online { (tr!("Connected"), 1, "check") } else { (tr!("Not connected"), 2, "alert") };
-                rows.push(SettingData { value_kind: kind, ..info(tr!("Internet"), value, icon) });
-                lines.push(Line::Info);
-            }
-            Step::Done => {
-                let cfg = self.cfg.lock().unwrap().clone();
-                for (label, value, icon) in [
-                    (tr!("Language"), crate::i18n::current().name().to_string(), "web"),
-                    (tr!("Your name"), name.clone(), "user"),
-                    (tr!("Wallpaper"), crate::theme::wallpaper_label(&cfg.theme_wallpaper), "palette"),
-                    (tr!("Accent colour"), crate::theme::accent_label(&cfg.theme_accent), "palette"),
-                    (tr!("New games go to"), crate::util::display_path(&cfg.install_dir), "folder"),
-                ] {
-                    rows.push(SettingData { value_kind: 0, ..info(label, value, icon) });
-                    lines.push(Line::Info);
-                }
-            }
-            _ => {
-                let mut shown: Vec<(SId, &SettingData)> = self.settings_ids.iter().copied().zip(&self.settings_rows).filter(|(id, _)| wants(step, *id)).collect();
-                shown.sort_by_key(|(id, _)| rank(step, *id));
-                for (id, r) in shown {
-                    // No selection to show it under in the setup: what a row is for is
-                    // said under it, unless it has news of its own.
-                    let mut r = r.clone();
-                    if r.hint.is_empty() { r.hint = std::mem::take(&mut r.help); }
-                    rows.push(r);
-                    lines.push(Line::Setting(id));
-                }
-            }
-        }
-        let (title, sub) = match step {
-            Step::Press => (tr!("Welcome to SwarmPlay"), tr!("Connect your controller and press any button")),
-            Step::Language => (tr!("Choose your language"), tr!("You can change it any time in Settings")),
-            Step::Controller if crate::os::system::on_os() => (tr!("Connect a controller"),
-                tr!("Plug it in with a cable, or hold its PS and Share buttons until the light flashes and pair it here")),
-            Step::Controller => (tr!("Connect a controller"),
-                tr!("Plug it in with a cable, or pair it in your system's Bluetooth settings. A keyboard works too.")),
-            Step::Internet if crate::os::system::on_os() => (tr!("Connect to the internet"), tr!("Games, their pictures and updates come from the internet")),
-            Step::Internet => (tr!("Connect to the internet"),
-                tr!("Games, their pictures and updates come from the internet · connect in your system's settings, SwarmPlay notices")),
-            Step::Profile => (tr!("Who's playing?"), tr!("Your name and colour, on your avatar and the start screen")),
-            Step::Look => (tr!("Choose your look"), tr!("A wallpaper and an accent colour · they show right away")),
-            Step::Sound => (tr!("Sound"), tr!("How loud, where it plays, and the system's own sounds and music")),
-            Step::Storage => (tr!("Where games go"), tr!("New games and downloads go here · more places can be added in Settings → Storage")),
-            Step::Playing => (tr!("Playing"), tr!("How games open, and controllers in Windows games")),
-            Step::Notify => (tr!("Notifications and updates"), tr!("What tells you something, and keeping everything up to date")),
-            Step::Done => (tr!("All set, {}", name), tr!("Here's what you chose · everything can be changed in Settings")),
+        let last = ob.at + 1 == ob.steps.len() && ob.first_run.is_none();
+        let label = match step {
+            // Nothing connected: going on is skipping it.
+            Step::Internet if !ob.online => tr!("Skip"),
+            Step::Controller if !self.sys.paired.iter().any(|(_, on)| *on) => tr!("Skip"),
+            _ if last => tr!("Done"),
+            _ => tr!("Setup" => "Next"),
         };
-        let buttons: Vec<Button> = match step {
-            Step::Press => Vec::new(),
-            Step::Done => vec![Button::Finish],
-            _ => vec![Button::Next],
-        };
-        let actions: Vec<ActionData> = buttons.iter().map(|b| {
-            let label = match b {
-                // Nothing connected yet: going on is skipping it.
-                Button::Next if step == Step::Controller && ob.pads.is_empty() => tr!("Skip"),
-                Button::Next if step == Step::Internet && !ob.online => tr!("Skip"),
-                Button::Next => tr!("Setup" => "Next"),
-                Button::Finish if ob.first_run.is_some() => tr!("Start playing"),
-                Button::Finish => tr!("Done"),
-            };
-            ActionData { id: "next".into(), label: label.into(), icon: "".into(), primary: true, danger: false, round: false }
-        }).collect();
-        // The progress line counts the questions: not "press a button".
-        let counted: Vec<&Step> = ob.steps.iter().filter(|s| **s != Step::Press).collect();
-        let index = counted.iter().position(|s| **s == step).map_or(0, |p| p as i32 + 1);
+        let actions = if button { vec![ActionData { id: "next".into(), label: label.into(), icon: "".into(), primary: true, danger: false, round: false }] } else { Vec::new() };
         let data = OnboardData {
             step: step as i32,
-            index,
-            count: counted.len() as i32,
             title: title.into(),
             subtitle: sub.into(),
             rows: ob.rows.clone().into(),
             buttons: ob.actions.clone().into(),
-            from_settings: ob.first_run.is_none(),
+            can_back: ob.first_run.is_none() || ob.target(-1).is_some(),
+            has_pad: !ob.pads.is_empty(),
         };
         let (page, dir) = (ob.page, ob.dir);
         update(&ob.rows, rows);
         update(&ob.actions, actions);
         if let Some(ob) = self.ob.as_mut() {
-            ob.lines = lines;
-            ob.buttons = buttons;
+            (ob.lines, ob.button) = (lines, button);
         }
         let ui = self.ui();
         ui.st().set_onboard(data);
@@ -377,42 +435,66 @@ impl App {
         }
     }
 
-    /// A page's first highlight: the language in use, else the first row, else its button.
+    /// A page's first highlight: the answer in use, else its first row, else its button. A page with
+    /// nothing to change unless something's wrong (a name already typed) starts on going on.
     fn onboard_focus_first(&mut self) {
         let Some(ob) = self.ob.as_ref() else { return };
         let stops = ob.stops();
-        let current = ob.lines.iter().position(|l| *l == Line::Lang(crate::i18n::current()));
-        let first = current.or_else(|| stops.first().copied()).unwrap_or(0);
-        self.set_focus(Z_ONBOARD, first as i32);
+        let ticked = (0..ob.lines.len()).find(|i| ob.rows.row_data(*i).is_some_and(|r| r.kind == 8 && r.on));
+        let first = match ob.step() {
+            Step::Name if ob.named => stops.last().copied(),
+            _ => ticked.or_else(|| stops.first().copied()),
+        };
+        self.set_focus(Z_ONBOARD, first.unwrap_or(0) as i32);
+        self.onboard_preview();
     }
 
-    /// To the next page (or the previous: -1).
-    fn onboard_go(&mut self, dir: i32) {
+    /// The text size highlighted, shown at once; the saved one on every other page.
+    fn onboard_preview(&self) {
+        let here = self.ob.as_ref().and_then(|o| o.lines.get(self.idx.max(0) as usize));
+        match here {
+            Some(Line::Text(size)) => self.ui().global::<crate::S>()
+                .set_t(self.scale.max(crate::present::TEXT_SCALE_MIN) * crate::theme::text_factor(*size)),
+            _ => self.apply_access(),
+        }
+    }
+
+    /// To the next page (or the previous: -1): the one shown fades out, then the other comes in.
+    pub(crate) fn onboard_go(&mut self, dir: i32) {
         let Some(ob) = self.ob.as_mut() else { return };
-        let at = ob.at as i32 + dir;
-        if at < 0 || at >= ob.steps.len() as i32 {
+        if ob.turning || ob.target(dir).is_none() {
             return;
         }
-        // Back to "press a button" is no question to go back to.
-        if dir < 0 && ob.steps[at as usize] == Step::Press {
-            return;
+        ob.turning = true;
+        audio::play(if dir < 0 { Sound::Back } else if ob.step() == Step::Press { Sound::Start } else { Sound::Select });
+        self.ui().st().set_onboard_leaving(true);
+        // As long as the fade (Motion.short); nothing fades with Reduce motion on.
+        let fade = if self.cfg.lock().unwrap().reduce_motion { 0 } else { 180 };
+        slint::Timer::single_shot(Duration::from_millis(fade), move || with_app(move |app| app.onboard_turned(dir)));
+    }
+
+    fn onboard_turned(&mut self, dir: i32) {
+        let Some(ob) = self.ob.as_mut() else { return };
+        ob.turning = false;
+        // Where it leads now: the pages can have changed while it faded.
+        if let Some(at) = ob.target(dir) {
+            (ob.at, ob.dir, ob.asked_name) = (at, dir, false);
+            ob.page += 1;
         }
-        ob.at = at as usize;
-        ob.dir = dir;
-        ob.page += 1;
-        let from = ob.steps[(at - dir) as usize];
-        audio::play(if dir < 0 { Sound::Back } else if from == Step::Press { Sound::Start } else { Sound::Select });
         // Each page with its rows as they are now.
         self.build_settings();
         self.onboard_push();
+        self.ui().st().set_onboard_leaving(false);
         self.onboard_focus_first();
     }
 
     pub fn act_onboard(&mut self, a: Act) {
         let Some(ob) = self.ob.as_ref() else { return self.back() };
-        let step = ob.step();
+        if ob.turning {
+            return;
+        }
         // The first page: any button (or key) goes on.
-        if step == Step::Press {
+        if ob.step() == Step::Press {
             if matches!(a, Act::Confirm | Act::Up | Act::Down | Act::Left | Act::Right | Act::Options | Act::Search | Act::Trailer) {
                 self.onboard_go(1);
             }
@@ -431,6 +513,7 @@ impl App {
                 };
                 if let Some(&s) = next.and_then(|p| stops.get(p)) {
                     self.move_focus(Z_ONBOARD, s as i32);
+                    self.onboard_preview();
                 }
             }
             // ◂ ▸ step a choice, as in Settings.
@@ -443,16 +526,14 @@ impl App {
                 }
             }
             Act::Confirm => self.onboard_press(here),
-            // R2 / Options: the next page from anywhere on it.
+            // R2 / Options: on from anywhere, everything as it is.
             Act::PageDown | Act::Options => self.onboard_next(),
             Act::Back => {
-                if ob.at == 0 || (ob.at == 1 && ob.steps[0] == Step::Press) {
-                    // From Settings, Back on its first page leaves; at startup there's nothing behind.
-                    if ob.first_run.is_none() {
-                        self.onboard_close();
-                    }
-                } else {
+                if ob.target(-1).is_some() {
                     self.onboard_go(-1);
+                } else if ob.first_run.is_none() {
+                    // From Settings, Back on its first page leaves; at startup there's nothing behind.
+                    self.onboard_close();
                 }
             }
             _ => {}
@@ -460,34 +541,63 @@ impl App {
     }
 
     fn onboard_next(&mut self) {
-        if self.ob.as_ref().is_some_and(|o| o.step() == Step::Done) {
+        let Some(ob) = self.ob.as_mut() else { return };
+        // Who they are is the one thing nobody can answer for them.
+        if ob.step() == Step::Name && !ob.named {
+            ob.asked_name = true;
+            audio::play(Sound::Error);
+            return self.onboard_push();
+        }
+        if ob.at + 1 == ob.steps.len() {
             self.onboard_finish();
         } else {
             self.onboard_go(1);
         }
     }
 
-    /// ✕ (or a click) on line or button `i`.
+    /// ✕ (or a click) on line `i`, or on the button after them.
     fn onboard_press(&mut self, i: usize) {
         let Some(ob) = self.ob.as_ref() else { return };
-        if i >= ob.lines.len() {
-            return self.onboard_next();
-        }
-        match ob.lines[i] {
+        let Some(line) = ob.lines.get(i).copied() else { return self.onboard_next() };
+        match line {
             Line::Lang(l) => {
                 if l != crate::i18n::current() {
-                    self.cfg.lock().unwrap().language = l.code().into();
-                    self.cfg.lock().unwrap().save();
+                    self.save_cfg(|c| c.language = l.code().into());
                     crate::i18n::set_lang(l);
                     // Everything already in the window, in the new language (this page too).
                     self.relocalize();
-                    audio::play(Sound::Select);
-                    self.onboard_push();
-                } else {
-                    // The one in use, chosen again: on to the next question.
-                    self.onboard_go(1);
                 }
+                self.onboard_next();
             }
+            Line::Text(size) => {
+                self.save_cfg(|c| c.text_size = size);
+                self.apply_access();
+                self.onboard_next();
+            }
+            Line::Rest(ready) => {
+                let before = self.cfg.lock().unwrap().app_auto_update;
+                self.save_cfg(|c| {
+                    c.keep_running = ready;
+                    (c.app_auto_update, c.kyty_auto_update, c.shad_auto_update) = (ready, ready, ready);
+                });
+                // Turned on: what it does in Settings (src/settings.rs) happens here too.
+                if ready && !before {
+                    self.kyty_check(false);
+                    self.shad_tick();
+                }
+                self.onboard_next();
+            }
+            Line::Place(k) => {
+                let Some(place) = self.storage_places().get(k).cloned() else { return };
+                if !place.default {
+                    if let Err(e) = self.storage_put(&place) {
+                        audio::play(Sound::Error);
+                        return self.note_setting(SId::StorageAdd, &tr!("Can't use it: {e}", e), 2);
+                    }
+                }
+                self.onboard_next();
+            }
+            Line::Name => self.onboard_type_name(),
             Line::Setting(id) => {
                 if let Some(k) = self.settings_ids.iter().position(|s| *s == id) {
                     self.settings_activate(k);
@@ -506,46 +616,45 @@ impl App {
     }
 
     pub fn click_onboard(&mut self, idx: i32) {
-        if self.ob.as_ref().is_some_and(|o| o.step() == Step::Press) {
+        let Some(ob) = self.ob.as_ref().filter(|o| !o.turning) else { return };
+        if ob.step() == Step::Press {
             return self.onboard_go(1);
         }
-        if idx < 0 {
+        if idx < 0 || !ob.stops().contains(&(idx as usize)) {
             return;
         }
         if self.idx != idx {
-            let stops = self.ob.as_ref().map(|o| o.stops()).unwrap_or_default();
-            if !stops.contains(&(idx as usize)) {
-                return;
-            }
             self.set_focus(Z_ONBOARD, idx);
         }
         self.onboard_press(idx as usize);
     }
 
     pub fn hover_onboard(&mut self, idx: i32) {
-        let stops = self.ob.as_ref().map(|o| o.stops()).unwrap_or_default();
-        if idx >= 0 && idx != self.idx && stops.contains(&(idx as usize)) {
+        let there = self.ob.as_ref().is_some_and(|o| !o.turning && idx >= 0 && o.stops().contains(&(idx as usize)));
+        if there && idx != self.idx {
             self.move_focus(Z_ONBOARD, idx);
+            self.onboard_preview();
         }
     }
 
-    /// "Start playing": set up for good, then the start screen (at startup) or Settings again.
+    /// The last question answered: set up for good, then the arrival at Home (at startup), who's
+    /// playing (a new user) or Settings again.
     fn onboard_finish(&mut self) {
         let Some(ob) = self.ob.take() else { return };
-        {
-            let mut c = self.cfg.lock().unwrap();
-            c.setup_done = true;
-            c.save();
-        }
+        self.save_cfg(|c| c.setup_done = true);
         audio::play(Sound::Welcome);
+        if let Some(first) = ob.first_run {
+            // The page fades over the arrival, which comes up under it in the same light; Home
+            // would show for a moment if it went at once.
+            self.ui().st().set_onboard_leaving(true);
+            self.onboard_pop();
+            self.boot_arrive(first);
+            slint::Timer::single_shot(Duration::from_millis(700), || with_app(|app| if app.ob.is_none() { app.ui().st().set_onboard_open(false) }));
+            return;
+        }
         self.onboard_pop();
-        if ob.new_user {
-            return self.new_user_done(true);
-        }
-        match ob.first_run {
-            Some(first) => self.boot_start(first),
-            None => self.refresh_settings(),
-        }
+        self.ui().st().set_onboard_open(false);
+        if ob.new_user { self.new_user_done(true) } else { self.refresh_settings() }
     }
 
     /// Left from Settings before the end: what was changed stays changed.
@@ -553,6 +662,9 @@ impl App {
         let new_user = self.ob.take().is_some_and(|o| o.new_user);
         audio::play(Sound::Back);
         self.onboard_pop();
+        self.ui().st().set_onboard_open(false);
+        // A text size only looked at goes back.
+        self.apply_access();
         if new_user {
             // Added, then left at once: the new profile goes.
             return self.new_user_done(false);
@@ -560,9 +672,8 @@ impl App {
         self.refresh_settings();
     }
 
-    /// Off the screen, back to what was under it.
+    /// Back to what was under it.
     fn onboard_pop(&mut self) {
-        self.ui().st().set_onboard_open(false);
         let (ov, zone, idx) = self.stack.pop().unwrap_or((Overlay::None, Z_ROW, 0));
         self.overlay = ov;
         self.ui().st().set_overlay(ov as i32);
@@ -577,44 +688,68 @@ mod tests {
     use Step::*;
 
     #[test]
-    fn a_desktop_online_with_a_controller_asks_neither_for_one() {
-        let s = steps(false, true, true, true);
-        assert_eq!(s[..3], [Press, Language, Profile]);
-        assert_eq!(s.last(), Some(&Done));
+    fn a_desktop_online_goes_from_the_controller_to_who_is_playing() {
+        assert_eq!(steps(false, true, true), [Press, Language, TextSize, Rest, Storage, Name, Avatar]);
+        assert_eq!(steps(false, false, true)[..3], [Press, Language, Internet], "offline, it asks for the network");
     }
 
     #[test]
-    fn swarmplayos_offline_asks_for_both() {
-        let s = steps(true, false, false, true);
-        assert_eq!(s[..4], [Press, Language, Controller, Internet]);
-        // The same on SwarmPlayOS with them: it pairs and joins Wi-Fi itself.
-        assert_eq!(steps(true, true, true, true)[..4], [Press, Language, Controller, Internet]);
-        // A desktop without them asks for each.
-        assert_eq!(steps(false, false, false, true)[..4], [Press, Language, Controller, Internet]);
+    fn swarmplayos_pairs_and_joins_wifi_itself_and_never_closes() {
+        let s = steps(true, true, true);
+        assert_eq!(s[..4], [Press, Controller, Language, Internet]);
+        assert!(!s.contains(&Rest));
     }
 
     #[test]
     fn from_settings_there_is_nothing_to_press_first() {
-        assert_eq!(steps(false, true, true, false)[0], Language);
+        assert_eq!(steps(false, true, false)[0], Language);
+    }
+
+    #[test]
+    fn everyone_is_asked_their_name_before_their_avatar() {
+        // The avatar shows the initial: the name comes first, and always.
+        for (on_os, online, first) in [(false, true, true), (false, false, false), (true, true, true), (true, false, false)] {
+            let s = steps(on_os, online, first);
+            assert_eq!(s[s.len() - 2..], [Name, Avatar]);
+        }
+        assert_eq!(NEW_USER[..2], [Name, Avatar]);
     }
 
     #[test]
     fn each_page_shows_its_own_rows() {
-        assert!(wants(Step::Look, SId::ThemeAccent));
-        assert!(!wants(Step::Look, SId::ThemeImage), "a path to type has no place in the setup");
-        assert!(wants(Step::Internet, SId::WifiNet(3)));
-        assert!(!wants(Step::Sound, SId::SoundMute));
-        assert!(wants(Step::Profile, SId::Name));
+        assert!(wants(Look, SId::ThemeAccent));
+        assert!(!wants(Look, SId::ThemeImage), "a path to type has no place in the setup");
+        assert!(wants(Internet, SId::WifiNet(3)));
+        assert!(wants(Avatar, SId::AvatarColor) && !wants(Avatar, SId::Name), "the name has a page of its own");
+        assert!(!wants(Storage, SId::InstallDir), "a drive is one answer: games and downloads both");
     }
 
     #[test]
-    fn whos_playing_starts_with_the_avatar_and_ends_with_the_name() {
-        let mut rows = [SId::Name, SId::Avatar, SId::AvatarColor];
-        rows.sort_by_key(|id| rank(Step::Profile, *id));
-        assert_eq!(rows, [SId::Avatar, SId::AvatarColor, SId::Name]);
-        // Other pages keep Settings' order.
-        let mut sound = [SId::SoundOut, SId::SoundVolume, SId::Sounds];
-        sound.sort_by_key(|id| rank(Step::Sound, *id));
-        assert_eq!(sound, [SId::SoundOut, SId::SoundVolume, SId::Sounds]);
+    fn a_mix_of_switches_from_settings_is_neither_preset() {
+        assert_eq!(rest_now(true, true), Some(true));
+        assert_eq!(rest_now(false, false), Some(false));
+        assert_eq!(rest_now(true, false), None, "nothing is ticked, nothing changes unless it's pressed");
+    }
+
+    /// A page of the setup as it stands, for where the highlight and the buttons lead.
+    fn at(steps: Vec<Step>, at: usize, lines: Vec<Line>, button: bool) -> Onboard {
+        Onboard { steps, at, lines, button, first_run: Some(true), new_user: false, named: false, asked_name: false, turning: false, online: true,
+            asking: false, pads: Vec::new(), page: 1, dir: 1, _watch: slint::Timer::default(), rows: Rc::default(), actions: Rc::default() }
+    }
+
+    #[test]
+    fn back_never_returns_to_press_the_button() {
+        let all = steps(false, true, true);
+        assert_eq!(at(all.clone(), 1, vec![], false).target(-1), None);
+        assert_eq!(at(all.clone(), 2, vec![], false).target(-1), Some(1));
+        let last = all.len() - 1;
+        assert_eq!(at(all, last, vec![], false).target(1), None);
+    }
+
+    #[test]
+    fn the_highlight_passes_over_what_is_only_to_read() {
+        let page = at(vec![Internet], 0, vec![Line::Info], true);
+        assert_eq!(page.stops(), [1], "straight to the button");
+        assert_eq!(at(vec![Name], 0, vec![Line::Name], false).stops(), [0], "no button until there's a name");
     }
 }

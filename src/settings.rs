@@ -352,7 +352,7 @@ impl App {
             rows.push((SId::KeepRunning, r));
         }
         let mut r = row(4, &tr!("Set up again"));
-        r.help = tr!("The first-run setup: language, controller, look, sound, where games go").into();
+        r.help = tr!("The first-run setup: language, text size, where games go, your name and avatar").into();
         rows.push((SId::RunSetup, r));
 
         // Its own section: out of the way without a switch to show it.

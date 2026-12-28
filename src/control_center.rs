@@ -44,6 +44,10 @@ impl App {
         if self.boot.active && !self.boot.first && !self.boot.pressed && !self.in_setup() {
             return self.boot_press(true);
         }
+        // And the setup's: the button a console asks for is this one.
+        if self.onboard_waits_for_press() {
+            return self.onboard_go(1);
+        }
         if self.boot.active || BUSY.contains(&self.overlay) || self.in_setup() {
             return;
         }
