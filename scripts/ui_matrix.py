@@ -257,12 +257,15 @@ def seed_media(work: Path, home: Path):
 
 def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: str = "", onboard: bool = False):
     w, h = size.split("x")
-    disp = f":{90 + n}"
+    # Two runs at once (two worktrees): one of them elsewhere, UI_MATRIX_DISPLAY=150.
+    disp = f":{int(os.environ.get('UI_MATRIX_DISPLAY', 90)) + n}"
     work = Path(tempfile.mkdtemp(prefix="ps5-ui-"))
     home = work / "home"
     (home / ".config/swarmplay").mkdir(parents=True)
     seed_cache(home)
     install_game(home / "Games", game)
+    # Silent, unless what it plays goes to a file (SWARMPLAY_SOUND_FILE, docs/DEVELOPMENT.md → Sound).
+    recording = bool(os.environ.get("SWARMPLAY_SOUND_FILE"))
     # A stand-in emulator: screenshots must never start a real game. It exits at once, unless the
     # run asks for a game in front (the in-game overlay's shots): then a full-screen picture.
     picture = work / "game.png"
@@ -277,7 +280,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     layers.mkdir(parents=True)
     (layers / "MangoHud.x86_64.json").write_text("{}")
     (home / ".config/swarmplay/config.json").write_text(json.dumps(
-        {"game_dirs": ["~/Games"], "sounds": False, **NO_UPDATES, "emulator": str(fake), "seed_after_download": False,
+        {"game_dirs": ["~/Games"], "sounds": recording, "home_music": recording, "music_apart": True, **NO_UPDATES, "emulator": str(fake), "seed_after_download": False,
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)

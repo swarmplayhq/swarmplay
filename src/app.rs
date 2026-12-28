@@ -615,6 +615,8 @@ pub struct App {
     pub sound: crate::sound::State,
     pub sound_polling: bool,
     pub sound_polled: f64,
+    /// The music for what's on screen, and since when (src/sound.rs `music_update`).
+    pub music_for: Option<(audio::Theme, std::time::Instant)>,
     /// The in-game overlay (src/overlay_ui.rs): its window, whether the panel is up, the item
     /// chosen, "Close game" pressed once, the game it's over, paused or not, whether it can show
     /// here, and the last screenshot's name.
@@ -1050,6 +1052,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         sound: Default::default(),
         sound_polling: false,
         sound_polled: 0.0,
+        music_for: None,
         ov: None,
         ov_note: None,
         ov_open: false,
@@ -2945,6 +2948,9 @@ impl App {
         if edge {
             audio::play(Sound::Boundary);
         }
+        if audio::recording() && audio::asked() == before.0 && !edge {
+            crate::log!("sound: none for {a:?} in {:?} (zone {}, item {}), now {:?}", before.1, before.2, before.3, self.overlay);
+        }
     }
 
     fn act_route(&mut self, a: Act) {
@@ -3657,6 +3663,7 @@ impl App {
         }
         self.sel = i;
         audio::play(Sound::Tile);
+        self.music_update();
         self.ui().st().set_sel(i as i32);
         self.row_flip = true;
         self.push_row_text();
@@ -3930,6 +3937,10 @@ impl App {
         if game.platform == crate::platform::Platform::Ps4 && !crate::shad::installed() {
             self.shad_install_then_launch(game.id.clone());
             return;
+        }
+        // Its trophies chime with SwarmPlay's sound (where System sounds are on).
+        if game.platform == crate::platform::Platform::Ps4 && self.cfg.lock().unwrap().ui_volume() > 0 {
+            crate::trophies::own_sound(&crate::trophies::user_dir());
         }
         let screen = self.game_screen(&game.id);
         crate::framegen::set_screen_hz(self.screen_hz());
@@ -4245,7 +4256,7 @@ impl App {
         let title = t.local.map(|l| self.locals[l].name.clone()).or_else(|| t.game.map(|g| self.games[g].name.clone())).unwrap_or_default();
         self.menu_target = Some(t);
         self.menu_actions = items;
-        audio::play(Sound::Select);
+        audio::play(Sound::Menu);
         // From Home's ··· (or Options there) it rises beside the button.
         let beside = self.overlay == Overlay::None && self.view == 0 && self.zone == Z_ACTIONS;
         self.ui().st().set_menu_anchor(i32::from(beside));

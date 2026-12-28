@@ -389,7 +389,6 @@ impl App {
         match result {
             Ok(dest) => {
                 crate::log!("repack: {} installed at {}", job.name, dest.display());
-                audio::play(Sound::Notify);
                 self.notify(crate::toast::Cat::Installs, crate::toast::DONE, "check", &tr!("{} is ready to play", job.name),
                     &tr!("Installed from its repack"), crate::toast::Action::Play(dest.display().to_string()), &format!("repack-done:{}", job.dir.display()), true);
                 self.rescan_library();

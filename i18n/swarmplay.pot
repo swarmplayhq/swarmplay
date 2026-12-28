@@ -5502,7 +5502,7 @@ msgid "shadPS4 updated"
 msgstr ""
 
 #: src/sound.rs
-msgid "Calm music on Home and in the setup · it stops when a game starts"
+msgid "Calm music on Home, a piece for each installed game · it stops when a game starts"
 msgstr ""
 
 #: src/sound.rs

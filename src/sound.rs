@@ -3,12 +3,21 @@
 //! Read in the background while Settings is open (it can change from elsewhere); changed at once.
 
 use crate::app::*;
+use crate::audio::Theme;
+use crate::music::Mood;
 use crate::os::system::{self, Output};
 use crate::settings::SId;
 use crate::SettingData;
 #[cfg(unix)]
 use std::process::Command;
+use std::time::{Duration, Instant};
 use tr::tr;
+
+/// How long someone stays on a game before its music comes (and the last one takes to leave).
+const REST: Duration = Duration::from_millis(800);
+/// The music leaving for a game starting, or with the window.
+const OUT: Duration = Duration::from_millis(1000);
+const OUT_FOR_TRAILER: Duration = Duration::from_millis(350);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -229,25 +238,51 @@ impl App {
         rows.push((SId::Sounds, r));
         let mut r = row(2, &tr!("Home screen music"));
         r.on = music;
-        r.help = tr!("Calm music on Home and in the setup · it stops when a game starts").into();
+        r.help = tr!("Calm music on Home, a piece for each installed game · it stops when a game starts").into();
         rows.push((SId::HomeMusic, r));
         rows
     }
 
-    /// The music for what's on screen: the setup's while it's open, Home's everywhere else in
-    /// SwarmPlay; none while a game runs (even paused behind Home, as a console's), over a trailer
-    /// or a game starting, while the window is in the background, or with the music or the
-    /// system sounds off.
+    /// The music for what's on screen: the setup's while it's open, the game's where the one shown
+    /// (Home's row, or its Game Hub) is installed, else Home's; none while a game runs (even
+    /// paused behind Home, as a console's), over a trailer or a game starting, while the window is
+    /// in the background, or with the music off.
     pub fn music_update(&mut self) {
-        let on = { let c = self.cfg.lock().unwrap(); c.home_music && c.ui_volume() > 0 };
-        let quiet = !on || !self.live.is_empty() || self.intro.covering()
-            || matches!(self.overlay, Overlay::Launch | Overlay::Trailer)
+        let (on, volume) = { let c = self.cfg.lock().unwrap(); (c.home_music, c.music_volume()) };
+        let trailer = self.overlay == Overlay::Trailer;
+        let quiet = !on || !self.live.is_empty() || self.intro.covering() || trailer || self.overlay == Overlay::Launch
             || !self.window_focused();
-        crate::audio::set_music(match () {
-            _ if quiet => None,
-            _ if self.in_setup() => Some(crate::audio::Theme::Setup),
-            _ => Some(crate::audio::Theme::Home),
-        });
+        crate::audio::set_music_volume(volume);
+        // A trailer has its own sound: out of its way at once.
+        if quiet { return crate::audio::set_music(None, if trailer { OUT_FOR_TRAILER } else { OUT }); }
+        let theme = self.music_theme();
+        if self.music_for.is_none_or(|(t, _)| t != theme) {
+            // Another game's: the last one leaves now, the new one comes once the player rests on
+            // it (moving along the row isn't a medley).
+            let first = self.music_for.is_none();
+            let since = Instant::now();
+            self.music_for = Some((theme, if first { since.checked_sub(REST).unwrap_or(since) } else { since }));
+            slint::Timer::single_shot(REST + Duration::from_millis(20), || with_app(|app| app.music_update()));
+        }
+        let rested = self.music_for.is_some_and(|(_, at)| at.elapsed() >= REST);
+        crate::audio::set_music(rested.then_some(theme), REST);
+    }
+
+    fn music_theme(&self) -> Theme {
+        if self.in_setup() { return Theme::Setup; }
+        let shown = match self.hub {
+            Some(t) => t.local,
+            None if self.view == 0 && !self.boot.active => self.row_target(self.sel).local,
+            None => None,
+        };
+        let Some(l) = shown.and_then(|l| self.locals.get(l)) else { return Theme::Home };
+        Theme::game(&l.name, Mood::of(l.cat.map_or(&[][..], |g| &self.games[g].g.genres[..])))
+    }
+
+    /// An answer to something asked for in a game (a screenshot) or told over it (a notification):
+    /// heard over the game, wherever SwarmPlay's own window is.
+    pub fn play_wherever(&self, s: crate::audio::Sound) {
+        if self.in_game() { crate::audio::play_in_game(s) } else { crate::audio::play(s) }
     }
 
     /// Left/right (or a press) on a Sound row. False: not one.
@@ -260,8 +295,8 @@ impl App {
                 // Turning it up brings the sound back.
                 if self.sound.muted && dir > 0 { let _ = set_mute(false); self.sound.muted = false; }
                 let r = set_volume(next).map(|_| self.sound.volume = Some(next));
-                // Heard at the new volume, its pitch with it.
-                audio::play_step(Sound::Slider, next as usize / 10);
+                // Heard at the new volume, its pitch with it; at either end, the bump of an edge.
+                if next == v { audio::play(Sound::Boundary) } else { audio::play_step(Sound::Slider, next as usize / 10) }
                 r
             }
             SId::SoundMute => {
@@ -277,7 +312,7 @@ impl App {
                 self.save_cfg(|c| c.set_ui_volume(next));
                 audio::set_volume(next);
                 // Heard at the new level (nothing, once off).
-                audio::play_step(Sound::Slider, next as usize);
+                if next as i32 == now { audio::play(Sound::Boundary) } else { audio::play_step(Sound::Slider, next as usize) }
                 self.music_update();
                 self.refresh_settings();
                 return true;

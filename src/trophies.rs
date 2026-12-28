@@ -66,6 +66,21 @@ pub fn user_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| crate::util::expand_home("~/.local/share")).join("shadPS4")
 }
 
+/// SwarmPlay's trophy sound where shadPS4 looks for one of your own, if there's none there yet:
+/// it plays it as a trophy is earned (it knows the moment; the save file only says so later).
+/// One of yours is never touched, nor is this one written twice.
+pub fn own_sound(user: &Path) {
+    // The names shadPS4 tries, in its order (its trophy_ui.cpp).
+    let dir = user.join("custom_trophy");
+    if ["snd_msg_trophy.wav", "snd_msg_trophy.mp3", "trophy.wav", "trophy.mp3"].iter().any(|n| dir.join(n).exists()) { return; }
+    let result = std::fs::create_dir_all(&dir).map_err(|e| e.to_string())
+        .and_then(|_| crate::util::atomic_write(&dir.join("trophy.wav"), &crate::audio::trophy_wav()).map_err(|e| e.to_string()));
+    match result {
+        Ok(()) => crate::log!("trophies: SwarmPlay's sound given to shadPS4 ({})", dir.display()),
+        Err(e) => crate::log!("trophies: no sound for shadPS4 in {}: {e}", dir.display()),
+    }
+}
+
 /// The user games run as: the first player in `users.json` (1000 when it says nothing).
 fn player_one(dir: &Path) -> u64 {
     let users: serde_json::Value = std::fs::read(dir.join("users.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -309,5 +324,18 @@ mod tests {
     #[test]
     fn titles_compare_without_marks_or_case() {
         assert_eq!(plain("ASTRO BOT™"), plain("Astro Bot"));
+    }
+
+    #[test]
+    fn shadps4_gets_the_trophy_sound_unless_the_player_has_their_own() {
+        let t = tempfile::tempdir().unwrap();
+        own_sound(t.path());
+        let ours = std::fs::read(t.path().join("custom_trophy/trophy.wav")).unwrap();
+        assert!(ours.starts_with(b"RIFF") && ours.len() > 48_000);
+        let t = tempfile::tempdir().unwrap();
+        std::fs::create_dir(t.path().join("custom_trophy")).unwrap();
+        std::fs::write(t.path().join("custom_trophy/trophy.mp3"), "mine").unwrap();
+        own_sound(t.path());
+        assert!(!t.path().join("custom_trophy/trophy.wav").exists());
     }
 }

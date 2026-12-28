@@ -72,7 +72,7 @@ impl App {
         // Rest mode at once, as a console's, a game and all: suspending keeps it where it was, and
         // it carries on when the PC wakes (nothing is closed for it).
         if what == Power::Rest {
-            audio::play(Sound::PowerOff);
+            audio::play(Sound::Rest);
             self.power = PowerAsk { what: Some(what), ..Default::default() };
             return self.power_go(what);
         }
@@ -167,6 +167,8 @@ impl App {
         };
         crate::log!("power: {pc:?}");
         std::thread::spawn(move || {
+            // The sound first: asleep at once, the PC would play its end on waking.
+            if what == Power::Rest { std::thread::sleep(audio::REST_LEAD); }
             let result = system::power(pc);
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Err(e) => app.power_failed(what, &e),

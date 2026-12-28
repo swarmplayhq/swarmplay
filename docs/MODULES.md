@@ -76,9 +76,9 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | overlay_host.rs | overlay inside Gamescope's X display | L |
 | overlay_ui.rs | in-game panel | W (later: no Windows overlay in v1; its Settings rows are hidden, the GNOME-helper notice is Linux-only) |
 | gamepad.rs | raw evdev + EVIOCGRAB (Linux); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
-| audio.rs | synthesized UI sounds; ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows) | ✓ |
-| sound.rs | volume/mute via pactl | ✓ IAudioEndpointVolume (COM by hand, `sound::endpoint`) for volume, mute, mic mute; no output switching (Windows has no public API) |
-| music.rs | Home music synthesis | P |
+| audio.rs | synthesized UI sounds, each at its role's loudness; the mixer (one press one sound, runs of moves softer, music fades); ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows), or a file (`SWARMPLAY_SOUND_FILE`) | ✓ |
+| sound.rs | which music plays when (`music_update`), sounds over a game; volume/mute via pactl | ✓ IAudioEndpointVolume (COM by hand, `sound::endpoint`) for volume, mute, mic mute; no output switching (Windows has no public API) |
+| music.rs | Home's and the setup's music, and a piece composed for each installed game (name → notes, genres → mood) | P |
 | media.rs | screenshots/recordings gallery | Pictures/Videos ✓ known folders (SHGetKnownFolderPath); capture: later (overlay); opening files ✓ |
 | battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`) |
 | tray.rs | ksni tray over D-Bus | ✓ Shell_NotifyIcon (no crate): click = Open, menu Open/downloads/Quit, back after Explorer restarts; `tray::notify` for toasts |
