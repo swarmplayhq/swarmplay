@@ -3938,8 +3938,9 @@ impl App {
             self.shad_install_then_launch(game.id.clone());
             return;
         }
-        // Its trophies chime with SwarmPlay's sound (where System sounds are on).
-        if game.platform == crate::platform::Platform::Ps4 && self.cfg.lock().unwrap().ui_volume() > 0 {
+        // Its trophies chime with SwarmPlay's sound (where System sounds are on). shadPS4 for
+        // Windows keeps its folder elsewhere: its own sound there.
+        if cfg!(unix) && game.platform == crate::platform::Platform::Ps4 && self.cfg.lock().unwrap().ui_volume() > 0 {
             crate::trophies::own_sound(&crate::trophies::user_dir());
         }
         let screen = self.game_screen(&game.id);

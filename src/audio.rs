@@ -122,9 +122,10 @@ impl Sound {
     fn part(self) -> Part {
         match self {
             Sound::Move | Sound::Tile | Sound::Boundary => Part::Press(0),
-            Sound::Select | Sound::Back | Sound::Tab | Sound::Close => Part::Press(1),
-            Sound::Open | Sound::Menu => Part::Press(2),
-            Sound::Warning | Sound::Launch | Sound::Start | Sound::Welcome | Sound::Profile | Sound::PowerOff | Sound::Rest => Part::Press(3),
+            Sound::Back | Sound::Close | Sound::Tab => Part::Press(1),
+            Sound::Select => Part::Press(2),
+            Sound::Open | Sound::Menu => Part::Press(3),
+            Sound::Warning | Sound::Launch | Sound::Start | Sound::Welcome | Sound::Profile | Sound::PowerOff | Sound::Rest => Part::Press(4),
             Sound::Error | Sound::Notify | Sound::Complete | Sound::Shutter | Sound::Trophy => Part::News,
             _ => Part::Own,
         }
@@ -849,8 +850,9 @@ fn finish(mut v: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
     let floor = v.iter().fold(0.0f32, |m, x| m.max(x[0].abs()).max(x[1].abs())) * 0.003;
     let end = v.iter().rposition(|x| x[0].abs() > floor || x[1].abs() > floor).map_or(0, |i| i + 1);
     v.truncate(end);
-    let fade = (0.006 * SR) as usize;
+    // A long ring closes gently, a tick in no time.
     let n = v.len();
+    let fade = (n / 10).clamp((0.006 * SR) as usize, (0.15 * SR) as usize);
     for i in 0..fade.min(n) {
         let k = i as f32 / fade as f32;
         v[n - 1 - i][0] *= k;
@@ -1638,6 +1640,10 @@ mod tests {
         // The panel over a game closing, Home, then Settings: one Select.
         let mut p = Player::new();
         asked_at(&mut p, &[(0, Sound::Close), (3, Sound::Select), (9, Sound::Select)]);
+        assert_eq!(sounding(&p), [Sound::Select]);
+        // PS held: Home, and the panels over it closing after.
+        let mut p = Player::new();
+        asked_at(&mut p, &[(0, Sound::Select), (3, Sound::Close), (5, Sound::Back)]);
         assert_eq!(sounding(&p), [Sound::Select]);
         // What says more stays: a menu opening, a game starting.
         let mut p = Player::new();

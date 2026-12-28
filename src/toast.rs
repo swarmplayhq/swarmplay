@@ -257,7 +257,8 @@ impl App {
         };
         crate::log!("notification: {title} · {:?}", show);
         // A controller coming or going chimed as it did (src/gamepad.rs), up to 10 s ago.
-        let sound = self.cfg.lock().unwrap().notify_sound && !key.starts_with("pad:");
+        // Under the logo's chime and on the start screen, news shows without a sound: they have theirs.
+        let sound = self.cfg.lock().unwrap().notify_sound && !key.starts_with("pad:") && !self.intro.on && !self.boot.active;
         match show {
             Show::Popup => {
                 self.popups.retain(|(i, _)| *i != id);
