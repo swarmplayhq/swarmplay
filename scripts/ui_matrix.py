@@ -336,6 +336,9 @@ exit 0
     time.sleep(1.5)
     # What it says goes to launcher.log in the run's folder (kept with UI_MATRIX_KEEP=1).
     log = open(work / "launcher.log", "w")
+    # A copy of its own: the run pretends to be an old version, and a key that lands on Update must
+    # replace this one, never the build under test.
+    binary = Path(shutil.copy2(binary, work / "swarmplay"))
     app = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=subprocess.STDOUT)
     procs.append(app)
     d = out / size
