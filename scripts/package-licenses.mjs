@@ -225,6 +225,8 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
     '--edges', 'normal,build', '--prefix', 'none', '--format', '{p}']));
   // Frame generation's layer (framegen/), embedded in the Linux build: a package of its own.
   if (target === TARGET) {
+    // Its build fetched what it's made of, but `metadata` wants its tests' crates too.
+    run(['fetch', '--locked', '--manifest-path', 'framegen/Cargo.toml', '--target', target]);
     const layer = ['--manifest-path', 'framegen/Cargo.toml', '--locked', '--offline'];
     const own = selectPackages(JSON.parse(run(['metadata', ...layer, '--filter-platform', target, '--format-version', '1'])),
       run(['tree', ...layer, '--target', target, '--edges', 'normal', '--prefix', 'none', '--format', '{p}']));
