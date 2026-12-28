@@ -35,6 +35,7 @@ fn main() {
         std::fs::write(&guard, b"").expect("could not stage the empty PKG guard");
     }
     println!("cargo:rerun-if-changed=src/pkgguard.c");
+    frame_generation();
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=i18n");
 
@@ -59,6 +60,27 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         windows_resources();
     }
+}
+
+/// Frame generation's Vulkan layer (framegen/, docs/FRAMEGEN.md), embedded and loaded into games at
+/// run time (src/framegen.rs). Its own package, built here in a folder of its own, always optimised.
+/// Linux on x86-64 only: elsewhere the file is empty and the setting isn't there.
+fn frame_generation() {
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let so = out.join("swarmplay_framegen.so");
+    for f in ["src", "shaders", "build.rs", "Cargo.toml", "Cargo.lock"] { println!("cargo:rerun-if-changed=framegen/{f}"); }
+    let target = std::env::var("TARGET").unwrap();
+    if !(target.starts_with("x86_64") && target.contains("linux")) {
+        return std::fs::write(&so, b"").expect("could not stage the empty frame generation layer");
+    }
+    let dir = out.join("framegen");
+    let status = std::process::Command::new(std::env::var("CARGO").unwrap())
+        .args(["build", "--release", "--locked", "--lib", "--manifest-path", "framegen/Cargo.toml", "--target", &target, "--target-dir"])
+        .arg(&dir)
+        .status()
+        .unwrap_or_else(|e| panic!("could not run cargo for framegen/: {e}"));
+    assert!(status.success(), "building framegen/ failed");
+    std::fs::copy(dir.join(&target).join("release/libswarmplay_framegen.so"), &so).expect("could not stage the frame generation layer");
 }
 
 #[cfg(windows)]

@@ -2915,6 +2915,42 @@ msgstr ""
 msgid "this desktop"
 msgstr ""
 
+#: src/framegen.rs
+msgid "Not in this game"
+msgstr ""
+
+#: src/framegen.rs
+msgid "Quality"
+msgstr ""
+
+#: src/framegen.rs
+msgid "Performance"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Quality follows small things better, and takes more of the graphics card"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Frame generation quality"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Makes frames between the game's: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Frame generation"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "This may put it in slow motion"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "This game already runs at {} fps"
+msgstr ""
+
 #: src/overlay_ui.rs
 msgid "Can't save recent gameplay"
 msgstr ""
@@ -6462,6 +6498,10 @@ msgstr ""
 #: ui/onboard.slint:259
 msgctxt "Setup"
 msgid "Next"
+msgstr ""
+
+#: ui/overlay.slint
+msgid "Frames"
 msgstr ""
 
 #: ui/overlay.slint:119

@@ -223,6 +223,13 @@ export async function packageLicenses({ output, cargo = process.env.CARGO || 'ca
   const metadata = JSON.parse(run(['metadata', '--locked', '--offline', '--filter-platform', target, '--format-version', '1']));
   const packages = selectPackages(metadata, run(['tree', '--locked', '--offline', '--target', target,
     '--edges', 'normal,build', '--prefix', 'none', '--format', '{p}']));
+  // Frame generation's layer (framegen/), embedded in the Linux build: a package of its own.
+  if (target === TARGET) {
+    const layer = ['--manifest-path', 'framegen/Cargo.toml', '--locked', '--offline'];
+    const own = selectPackages(JSON.parse(run(['metadata', ...layer, '--filter-platform', target, '--format-version', '1'])),
+      run(['tree', ...layer, '--target', target, '--edges', 'normal', '--prefix', 'none', '--format', '{p}']));
+    packages.push(...own.filter(p => !packages.some(q => key(q) === key(p))));
+  }
   if (!packages.some(p => p.name === 'slint' && p.version === '1.18.1') ||
       !packages.some(p => p.name === 'librqbit' && p.version === '9.0.1')) {
     throw new Error('Expected audited Slint 1.18.1 and librqbit 9.0.1 dependencies are absent');
