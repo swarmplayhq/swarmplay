@@ -63,3 +63,13 @@ No source found describes which sound each menu action makes, their pitch, lengt
 6. **Music**: a piece for each game; own switch; quick fade for a trailer. *Check:* seamless-loop test over many seeds, equal loudness, different games differ, the same game always gets the same piece, time to make one.
 7. **Trophy sound for shadPS4.** *Check:* unit test: written when absent, never over someone's own file.
 8. Translations, `docs/MODULES.md`, `docs/DEVELOPMENT.md`, demo WAVs.
+
+## What the checks changed
+
+- News that comes under the start-up logo makes no sound; it is only shown.
+- Searching from a keyboard answered nothing: now `Select`.
+- Long sounds ended at about −50 dB all at once: they close over a tenth of their length now.
+- `Boundary` lay under the music's chords (2–5 dB over them in its band): higher and a little louder, about 7 dB over.
+- Presses still silent, on purpose: the ones that do nothing (○ with nothing to close, the tab already open).
+
+All of this was measured, not listened to: how the sounds please an ear is still to be judged.

@@ -99,8 +99,8 @@ impl Sound {
     /// little over them, what has news to tell over those, the few big moments on top.
     fn level(self) -> f32 {
         match self {
-            Sound::Key | Sound::Erase | Sound::Boundary => -35.0,
-            Sound::Move | Sound::Slider => -34.0,
+            Sound::Key | Sound::Erase => -35.0,
+            Sound::Move | Sound::Slider | Sound::Boundary => -34.0,
             Sound::Tile => -32.5,
             Sound::Tab => -32.0,
             Sound::Menu | Sound::Close | Sound::ToggleOn | Sound::ToggleOff => -31.0,
@@ -919,7 +919,8 @@ pub fn render(s: Sound, take: usize) -> Vec<[f32; 2]> {
         }
         Sound::Boundary => {
             fm(&mut b, 0.0, 196.0, 1.0, 1.4, 0.012, 0.001, 0.032, 0.13);
-            partial(&mut b, 0.0, 392.0, 330.0, 0.02, 0.001, 0.012, 0.035);
+            // (Some knock above the music's chords, or it's lost under them.)
+            partial(&mut b, 0.0, 587.0, 494.0, 0.02, 0.001, 0.02, 0.1);
             noise(&mut b, 0.0, 0.016, 0.035, Filter::Low, 500.0, 300.0, 0.0008, 17);
             (0.1, 0.3)
         }
