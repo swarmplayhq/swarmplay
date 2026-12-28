@@ -184,7 +184,89 @@ export component BootScreen inherits Rectangle {
             Text { text: @tr("Select"); font-size: (18px * S.k); color: Theme.hint; vertical-alignment: center; }
         }
     }
-    if AppState.boot-first: VerticalLayout {
+    // The arrival, right after the first-run setup (src/boot.rs `boot_arrive`): the avatar rises in
+    // the light the setup had, then the greeting, then Home by itself. The setup's last page is still
+    // fading over it until 0.7 s.
+    if AppState.boot-arriving: Rectangle {
+        property <float> at: root.shown ? (animation-tick() - AppState.boot-arrive-t0) / 1s : 100;
+        property <float> face: Motion.settle(Motion.ramp(self.at, 0.7, 1.7));
+        property <float> words: Motion.ramp(self.at, 1.4, 2.3);
+        property <float> sub: Motion.ramp(self.at, 2.1, 3.0);
+        VerticalLayout {
+            alignment: center;
+            spacing: 0;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: (260px * S.k); height: self.width;
+                    // Light gathering behind them.
+                    Rectangle {
+                        width: parent.width * 3; height: self.width;
+                        background: @radial-gradient(circle, #fff1dc3d 0%, #fff1dc00 65%);
+                        opacity: face;
+                    }
+                    AvatarCircle {
+                        size: (220px * S.k);
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2 + (1 - face) * (40px * S.k);
+                        opacity: Motion.ramp(at, 0.7, 1.4);
+                        transform-scale: 0.86 + 0.14 * face;
+                        initial: AppState.user-initial;
+                        tint: AppState.user-color;
+                        picture: AppState.user-picture;
+                        has-picture: AppState.user-has-picture;
+                        ring: true;
+                        drop-shadow-blur: (44px * S.k);
+                        drop-shadow-color: #ffffff55;
+                    }
+                }
+            }
+            Rectangle { height: (40px * S.k); }
+            Text {
+                text: @tr("Welcome, {}", AppState.user-name);
+                font-size: (64px * S.t); font-weight: 300; color: Theme.text;
+                horizontal-alignment: center; overflow: elide;
+                opacity: words;
+            }
+            Rectangle { height: (14px * S.k); }
+            Text {
+                text: AppState.boot-ready ? @tr("SwarmPlay is ready for you") : @tr("Getting your games ready…");
+                font-size: (26px * S.t); color: Theme.text2;
+                horizontal-alignment: center;
+                opacity: sub;
+            }
+            // Only when there's something to wait for.
+            Rectangle {
+                height: (64px * S.k);
+                Rectangle {
+                    width: (320px * S.k); height: (4px * S.k);
+                    border-radius: self.height / 2;
+                    background: #ffffff1f;
+                    opacity: AppState.boot-ready ? 0 : sub;
+                    animate opacity { duration: Motion.medium; easing: Motion.standard; }
+                    Rectangle { x: 0; width: parent.width * AppState.boot-progress; height: parent.height; border-radius: parent.border-radius; background: Theme.accent.brighter(0.2); animate width { duration: Motion.long; easing: Motion.standard; } }
+                }
+            }
+        }
+        if AppState.boot-stick: Text {
+            y: parent.height - (110px * S.k);
+            width: parent.width;
+            text: @tr("You can install it later from Settings.");
+            font-size: (19px * S.t); color: Theme.text3;
+            horizontal-alignment: center;
+            opacity: sub;
+        }
+        // Taking a while: ✕ goes in anyway, the rest keeps coming in behind.
+        HorizontalLayout {
+            opacity: AppState.boot-ready ? 0 : Motion.ramp(at, 5.0, 5.7);
+            x: parent.width - self.width - (96px * S.k); y: parent.height - (64px * S.k);
+            width: self.preferred-width; height: self.preferred-height;
+            spacing: (10px * S.k);
+            KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; }
+            Text { text: @tr("Continue"); font-size: (18px * S.k); color: Theme.hint; vertical-alignment: center; }
+        }
+    }
+    if AppState.boot-first && !AppState.boot-arriving: VerticalLayout {
         opacity: Motion.ramp(root.it, 3.2, 4.0);
         alignment: center;
         spacing: 0;

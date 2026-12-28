@@ -411,6 +411,8 @@ export struct SettingData {
     removable: bool,  // □ takes it off the list
     // Kind 7: a status card (Remote play's top): `icon` in a disc tinted by `value-kind` (0 off,
     // 1 good, 2 needs you), `label` big, `hint` under it, a switch (`on`), `busy` a spinner.
+    // The first-run setup's own: kind 8 a choice (`on`: the one in use, ticked), kind 9 the name's
+    // field (`label` shows while `value` is empty).
     group: string,    // a heading above the row, starting a group (Remote play's Devices…)
 }
 
@@ -463,13 +465,12 @@ export struct RunningData { active: bool, name: string, time: string, note: stri
 // own (kind 7: a line to read, never selected); the highlight goes over the rows, then buttons.
 export struct OnboardData {
     step: int,
-    index: int,
-    count: int,
     title: string,
     subtitle: string,
     rows: [SettingData],
     buttons: [ActionData],
-    from-settings: bool,
+    can-back: bool,
+    has-pad: bool,
 }
 
 // A square of the avatar grid (src/avatar.rs): 0 the initial, 1 the account's picture, 2 a

@@ -13,9 +13,11 @@ use tr::tr;
 impl App {
     /// The start screen's row: "Add user", then everyone. `boot.pick` 0 is Add user.
     pub fn push_boot_profiles(&mut self) {
-        let cfg = self.cfg.lock().unwrap().clone();
+        let mut cfg = self.cfg.lock().unwrap().clone();
+        // Whoever is playing may have just said another name: `profiles` only learns it here.
+        cfg.keep_profile();
         let rows: Vec<ProfileData> = cfg.profiles.iter().map(|p| {
-            let name = if p.user_name.trim().is_empty() { crate::app::user_name() } else { p.user_name.clone() };
+            let name = crate::config::shown_name(&p.user_name, cfg.setup_done, crate::app::user_name);
             let picture = crate::avatar::load(&p.avatar_image);
             let tint = crate::theme::accent_color(&p.avatar_color)
                 .or_else(|| crate::theme::accent_color(&p.theme_accent))

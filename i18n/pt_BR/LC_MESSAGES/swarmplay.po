@@ -2203,10 +2203,6 @@ msgid "Accent colour"
 msgstr "Cor de destaque"
 
 #: src/onboard.rs
-msgid "All set, {}"
-msgstr "Tudo pronto, {}"
-
-#: src/onboard.rs
 msgid "Choose your language"
 msgstr "Escolha seu idioma"
 
@@ -2215,16 +2211,8 @@ msgid "Choose your look"
 msgstr "Escolha seu visual"
 
 #: src/onboard.rs
-msgid "Connect a controller"
-msgstr "Conecte um controle"
-
-#: src/onboard.rs
 msgid "Connect to the internet"
 msgstr "Conecte-se à internet"
-
-#: src/onboard.rs
-msgid "Connect your controller and press any button"
-msgstr "Conecte seu controle e pressione qualquer botão"
 
 #: src/onboard.rs src/os/system_ui.rs src/welcome.rs
 msgid "Connected"
@@ -2234,22 +2222,6 @@ msgstr "Conectado"
 msgid "Games, their pictures and updates come from the internet"
 msgstr "Os jogos, as imagens e as atualizações vêm da internet"
 
-#: src/onboard.rs
-msgid "Games, their pictures and updates come from the internet · connect in your system's settings, SwarmPlay notices"
-msgstr "Os jogos, as imagens e as atualizações vêm da internet · conecte nas configurações do sistema, o SwarmPlay percebe sozinho"
-
-#: src/onboard.rs
-msgid "Here's what you chose · everything can be changed in Settings"
-msgstr "Veja o que você escolheu · tudo pode ser mudado em Configurações"
-
-#: src/onboard.rs
-msgid "How games open, and controllers in Windows games"
-msgstr "Como os jogos abrem, e os controles nos jogos de Windows"
-
-#: src/onboard.rs
-msgid "How loud, where it plays, and the system's own sounds and music"
-msgstr "O volume, onde o som sai e os sons e a música do sistema"
-
 #: src/onboard.rs src/os/system_ui.rs
 msgid "Internet"
 msgstr "Internet"
@@ -2258,29 +2230,9 @@ msgstr "Internet"
 msgid "Language"
 msgstr "Idioma"
 
-#: src/onboard.rs
-msgid "New games and downloads go here · more places can be added in Settings → Storage"
-msgstr "Jogos novos e downloads vão para cá · dá para adicionar mais lugares em Configurações → Armazenamento"
-
-#: src/onboard.rs
-msgid "New games go to"
-msgstr "Jogos novos vão para"
-
-#: src/onboard.rs
-msgid "Notifications and updates"
-msgstr "Notificações e atualizações"
-
 #: src/onboard.rs src/present.rs
 msgid "Playing"
 msgstr "Jogando"
-
-#: src/onboard.rs
-msgid "Plug it in with a cable, or hold its PS and Share buttons until the light flashes and pair it here"
-msgstr "Conecte com um cabo, ou segure os botões PS e Share até a luz piscar e pareie aqui"
-
-#: src/onboard.rs
-msgid "Plug it in with a cable, or pair it in your system's Bluetooth settings. A keyboard works too."
-msgstr "Conecte com um cabo, ou pareie nas configurações de Bluetooth do sistema. Um teclado também serve."
 
 #: src/onboard.rs
 msgid "Skip"
@@ -2290,37 +2242,9 @@ msgstr "Pular"
 msgid "Sound"
 msgstr "Som"
 
-#: src/onboard.rs
-msgid "Start playing"
-msgstr "Começar a jogar"
-
 #: src/onboard.rs src/theme.rs
 msgid "Wallpaper"
 msgstr "Papel de parede"
-
-#: src/onboard.rs
-msgid "Welcome to SwarmPlay"
-msgstr "Boas-vindas ao SwarmPlay"
-
-#: src/onboard.rs
-msgid "What tells you something, and keeping everything up to date"
-msgstr "O que avisa você, e manter tudo atualizado"
-
-#: src/onboard.rs
-msgid "Where games go"
-msgstr "Onde ficam os jogos"
-
-#: src/onboard.rs
-msgid "Who's playing?"
-msgstr "Quem está jogando?"
-
-#: src/onboard.rs
-msgid "You can change it any time in Settings"
-msgstr "Você pode mudar quando quiser em Configurações"
-
-#: src/onboard.rs
-msgid "Your name and colour, on your avatar and the start screen"
-msgstr "Seu nome e sua cor, no avatar e na tela de início"
 
 #: src/os/install.rs
 msgid "A game is running: close it first, then install"
@@ -5042,10 +4966,6 @@ msgid "Text size"
 msgstr "Tamanho do texto"
 
 #: src/settings.rs
-msgid "The first-run setup: language, controller, look, sound, where games go"
-msgstr "A configuração inicial: idioma, controle, visual, som, onde ficam os jogos"
-
-#: src/settings.rs
 msgid "The panel over your game, recent gameplay and the frame rate"
 msgstr "O painel por cima do jogo, a jogabilidade recente e a taxa de quadros"
 
@@ -6333,10 +6253,6 @@ msgstr "Ordenar por"
 msgid "Continue"
 msgstr "Continuar"
 
-#: ui/onboard.slint:216
-msgid "No controller yet"
-msgstr "Nenhum controle ainda"
-
 #: ui/onboard.slint:259
 msgctxt "Setup"
 msgid "Next"
@@ -7104,6 +7020,169 @@ msgstr "NOVO"
 #: ui/widgets.slint:272
 msgid "● PLAYING"
 msgstr "● JOGANDO"
+
+#: src/onboard.rs
+msgid "Always ready"
+msgstr "Sempre pronto"
+
+#: src/onboard.rs
+msgid "Can you read this from where you play?"
+msgstr "Dá para ler daqui de onde você joga?"
+
+#: src/onboard.rs
+msgid "Choose the size that's comfortable from your seat"
+msgstr "Escolha o tamanho mais confortável para a sua distância"
+
+#: src/onboard.rs
+msgid "Choose what SwarmPlay does in the meantime"
+msgstr "Escolha o que o SwarmPlay faz enquanto isso"
+
+#: src/onboard.rs
+msgid "Choose your avatar"
+msgstr "Escolha seu avatar"
+
+#: src/onboard.rs
+msgid "Closing SwarmPlay stops everything, and you choose when to update"
+msgstr "Fechar o SwarmPlay para tudo, e você escolhe quando atualizar"
+
+#: src/onboard.rs
+msgid "Connect your controller"
+msgstr "Conecte seu controle"
+
+#: src/onboard.rs
+msgid "Downloads go on after you close SwarmPlay, and updates come by themselves"
+msgstr "Os downloads continuam depois que você fecha o SwarmPlay, e as atualizações chegam sozinhas"
+
+#: src/onboard.rs
+msgid "Hold the controller's PS and Share buttons until its light flashes, then pair it here"
+msgstr "Segure os botões PS e Share do controle até a luz piscar e pareie aqui"
+
+#: src/onboard.rs
+msgid "It's how SwarmPlay greets you"
+msgstr "É assim que o SwarmPlay vai receber você"
+
+#: src/onboard.rs
+msgid "New games and their downloads are kept there"
+msgstr "Os jogos novos e os downloads deles ficam lá"
+
+#: src/onboard.rs
+msgid "Only while it's open"
+msgstr "Só enquanto estiver aberto"
+
+#: src/onboard.rs
+msgid "Play without the cable"
+msgstr "Jogue sem o cabo"
+
+#: src/onboard.rs
+msgid "Plug it in with a USB cable"
+msgstr "Ligue-o com um cabo USB"
+
+#: src/onboard.rs
+msgid "Type a name to go on"
+msgstr "Digite um nome para continuar"
+
+#: src/onboard.rs
+msgid "Use your system's network settings · SwarmPlay notices by itself"
+msgstr "Use as configurações de rede do sistema · o SwarmPlay percebe sozinho"
+
+#: src/onboard.rs
+msgid "What's your name?"
+msgstr "Qual é o seu nome?"
+
+#: src/onboard.rs
+msgid "When you're not playing"
+msgstr "Quando você não estiver jogando"
+
+#: src/onboard.rs
+msgid "Where should games go?"
+msgstr "Onde os jogos devem ficar?"
+
+#: src/onboard.rs
+msgid "With a USB cable, or over Bluetooth in your system's settings"
+msgstr "Com um cabo USB ou por Bluetooth, nas configurações do sistema"
+
+#: src/onboard.rs
+msgid "You're connected"
+msgstr "Você já está on-line"
+
+#: src/settings.rs
+msgid "The first-run setup: language, text size, where games go, your name and avatar"
+msgstr "A configuração inicial: idioma, tamanho do texto, onde ficam os jogos, seu nome e avatar"
+
+#: ui/screens/boot.slint
+msgid "Welcome, {}"
+msgstr "Boas-vindas, {}"
+
+#: ui/screens/boot.slint
+msgid "SwarmPlay is ready for you"
+msgstr "O SwarmPlay está pronto para você"
+
+#: ui/screens/boot.slint
+msgid "Getting your games ready…"
+msgstr "Preparando seus jogos…"
+
+#~ msgid "All set, {}"
+#~ msgstr "Tudo pronto, {}"
+
+#~ msgid "Connect a controller"
+#~ msgstr "Conecte um controle"
+
+#~ msgid "Connect your controller and press any button"
+#~ msgstr "Conecte seu controle e pressione qualquer botão"
+
+#~ msgid "Games, their pictures and updates come from the internet · connect in your system's settings, SwarmPlay notices"
+#~ msgstr "Os jogos, as imagens e as atualizações vêm da internet · conecte nas configurações do sistema, o SwarmPlay percebe sozinho"
+
+#~ msgid "Here's what you chose · everything can be changed in Settings"
+#~ msgstr "Veja o que você escolheu · tudo pode ser mudado em Configurações"
+
+#~ msgid "How games open, and controllers in Windows games"
+#~ msgstr "Como os jogos abrem, e os controles nos jogos de Windows"
+
+#~ msgid "How loud, where it plays, and the system's own sounds and music"
+#~ msgstr "O volume, onde o som sai e os sons e a música do sistema"
+
+#~ msgid "New games and downloads go here · more places can be added in Settings → Storage"
+#~ msgstr "Jogos novos e downloads vão para cá · dá para adicionar mais lugares em Configurações → Armazenamento"
+
+#~ msgid "New games go to"
+#~ msgstr "Jogos novos vão para"
+
+#~ msgid "Notifications and updates"
+#~ msgstr "Notificações e atualizações"
+
+#~ msgid "Plug it in with a cable, or hold its PS and Share buttons until the light flashes and pair it here"
+#~ msgstr "Conecte com um cabo, ou segure os botões PS e Share até a luz piscar e pareie aqui"
+
+#~ msgid "Plug it in with a cable, or pair it in your system's Bluetooth settings. A keyboard works too."
+#~ msgstr "Conecte com um cabo, ou pareie nas configurações de Bluetooth do sistema. Um teclado também serve."
+
+#~ msgid "Start playing"
+#~ msgstr "Começar a jogar"
+
+#~ msgid "Welcome to SwarmPlay"
+#~ msgstr "Boas-vindas ao SwarmPlay"
+
+#~ msgid "What tells you something, and keeping everything up to date"
+#~ msgstr "O que avisa você, e manter tudo atualizado"
+
+#~ msgid "Where games go"
+#~ msgstr "Onde ficam os jogos"
+
+#~ msgid "Who's playing?"
+#~ msgstr "Quem está jogando?"
+
+#~ msgid "You can change it any time in Settings"
+#~ msgstr "Você pode mudar quando quiser em Configurações"
+
+#~ msgid "Your name and colour, on your avatar and the start screen"
+#~ msgstr "Seu nome e sua cor, no avatar e na tela de início"
+
+#~ msgid "The first-run setup: language, controller, look, sound, where games go"
+#~ msgstr "A configuração inicial: idioma, controle, visual, som, onde ficam os jogos"
+
+#~ msgid "No controller yet"
+#~ msgstr "Nenhum controle ainda"
 
 #~ msgid "Connected as {name} · {n} of your devices online"
 #~ msgstr "Conectado como {name} · {n} dos seus aparelhos on-line"

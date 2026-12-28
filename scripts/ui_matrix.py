@@ -168,30 +168,28 @@ STEPS = [
     ("13i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),  # R1 R1: Video clips only
 ]
 
-# The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to the start screen.
-# "Next" (Page Down) goes on from anywhere on a page, as R2 does.
+# The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to Home.
+# Enter answers a page with what's highlighted; "Next" (Page Down) goes on as it is, as R2 does.
 ONBOARD_STEPS = [
     ("o00-press", ["sleep:5"]),                            # after the start-up animation
-    ("o01-language", ["Return", "sleep:1.2"]),
-    ("o02-controller", ["Return", "sleep:1.2"]),           # the language in use, chosen again: on
-    ("o03-internet", ["Next", "sleep:1.2"]),
-    ("o04-profile", ["Next", "sleep:1.2"]),
-    ("o04b-name-keys", ["Return", "sleep:0.8"] + ["BackSpace"] * 10 + ["J", "o", "a", "n", "a", "sleep:0.6"]),
-    ("o04c-named", ["Return", "sleep:0.8", "Down", "Down", "Right", "Right", "sleep:0.8"]),   # the name, then a colour
-    ("o04d-avatars", ["Up", "Return", "sleep:1.5"]),                                 # Avatar: the grid
-    ("o04e-avatar-game", ["Right", "Right", "Right", "sleep:0.4", "Return", "sleep:1.2"]),  # a game's art
-    ("o05-look", ["Next", "sleep:1.2", "Left", "sleep:1.8"]),                        # Particles, live
-    ("o06-sound", ["Next", "sleep:1.2"]),
-    ("o07-storage", ["Next", "sleep:1.2"]),
-    ("o07b-pick", ["Return", "sleep:1"]),                                            # Install new games to: the drives
-    ("o07c-back", ["Escape", "sleep:1"]),                                            # closed: the same page
-    ("o08-playing", ["Next", "sleep:1.2"]),
-    ("o09-notify", ["Next", "sleep:1.2"]),
-    ("o10-done", ["Next", "sleep:1.4"]),
-    ("o11-who", ["Return", "sleep:3"]),                                              # who's using this controller?
-    ("o12-add-user", ["Left", "sleep:0.5", "Return", "sleep:1.5"]),                  # Add user: the short setup
-    ("o13-two-users", ["Next", "sleep:0.8", "Next", "sleep:0.8", "Next", "sleep:0.8", "Return", "sleep:2"]),
-    ("o14-home", ["Left", "sleep:0.4", "Return", "sleep:4"]),                        # Joana again, then Home
+    ("o01-controller", ["Return", "sleep:1.4"]),           # SwarmPlayOS's: pairing
+    ("o02-language", ["Next", "sleep:1.4"]),
+    ("o03-internet", ["Return", "sleep:1.4"]),             # the language in use, chosen: on
+    ("o04-text-size", ["Next", "sleep:1.4"]),
+    ("o04b-text-largest", ["Down", "Down", "sleep:0.8"]),  # shown as it's highlighted, not kept
+    ("o05-rest", ["Next", "sleep:1.4"]),
+    ("o06-storage", ["Return", "sleep:1.4"]),
+    ("o06b-place", ["Down", "Down", "Down", "Return", "sleep:1"]),  # Add a place: the drives
+    ("o07-name", ["Escape", "sleep:1", "Next", "sleep:1.4"]),  # empty: nobody has said yet
+    ("o07b-name-asked", ["Next", "sleep:0.8"]),            # no going on without one
+    ("o07c-name-keys", ["J", "o", "a", "n", "a", "sleep:0.8"]),    # typed straight in: the keyboard comes up
+    ("o07d-named", ["Return", "sleep:1"]),                 # Next is there now, highlighted
+    ("o08-avatar", ["Return", "sleep:1.4"]),
+    ("o08b-colour", ["Down", "Right", "Right", "sleep:0.8"]),
+    ("o08c-avatars", ["Up", "Return", "sleep:1.5"]),       # Avatar: the grid
+    ("o08d-avatar-game", ["Right", "Right", "Right", "sleep:0.4", "Return", "sleep:1.2"]),  # a game's art
+    ("o09-arrival", ["Next", "sleep:2.6"]),                # Welcome, Joana
+    ("o10-home", ["sleep:6"]),                             # by itself
 ]
 
 
@@ -315,6 +313,10 @@ exit 0
            "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"
+        # A settings file with nothing said about the setup counts as someone set up before it, who
+        # goes by the system's name (src/config.rs): this one is a new player.
+        settings = home / ".config/swarmplay/config.json"
+        settings.write_text(json.dumps({**json.loads(settings.read_text()), "setup_done": False}))
     video = bool(os.environ.get("UI_MATRIX_VIDEO"))
     if video:
         env["SWARMPLAY_FRAME_STATS"] = "1"
