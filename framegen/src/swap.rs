@@ -2,13 +2,18 @@
 //!
 //! Everything happens in the game's own call to vkQueuePresentKHR, on its own queue: the only
 //! moment both the queue and the swapchain are ours to use. V-Sync (FIFO) spaces the frames: each
-//! waits its turn on the screen, so the game slows to the pace the screen can show them at.
+//! waits its turn on the screen. So only as many are made as the screen has room for (src/pace.rs),
+//! or the game would wait too; unless the player wants even steps, always the same number, and the
+//! game slowed to the pace the screen can show them at.
 
 use crate::conf::{Choice, Meter};
 use crate::engine::{pixels, Engine, Pixels};
+use crate::pace::Pace;
 use crate::{lock, say, Dev};
 use ash::vk::{self, Handle};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Frames being worked on at once, at most.
 const SLOTS: usize = 4;
@@ -31,6 +36,10 @@ pub struct Swap {
     dead: bool,
     work: Option<Work>,
     meter: Meter,
+    pace: Pace,
+    /// When the game brought its last frame, and how long we've waited on the screen since.
+    came: Option<Instant>,
+    held: Duration,
 }
 
 /// What of the device a swapchain keeps (not the device's entry itself, which holds the swapchains).
@@ -84,7 +93,7 @@ pub unsafe fn create(d: &Arc<Dev>, info: &vk::SwapchainCreateInfoKHR, alloc: *co
         if able.is_some() { format!("{}x frames", want.frames) } else if want.frames > 1 { "can't make frames for it".into() } else { "off".into() });
     let s = Swap {
         d: Arc::new(DevFns { fns: d.fns.clone(), spent: d.spent.clone() }), size, format: info.image_format, made_for: want.frames, asked: want.frames,
-        dead: images.is_empty(), able: able.map(|a| a.0), images, work: None, meter: Meter::new(),
+        dead: images.is_empty(), able: able.map(|a| a.0), images, work: None, meter: Meter::new(), pace: Pace::new(), came: None, held: Duration::ZERO,
     };
     lock(&d.swaps).insert(*out, Arc::new(Mutex::new(s)));
     r
@@ -115,8 +124,23 @@ pub unsafe fn present(d: &Arc<Dev>, queue: vk::Queue, info: &vk::PresentInfoKHR)
 
     let mut made = 0;
     let mut ms = None;
-    let mut r = if s.able.is_some() && !s.dead && want.frames > 1 && s.made_for > 1 {
-        match s.between(d, queue, info, want) {
+    let making = s.able.is_some() && !s.dead && want.frames > 1 && s.made_for > 1;
+    // The moments to show; none: the game fills the screen by itself, and is let be.
+    let plan = if !making || want.even { None } else {
+        let now = Instant::now();
+        let interval = s.came.replace(now).map_or(0.0, |t| (now - t).as_secs_f64());
+        let blocked = std::mem::take(&mut s.held).as_secs_f64() + d.waited.swap(0, Ordering::Relaxed) as f64 / 1e9;
+        let most = want.frames.min(s.made_for);
+        Some(s.pace.frame(interval, blocked, want.hz as f64, most))
+    };
+    let mut r = if plan.as_ref().is_some_and(|p| p.is_empty()) {
+        if let Some(w) = &mut s.work { w.engine.forget(); }
+        let start = Instant::now();
+        let r = s.as_fifo(info, plain);
+        s.held += start.elapsed();
+        r
+    } else if making {
+        match s.between(d, queue, info, want, plan.as_deref()) {
             Ok((r, n, t)) => { made = n; ms = t; r }
             Err(Failed::Before(e)) => { say!("{e}: the game's own frames from now on"); s.close(); s.dead = true; plain() }
             Err(Failed::After(e)) => { say!("{e}: the game's own frames from now on"); s.dead = true; e }
@@ -163,9 +187,10 @@ impl Swap {
         r
     }
 
-    /// The frames in between, then the game's. Says how it went, how many were made, and what the
-    /// last measured ones cost.
-    unsafe fn between(&mut self, d: &Dev, queue: vk::Queue, info: &vk::PresentInfoKHR, want: Choice) -> Result<(vk::Result, u32, Option<f32>), Failed> {
+    /// The frames in between, then the game's: at the moments of `plan`, the last of which goes on
+    /// the game's own image (as it is, at 1), or evenly spread without one. Says how it went, how
+    /// many were added, and what the last measured ones cost.
+    unsafe fn between(&mut self, d: &Dev, queue: vk::Queue, info: &vk::PresentInfoKHR, want: Choice, plan: Option<&[f32]>) -> Result<(vk::Result, u32, Option<f32>), Failed> {
         let fns = d.swap.as_ref().unwrap();
         let v = &d.fns;
         let swapchain = *info.p_swapchains;
@@ -189,8 +214,10 @@ impl Swap {
 
         // An image of the swapchain for each new frame, once there's a frame before this one.
         let mut got = vec![];
+        let more = plan.map_or(self.made_for as usize, |p| p.len()) - 1;
+        let start = Instant::now();
         if w.engine.seen() >= 1 {
-            for k in 0..(self.made_for - 1) as usize {
+            for k in 0..more {
                 let mut i = 0;
                 let r = (fns.acquire_next_image_khr)(d.handle, swapchain, PATIENCE, slot.got[k], vk::Fence::null(), &mut i);
                 // None free, or the window changed: as many as there are. The game's present says the rest.
@@ -198,21 +225,26 @@ impl Swap {
                 got.push((i as usize, slot.got[k]));
             }
         }
+        self.held += start.elapsed();
+        // Fewer images than moments: evenly over what there is.
+        let n = got.len() + 1;
+        let moments: Vec<f32> = match plan { Some(p) if p.len() == n => p.to_vec(), _ => (1..=n).map(|k| k as f32 / n as f32).collect() };
 
         // From here on images are held. Should recording fail they stay held, and frames are made no
         // more: they're the ones asked for on top of the game's own, so it never runs short.
         let mut record = || -> Result<(), vk::Result> {
             v.reset_command_buffer(slot.cmd, vk::CommandBufferResetFlags::empty())?;
             v.begin_command_buffer(slot.cmd, &vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
-            let clock = d.families[family as usize].timestamp_valid_bits > 0 && !got.is_empty();
+            // The game's own image holds a moment before its frame, once there's a frame before it.
+            let last = moments.last().copied().filter(|t| *t < 0.999 && w.engine.seen() >= 1);
+            let clock = d.families[family as usize].timestamp_valid_bits > 0 && (!got.is_empty() || last.is_some());
             if clock {
                 v.cmd_reset_query_pool(slot.cmd, w.query, at as u32 * 2, 2);
                 v.cmd_write_timestamp(slot.cmd, vk::PipelineStageFlags::BOTTOM_OF_PIPE, w.query, at as u32 * 2);
             }
             w.engine.take(slot.cmd, images[real], pixels_out);
-            for (k, (i, _)) in got.iter().enumerate() {
-                w.engine.make(slot.cmd, (k + 1) as f32 / (got.len() + 1) as f32, images[*i], pixels_out);
-            }
+            for ((i, _), t) in got.iter().zip(&moments) { w.engine.make(slot.cmd, *t, images[*i], pixels_out); }
+            if let Some(t) = last { w.engine.make(slot.cmd, t, images[real], pixels_out); }
             if clock { v.cmd_write_timestamp(slot.cmd, vk::PipelineStageFlags::BOTTOM_OF_PIPE, w.query, at as u32 * 2 + 1); }
             v.end_command_buffer(slot.cmd)?;
             slot.timed = clock;
@@ -228,6 +260,7 @@ impl Swap {
         let submit = vk::SubmitInfo::default().wait_semaphores(&waits).wait_dst_stage_mask(&stages).command_buffers(&cmds).signal_semaphores(&done);
         if let Err(e) = v.queue_submit(queue, &[submit], slot.fence) { return Err(Failed::After(e)); }
 
+        let start = Instant::now();
         let mut worst = vk::Result::SUCCESS;
         for (i, _) in &got {
             let (wait, chain, index) = ([w.ready[*i]], [swapchain], [*i as u32]);
@@ -240,6 +273,7 @@ impl Swap {
         (mine.wait_semaphore_count, mine.p_wait_semaphores) = (1, wait.as_ptr());
         let n = got.len() as u32;
         let r = self.as_fifo(info, || (fns.queue_present_khr)(queue, &mine));
+        self.held += start.elapsed();
         Ok((if r == vk::Result::SUCCESS { worst } else { r }, n, ms))
     }
 

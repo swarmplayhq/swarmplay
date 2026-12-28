@@ -63,6 +63,9 @@ fn dev_of(p: &Path) -> u64 { crate::winsys::volume_id(p) }
 
 pub fn size_of(p: &Path) -> Option<u64> { SIZES.lock().unwrap().as_ref().and_then(|m| m.get(p).copied()) }
 
+/// Gone: another game put in the same folder is counted anew.
+fn forget_size(p: &Path) { if let Some(m) = SIZES.lock().unwrap().as_mut() { m.remove(p); } }
+
 /// Count the sizes not known yet, in the background; the list is shown again as they come.
 fn count_sizes(paths: Vec<PathBuf>) {
     let todo: Vec<PathBuf> = paths.into_iter().filter(|p| size_of(p).is_none()).collect();
@@ -71,7 +74,7 @@ fn count_sizes(paths: Vec<PathBuf>) {
         for p in todo {
             let bytes = crate::storage::du(&p);
             SIZES.lock().unwrap().get_or_insert_with(HashMap::new).insert(p, bytes);
-            let _ = slint::invoke_from_event_loop(|| with_app(|app| app.games_push()));
+            let _ = slint::invoke_from_event_loop(|| with_app(|app| { app.games_push(); app.delete_counted(); }));
         }
         COUNTING.store(false, Ordering::Release);
     });
@@ -384,6 +387,8 @@ impl App {
     pub fn ask_delete(&mut self, doomed: Vec<PathBuf>) {
         let doomed: Vec<PathBuf> = doomed.into_iter().filter(|p| !self.live.iter().any(|s| Path::new(&s.path) == p)).collect();
         if doomed.is_empty() { return audio::play(Sound::Error); }
+        // Counted while the card asks, for what it frees; nobody may have opened the games' list.
+        count_sizes(doomed.clone());
         self.games_view.doomed = doomed;
         self.power_ask(crate::os::power::Power::Delete);
     }
@@ -402,6 +407,11 @@ impl App {
         }
     }
 
+    /// A game's size came in: the card asking about it says what it frees.
+    fn delete_counted(&self) {
+        if self.power.what == Some(crate::os::power::Power::Delete) && !self.games_view.doomed.is_empty() { self.power_push(); }
+    }
+
     /// Confirmed on the card: each game goes (what SwarmPlay installed, by its installer).
     pub fn delete_games(&mut self) {
         let doomed = std::mem::take(&mut self.games_view.doomed);
@@ -411,12 +421,14 @@ impl App {
         for p in &doomed {
             let name = self.local_at(p).map(|l| self.locals[l].name.clone()).unwrap_or_else(|| p.display().to_string());
             let own = records.iter().find(|r| r.state == crate::installer::State::Installed && r.path.as_deref() == Some(p.as_path()));
+            // Before it goes: after, there's nothing to count.
+            let size = size_of(p).unwrap_or_else(|| crate::storage::du(p));
             let result = match own {
                 Some(r) => self.installer.uninstall(&r.key).map(|_| ()),
                 None => deletable(p, &dirs).and_then(|real| delete_folder(&real)),
             };
             match result {
-                Ok(()) => { gone += 1; freed += size_of(p).unwrap_or(0); self.games_view.picked.remove(p); }
+                Ok(()) => { gone += 1; freed += size; forget_size(p); self.games_view.picked.remove(p); }
                 Err(e) => failed.push(format!("{name}: {e:#}")),
             }
         }

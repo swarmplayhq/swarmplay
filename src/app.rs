@@ -3932,6 +3932,7 @@ impl App {
             return;
         }
         let screen = self.game_screen(&game.id);
+        crate::framegen::set_screen_hz(self.screen_hz());
         match self.sessions.launch(&game, screen) {
             Ok(()) => {
                 audio::play(Sound::Launch);

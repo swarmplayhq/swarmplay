@@ -86,9 +86,11 @@ pub struct Config {
     /// Games play inside a Gamescope of their own (src/gamescope.rs), where the overlay is
     /// Gamescope's and the game's picture can be captured; on by default where it's installed.
     pub game_gamescope: bool,
-    /// Frame generation (src/framegen.rs): "Off", "2x", "3x", "4x"; and "Performance" or "Quality".
+    /// Frame generation (src/framegen.rs): "Off", "2x", "3x", "4x"; "Performance" or "Quality"; and
+    /// "Free" (never slowing the game) or "Even".
     pub framegen: String,
     pub framegen_quality: String,
+    pub framegen_pace: String,
     /// How much of the game Gamescope's capture keeps for "Save recent gameplay", in seconds (0: none).
     pub replay_secs: u32,
     /// Windows games get every controller through SDL, as XInput ones (src/wine_pads.rs); off,
@@ -201,6 +203,7 @@ impl Default for Config {
             game_gamescope: true,
             framegen: "Off".into(),
             framegen_quality: "Performance".into(),
+            framegen_pace: "Free".into(),
             replay_secs: 60,
             wine_xinput_pads: false,
             pc_pad: "Automatic".into(),

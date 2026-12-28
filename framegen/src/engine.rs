@@ -233,6 +233,11 @@ impl Engine {
         self.seen
     }
 
+    /// The next frame follows none of these: some went by without being taken in.
+    pub fn forget(&mut self) {
+        self.seen = 0;
+    }
+
     unsafe fn run(&self, cmd: vk::CommandBuffer, pipe: &Option<Pipe>, set: vk::DescriptorSet, params: Params, groups: (u32, u32)) {
         let (d, pipe) = (&self.device, pipe.as_ref().unwrap());
         d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe.pipeline);

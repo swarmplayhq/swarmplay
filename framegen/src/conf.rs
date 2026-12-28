@@ -3,19 +3,23 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
-/// SwarmPlay's file (src/framegen.rs writes it): `frames=2` and `quality=performance`, one a line.
+/// SwarmPlay's file (src/framegen.rs writes it): `frames=2`, `quality=performance`, `pace=free` and `hz=60`, one a line.
 pub const CONFIG: &str = "SWARMPLAY_FRAMEGEN_CONFIG";
 /// Where the layer writes what it's doing, for SwarmPlay to show.
 pub const STATUS: &str = "SWARMPLAY_FRAMEGEN_STATUS";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice {
-    /// Frames shown for each one the game draws: 1 (off) to 4.
+    /// Frames shown for each one the game draws, at most: 1 (off) to 4.
     pub frames: u32,
     pub quality: bool,
+    /// Always that many, the game held to the pace of it; or as many as fit (src/pace.rs).
+    pub even: bool,
+    /// What the screen shows in a second.
+    pub hz: u32,
 }
 
-pub const OFF: Choice = Choice { frames: 1, quality: false };
+pub const OFF: Choice = Choice { frames: 1, quality: false, even: false, hz: 60 };
 
 pub fn parse(text: &str) -> Choice {
     let mut c = OFF;
@@ -23,6 +27,8 @@ pub fn parse(text: &str) -> Choice {
         match (k.trim(), v.trim()) {
             ("frames", v) => c.frames = v.parse().map_or(1, |n: u32| n.clamp(1, 4)),
             ("quality", v) => c.quality = v == "quality",
+            ("pace", v) => c.even = v == "even",
+            ("hz", v) => c.hz = v.parse().ok().filter(|n| (24..=1000).contains(n)).unwrap_or(OFF.hz),
             _ => {}
         }
     }
@@ -65,6 +71,8 @@ impl Meter {
         if let Some(ms) = ms { self.ms = if self.ms == 0.0 { ms } else { self.ms * 0.9 + ms * 0.1 }; }
         let s = self.since.elapsed().as_secs_f32();
         if s < 1.0 { return; }
+        // On, with nothing to do: the game fills the screen by itself.
+        let state = if state == "on" && self.made == 0 { "idle" } else { state };
         if let Some(path) = &self.path {
             let line = format!("{{\"pid\":{},\"game_fps\":{:.1},\"shown_fps\":{:.1},\"ms\":{:.2},\"w\":{},\"h\":{},\"state\":\"{state}\"}}\n",
                 std::process::id(), self.game as f32 / s, (self.game + self.made) as f32 / s, self.ms, size.0, size.1);
@@ -81,8 +89,10 @@ mod tests {
 
     #[test]
     fn the_file_is_read_and_nonsense_is_off() {
-        assert_eq!(parse("# x\nframes=2\nquality=quality\n"), Choice { frames: 2, quality: true });
-        assert_eq!(parse("frames = 9\nquality=performance"), Choice { frames: 4, quality: false });
+        assert_eq!(parse("# x\nframes=2\nquality=quality\n"), Choice { frames: 2, quality: true, ..OFF });
+        assert_eq!(parse("frames = 9\nquality=performance"), Choice { frames: 4, ..OFF });
+        assert_eq!(parse("frames=2\npace=even\nhz=144"), Choice { frames: 2, even: true, hz: 144, ..OFF });
+        assert_eq!(parse("pace=\nhz=0"), OFF, "an unknown screen is taken for a 60 Hz one");
         assert_eq!(parse("frames=many"), OFF);
         assert_eq!(parse(""), OFF);
     }

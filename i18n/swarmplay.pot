@@ -2856,6 +2856,44 @@ msgid "this desktop"
 msgstr ""
 
 #: src/framegen.rs
+msgid "Even steps"
+msgstr ""
+
+#: src/framegen.rs
+msgid "Keep the game's speed"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Frame generation pace"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Keep the game's speed: only fills what the screen has room for · Even steps: smoother, but slows a game the screen can't fit"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Restore frame generation defaults"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Off, Performance and Keep the game's speed: how SwarmPlay comes"
+msgstr ""
+
+#: src/settings.rs
+msgid "Back to how it came"
+msgstr ""
+
+#: src/repack_ui.rs
+msgid "{} may not run well"
+msgstr ""
+
+#: src/repack_ui.rs
+msgid "{n} damaged file: install it again"
+msgid_plural "{n} damaged files: install it again"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/framegen.rs
 msgid "Not in this game"
 msgstr ""
 
@@ -2876,7 +2914,7 @@ msgid "Frame generation quality"
 msgstr ""
 
 #: src/overlay_ui.rs
-msgid "Makes frames between the game's: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
+msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
 msgstr ""
 
 #: src/overlay_ui.rs

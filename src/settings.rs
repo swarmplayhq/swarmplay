@@ -88,9 +88,11 @@ pub enum SId {
     ReplayLength,
     /// The performance overlay's level (src/perf_hud.rs).
     PerfHud,
-    /// Frame generation, and how carefully (src/framegen.rs).
+    /// Frame generation, how carefully, at whose pace, and back to how it came (src/framegen.rs).
     FrameGen,
     FrameGenQuality,
+    FrameGenPace,
+    FrameGenReset,
     // Storage (src/storage.rs)
     StoragePlace(u16),
     /// A line of a drive's legend: games, downloads, media, other.
@@ -176,7 +178,7 @@ fn same_row(row: (SId, &str), rows: &[(SId, &str)]) -> Option<usize> {
 /// Linux runs them, Wake-on-LAN through NetworkManager) and the VPN rows (NetworkManager, and
 /// downloads bound to the VPN's interface).
 pub fn linux_only(id: SId) -> bool {
-    matches!(id, SId::GameGamescope | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
+    matches!(id, SId::GameGamescope | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::FrameGenReset | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
         | SId::ReplayLength | SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway
         | SId::RemoteTailnet | SId::RemoteWake | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart
         | SId::VpnOnly | SId::Vpn | SId::VpnAdd)
@@ -1008,7 +1010,11 @@ impl App {
             }
             SId::FrameGenQuality => {
                 let now = self.cfg.lock().unwrap().framegen_quality == crate::framegen::QUALITIES[1];
-                self.set_framegen_quality(crate::framegen::QUALITIES[!now as usize]);
+                self.framegen_change(|c| c.framegen_quality = crate::framegen::QUALITIES[!now as usize].into());
+            }
+            SId::FrameGenPace => {
+                let now = self.cfg.lock().unwrap().framegen_pace == crate::framegen::PACES[1];
+                self.framegen_change(|c| c.framegen_pace = crate::framegen::PACES[!now as usize].into());
             }
             SId::ReplayLength => {
                 let next = crate::overlay_ui::replay_step(self.cfg.lock().unwrap().replay_secs, dir);
@@ -1150,6 +1156,11 @@ impl App {
             SId::SwitchUser => { audio::play(Sound::Select); self.switch_user(); }
             SId::RemoveUser => self.remove_user_pressed(),
             SId::RunSetup => { audio::play(Sound::Select); self.onboard_open(None); }
+            SId::FrameGenReset => {
+                audio::play(Sound::Select);
+                self.framegen_change(crate::framegen::reset);
+                self.note_setting(SId::FrameGenReset, &tr!("Back to how it came"), 1);
+            }
             SId::Emulator | SId::Extra | SId::ThemeImage => {
                 let cfg = self.cfg.lock().unwrap().clone();
                 let text = match id {
@@ -1170,7 +1181,7 @@ impl App {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
-            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut | SId::TextSize => self.settings_change(i, 1),
+            SId::Resolution | SId::Present | SId::PcPad | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::ReplayLength | SId::UploadLimit | SId::Display | SId::Language | SId::AvatarColor | SId::ThemeWallpaper | SId::ThemeAccent | SId::SoundOut | SId::TextSize => self.settings_change(i, 1),
             // A press turns it up a step (◂ ▸ go both ways).
             SId::SoundVolume => self.settings_change(i, 1),
             // A press turns it up, and round to off after 10.
@@ -1394,7 +1405,7 @@ mod tests {
     fn linux_only_rows_and_the_sections_they_empty_go_on_windows() {
         let h = |label: &str| (SId::Header, row(0, label));
         let r = |id: SId| (id, row(2, "x"));
-        let mut rows = vec![h("SCREEN"), r(SId::Fullscreen), r(SId::GameGamescope), r(SId::FrameGen), r(SId::FrameGenQuality), h("OVERLAY"), r(SId::OverlayHelper), r(SId::PerfHud),
+        let mut rows = vec![h("SCREEN"), r(SId::Fullscreen), r(SId::GameGamescope), r(SId::FrameGen), r(SId::FrameGenQuality), r(SId::FrameGenPace), r(SId::FrameGenReset), h("OVERLAY"), r(SId::OverlayHelper), r(SId::PerfHud),
             h(crate::remote_ui::SECTION), r(SId::RemotePlay), r(SId::RemoteDevice(0)), h("DOWNLOADS"), r(SId::VpnOnly), r(SId::SeedCompleted),
             h(""), r(SId::Quit)];
         hide_linux_only(&mut rows);

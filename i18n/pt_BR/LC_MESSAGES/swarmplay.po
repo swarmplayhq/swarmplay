@@ -2786,6 +2786,44 @@ msgid "this desktop"
 msgstr "este ambiente"
 
 #: src/framegen.rs
+msgid "Even steps"
+msgstr "Passos iguais"
+
+#: src/framegen.rs
+msgid "Keep the game's speed"
+msgstr "Manter a velocidade do jogo"
+
+#: src/overlay_ui.rs
+msgid "Frame generation pace"
+msgstr "Ritmo da geração de quadros"
+
+#: src/overlay_ui.rs
+msgid "Keep the game's speed: only fills what the screen has room for · Even steps: smoother, but slows a game the screen can't fit"
+msgstr "Manter a velocidade do jogo: só preenche o que cabe na tela · Passos iguais: mais uniforme, mas segura o jogo quando não cabe na tela"
+
+#: src/overlay_ui.rs
+msgid "Restore frame generation defaults"
+msgstr "Restaurar o padrão da geração de quadros"
+
+#: src/overlay_ui.rs
+msgid "Off, Performance and Keep the game's speed: how SwarmPlay comes"
+msgstr "Desligada, Desempenho e Manter a velocidade do jogo: como o SwarmPlay vem"
+
+#: src/settings.rs
+msgid "Back to how it came"
+msgstr "De volta ao padrão"
+
+#: src/repack_ui.rs
+msgid "{} may not run well"
+msgstr "{} pode não rodar bem"
+
+#: src/repack_ui.rs
+msgid "{n} damaged file: install it again"
+msgid_plural "{n} damaged files: install it again"
+msgstr[0] "{n} arquivo danificado: instale de novo"
+msgstr[1] "{n} arquivos danificados: instale de novo"
+
+#: src/framegen.rs
 msgid "Not in this game"
 msgstr "Não neste jogo"
 
@@ -2806,8 +2844,8 @@ msgid "Frame generation quality"
 msgstr "Qualidade da geração de quadros"
 
 #: src/overlay_ui.rs
-msgid "Makes frames between the game's: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
-msgstr "Cria quadros entre os do jogo: 30 por segundo parecem 60 · adiciona um pequeno atraso · no jogo, PS → Quadros muda"
+msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
+msgstr "Cria quadros entre os do jogo, até esse tanto para cada um: 30 por segundo parecem 60 · adiciona um pequeno atraso · no jogo, PS → Quadros muda"
 
 #: src/overlay_ui.rs
 msgid "Frame generation"

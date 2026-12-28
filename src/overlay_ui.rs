@@ -591,10 +591,10 @@ impl App {
             9 => audio::play(Sound::Move),
             // Frames: none made, then 2, 3, 4 shown for each of the game's; the game takes it up at once.
             10 if crate::framegen::available() => {
-                let now = self.cfg.lock().unwrap().framegen.clone();
-                // Asked before it's on: afterwards the game is held to a share of the screen's rate.
+                let (now, even) = { let c = self.cfg.lock().unwrap(); (c.framegen.clone(), c.framegen_pace == "Even") };
+                // In even steps the game is held to a share of the screen's rate: asked before it's on.
                 let hz = self.screen_hz();
-                if crate::framegen::index(&now) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
+                if even && crate::framegen::index(&now) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
                     // The answer to the player's own press: shown over the game, whatever else is kept quiet.
                     self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("This game already runs at {} fps", hz),
                         &tr!("This may put it in slow motion"), crate::toast::Action::None, "framegen", true);
@@ -795,39 +795,43 @@ impl App {
     }
 
     /// The refresh rate of the screen SwarmPlay (and its games) are on; 0: unknown.
-    fn screen_hz(&self) -> u32 {
+    pub fn screen_hz(&self) -> u32 {
         self.ui().window().with_winit_window(|win: &winit::window::Window| {
             win.current_monitor().or_else(|| win.primary_monitor())?.refresh_rate_millihertz().map(|m| (m + 500) / 1000)
         }).flatten().unwrap_or(0)
     }
 
-    /// Settings → Screen and video: frame generation, and how carefully once it's on.
+    /// Settings → Screen and video: frame generation, how carefully, at whose pace, and back to how it came.
     pub fn framegen_rows(&self, cfg: &crate::config::Config) -> Vec<(SId, SettingData)> {
         if !crate::framegen::available() { return Vec::new(); }
         let mut r = SettingData { kind: 3, label: tr!("Frame generation").into(), ..Default::default() };
         r.value = crate::framegen::label(&cfg.framegen).into();
-        r.help = tr!("Makes frames between the game's: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it").into();
+        r.help = tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it").into();
         let mut rows = vec![(SId::FrameGen, r)];
-        if crate::framegen::index(&cfg.framegen) > 0 {
-            let mut r = SettingData { kind: 3, label: tr!("Frame generation quality").into(), ..Default::default() };
-            r.value = crate::framegen::quality_label(&cfg.framegen_quality).into();
-            r.help = tr!("Quality follows small things better, and takes more of the graphics card").into();
-            rows.push((SId::FrameGenQuality, r));
-        }
+        let mut r = SettingData { kind: 3, label: tr!("Frame generation quality").into(), ..Default::default() };
+        r.value = crate::framegen::quality_label(&cfg.framegen_quality).into();
+        r.help = tr!("Quality follows small things better, and takes more of the graphics card").into();
+        rows.push((SId::FrameGenQuality, r));
+        let mut r = SettingData { kind: 3, label: tr!("Frame generation pace").into(), ..Default::default() };
+        r.value = crate::framegen::pace_label(&cfg.framegen_pace).into();
+        r.help = tr!("Keep the game's speed: only fills what the screen has room for · Even steps: smoother, but slows a game the screen can't fit").into();
+        rows.push((SId::FrameGenPace, r));
+        let mut r = SettingData { kind: 4, label: tr!("Restore frame generation defaults").into(), ..Default::default() };
+        r.help = tr!("Off, Performance and Keep the game's speed: how SwarmPlay comes").into();
+        rows.push((SId::FrameGenReset, r));
         rows
     }
 
     /// Frame generation at a choice: saved, and in the running game at once.
     pub fn set_framegen(&mut self, level: &str) {
-        self.save_cfg(|c| c.framegen = level.to_string());
-        let quality = self.cfg.lock().unwrap().framegen_quality.clone();
-        crate::framegen::write(level, &quality);
+        self.framegen_change(|c| c.framegen = level.to_string());
     }
 
-    pub fn set_framegen_quality(&mut self, quality: &str) {
-        self.save_cfg(|c| c.framegen_quality = quality.to_string());
-        let level = self.cfg.lock().unwrap().framegen.clone();
-        crate::framegen::write(&level, quality);
+    pub fn framegen_change(&mut self, f: impl FnOnce(&mut crate::config::Config)) {
+        self.save_cfg(f);
+        // A running game's screen was told when it started (its Gamescope may show fewer).
+        if self.live.is_empty() { crate::framegen::set_screen_hz(self.screen_hz()); }
+        crate::framegen::write(&self.cfg.lock().unwrap());
     }
 
     pub fn overlay_helper_pressed(&mut self) {

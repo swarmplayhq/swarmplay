@@ -26,7 +26,7 @@ pub struct RepackJob {
     /// What its archives weigh (its record's total).
     pub size: u64,
     pub name: String,
-    /// 0: checking its files, 1: installing.
+    /// 0: checking its files, 1: installing, 2: checking the installed game's.
     pub phase: u8,
     pub frac: f32,
     pub cancel: Arc<AtomicBool>,
@@ -128,7 +128,6 @@ impl App {
     /// How far a repack's install is (below 0: not installing).
     pub fn repack_progress(&self, r: usize) -> f32 {
         match (&self.repack_job, self.repacks.get(r)) {
-            // Checking the files is the first tenth, unpacking the rest.
             (Some(j), Some(v)) if j.dir == v.r.dir => whole(j.phase, j.frac),
             _ => -1.0,
         }
@@ -138,7 +137,7 @@ impl App {
     pub fn repack_sub(&self, r: usize) -> String {
         let Some(v) = self.repacks.get(r) else { return String::new() };
         match &self.repack_job {
-            Some(j) if j.dir == v.r.dir && j.phase == 0 => tr!("Checking its files · {}%", (j.frac * 100.0) as u32),
+            Some(j) if j.dir == v.r.dir && j.phase != 1 => tr!("Checking its files · {}%", (j.frac * 100.0) as u32),
             Some(j) if j.dir == v.r.dir => tr!("Copying · {}%", (self.repack_progress(r) * 100.0) as u32),
             _ => {
                 let size = crate::storage::size(v.r.size());
@@ -341,7 +340,10 @@ impl App {
             let checked = if from_download { Ok(()) } else { crate::repack::verify(&r, &|d, t| report(0, d, t), &cancel) };
             let result = checked
                 .and_then(|()| crate::repack::install(&r, &dest, &prefix, topic, &|d, t| report(1, d, t), &cancel))
-                .map(|()| dest);
+                .map(|()| {
+                    let bad = crate::repack::damaged(&dest, &|d, t| report(2, d, t), &cancel);
+                    (dest, bad.len())
+                });
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| app.repack_done(result)));
         });
         Ok(())
@@ -367,8 +369,11 @@ impl App {
         self.push_ring();
     }
 
-    fn repack_done(&mut self, result: Result<PathBuf, String>) {
+    /// `result`: where the game is, and how many of its files came out damaged.
+    fn repack_done(&mut self, result: Result<(PathBuf, usize), String>) {
         let Some(job) = self.repack_job.take() else { return };
+        let bad = result.as_ref().map_or(0, |r| r.1);
+        let result = result.map(|r| r.0);
         let cancelled = job.cancel.load(Ordering::Relaxed);
         // One from a download: its record says how it ended, and Downloads tells (push_installs).
         if let Some(key) = &job.key {
@@ -378,6 +383,7 @@ impl App {
             self.push_installs();
             self.push_downloads();
             self.repack_scan();
+            self.repack_warn(&job, bad);
             return self.repack_changed();
         }
         match result {
@@ -398,7 +404,18 @@ impl App {
             }
         }
         self.repack_scan();
+        self.repack_warn(&job, bad);
         self.repack_changed();
+    }
+
+    /// Installed, with files that aren't what they should be: it may start, or stay on a black
+    /// screen. Said now, while its download is still there to install it from again.
+    fn repack_warn(&mut self, job: &RepackJob, bad: usize) {
+        if bad == 0 { return; }
+        audio::play(Sound::Warning);
+        self.notify(crate::toast::Cat::Installs, crate::toast::FAILED, "alert", &tr!("{} may not run well", job.name),
+            &tr!("{n} damaged file: install it again" | "{n} damaged files: install it again" % bad),
+            crate::toast::Action::None, &format!("repack-damaged:{}", job.dir.display()), true);
     }
 
     /// Cancel install pressed.
@@ -410,18 +427,20 @@ impl App {
     }
 }
 
-/// How far a repack's install is, whole: checking its files is the first tenth, unpacking the rest.
+/// How far a repack's install is, whole: checking its files is the first tenth, checking the
+/// game's the last twentieth, unpacking the rest.
 fn whole(phase: u8, frac: f32) -> f32 {
-    if phase == 0 { frac * 0.1 } else { 0.1 + frac * 0.9 }
+    match phase { 0 => frac * 0.1, 1 => 0.1 + frac * 0.85, _ => 0.95 + frac * 0.05 }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::whole;
+
     #[test]
-    fn checking_is_the_first_tenth() {
-        // repack_progress's split: the bar never goes back when unpacking starts.
-        let at = |phase: u8, frac: f32| if phase == 0 { frac * 0.1 } else { 0.1 + frac * 0.9 };
-        assert!(at(0, 1.0) <= at(1, 0.0));
-        assert!((at(1, 1.0) - 1.0).abs() < 1e-6);
+    fn the_bar_never_goes_back_between_checking_unpacking_and_checking() {
+        assert!(whole(0, 1.0) <= whole(1, 0.0) + 1e-6);
+        assert!(whole(1, 1.0) <= whole(2, 0.0) + 1e-6);
+        assert!((whole(2, 1.0) - 1.0).abs() < 1e-6);
     }
 }
