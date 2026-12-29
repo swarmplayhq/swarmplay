@@ -1,5 +1,5 @@
-import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { KeyCap } from "../widgets.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, Type } from "../theme.slint";
+import { HintBar, ScreenHeader, RowFocus } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
@@ -14,18 +14,7 @@ export component GamesScreen inherits Rectangle {
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
     TouchArea {}
-    HorizontalLayout {
-        x: (96px * S.k); y: (40px * S.k); height: (64px * S.k);
-        spacing: (18px * S.k); alignment: start;
-        Rectangle {
-            width: (52px * S.k); height: self.width; y: (6px * S.k);
-            border-radius: self.width / 2;
-            background: ta-gb.has-hover ? #ffffff2e : #ffffff17;
-            Image { source: Icons.chevl; colorize: Theme.text; width: (24px * S.k); height: self.width; }
-            ta-gb := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.games, -1); } }
-        }
-        Text { text: AppState.games-title; font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
-    }
+    ScreenHeader { back: true; title: AppState.games-title; clicked => { AppState.click(Zone.games, -1); } }
     property <length> w: min((1180px * S.k), AppState.win-w - (192px * S.k));
     Text {
         x: (AppState.win-w - parent.w) / 2; y: (128px * S.k);
@@ -58,11 +47,9 @@ export component GamesScreen inherits Rectangle {
                 opacity: self.shown ? 1 : 0;
                 animate opacity { duration: Motion.base; delay: min(i, 10) * 20ms; easing: Motion.standard; }
                 height: (96px * S.k);
-                border-radius: (14px * S.k);
-                background: f ? #ffffff1c : r.picked ? Theme.accent.with-alpha(0.12) : ta-g.has-hover ? #ffffff0d : transparent;
-                border-width: (3px * S.k);
-                border-color: f ? #f5f7fb : #f5f7fb00;
-                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                border-radius: Shape.row;
+                background: r.picked ? Theme.accent.with-alpha(0.12) : transparent;
+                RowFocus { on: f; hover: ta-g.has-hover; }
                 if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                 HorizontalLayout {
                     padding-left: (18px * S.k); padding-right: (24px * S.k);
@@ -105,16 +92,10 @@ export component GamesScreen inherits Rectangle {
             }
         }
     }
-    HorizontalLayout {
-        x: AppState.win-w - self.width - (96px * S.k); y: AppState.win-h - (60px * S.k);
-        width: self.preferred-width; height: (26px * S.k);
-        spacing: (22px * S.k);
-        for h in AppState.games-picking
+    HintBar {
+        pad: AppState.pad-hints;
+        hints: AppState.games-picking
             ? (AppState.pad-hints ? [{ k: "△", l: @tr("Pick") }, { k: "□", l: @tr("Delete") }, { k: "○", l: @tr("Let go") }] : [{ k: "/", l: @tr("Pick") }, { k: "T", l: @tr("Delete") }, { k: "Esc", l: @tr("Let go") }])
-            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Options") }, { k: "△", l: @tr("Pick") }, { k: "□", l: @tr("Delete") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Options") }, { k: "/", l: @tr("Pick") }, { k: "T", l: @tr("Delete") }, { k: "Esc", l: @tr("Back") }]): HorizontalLayout {
-            spacing: (8px * S.k);
-            KeyCap { text: h.k; round: AppState.pad-hints; }
-            Text { text: h.l; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
-        }
+            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Options") }, { k: "△", l: @tr("Pick") }, { k: "□", l: @tr("Delete") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Options") }, { k: "/", l: @tr("Pick") }, { k: "T", l: @tr("Delete") }, { k: "Esc", l: @tr("Back") }]);
     }
 }

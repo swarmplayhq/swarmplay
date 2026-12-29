@@ -349,7 +349,7 @@ impl App {
             let (label, on, icon) = match a {
                 Action::Shift => (tr!("Shift"), w.shift, "shift"),
                 // It names the layer it goes to next.
-                Action::Layer => (match w.layer { 0 => tr!("Symbols"), 1 => "áç".into(), _ => "ABC".into() }, false, ""),
+                Action::Layer => (match w.layer { 0 => "@#:".into(), 1 => "áç".into(), _ => "ABC".into() }, false, ""),
                 Action::Space => (tr!("Space"), false, ""),
                 Action::Delete => (tr!("Delete"), false, ""),
                 Action::Show if w.field.is_some() => (tr!("Clear"), false, ""),

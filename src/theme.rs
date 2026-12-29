@@ -91,15 +91,12 @@ fn step<'a>(list: &[&'a str], cur: &str, dir: i32) -> &'a str {
 }
 
 impl App {
-    /// Show the chosen theme: the accent (and its glow) and the wallpaper.
+    /// Show the chosen theme: the accent and the wallpaper. The focus halo stays white in every one.
     pub fn apply_theme(&self) {
         let cfg = self.cfg.lock().unwrap().clone();
         let ui = self.ui();
         let accent = ACCENTS.iter().find(|(n, _)| *n == cfg.theme_accent).map_or(ACCENTS[0].1, |a| a.1);
-        let theme = ui.global::<crate::Theme>();
-        theme.set_accent(rgb(accent));
-        // Lighter than the accent, so the halo shows over dark art too.
-        theme.set_glow(rgb(accent).brighter(0.45).with_alpha(0.78));
+        ui.global::<crate::Theme>().set_accent(rgb(accent));
         self.ov_style();
         let kind = WALLPAPERS.iter().position(|w| *w == cfg.theme_wallpaper).unwrap_or(0);
         let image = (kind == YOUR_IMAGE)

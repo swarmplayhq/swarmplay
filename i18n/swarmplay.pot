@@ -593,7 +593,7 @@ msgstr ""
 msgid "Quit SwarmPlay"
 msgstr ""
 
-#: src/control_center.rs src/settings.rs
+#: ui/screens/control-center.slint src/control_center.rs src/settings.rs
 msgid "Remote play"
 msgstr ""
 
@@ -1242,12 +1242,11 @@ msgid "Unlimited"
 msgstr ""
 
 #: src/downloads.rs
-msgid ""
-"Waiting for your VPN: downloads only run through it (Settings → Downloads)"
+msgid "{} isn't this download's own folder, so it's left alone"
 msgstr ""
 
 #: src/downloads.rs
-msgid "{} isn't this download's own folder, so it's left alone"
+msgid "Waiting for your VPN: downloads only run through it (Settings → Network)"
 msgstr ""
 
 #: src/exfat.rs
@@ -2259,7 +2258,7 @@ msgid ""
 "system's settings, SwarmPlay notices"
 msgstr ""
 
-#: src/onboard.rs src/os/system_ui.rs
+#: src/onboard.rs src/os/system_ui.rs src/settings.rs
 msgid "Internet"
 msgstr ""
 
@@ -2273,7 +2272,7 @@ msgid ""
 "Storage"
 msgstr ""
 
-#: src/onboard.rs src/present.rs
+#: src/present.rs src/settings.rs
 msgid "Playing"
 msgstr ""
 
@@ -2293,7 +2292,7 @@ msgstr ""
 msgid "Skip"
 msgstr ""
 
-#: src/onboard.rs src/overlay_ui.rs src/settings.rs
+#: ui/overlay.slint ui/screens/control-center.slint src/overlay_ui.rs src/settings.rs
 msgid "Sound"
 msgstr ""
 
@@ -2917,7 +2916,7 @@ msgstr ""
 msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
 msgstr ""
 
-#: src/overlay_ui.rs
+#: src/overlay_ui.rs src/settings.rs
 msgid "Frame generation"
 msgstr ""
 
@@ -2938,12 +2937,6 @@ msgid "Couldn't install it: {e}"
 msgstr ""
 
 #: src/overlay_ui.rs
-msgid ""
-"For the in-game overlay, install the GNOME helper: Settings → Overlay and "
-"captures → In-game overlay"
-msgstr ""
-
-#: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
 msgstr ""
 
@@ -2951,7 +2944,7 @@ msgstr ""
 msgid "In Steam's Game Mode, the PS button opens Steam's overlay"
 msgstr ""
 
-#: src/overlay_ui.rs
+#: src/overlay_ui.rs src/settings.rs
 msgid "In-game overlay"
 msgstr ""
 
@@ -3007,10 +3000,6 @@ msgstr ""
 
 #: src/overlay_ui.rs src/perf_hud.rs src/sound.rs src/toast.rs
 msgid "Off"
-msgstr ""
-
-#: src/overlay_ui.rs
-msgid "Off · Settings → Overlay and captures"
 msgstr ""
 
 #: src/overlay_ui.rs
@@ -3101,6 +3090,14 @@ msgstr ""
 
 #: src/overlay_ui.rs
 msgid "{} played"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "For the in-game overlay, install the GNOME helper: Settings → Captures and overlay → In-game overlay"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Off · Settings → Captures and overlay"
 msgstr ""
 
 #: src/package.rs
@@ -4011,7 +4008,7 @@ msgstr ""
 msgid "Address for Moonlight"
 msgstr ""
 
-#: src/remote_ui.rs src/settings.rs
+#: src/remote_ui.rs
 msgid "Advanced"
 msgstr ""
 
@@ -4756,7 +4753,7 @@ msgstr ""
 msgid "Controller in PC games"
 msgstr ""
 
-#: src/settings.rs
+#: ui/screens/control-center.slint src/settings.rs
 msgid "Controllers"
 msgstr ""
 
@@ -4788,7 +4785,7 @@ msgstr ""
 msgid "Download the file from your VPN provider's website"
 msgstr ""
 
-#: src/settings.rs src/storage.rs src/toast.rs src/welcome.rs
+#: ui/overlay.slint ui/screens/control-center.slint src/settings.rs src/storage.rs src/toast.rs src/welcome.rs
 msgid "Downloads"
 msgstr ""
 
@@ -4872,15 +4869,7 @@ msgid "Higher looks sharper · lower runs faster"
 msgstr ""
 
 #: src/settings.rs
-msgid "How games download and share, and your VPN"
-msgstr ""
-
-#: src/settings.rs
 msgid "Important ones: failures, a game ready to play, a low battery"
-msgstr ""
-
-#: src/settings.rs
-msgid "Internet and Wi-Fi"
 msgstr ""
 
 #: src/settings.rs
@@ -4896,18 +4885,6 @@ msgid "KytyPS5 location"
 msgstr ""
 
 #: src/settings.rs
-msgid "KytyPS5's own options, for PS5 games that need a hand"
-msgstr ""
-
-#: src/settings.rs
-msgid "Language, updates and this PC"
-msgstr ""
-
-#: src/settings.rs
-msgid "Motion, text size and the focus highlight"
-msgstr ""
-
-#: src/settings.rs
 msgid ""
 "Moves to {label} after your game: the launcher can't restart while one is "
 "running"
@@ -4917,7 +4894,7 @@ msgstr ""
 msgid "Moving to {label}: the launcher restarts there"
 msgstr ""
 
-#: src/settings.rs
+#: ui/screens/control-center.slint src/settings.rs
 msgid "Network"
 msgstr ""
 
@@ -4964,10 +4941,6 @@ msgid "Open · Ctrl+D"
 msgstr ""
 
 #: src/settings.rs
-msgid "Overlay and captures"
-msgstr ""
-
-#: src/settings.rs
 msgid "PS5 and PS4 games {}"
 msgstr ""
 
@@ -4985,10 +4958,6 @@ msgstr ""
 
 #: src/settings.rs
 msgid "Play games in fullscreen"
-msgstr ""
-
-#: src/settings.rs
-msgid "Play on your phone, TV or another PC, at home or away"
 msgstr ""
 
 #: src/settings.rs
@@ -5146,10 +5115,6 @@ msgid "Text size"
 msgstr ""
 
 #: src/settings.rs
-msgid "The panel over your game, recent gameplay and the frame rate"
-msgstr ""
-
-#: src/settings.rs
 msgid "Theme"
 msgstr ""
 
@@ -5210,18 +5175,6 @@ msgid "Users"
 msgstr ""
 
 #: src/settings.rs
-msgid "Volume and where sound goes"
-msgstr ""
-
-#: src/settings.rs
-msgid "Wallpaper and accent colour"
-msgstr ""
-
-#: src/settings.rs
-msgid "What lets you know, and when"
-msgstr ""
-
-#: src/settings.rs
 msgid "When SwarmPlay is in the background"
 msgstr ""
 
@@ -5230,31 +5183,11 @@ msgid "Where SwarmPlay and your games show · SwarmPlay restarts there"
 msgstr ""
 
 #: src/settings.rs
-msgid "Where games download and install, and the room left"
-msgstr ""
-
-#: src/settings.rs
-msgid "Which display, fullscreen and the picture of PS5 games"
-msgstr ""
-
-#: src/settings.rs
 msgid "Works in games with no setup · open to see its buttons"
 msgstr ""
 
 #: src/settings.rs
 msgid "Your VPN"
-msgstr ""
-
-#: src/settings.rs
-msgid "Your controller, its buttons and controllers in PC games"
-msgstr ""
-
-#: src/settings.rs
-msgid "Your games, game folders and ratings"
-msgstr ""
-
-#: src/settings.rs
-msgid "Your name, avatar and who's playing"
 msgstr ""
 
 #: src/settings.rs
@@ -5679,7 +5612,7 @@ msgstr ""
 msgid "PS4 games"
 msgstr ""
 
-#: src/store.rs
+#: src/settings.rs src/store.rs
 msgid "PS5 games"
 msgstr ""
 
@@ -5808,10 +5741,6 @@ msgid "Downloads paused"
 msgstr ""
 
 #: src/toast.rs
-msgid "EARLIER"
-msgstr ""
-
-#: src/toast.rs
 msgid "For 1 hour"
 msgstr ""
 
@@ -5830,10 +5759,6 @@ msgstr ""
 #: src/toast.rs
 msgctxt "Notifications"
 msgid "None"
-msgstr ""
-
-#: src/toast.rs
-msgid "TODAY"
 msgstr ""
 
 #: src/toast.rs
@@ -6152,7 +6077,7 @@ msgstr ""
 msgid "Update ready"
 msgstr ""
 
-#: src/welcome.rs
+#: src/settings.rs src/welcome.rs
 msgid "Your games"
 msgstr ""
 
@@ -6254,11 +6179,7 @@ msgid_plural "{n} sharing"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/app.slint:170 ui/app.slint:173 ui/app.slint:174 ui/app.slint:177
-#: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
-#: ui/screens/profile.slint:561 ui/screens/profile.slint:703
-#: ui/screens/settings.slint:570
+#: ui/app.slint ui/downloads.slint ui/onboard.slint ui/overlay.slint ui/screens/boot.slint ui/screens/control-center.slint ui/screens/profile.slint ui/screens/settings.slint
 msgid "Select"
 msgstr ""
 
@@ -6338,14 +6259,6 @@ msgstr ""
 msgid "More"
 msgstr ""
 
-#: ui/downloads.slint:405
-msgid "Enter Select · Esc Back"
-msgstr ""
-
-#: ui/downloads.slint:405
-msgid "Enter {} · O More · Esc Back"
-msgstr ""
-
 #: ui/downloads.slint:439
 msgid "Install game"
 msgstr ""
@@ -6399,9 +6312,7 @@ msgid "Look up metadata"
 msgstr ""
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/control-center.slint:311
-#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
-#: ui/screens/menus.slint:59
+#: ui/downloads.slint ui/overlay.slint ui/screens/control-center.slint ui/screens/keyboards.slint ui/screens/menus.slint src/onboard.rs src/os/wifi_join.rs src/search_keys.rs
 msgid "Done"
 msgstr ""
 
@@ -6474,7 +6385,7 @@ msgstr ""
 msgid "Frames"
 msgstr ""
 
-#: ui/overlay.slint:119
+#: src/present.rs
 msgid "PLAYING"
 msgstr ""
 
@@ -6488,18 +6399,6 @@ msgstr ""
 
 #: ui/overlay.slint:127
 msgid "Press again to close"
-msgstr ""
-
-#: ui/overlay.slint:144
-msgid "ACTIVITY"
-msgstr ""
-
-#: ui/overlay.slint:145 ui/screens/control-center.slint:213
-msgid "DOWNLOADS"
-msgstr ""
-
-#: ui/overlay.slint:146
-msgid "CREATE"
 msgstr ""
 
 #: ui/overlay.slint:146
@@ -6534,22 +6433,6 @@ msgstr ""
 msgid "Power"
 msgstr ""
 
-#: ui/overlay.slint:288
-msgid "← → Volume   Enter Done   Esc Done"
-msgstr ""
-
-#: ui/overlay.slint:288
-msgid "◂ ▸ Volume   ✕ Done   ○ Done"
-msgstr ""
-
-#: ui/overlay.slint:289 ui/overlay.slint:360
-msgid "Enter Select   Esc Back to game"
-msgstr ""
-
-#: ui/overlay.slint:289
-msgid "✕ Select   ○ Back to game   PS Back to game"
-msgstr ""
-
 #: ui/overlay.slint:312
 msgid "Create"
 msgstr ""
@@ -6576,10 +6459,6 @@ msgstr ""
 
 #: ui/overlay.slint:330
 msgid "Media gallery"
-msgstr ""
-
-#: ui/overlay.slint:360
-msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
 msgstr ""
 
 #: ui/screens/boot.slint:61
@@ -6630,52 +6509,12 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: ui/screens/control-center.slint:153
-msgid "NOW PLAYING · {}"
-msgstr ""
-
-#: ui/screens/control-center.slint:199
-msgid "REMOTE PLAY"
-msgstr ""
-
 #: ui/screens/control-center.slint:200
 msgid "End remote play"
 msgstr ""
 
-#: ui/screens/control-center.slint:206
-msgid "NOTIFICATIONS"
-msgstr ""
-
-#: ui/screens/control-center.slint:207
-msgid "Open notifications"
-msgstr ""
-
-#: ui/screens/control-center.slint:221
-msgid "SOUND"
-msgstr ""
-
-#: ui/screens/control-center.slint:223
-msgid "Turn it up or down"
-msgstr ""
-
-#: ui/screens/control-center.slint:223 ui/screens/control-center.slint:311
+#: ui/overlay.slint ui/screens/control-center.slint src/sound.rs
 msgid "Volume"
-msgstr ""
-
-#: ui/screens/control-center.slint:230
-msgid "CONTROLLER"
-msgstr ""
-
-#: ui/screens/control-center.slint:231
-msgid "Battery"
-msgstr ""
-
-#: ui/screens/control-center.slint:231
-msgid "Charging"
-msgstr ""
-
-#: ui/screens/control-center.slint:239
-msgid "NETWORK"
 msgstr ""
 
 #: ui/screens/control-center.slint:263
@@ -6684,14 +6523,6 @@ msgstr ""
 
 #: ui/screens/control-center.slint:264 ui/screens/topbar.slint:15
 msgid "Media"
-msgstr ""
-
-#: ui/screens/control-center.slint:266
-msgid "Controls"
-msgstr ""
-
-#: ui/screens/control-center.slint:267
-msgid "Quit"
 msgstr ""
 
 #: ui/screens/control-center.slint:312
@@ -6706,11 +6537,11 @@ msgstr ""
 msgid "Downloads, games ready to play and updates show up here."
 msgstr ""
 
-#: ui/screens/control-center.slint:397
+#: src/toast.rs
 msgid "Earlier"
 msgstr ""
 
-#: ui/screens/control-center.slint:397
+#: src/toast.rs
 msgid "Today"
 msgstr ""
 
@@ -6787,8 +6618,12 @@ msgstr ""
 msgid "Release: {}"
 msgstr ""
 
-#: ui/screens/hub.slint:108
+#: ui/overlay.slint ui/screens/hub.slint
 msgid "Activity"
+msgstr ""
+
+#: ui/overlay.slint
+msgid "Now playing"
 msgstr ""
 
 #: ui/screens/hub.slint:151
@@ -6831,7 +6666,7 @@ msgstr ""
 msgid "−  Hide technical details"
 msgstr ""
 
-#: ui/screens/hub.slint:386
+#: ui/screens/hub.slint src/settings.rs
 msgid "About"
 msgstr ""
 
@@ -7156,8 +6991,16 @@ msgstr ""
 msgid "Edit profile"
 msgstr ""
 
-#: ui/screens/profile.slint:213
+#: ui/screens/control-center.slint ui/screens/profile.slint src/profile_card.rs src/settings.rs
 msgid "Profile"
+msgstr ""
+
+#: ui/screens/control-center.slint
+msgid "Now playing · {}"
+msgstr ""
+
+#: ui/screens/control-center.slint
+msgid "{} · Charging"
 msgstr ""
 
 #: ui/screens/profile.slint:312
@@ -7168,7 +7011,7 @@ msgstr ""
 msgid "Nothing played yet · the games you play show here, with your hours"
 msgstr ""
 
-#: ui/screens/profile.slint:374
+#: ui/screens/profile.slint src/profile_page.rs src/settings.rs
 msgid "Captures"
 msgstr ""
 
@@ -7326,6 +7169,58 @@ msgstr ""
 
 #: src/settings.rs
 msgid "The first-run setup: language, text size, where games go, your name and avatar"
+msgstr ""
+
+#: src/settings.rs
+msgid "Captures and overlay"
+msgstr ""
+
+#: src/settings.rs
+msgid "VPN"
+msgstr ""
+
+#: src/settings.rs
+msgid "Who plays here"
+msgstr ""
+
+#: src/settings.rs
+msgid "Software and updates"
+msgstr ""
+
+#: src/settings.rs
+msgid "Start-up"
+msgstr ""
+
+#: src/settings.rs
+msgid "Volume and output"
+msgstr ""
+
+#: src/settings.rs
+msgid "SwarmPlay's sounds"
+msgstr ""
+
+#: src/settings.rs
+msgid "Video output"
+msgstr ""
+
+#: src/settings.rs
+msgid "General"
+msgstr ""
+
+#: src/settings.rs
+msgid "Bluetooth"
+msgstr ""
+
+#: src/settings.rs
+msgid "PS5 emulator"
+msgstr ""
+
+#: src/settings.rs
+msgid "Pop-ups"
+msgstr ""
+
+#: src/settings.rs
+msgid "What lets you know"
 msgstr ""
 
 #: ui/screens/boot.slint

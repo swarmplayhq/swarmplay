@@ -1,11 +1,11 @@
-//! Control Center: a panel that rises from the bottom over whatever is on screen, opened with a
-//! tap of the controller's Guide button (or F1); held, either goes straight Home. As a console's,
-//! it's a strip of cards (the game that's running, a device playing remotely, notifications,
-//! downloads, the sound, the controller's battery when it says, the network) over a row of round buttons (Home, Store,
-//! Media, Settings, Controls, Power).
+//! Control Center: what rises from the bottom over whatever is on screen, opened with a tap of the
+//! controller's Guide button (or F1); held, either goes straight Home. As a console's, a row of
+//! round icons at the foot of the screen, the chosen one's name and how it stands under it, and
+//! above them a card for each thing going on (the game that's running, a device playing remotely,
+//! what's downloading): with nothing going on, just the icons.
 //!
 //! `items()` is their focus order, which ui/screens/control-center.slint mirrors from
-//! `running.active`, `cc-remote-on` and `cc-pad`.
+//! `running.active`, `cc-remote-on` and `cc-dl-on`.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -14,25 +14,26 @@ use crate::settings::SId;
 /// Overlays the Control Center doesn't open over: something is starting, or a question is waiting.
 const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys, Overlay::Remote];
 
+/// The screens it opens over, as they are: Back returns to them. Anything else closes first.
+const SCREENS: [Overlay; 6] = [Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile];
+
 /// How long F1 is held to mean Home, as the controller's Guide (src/gamepad.rs).
 const F1_HOLD_MS: u64 = 600;
 
-/// The cards, then the round buttons; the count returned is how many are cards.
-pub(crate) fn items(running: bool, remote: bool, pad: bool) -> (Vec<&'static str>, usize) {
+/// The cards, then the round icons; the count returned is how many are cards.
+pub(crate) fn items(running: bool, remote: bool, downloading: bool) -> (Vec<&'static str>, usize) {
     let mut items = Vec::new();
     if running { items.extend(["resume", "stop"]); }
     if remote { items.push("remote"); }
-    items.extend(["notifications", "downloads", "sound"]);
-    if pad { items.push("pad"); }
-    items.push("network");
+    if downloading { items.push("downloading"); }
     let top = items.len();
-    items.extend(["home", "store", "media", "settings", "controls", "power"]);
+    items.extend(["home", "store", "notifications", "downloads", "media", "sound", "pad", "network", "settings", "profile", "power"]);
     (items, top)
 }
 
 impl App {
     fn cc_items(&self) -> (Vec<&'static str>, usize) {
-        items(!self.live.is_empty(), self.remote.stream.is_some(), self.cc_pad.is_some())
+        items(!self.live.is_empty(), self.remote.stream.is_some(), self.cc_downloading)
     }
 
     /// Guide (or F1): open the panel, or close it when it's open.
@@ -52,10 +53,15 @@ impl App {
             return;
         }
         // It opens over the screens underneath, not over another panel: those close first.
-        self.close_panels();
+        self.close_panels(&SCREENS);
+        // What was being typed into a setting is dropped, as when Settings closes.
+        if self.overlay == Overlay::Settings && self.edit_index >= 0 { self.finish_edit(None); }
         self.cc_vol_edit = false;
         // The cards as they are now; the slower ones (sound, network) follow when read.
         self.cc_pad = crate::battery::controllers().first().copied();
+        // Whether it has a downloads card is settled as it opens: one that finished under your
+        // thumb would move every item along.
+        self.cc_downloading = self.downloads.snapshot().iter().any(|j| j.state.active());
         self.cc_push();
         self.cc_read();
         // A running game's "Back to game" comes first: Guide, then Enter, returns to it.
@@ -63,10 +69,10 @@ impl App {
         audio::play(Sound::Open);
     }
 
-    /// Every panel over the screens closes (not a question, nor something starting).
-    fn close_panels(&mut self) {
+    /// Every panel closes, down to Home or one of `keep` (not a question, nor something starting).
+    fn close_panels(&mut self, keep: &[Overlay]) {
         for _ in 0..8 {
-            if self.overlay == Overlay::None || BUSY.contains(&self.overlay) { break; }
+            if self.overlay == Overlay::None || BUSY.contains(&self.overlay) || keep.contains(&self.overlay) { break; }
             self.back();
         }
     }
@@ -75,7 +81,7 @@ impl App {
     pub fn hold_home(&mut self) {
         if self.boot.active || self.in_setup() { return; }
         self.ov_home();
-        self.close_panels();
+        self.close_panels(&[]);
     }
 
     /// F1 went down: a tap opens the Control Center as it's let go; held, it's Home.
@@ -117,6 +123,7 @@ impl App {
         st.set_cc_volume(match v { Some(_) if self.sound.muted => tr::tr!("Muted"), Some(v) => format!("{v}%"), None => tr::tr!("Not available") }.into());
         st.set_cc_vol_level(if self.sound.muted { 0.0 } else { v.map_or(0.0, |v| v as f32 / 100.0) });
         st.set_cc_vol_edit(self.cc_vol_edit);
+        st.set_cc_dl_on(self.cc_downloading);
         st.set_cc_pad(self.cc_pad.map(|b| format!("{}%", b.percent)).unwrap_or_default().into());
         st.set_cc_pad_level(self.cc_pad.map_or(0.0, |b| b.percent as f32 / 100.0));
         st.set_cc_pad_charging(self.cc_pad.is_some_and(|b| b.plugged));
@@ -155,17 +162,19 @@ impl App {
             }
             Act::Confirm => {
                 let item = items[i];
-                // The panel slides away first, then what's chosen opens over the screen underneath.
+                // The panel slides away first, then what's chosen opens: a menu or a question over the
+                // screen underneath, another screen in its place.
                 audio::play(Sound::Select);
                 self.ui().st().set_closing(Overlay::ControlCenter as i32);
                 slint::Timer::single_shot(std::time::Duration::from_millis(170), move || with_app(move |app| {
                     if app.overlay == Overlay::ControlCenter { app.back(); }
+                    if !matches!(item, "remote" | "power") { app.close_panels(&[]); }
                     app.ui().st().set_closing(0);
                     // (The press was heard as the panel left.)
                     audio::after_press(|| match item {
                         "resume" => app.resume_game(None),
                         "stop" => app.stop_game(None),
-                        "downloads" => { let key = app.ring_key.clone(); app.open_downloads(key.as_deref()) }
+                        "downloads" | "downloading" => { let key = app.ring_key.clone(); app.open_downloads(key.as_deref()) }
                         "notifications" => app.open_notifications(None),
                         "pad" => app.run_note_action(&crate::toast::Action::Settings("CONTROLLERS".into())),
                         "remote" => app.open_remote_menu(),
@@ -174,7 +183,7 @@ impl App {
                         "store" => app.switch_view(1, true),
                         "media" => app.open_media(),
                         "settings" => app.open_settings(),
-                        "controls" => app.open_controls(),
+                        "profile" => app.open_profile_page(),
                         _ => app.open_power_menu(),
                     });
                 }));
@@ -244,7 +253,7 @@ pub(crate) fn step(len: usize, top: usize, i: usize, a: Act) -> Option<usize> {
         Act::Left if i > 0 && (upper || i > top) => Some(i - 1),
         Act::Right if i + 1 < len && (!upper || i + 1 < top) => Some(i + 1),
         Act::Down if upper => Some(top),
-        Act::Up if !upper => Some(0),
+        Act::Up if !upper && top > 0 => Some(0),
         _ => None,
     }
 }
@@ -271,18 +280,20 @@ mod tests {
         assert_eq!(step(n, top, 4, Act::Up), Some(0));
         assert_eq!(step(n, top, 0, Act::Right), None);
         assert_eq!(step(n, top, 0, Act::Up), None);
+        // Nothing going on: the icons alone, nothing above them.
+        assert_eq!(step(11, 0, 4, Act::Up), None, "no cards to go up to");
+        assert_eq!(step(11, 0, 4, Act::Left), Some(3));
     }
 
     #[test]
-    fn the_cards_come_first_the_game_and_battery_only_when_there() {
-        let (all, top) = items(true, false, true);
-        assert_eq!(&all[..top], ["resume", "stop", "notifications", "downloads", "sound", "pad", "network"]);
-        assert_eq!(&all[top..], ["home", "store", "media", "settings", "controls", "power"]);
-        let (streamed, top) = items(true, true, false);
-        assert_eq!(&streamed[..top], ["resume", "stop", "remote", "notifications", "downloads", "sound", "network"], "a device playing remotely: its card after the game");
+    fn there_is_a_card_only_for_what_is_going_on() {
+        let icons = ["home", "store", "notifications", "downloads", "media", "sound", "pad", "network", "settings", "profile", "power"];
+        let (all, top) = items(true, true, true);
+        assert_eq!(&all[..top], ["resume", "stop", "remote", "downloading"], "the game first: Guide, then Enter, goes back to it");
+        assert_eq!(&all[top..], icons);
         let (none, top) = items(false, false, false);
-        assert_eq!(&none[..top], ["notifications", "downloads", "sound", "network"], "no game, no battery: Notifications first");
-        assert_eq!(none.len() - top, 6, "the round buttons are always there");
+        assert_eq!((none.as_slice(), top), (&icons[..], 0), "nothing going on: just the icons, Home first");
+        assert_eq!(items(false, false, true).0[0], "downloading");
     }
 
     #[test]

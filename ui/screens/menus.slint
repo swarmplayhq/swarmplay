@@ -1,5 +1,5 @@
-import { Motion, S, Theme, Icons, Zone, StorageColors, FilterRow } from "../theme.slint";
-import { KeyCap } from "../widgets.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, Type, StorageColors, FilterRow } from "../theme.slint";
+import { KeyCap, HintBar, ScreenHeader, RowFocus, FocusRing } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
@@ -19,9 +19,9 @@ export component FiltersPanel inherits Rectangle {
         width: (520px * S.k);
         x: root.on ? AppState.win-w - self.width : AppState.win-w;
         animate x { duration: Motion.long; easing: Motion.glide; }
-        background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
+        background: Theme.sheet;
         border-width: 1px;
-        border-color: Theme.line;
+        border-color: Theme.sheet-line;
         TouchArea {}
         VerticalLayout {
             padding: (40px * S.k);
@@ -34,11 +34,7 @@ export component FiltersPanel inherits Rectangle {
             for r[i] in root.rows: Rectangle {
                 property <bool> f: AppState.zone == root.zone && AppState.idx == i;
                 height: (76px * S.k);
-                border-radius: (14px * S.k);
-                background: f ? #ffffff1c : ta-fr.has-hover ? #ffffff0d : transparent;
-                border-width: (3px * S.k);
-                border-color: f ? #f5f7fb : #f5f7fb00;
-                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                RowFocus { on: f; hover: ta-fr.has-hover; }
                 HorizontalLayout {
                     padding-left: (20px * S.k); padding-right: (16px * S.k);
                     spacing: (12px * S.k);
@@ -53,7 +49,7 @@ export component FiltersPanel inherits Rectangle {
         HorizontalLayout {
             x: (40px * S.k); y: parent.height - (64px * S.k);
             height: (26px * S.k);
-            spacing: (20px * S.k);
+            spacing: (20px * S.k); alignment: start;
             for h in AppState.pad-hints
                 ? [{ k: "◂ ▸", l: @tr("Change") }, { k: "○", l: @tr("Done") }]
                 : [{ k: "← →", l: @tr("Change") }, { k: "Esc", l: @tr("Done") }]: HorizontalLayout {
@@ -86,10 +82,10 @@ export component OptionsMenu inherits Rectangle {
         opacity: on ? 1 : 0;
         animate opacity { duration: Motion.short; easing: Motion.standard; }
         animate y { duration: Motion.medium; easing: Motion.glide; }
-        border-radius: (18px * S.k);
-        background: #1a1e2bfa;
+        border-radius: Shape.card;
+        background: Theme.sheet;
         border-width: 1px;
-        border-color: #ffffff1f;
+        border-color: Theme.sheet-line;
         drop-shadow-blur: (40px * S.k);
         drop-shadow-color: #00000099;
         TouchArea {}
@@ -99,10 +95,9 @@ export component OptionsMenu inherits Rectangle {
             width: parent.width - (24px * S.k);
             height: (54px * S.k);
             y: (12px * S.k) + (42px * S.k) + max(0, AppState.idx) * (56px * S.k);
-            border-radius: (10px * S.k);
-            background: #f5f7fb;
             opacity: AppState.zone == Zone.menu ? 1 : 0;
             animate y { duration: Motion.short; easing: Motion.standard; }
+            RowFocus { on: true; }
         }
         menu-col := VerticalLayout {
             padding: (12px * S.k);
@@ -127,8 +122,7 @@ export component OptionsMenu inherits Rectangle {
                 Text {
                     x: (16px * S.k) + (parent.shown ? 0 : (14px * S.k)); width: parent.width - (32px * S.k);
                     text: m.label; font-size: (20px * S.k);
-                    color: f ? #0a0d18 : Theme.text;
-                    animate color { duration: Motion.short; easing: Motion.standard; }
+                    color: Theme.text;
                     animate x { duration: Motion.medium; delay: i * 22ms; easing: Motion.glide; }
                     vertical-alignment: center; overflow: elide;
                 }
@@ -151,10 +145,10 @@ export component PowerCard inherits Rectangle {
             alignment: center;
             Rectangle {
                 width: (680px * S.k);
-                border-radius: (26px * S.k);
-                background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
+                border-radius: Shape.card;
+                background: Theme.sheet;
                 border-width: 1px;
-                border-color: Theme.line;
+                border-color: Theme.sheet-line;
                 drop-shadow-blur: (60px * S.k);
                 drop-shadow-color: #000000aa;
                 opacity: root.entered ? 1 : 0;
@@ -190,15 +184,13 @@ export component PowerCard inherits Rectangle {
                             background: f ? #ffffff : #ffffff14;
                             border-width: 1px;
                             border-color: #ffffff2e;
-                            drop-shadow-blur: f ? (26px * S.k) : 0;
-                            drop-shadow-color: #8cb9ffaa;
+                            FocusRing { w: parent.width; h: parent.height; on: f; radius: (29px * S.k); glow: false; }
                             transform-scale: f ? 1.0 : 0.98;
                             animate background { duration: Motion.short; easing: Motion.standard; }
                             animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                             HorizontalLayout {
                                 alignment: center;
                                 spacing: (12px * S.k);
-                                if f: KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; fg: #ffffff; bg: #0a0d18; y: (14px * S.k); }
                                 Text { text: b; font-size: (19px * S.k); font-weight: 600; color: f ? #0a0d18 : Theme.text; vertical-alignment: center; overflow: elide; }
                             }
                             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.power, i); } }
@@ -216,15 +208,13 @@ export component PowerCard inherits Rectangle {
                             background: f ? (danger ? Theme.danger : #ffffff) : #ffffff14;
                             border-width: 1px;
                             border-color: #ffffff2e;
-                            drop-shadow-blur: f ? (26px * S.k) : 0;
-                            drop-shadow-color: danger ? #ff5a6a88 : #8cb9ffaa;
+                            FocusRing { w: parent.width; h: parent.height; on: f; radius: (31px * S.k); glow: false; }
                             transform-scale: f ? 1.0 : 0.97;
                             animate background { duration: Motion.short; easing: Motion.standard; }
                             animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
                             pl := HorizontalLayout {
                                 alignment: center;
                                 spacing: (12px * S.k);
-                                if f: KeyCap { text: AppState.pad-hints ? "✕" : "Enter"; round: AppState.pad-hints; fg: #ffffff; bg: #0a0d18; y: (16px * S.k); }
                                 Text { text: b; font-size: (20px * S.k); font-weight: 600; color: f ? (danger ? #ffffff : #0a0d18) : Theme.text; vertical-alignment: center; }
                             }
                             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.power, i); } }
@@ -234,7 +224,7 @@ export component PowerCard inherits Rectangle {
                     if !AppState.power-busy: HorizontalLayout {
                         alignment: center;
                         spacing: (10px * S.k);
-                        KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; fg: AppState.pad-hints ? #ff8f9c : #ffffff; }
+                        KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; }
                         Text { text: @tr("Cancel"); font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
                     }
                 }
@@ -254,18 +244,7 @@ export component FolderPicker inherits Rectangle {
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
     Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
     TouchArea {}
-    HorizontalLayout {
-        x: (96px * S.k); y: (40px * S.k); height: (64px * S.k);
-        spacing: (18px * S.k); alignment: start;
-        Rectangle {
-            width: (52px * S.k); height: self.width; y: (6px * S.k);
-            border-radius: self.width / 2;
-            background: ta-pb.has-hover ? #ffffff2e : #ffffff17;
-            Image { source: Icons.chevl; colorize: Theme.text; width: (24px * S.k); height: self.width; }
-            ta-pb := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.pick, -1); } }
-        }
-        Text { text: AppState.pick-title; font-size: (36px * S.t); font-weight: 600; color: Theme.text; vertical-alignment: center; }
-    }
+    ScreenHeader { back: true; title: AppState.pick-title; clicked => { AppState.click(Zone.pick, -1); } }
     property <length> w: min((1080px * S.k), AppState.win-w - (192px * S.k));
     // Where it is: the drive › folders, and its room.
     Text {
@@ -300,11 +279,7 @@ export component FolderPicker inherits Rectangle {
                 opacity: self.shown ? 1 : 0;
                 animate opacity { duration: Motion.base; delay: min(i, 10) * 20ms; easing: Motion.standard; }
                 height: (78px * S.k);
-                border-radius: (14px * S.k);
-                background: f ? #ffffff1c : ta-p.has-hover ? #ffffff0d : transparent;
-                border-width: (3px * S.k);
-                border-color: f ? #f5f7fb : #f5f7fb00;
-                animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+                RowFocus { on: f; hover: ta-p.has-hover; }
                 if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                 HorizontalLayout {
                     padding-left: (22px * S.k); padding-right: (22px * S.k);
@@ -347,16 +322,10 @@ export component FolderPicker inherits Rectangle {
             }
         }
     }
-    HorizontalLayout {
-        x: AppState.win-w - self.width - (96px * S.k); y: AppState.win-h - (60px * S.k);
-        width: self.preferred-width; height: (26px * S.k);
-        spacing: (22px * S.k);
-        for h in AppState.pick-step == 0
+    HintBar {
+        pad: AppState.pad-hints;
+        hints: AppState.pick-step == 0
             ? (AppState.pad-hints ? [{ k: "✕", l: @tr("Open") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Open") }, { k: "Esc", l: @tr("Back") }])
-            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Open") }, { k: "△", l: @tr("Use this folder") }, { k: "○", l: @tr("Up") }] : [{ k: "Enter", l: @tr("Open") }, { k: "/", l: @tr("Use this folder") }, { k: "Esc", l: @tr("Up") }]): HorizontalLayout {
-            spacing: (8px * S.k);
-            KeyCap { text: h.k; round: AppState.pad-hints; }
-            Text { text: h.l; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
-        }
+            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Open") }, { k: "△", l: @tr("Use this folder") }, { k: "○", l: @tr("Up") }] : [{ k: "Enter", l: @tr("Open") }, { k: "/", l: @tr("Use this folder") }, { k: "Esc", l: @tr("Up") }]);
     }
 }

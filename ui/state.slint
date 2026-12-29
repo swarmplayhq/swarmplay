@@ -165,6 +165,8 @@ export global AppState {
         : AppState.hub-open && AppState.hub-scrolled ? (AppState.hub-leaving ? (92px * S.k) : AppState.win-h * 0.4)
         : 0;
     in property <bool> home-has-game: true;
+    // The chosen tile is a game (Trailer and Options do something there).
+    in property <bool> home-on-game;
     in-out property <length> hub-content-h;
     out property <length> hub-text-w: min((1560px * S.k), AppState.win-w - (192px * S.k));
     // Where the Hub's sections start in its page (they report it; Rust scrolls to them).
@@ -216,8 +218,13 @@ export global AppState {
     in property <image> bar-glass;
     in property <bool> bar-has-glass;
     in-out property <length> settings-y;
-    // Settings' left column: its sections, the one shown, and the rows under them (Quit).
+    // Settings' first page: its sections, and the rows under them (Quit). A section's page: its
+    // own pages (the left column), which of them is shown (by place in the column, and as the
+    // rows know it: SettingData.page).
     in property <[SettingSection]> settings-sections;
+    in property <[SettingSection]> settings-pages;
+    in property <int> settings-page-at;
+    in property <int> settings-page;
     // Updates wants you (an update ready, a restart to finish one): a dot on the top bar's gear.
     in property <bool> settings-dot;
     // A new SwarmPlay (src/update.rs `push_update`): 0 none, 1 out, 2 being got (the ring), 3 ready
@@ -230,12 +237,10 @@ export global AppState {
     // ring shows while closed.
     in property <bool> ring-open;
     in property <string> ring-pct;
-    in property <int> settings-section;
     in property <string> settings-title;
-    in property <string> settings-sub;
     in property <[SettingData]> settings-footer;
     in property <string> settings-version;
-    // The section whose page ends with About (System; -1 none).
+    // The page that ends with About (-1 none).
     in property <int> settings-about: -1;
     // The art behind the sheet, blurred, for its glass.
     in property <image> settings-glass;
@@ -378,10 +383,13 @@ export global AppState {
     in property <string> games-sub;
     in property <bool> games-picking;
     // Open, perhaps under its Options menu or the Delete card (which then show over it).
+    // Settings is on screen, or under what opened over it.
+    in property <bool> settings-open;
     in property <bool> games-open;
     // Downloads open under its More menu (src/download_ui.rs).
     in property <bool> dl-open;
     // The Control Center's Downloads card (src/download_ui.rs): what's true now, its bar (-1 none).
+    in property <bool> cc-dl-on;
     in property <string> cc-dl-title;
     in property <string> cc-dl-sub;
     in property <float> cc-dl-frac: -1;

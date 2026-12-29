@@ -6,12 +6,29 @@ Everything is laid out on a 1920×1080 canvas and scaled by `S.k` (set from Rust
 |---|---|
 | `app.slint` | The window: its background, the order the screens stack in (later = on top) and which one shows. No screen's insides. |
 | `state.slint` | `global AppState`: every property Rust sets and every callback it handles. Rust reaches it through `ui.st()` (`ui.st().set_overlay(…)`, `ui.st().on_click(…)`). Screens read it as `AppState.…`. |
-| `theme.slint` | Tokens: `Theme` (colours), `Motion` (durations and curves), `S` (scale), `Icons`, `Zone` (focus zones, mirrored in `src/app.rs`) and the shared structs. |
+| `theme.slint` | Tokens: `Theme` (colours), `Type` (text sizes), `Shape` (margins, corners), `Ring` (the focus ring), `Motion` (durations and curves), `S` (scale), `Icons`, `Zone` (focus zones, mirrored in `src/app.rs`) and the shared structs. |
 | `parts.slint` | Pieces several screens draw: the Home hero's layer, a theme's wallpaper. |
-| `widgets.slint` | Small controls: buttons, chips, the focus ring, switches, key caps, covers. |
+| `widgets.slint` | What every screen shares: `ScreenHeader`, `Tabs`, `HintBar`, `RowFocus` and `FocusRing`; and small controls (buttons, chips, switches, key caps, covers). |
 | `screens/*.slint` | One file per screen or panel (Home, Library/Store, Game Hub, Settings, Control Center…). |
 | `overlay.slint` | The in-game overlay, a window of its own (its globals are a copy: Rust syncs `S`, `Theme`, `Motion`). |
 | `intro.slint`, `onboard.slint`, `downloads.slint`, `library.slint` | The start-up logo, the first-run pages, Downloads, the Library's pickers. |
+
+## One look for every screen
+
+A new screen, list or dialog is put together from these, so what's chosen, what a title looks like and
+where the hints are never change from one screen to the next:
+
+- **Text**: a size of `Type` (`title`, `head`, `body`, `label`, `sub`, `hint`, `small`), not one of its own.
+- **Title**: `ScreenHeader` (an icon or Back, the name, a line beside it), `Shape.margin` from the sides.
+- **Tabs**: `Tabs`, words with a line under the chosen one, L1 and R1 at the sides.
+- **Focus**: a tile, card or button has a `FocusRing` (thin, white, a gap round the item); a row in a
+  list has a `RowFocus` (an outline and a light fill). Bigger focus highlight reaches both through `Ring`.
+- **Surfaces**: menus, cards and dialogs over a screen are `Theme.sheet` with a `Theme.sheet-line` round them.
+- **Hints**: `HintBar`, bottom right, no box. Only keys that do something there.
+
+Settings is a table in `src/settings.rs`: `SECTIONS` (the first page, in order), `PAGES` (a section's pages,
+its left column when it has more than one) and `place(id)`, which page a row is on. A row that `place`
+doesn't name stays beside the one built before it.
 
 ## Motion
 

@@ -423,7 +423,7 @@ export component BootScreen inherits Rectangle {
                 border-width: 1px;
                 border-color: #ffffff2e;
                 drop-shadow-blur: AppState.boot-ready ? (30px * S.k) + (10px * S.k) * sin(root.t * 150deg) : 0;
-                drop-shadow-color: #8cb9ffaa;
+                drop-shadow-color: Theme.glow;
                 transform-scale: AppState.boot-ready ? 1.0 : 0.96;
                 animate background { duration: Motion.medium; easing: Motion.standard; }
                 animate transform-scale { duration: Motion.page; easing: Motion.pop; }

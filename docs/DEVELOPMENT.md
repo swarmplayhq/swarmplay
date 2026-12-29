@@ -133,7 +133,7 @@ adds new and renamed releases from RuTracker's forum feeds, takes magnets, sizes
 counts for every release from its public API, translates new text and publishes the result to
 the `catalog` branch (one commit, replaced each day). The launcher fetches that branch's
 `catalog.json` at start when the last check is over 6 hours old, every 6 hours while it stays
-open, and from **Settings → Advanced → Check for new releases**. It downloads only the gzipped
+open, and from **Settings → Downloads → Update the Store**. It downloads only the gzipped
 catalogs whose SHA-256 changed (about 0.4 MB for PS5, 1.6 MB for PS4) into the data folder, and
 keeps a download only if it matches the checksum and imports cleanly. It never contacts
 RuTracker itself. New releases are announced ("5 new releases in the Library"). Their release
@@ -476,9 +476,9 @@ its official Linux builds from GitHub Releases.
   `_PipelineCache`, …) live in one shared folder that every version uses. Updates never touch them.
 - **Rollback:** the previous build is kept. **Settings → Go back to the previous KytyPS5** switches
   back to it, and that build won't be reinstalled automatically.
-- **Using your own build:** if you set **Settings → Advanced → KytyPS5 location** to a build you compiled,
+- **Using your own build:** if you set **Settings → Games → PS5 emulator → KytyPS5 location** to a build you compiled,
   the launcher tells you when a newer official build exists but leaves yours alone.
-  **Settings → Updates → KytyPS5 → Switch to official builds** moves you to auto-updates and *copies* your saves across;
+  **Settings → System → Software and updates → KytyPS5 → Switch to official builds** moves you to auto-updates and *copies* your saves across;
   your own build folder isn't changed.
 
 To turn this off, disable **Settings → Update automatically** (it covers the launcher, KytyPS5 and shadPS4). Managed builds live

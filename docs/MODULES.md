@@ -23,7 +23,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | File | What | Win |
 |---|---|---|
 | present.rs | app state → Slint models | P ("On Linux" labels to reword) |
-| settings.rs | Settings sheet | ✓ `linux_only()` rows (Gamescope, frame generation, MangoHud, Wine pads, PC pad, overlay, remote play, VPN) and the sections they empty are dropped on Windows |
+| settings.rs | Settings: its sections, their pages (`SECTIONS`, `PAGES`, `place`) and rows | ✓ `linux_only()` rows (Gamescope, frame generation, MangoHud, Wine pads, PC pad, overlay, remote play, VPN) and the sections they empty are dropped on Windows |
 | onboard.rs | first-run setup | P |
 | boot.rs, intro.rs, welcome.rs | start screen, the arrival after the setup (docs/ONBOARDING.md), power-on animation, Home first tile | P |
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
@@ -31,7 +31,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |
 | profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles, themes | P |
 | toast.rs | notifications | ✓ desktop notices while hidden: the tray icon's notification (a Windows toast), click = Open |
-| control_center.rs | bottom panel | P (its cards use sound.rs / os) |
+| control_center.rs | the row of icons over any screen, and cards for what's going on | P (its sound, network and controller use sound.rs / os) |
 | download_ui.rs, setup_ui.rs, install_ui.rs, repack_ui.rs, pc_ui.rs, kyty_ui.rs, shad_ui.rs, remote_ui.rs | UI for those modules | P (follow their module) |
 | images.rs, psn.rs, trophies.rs, results.rs, compat.rs | artwork, metadata, trophies, Kyty reports | P; compat ✓ `Os::HERE`: on Windows the lists' Windows results count (fields `on_linux`/`linux` mean "this system"), reports say Windows, system info from the registry |
 | trailer.rs | libmpv trailers (dlopen) | W: load `libmpv-2.dll` |

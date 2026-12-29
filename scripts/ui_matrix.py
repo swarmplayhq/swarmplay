@@ -31,6 +31,71 @@ from ui_fixture import NO_UPDATES, STAND_IN_ID, install_game, seed_cache, seed_d
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = ["1280x720", "1366x768", "1920x1080", "1920x1200", "2560x1440", "3440x1440", "3840x2160", "1280x800"]
 
+# Home from anywhere (F1 held), its row in focus on the first tile.
+HOME = ["hold:F1:1.0", "sleep:1.2", "Up", "Up", "Up", "Up", "Down", "Home", "sleep:0.5"]
+
+
+def settings_steps():
+    """Settings, page by page. Its sections in order (src/settings.rs SECTIONS; PAGES for the pages
+    of those that have more than one). Every page is opened from Home, wherever the step before it
+    ended: keys that miss Settings land on the Store, whose first button is Download."""
+    order = ["accessibility", "network", "users", "system", "storage", "downloads", "sound", "screen", "controllers", "games", "notifications", "captures", "theme"]
+    steps = [("09-settings", HOME + ["s", "sleep:1"]), ("09a-settings-end", ["Down"] * 13 + ["sleep:0.8"])]
+
+    def page(name, section, at=None, keys=()):
+        """`at`: which of the section's pages (None: it has only one). `keys` once its rows are in focus."""
+        go = HOME + ["s", "sleep:0.8"] + ["Up"] * 13 + ["Down"] * order.index(section) + ["Return", "sleep:0.6"]
+        if at is not None:
+            go += ["Down"] * at + ["Return", "sleep:0.4"]
+        steps.append((name, go + list(keys) + ["sleep:0.8"]))
+
+    page("09b-accessibility", "accessibility")
+    # Text size up to Largest, Bigger focus highlight on; then both back.
+    steps.append(("09b2-access-bigger", ["Down", "Return", "Return", "Down", "Return", "sleep:1"]))
+    steps.append(("09b3-access-back", ["Return", "Up", "Return", "sleep:0.6"]))
+    page("09c-network-vpn", "network")
+    page("09d-users-profile", "users", 0)
+    page("09d2-users-players", "users", 1)
+    page("09e-system-software", "system", 0, ["Down"])
+    steps.append(("09e1-system-pages", ["Left", "sleep:0.8"]))                       # its pages in focus, on the left
+    # The language switched live, then back.
+    page("09e2-system-language", "system", 1, ["Right", "sleep:1"])
+    steps.append(("09e3-language-back", ["Left", "sleep:0.8"]))
+    page("09e4-system-startup", "system", 2)
+    # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
+    page("09i-remote", "system", 3, ["Return", "sleep:0.4"])
+    steps += [("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
+              ("09j2-remote-paired", ["3", "4", "sleep:0.5"]),                       # the last digit pairs: a tick
+              ("09k-remote-after", ["sleep:1.6"]),                                   # the card goes by itself
+              ("09k2-remote-outside-home", ["Down"] * 5 + ["sleep:0.8"]),             # Outside home, Power
+              ("09k3-remote-advanced", ["Down"] * 3 + ["Return", "sleep:0.4", "Down", "Down", "sleep:0.8"])]  # Advanced, unfolded
+    page("09l-system-about", "system", 4)
+    page("09m-storage", "storage")
+    steps += [("09m2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),       # Add a place: the drives
+              ("09m3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),  # Home folder: its folders
+              ("09m4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"])]  # Up, closed: Storage again
+    page("09n-downloads", "downloads", None, ["Down"])
+    page("09o-sound", "sound", 0)
+    page("09o2-sound-effects", "sound", 1)
+    page("09p-screen-output", "screen", 0, ["Down"])
+    page("09p2-screen-ps5", "screen", 1)
+    page("09p3-screen-frames", "screen", 2)
+    page("09q-controllers", "controllers")
+    page("09r-games", "games", 0)
+    # Rescan twice: a notification, and the second takes the first one's place.
+    steps.append(("09r2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]))
+    page("09r3-games-playing", "games", 1)
+    page("09r4-games-emulator", "games", 2, ["Down", "Down"])
+    steps += [("09r5-text-card", ["Return", "sleep:0.9", "minus", "minus", "f", "sleep:0.4"]),   # Extra arguments: typed on the card
+              ("09r6-text-card-closed", ["Escape", "sleep:0.6"])]                    # cancelled: the row as it was
+    page("09s-notifications", "notifications", 0)
+    page("09s2-notifications-kinds", "notifications", 1)
+    page("09t-captures", "captures", 0)
+    page("09u-theme", "theme", None, ["Right", "sleep:0.8"])                         # Wallpaper: Deep blue
+    steps.append(("09u2-settings-themed", ["Escape", "sleep:0.8"]))                  # back on the first page, themed
+    return steps
+
+
 # (screen name, keys to press before the shot)
 STEPS = [
     ("00a-intro", []),                                     # the start-up animation: the dot logo
@@ -57,7 +122,7 @@ STEPS = [
     ("03a-hub-activity", ["Down", "sleep:0.8"]),            # under the buttons: Activity (play time, captures, files)
     ("03b-hub-up-to-home", ["Up", "sleep:0.5", "Up", "sleep:1"]),   # Up from the Hub's top: back to the cards
     ("04-hub-scrolled", ["Down", "sleep:1.2", "Down", "Down", "sleep:0.8"]),
-    ("04a-gallery", ["Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
+    ("04a-gallery", ["Down", "Down", "sleep:0.8", "Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
     ("04b-hub-details", ["Down", "Return", "sleep:0.8"]),
     # The Game Library (Home's last tile): its covers, Sort and filter from the right, the other tab.
@@ -70,102 +135,68 @@ STEPS = [
     ("05b-discover-carousel", ["Right", "sleep:1.5"]),   # ▸ on the featured game's button: the next one
     ("06-library-down", ["Down", "Down", "Down", "sleep:1"]),
     ("07-search", ["slash", "r", "e", "s", "i", "sleep:1"]),
-    ("08-menu", ["Escape", "Escape", "sleep:0.5", "Escape", "sleep:0.8", "o", "sleep:0.6"]),
-    ("08b-menu-beside", ["Escape", "Down", "Right", "Return", "sleep:0.6"]),           # from the ··· button: beside it
-    ("09-settings", ["Escape", "Escape", "Escape", "sleep:0.5", "s", "sleep:0.8"]),   # the first page: sections
-    ("09b-settings-games", ["Return", "sleep:0.6"]),                                 # a section's page
-    ("09b2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]),  # Rescan twice: the second takes the first one's place
-    # The first page is a grid of tiles, 5 a row: Games, Storage, Downloads, Screen and video, Sound /
-    # Controllers, Overlay and captures, Remote play, Notifications, Theme / Accessibility, Users,
-    # System, Advanced; Quit under.
-    ("09c-settings-theme", ["Escape", "Down", "Right", "Right", "Right", "Right", "Return", "Right", "sleep:0.8"]),  # Wallpaper: Deep blue
-    ("09d-settings-themed", ["Escape", "sleep:0.6"]),                                # back on the first page, themed
-    ("09e-settings-sound", ["Up", "Return", "sleep:0.8"]),                          # Sound: volume, mute, output
-    ("09f-settings-storage", ["Escape", "sleep:0.5", "Left", "Left", "Left", "Return", "sleep:0.8"]),  # Storage: the places and their room
-    ("09f2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),                   # Add a place: the drives
-    ("09f3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),            # Home folder: its folders
-    ("09f4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"]),              # Up, closed: Storage again
-    ("09g-settings-notifications", ["Escape", "sleep:0.5", "Down", "Right", "Right", "Return", "sleep:0.8"]),
-    ("09h-settings-controllers", ["Escape", "sleep:0.5", "Left", "Left", "Left", "Return", "sleep:0.8"]),  # Controllers: in PC and Windows games
-    # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
-    ("09i-settings-remote", ["Escape", "sleep:0.5", "Right", "Right", "Return", "sleep:0.4"]),
-    ("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
-    ("09j2-remote-paired", ["3", "4", "sleep:0.5"]),                       # the last digit pairs: a tick
-    ("09k-settings-remote-after", ["sleep:1.6"]),                          # the card goes by itself
-    ("09k2-remote-outside-home", ["Down"] * 5 + ["sleep:0.8"]),             # Outside home, Power
-    ("09k3-remote-advanced", ["Down"] * 3 + ["Return", "sleep:0.4", "Down", "Down", "sleep:0.8"]),  # Advanced, unfolded
-    ("09k4-remote-top", ["Up"] * 12 + ["sleep:0.8"]),
-    ("10-settings-bottom", ["Escape", "sleep:0.6"] + ["Down"] * 4 + ["sleep:0.8"]), # Quit, under the tiles
-    # The language switched live (System → Language, its first row), then back.
-    ("10b-language-switched", ["Up", "Right", "Right", "Return", "sleep:0.6", "Right", "sleep:1"]),
-    ("10c-language-back", ["Left", "sleep:0.8", "Escape", "sleep:0.6"]),
-    # Accessibility: Text size up to Largest, Bigger focus highlight on; then both back.
-    ("10d-settings-accessibility", ["Left", "Left", "Return", "sleep:0.8"]),
-    ("10e-access-bigger", ["Down", "Return", "Return", "Down", "Return", "sleep:1"]),
-    ("10f-access-back", ["Return", "Up", "Return", "sleep:0.6", "Escape", "sleep:0.6"]),
-    # Every other section's page, a row selected (its help under it).
-    ("10g-settings-users", ["Right", "Return", "sleep:0.8"]),
-    ("10h-settings-system", ["Escape", "sleep:0.5", "Right", "Return", "Down", "sleep:0.8"]),
-    ("10h2-settings-about", ["Down"] * 12 + ["sleep:0.9"]),                          # System's end: About
-    ("10i-settings-advanced", ["Escape", "sleep:0.5", "Right", "Return", "sleep:0.8"]),
-    ("10i2-text-card", ["Down", "Return", "sleep:0.9", "minus", "minus", "f", "sleep:0.4"]),  # Extra arguments: typed on the card
-    ("10i3-text-card-closed", ["Escape", "sleep:0.6"]),                              # cancelled: the row as it was
-    ("10j-settings-screen", ["Escape", "sleep:0.5", "Up", "Up", "Return", "Down", "sleep:0.8"]),
-    ("10k-settings-overlay", ["Escape", "sleep:0.5", "Down", "Left", "Left", "Return", "sleep:0.8"]),
-    ("10l-settings-downloads", ["Escape", "sleep:0.5", "Up", "Right", "Return", "Down", "sleep:0.8"]),
-    ("10m-settings-closing", ["Escape", "sleep:0.6"]),
-    ("11-toasts", ["Escape", "sleep:0.5", "Home", "Down", "Right", "Right", "Right", "Return", "sleep:0.4",
-                   "Up", "Right", "Right", "Down", "Return", "sleep:0.8"]),
-    # The Control Center (F1 tapped): the strip of cards, the round buttons; then its Sound card
-    # chosen, and the round buttons' white disc glided to Settings.
-    ("11b-control-center", ["Escape", "Escape", "sleep:0.6", "F1", "sleep:1.4"]),
-    ("11c-cc-sound", ["Right", "Right", "sleep:0.8"]),
-    ("11d-cc-buttons", ["Down", "Right", "Right", "Right", "sleep:0.8"]),
+    ("07b-search-keys", ["Escape", "Escape", "sleep:0.5"]),
+    # The Options menu of the installed game: in the middle, then from the ··· button, beside it.
+    ("08-menu", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.8"]),
+    ("08b-menu-beside", ["Escape", "sleep:0.5", "Down", "Right", "Return", "sleep:0.8"]),
+    ("08c-downloads", HOME + ["ctrl+d", "sleep:1.5"]),
+    *settings_steps(),
+    # The Control Center (F1 tapped): its row of icons; Sound pressed (its volume over it); then
+    # the white disc glided to Settings.
+    ("11b-control-center", HOME + ["F1", "sleep:1.4"]),
+    ("11c-cc-sound", ["Right"] * 5 + ["Return", "sleep:0.8"]),
+    ("11d-cc-icons", ["Escape", "Right", "Right", "Right", "sleep:0.8"]),
+    # Over another screen: it stays behind, the clock is the panel's, and Back returns to it.
+    ("11d2-cc-over-library", ["Escape", "sleep:0.5"] + HOME + ["End", "sleep:0.8", "Return", "sleep:1.5", "F1", "sleep:1.4"]),
+    ("11d3-back-in-library", ["Escape", "sleep:1"]),
+    ("11d4-cc-over-settings", HOME + ["s", "sleep:0.8"] + ["Down"] * 6 + ["Return", "sleep:0.6", "Return", "sleep:0.4", "F1", "sleep:1.4"]),
+    ("11d5-back-in-settings", ["Escape", "sleep:1"]),
     # A device starts streaming SwarmPlay (what Sunshine runs): a notification, then its card in
     # the Control Center, which ends it.
-    ("11e-remote-stream", ["Escape", "sleep:0.6", "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote", "sleep:1.2"]),
+    ("11e-remote-stream", HOME + [ "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote", "sleep:1.2"]),
     ("11f-cc-remote", ["F1", "sleep:1.4"]),
     ("11g-cc-remote-menu", ["Return", "sleep:0.8"]),
     ("11h-remote-ended", ["Return", "sleep:1.2"]),
-    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6"]),  # Control Center → Power
+    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Down", "Down", "Down", "Return", "sleep:0.7"]),      # Restart SwarmPlay (after rest mode and the PC's own)
     # Turn off the PC: the card, on Cancel (systemctl is a stand-in here anyway).
-    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down", "End", "Right", "Right", "Right", "Right", "Right", "Return", "sleep:0.6",
-                            "Down", "Return", "sleep:0.7"]),
-    ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Return", "sleep:0.9"]),  # Control Center → the list
+    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.7"]),
+    ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Right", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
     ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
     # F1 held: Home, from the list.
     ("12b3-f1-held-home", ["hold:F1:1.0", "sleep:1"]),
     # Home's Media tab, as a console's top left: the gallery first, then the latest captures
     # (Up from anywhere on Home reaches the tabs).
-    ("12c-media-home", ["Escape", "sleep:0.6", "Escape", "sleep:0.6", "Up", "Up", "Up", "Up", "Right", "Return", "sleep:1.5"]),
+    ("12c-media-home", HOME + ["Up", "Right", "Return", "sleep:1.5"]),
     ("12d-media-capture", ["Right", "sleep:1.2"]),
-    # Settings → System: Start with the computer, Keep running when closed (from Home, on their own).
-    ("14a-system-background", ["Escape", "sleep:0.4", "Escape", "sleep:0.4", "Escape", "sleep:0.6", "s", "sleep:0.8", "Down", "Down", "Right", "Right",
-                               "Return", "sleep:0.6"] + ["Down"] * 16 + ["Up"] * 2 + ["sleep:0.8"]),   # up from Set up again, the last row
-    ("14b-keep-running", ["Down", "sleep:0.8"]),
+    # The gallery itself, from the tile before it: its grid (the newest is a recording), a
+    # screenshot, full screen, □ once (asked first), Video clips only.
+    ("12e-media-gallery", ["Left", "sleep:0.8", "Return", "sleep:1.6"]),
+    ("12f-media-next", ["Right", "sleep:0.6"]),
+    ("12g-media-viewer", ["Return", "sleep:1.2"]),
+    ("12h-media-delete", ["t", "sleep:0.5"]),
+    ("12i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),
+    # Games again: the steps after this look for a game on Home's row.
+    ("12j-games-again", HOME + ["Up", "Left", "Return", "sleep:1"]),
+    # Settings → System → Start-up: Keep running when closed (on unless turned off).
+    ("14b-keep-running", ["Escape"] + HOME + ["s", "sleep:0.8"] + ["Down"] * 3 + ["Return", "sleep:0.6", "Down", "Down", "Return", "sleep:0.4", "Down", "sleep:0.8"]),
     # Ctrl+W with Keep running on: the window goes, SwarmPlay stays; a second start brings it up (Home coming in).
-    ("14c-hidden", ["Escape", "sleep:0.5", "Escape", "sleep:0.8", "ctrl+w", "sleep:1.5"]),
+    ("14c-hidden", HOME + ["ctrl+w", "sleep:1.5"]),
     ("14d-shown-again", ["run:timeout 20 {bin}", "sleep:1.2"]),
     # The in-game overlay, over a stand-in game: Play, then the overlay as a keyboard shortcut opens
     # it, then a screenshot (the panel goes, a notification shows over the game).
-    ("13-to-play", ["run:touch $HOME/.play", "Escape", "sleep:0.4", "Escape", "sleep:0.4", "Up", "Up", "Left", "Return", "sleep:0.6",
-                    "End", "Left", "sleep:0.6", "Down", "sleep:0.4"]),
+    ("13-to-play", ["run:touch $HOME/.play"] + HOME + ["End", "Left", "sleep:0.8", "Down", "sleep:0.4"]),
     ("13-launch", ["Return", "sleep:0.9"]),   # Play: the game's art and logo while it starts
     ("13a-in-game", ["sleep:4"]),
     ("13b-overlay", ["run:{bin} --overlay", "sleep:1.2"]),
     # FPS, pressed twice: Detailed (keys to the panel's own window, then to the launcher's again).
-    ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
+    ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
     ("13c-screenshot-notice", ["run:{bin} --screenshot", "sleep:1.6"]),
     # Create (the panel's Create card, as Share opens it): screenshot, recording, Media gallery.
-    ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Right", "Right", "Right", "Return", "sleep:0.9"]),
+    ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Up", "Right", "Right", "Right", "Right", "Return", "sleep:0.9"]),
     # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
-    ("13e-media-gallery", ["Right", "Right", "Return", "sleep:1.6", "win:"]),
-    ("13f-media-clip", ["Right", "sleep:0.6"]),                           # a recording: its length
-    ("13g-media-viewer", ["Return", "sleep:1.2"]),                         # full screen, ▶ to play
-    ("13h-media-delete", ["t", "sleep:0.5"]),                              # □ once: asked first
-    ("13i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),  # R1 R1: Video clips only
+    ("13e-media-gallery", ["Right", "Right", "Right", "Return", "sleep:1.6", "win:"]),
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to Home.
@@ -281,6 +312,9 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     (layers / "MangoHud.x86_64.json").write_text("{}")
     (home / ".config/swarmplay/config.json").write_text(json.dumps(
         {"game_dirs": ["~/Games"], "sounds": recording, "home_music": recording, "music_apart": True, **NO_UPDATES, "emulator": str(fake), "seed_after_download": False,
+         # Downloads only through a VPN that isn't there: a key that goes astray onto Download must
+         # never reach other players from the real PC (src/downloads.rs: no session without it).
+         "vpn_only": True, "vpn_interface": "no-such-vpn",
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
@@ -336,6 +370,9 @@ exit 0
     time.sleep(1.5)
     # What it says goes to launcher.log in the run's folder (kept with UI_MATRIX_KEEP=1).
     log = open(work / "launcher.log", "w")
+    # A copy of its own: the run pretends to be an old version, and a key that lands on Update must
+    # replace this one, never the build under test.
+    binary = Path(shutil.copy2(binary, work / "swarmplay"))
     app = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=subprocess.STDOUT)
     procs.append(app)
     d = out / size

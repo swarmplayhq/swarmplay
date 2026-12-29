@@ -662,14 +662,8 @@ impl App {
                 crate::audio::play(crate::audio::Sound::Select);
                 self.app_update_install(rel);
             }
-            // Getting it already: Settings → System shows how it goes.
-            _ => {
-                self.open_settings();
-                if let Some(i) = self.settings_section_of("SYSTEM") {
-                    self.set_settings_root(false);
-                    self.focus_settings_nav(i);
-                }
-            }
+            // Getting it already: Settings → System → Software and updates shows how it goes.
+            _ => self.open_settings_at("SYSTEM"),
         }
         self.push_update();
     }
