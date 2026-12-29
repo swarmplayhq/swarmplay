@@ -221,6 +221,11 @@ impl App {
         self.locals.iter().position(|v| v.l.id == s.game_id || (!s.title_id.is_empty() && v.l.title_id == s.title_id))
     }
 
+    /// The running game's name as its tile says it (its files may only know its title ID).
+    pub(crate) fn session_name(&self, s: &crate::sessions::Session) -> String {
+        self.local_of(s).map(|l| self.locals[l].name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| s.name.clone())
+    }
+
     /// The splash goes back where it came from: Back, or the game ended before it was up.
     pub fn hide_launch_splash(&mut self) {
         if self.overlay != Overlay::Launch { return; }
@@ -354,7 +359,7 @@ impl App {
         // Already closing.
         if s.stopping { return audio::play(Sound::Boundary); }
         audio::play(Sound::Warning);
-        self.power = PowerAsk { what: Some(Power::CloseGame), sel: 1, game: Some((s.pid, s.name)), ..Default::default() };
+        self.power = PowerAsk { what: Some(Power::CloseGame), sel: 1, game: Some((s.pid, self.session_name(&s))), ..Default::default() };
         self.push_overlay(Overlay::Power, Z_POWER, 0);
         self.power_push();
     }

@@ -2515,7 +2515,7 @@ impl App {
         // The panel over the game: its clock, play time and downloads as they go.
         if self.ov_open { self.ov_push(); }
         let running = match self.live.first() {
-            Some(s) => crate::RunningData { active: true, name: s.name.clone().into(), time: util::fmt_clock(util::now_secs() - s.since).into(), note: if util::now_secs() - self.running_note.1 < 8.0 { self.running_note.0.clone().into() } else { Default::default() } },
+            Some(s) => crate::RunningData { active: true, name: self.session_name(s).into(), time: util::fmt_clock(util::now_secs() - s.since).into(), note: if util::now_secs() - self.running_note.1 < 8.0 { self.running_note.0.clone().into() } else { Default::default() } },
             None => { self.running_note.0.clear(); crate::RunningData::default() }
         };
         if running.active || ui.st().get_running().active {
@@ -3929,7 +3929,7 @@ impl App {
             return self.note_game_brief(&game.id, &tr!("It's moving to {}: wait for it, or cancel the move", drive), true);
         }
         if let Some(s) = self.live.first() {
-            let name = s.name.clone();
+            let name = self.session_name(s);
             self.note_game_brief(&game.id, &tr!("{name} is running: stop it first, or Resume it from Home", name), true);
             audio::play(Sound::Error);
             return;

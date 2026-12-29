@@ -98,8 +98,10 @@ def settings_steps():
 
 
 # (screen name, keys to press before the shot)
-# SwarmPlay's window over the stand-in game (no window manager here to do it).
+# SwarmPlay's window over the stand-in game (a backdrop the window manager leaves alone).
 RAISE = "run:xdotool search --name '^SwarmPlay$' windowraise windowfocus"
+# The stand-in game takes the focus, as a real game's window does: SwarmPlay is behind it.
+TO_GAME = "run:for w in $(xdotool search --name 'Stand-in game'); do xdotool windowfocus $w; done"
 
 STEPS = [
     ("00a-intro", []),                                     # the start-up animation: the dot logo
@@ -244,13 +246,13 @@ STEPS = [
     # A game started, and its end: back at its tile.
     ("22a-to-play", ["run:touch $HOME/.play"] + HOME + ["End", "Left", "sleep:0.8"]),
     ("22b-launch", ["Return", "sleep:1"]),
-    ("22c-in-game", ["sleep:4"]),
+    ("22c-in-game", ["sleep:4", TO_GAME, "sleep:1.5"]),
     # (Its Gamescope gone too soon, it's started again without; ended then, it has ended.)
-    ("22d-game-ended", ['run:pkill -f "$PWD/game.png"', "sleep:5", 'run:pkill -f "$PWD/game.png"', "sleep:2.5"]),
+    ("22d-game-ended", ['run:pkill -f "$PWD/game.png"', "sleep:5", TO_GAME, "sleep:2", 'run:pkill -f "$PWD/game.png"', "sleep:2.5"]),
     # Started again: Back while it starts, then (SwarmPlay in front of it) the Control Center's
     # Close game, asked first; confirmed, it closes.
     ("22e-back-from-splash", ["Escape", "sleep:1.2", "Return", "sleep:0.3", "Escape", "sleep:0.9"]),
-    ("22f-close-card", ["sleep:4", RAISE, "sleep:2", "F1", "sleep:1.2", "Right", "Return", "sleep:1.2"]),
+    ("22f-close-card", ["sleep:4", TO_GAME, "sleep:1.5", RAISE, "sleep:2", "F1", "sleep:1.2", "Right", "Return", "sleep:1.2"]),
     ("22g-close-cancelled", ["Return", "sleep:1"]),
     ("22h-game-closed", ["F1", "sleep:1.2", "Right", "Return", "sleep:1", "Left", "Return", "sleep:3"]),
 ]
