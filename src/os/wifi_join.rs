@@ -29,7 +29,7 @@ enum Action {
     Join,
 }
 const ACTIONS: [(Action, f32); 6] = [
-    (Action::Shift, 1.5), (Action::Layer, 1.5), (Action::Space, 2.5), (Action::Delete, 1.5), (Action::Show, 1.5), (Action::Join, 1.5),
+    (Action::Shift, 1.5), (Action::Layer, 1.5), (Action::Space, 2.0), (Action::Delete, 1.5), (Action::Show, 1.5), (Action::Join, 2.0),
 ];
 
 #[derive(Default)]
