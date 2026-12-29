@@ -155,6 +155,28 @@ fn list(rescan: &str) -> Result<Vec<Wifi>, String> {
     run_for(30, "nmcli", &["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,FREQ", "device", "wifi", "list", "--rescan", rescan]).map(|t| parse_wifi(&t))
 }
 
+/// On 2.4 GHz, a faster network of the same home that's in range: one this PC remembers, or the
+/// same name but for its band ("Casa_2G" and "Casa_5G"). Never just any neighbour's.
+pub fn faster_band(list: &[Wifi], saved: &[Saved]) -> Option<Wifi> {
+    let now = list.iter().find(|w| w.in_use && w.band() == "2.4 GHz")?;
+    let home = without_band(&now.ssid);
+    let known = |w: &Wifi| saved.iter().any(|s| s.ssid == w.ssid);
+    list.iter()
+        .filter(|w| !w.in_use && w.freq >= 3000 && w.signal >= FASTER_SIGNAL)
+        .filter(|w| known(w) || (!w.enterprise && !home.is_empty() && without_band(&w.ssid) == home))
+        .max_by_key(|w| (known(w), w.signal)).cloned()
+}
+
+/// 5 GHz fades sooner with distance: weaker than this it may be no faster.
+const FASTER_SIGNAL: u8 = 45;
+
+/// A network's name without what says its band, to tell a router's two networks are the same home's.
+fn without_band(ssid: &str) -> String {
+    static BAND: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"(?:^|[^a-z0-9])(?:2[.,]?4|2|5|6)\s?g(?:hz)?|(?:2[.,]?4|2|5|6)\s?g(?:hz)?$|[^a-z0-9]2[.,]4$").unwrap());
+    BAND.replace_all(&ssid.to_lowercase(), "").chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
 /// Look around for Wi-Fi networks (a few seconds): the one in use, then the strongest, one entry per name.
 pub fn scan() -> Result<Vec<Wifi>, String> {
     list("yes")
@@ -432,6 +454,25 @@ mod tests {
         assert_eq!(list.iter().filter(|w| w.enterprise).map(|w| w.ssid.as_str()).collect::<Vec<_>>(), ["Work"]);
         assert_eq!([list[0].band(), list[1].band(), list[2].band()], ["5 GHz", "2.4 GHz", "6 GHz"]);
         assert_eq!([list[0].bars(), list[3].bars(), list[4].bars(), list[5].bars()], [4, 3, 2, 1]);
+    }
+
+    #[test]
+    fn a_faster_network_is_the_same_homes_never_a_neighbours() {
+        let w = |ssid: &str, signal: u8, freq: u32| Wifi { ssid: ssid.into(), signal, freq, secured: true, ..Default::default() };
+        let on = |ssid: &str, freq: u32| Wifi { in_use: true, ..w(ssid, 80, freq) };
+        let pick = |list: &[Wifi], saved: &[&str]| {
+            let saved: Vec<_> = saved.iter().map(|s| Saved { uuid: String::new(), ssid: s.to_string() }).collect();
+            faster_band(list, &saved).map(|w| w.ssid)
+        };
+        for (slow, fast) in [("Casa_2G", "Casa_5G"), ("Casa", "Casa_5G"), ("CLARO_2GAB12CD", "CLARO_5GAB12CD"), ("Home 2.4GHz", "Home 5 GHz"), ("home2.4", "x")] {
+            let found = pick(&[on(slow, 2412), w(fast, 60, 5180), w("Neighbour_5G", 90, 5200)], &[]);
+            assert_eq!(found.as_deref(), (fast != "x").then_some(fast), "{slow}");
+        }
+        assert_eq!(pick(&[on("Casa_2G", 2412), w("Upstairs", 50, 5180), w("Casa_5G", 90, 5200)], &["Upstairs"]).as_deref(), Some("Upstairs"), "one whose password it has");
+        assert_eq!(pick(&[on("Casa_2G", 2412), w("Casa_5G", 30, 5180)], &[]), None, "too far");
+        assert_eq!(pick(&[on("Casa_2G", 2412), w("Casa_Guest", 90, 2437)], &["Casa_Guest"]), None, "the same band");
+        assert_eq!(pick(&[on("Casa_5G", 5180), w("Casa_6G", 90, 5975)], &[]), None, "already on a fast one");
+        assert_eq!(pick(&[on("2.4GHz", 2412), w("5G", 90, 5180)], &[]), None, "names that say nothing else");
     }
 
     #[test]

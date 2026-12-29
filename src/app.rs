@@ -645,6 +645,13 @@ pub struct App {
     pub pad: crate::pad_ui::State,
     pub low_space_day: i64,
     pub dl_moved: HashMap<String, (u64, f64, bool)>,
+    /// A faster Wi-Fi network in range while downloads are slow, when it was last looked for, and
+    /// whether a notification said so (once a run). See `wifi_watch`.
+    pub faster_wifi: Option<crate::os::net::Wifi>,
+    pub wifi_looked: f64,
+    pub wifi_told: bool,
+    /// Its line at the top of Downloads has the focus.
+    pub dl_wifi: bool,
     pub vpn_told: std::collections::HashSet<String>,
     /// Bumps with every notification (a newer one's timers win).
     pub toast_seq: u64,
@@ -1100,6 +1107,10 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         pad: Default::default(),
         low_space_day: 0,
         dl_moved: HashMap::new(),
+        faster_wifi: None,
+        wifi_looked: 0.0,
+        wifi_told: false,
+        dl_wifi: false,
         vpn_told: Default::default(),
         toast_seq: 0,
         sound: Default::default(),
