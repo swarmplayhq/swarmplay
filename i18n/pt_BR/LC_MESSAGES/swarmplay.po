@@ -7889,10 +7889,6 @@ msgid "{} is hidden"
 msgstr "{} foi ocultado"
 
 #: src/game_settings.rs
-msgid "Bring it back in Settings → Games → Hidden games"
-msgstr "Traga de volta em Configurações → Jogos → Jogos ocultos"
-
-#: src/game_settings.rs
 msgid "{} shows again"
 msgstr "{} voltou a aparecer"
 
@@ -8265,6 +8261,18 @@ msgid "Capture"
 msgid_plural "Captures"
 msgstr[0] "Captura"
 msgstr[1] "Capturas"
+
+#: src/game_settings.rs
+msgid "Settings → Games → Hidden games"
+msgstr "Configurações → Jogos → Jogos ocultos"
+
+#: ui/screens/game-library.slint
+msgid "Your games are hidden"
+msgstr "Seus jogos estão ocultos"
+
+#: ui/screens/game-library.slint
+msgid "Bring them back in Settings → Games → Hidden games."
+msgstr "Traga-os de volta em Configurações → Jogos → Jogos ocultos."
 
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"

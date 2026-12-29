@@ -281,7 +281,8 @@ STEPS = [
     # Hidden from Home: gone from its row and the Library; Settings → Games lists it, and ✕ there brings it back.
     ("08q-hidden", ["Down", "Return", "sleep:1.2"]),
     ("08q2-hidden-library", HOME + ["End", "Return", "sleep:1.2"]),
-    ("08q3-hidden-row", ["Escape", "sleep:0.6"] + HOME + ["s", "sleep:0.8"] + ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Return", "sleep:0.4", "End", "sleep:0.8"]),
+    ("08q2b-hidden-search", ["Escape", "sleep:0.6"] + HOME + ["Home", "sleep:0.8", "Return", "sleep:1.5", "Tab", "sleep:2", "slash", "a", "s", "t", "r", "o", "sleep:1.5"]),
+    ("08q3-hidden-row", ["Escape", "Escape", "sleep:0.5", "Escape", "sleep:0.6", "Escape", "sleep:0.6"] + HOME + ["s", "sleep:0.8"] + ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Return", "sleep:0.4"] + ["Down"] * 4 + ["sleep:0.8"]),
     ("08q4-hidden-list", ["Return", "sleep:1.2"]),
     ("08q5-shown-again", ["Return", "sleep:1.2"]),
     # Downloads (SWARMPLAY_DL_DEMO: one coming down, one ready to install): the card, a row, its options.

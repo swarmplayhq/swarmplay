@@ -52,8 +52,8 @@ export component GameLibraryScreen inherits Rectangle {
     if root.empty: EmptyState {
         y: (200px * S.k); height: AppState.win-h - (280px * S.k);
         icon: Icons.gamepad;
-        title: AppState.lib-filtered ? @tr("No games match these filters") : AppState.lib-tab == 0 ? @tr("No games installed yet") : @tr("Nothing in your collection yet");
-        text: AppState.lib-filtered ? @tr("Change Sort and filter to see the rest of your games.") : @tr("Games you download from the Store show up here, ready to play.");
+        title: AppState.lib-filtered ? @tr("No games match these filters") : AppState.lib-all-hidden ? @tr("Your games are hidden") : AppState.lib-tab == 0 ? @tr("No games installed yet") : @tr("Nothing in your collection yet");
+        text: AppState.lib-filtered ? @tr("Change Sort and filter to see the rest of your games.") : AppState.lib-all-hidden ? @tr("Bring them back in Settings → Games → Hidden games.") : @tr("Games you download from the Store show up here, ready to play.");
         button: AppState.lib-filtered ? @tr("Sort and filter") : @tr("Go to the Store");
         button-on: AppState.zone == Zone.lib-sort && AppState.overlay == 22;
         clicked => { AppState.click(Zone.lib-sort, 0); }

@@ -209,6 +209,7 @@ impl App {
         }
         self.lib_view.rebuild = false;
         ui.st().set_lib_filter_summary(self.lib_filter_summary().into());
+        ui.st().set_lib_all_hidden(installed == 0 && !self.locals.is_empty());
         ui.st().set_lib_filtered(self.lib_view.items.is_empty() && self.lib_view.console.is_some());
     }
 
