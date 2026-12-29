@@ -132,6 +132,7 @@ def settings_steps():
     steps += [("09m2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),       # Add a place: the drives
               ("09m3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),  # Home folder: its folders
               ("09m4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"])]  # Up, closed: Storage again
+    page("09m5-installed-games", "storage", None, ["Down", "Return", "sleep:1"])             # a drive's games: what each takes
     page("09n-downloads", "downloads", None, ["Down"])
     page("09o-sound", "sound", 0)
     page("09o1-sound-test", "sound", 0, ["Down"] * 3 + ["Return", "sleep:0.2"])       # the test sound: left, then right
@@ -232,7 +233,10 @@ STEPS = [
     # (Waits after each Escape: the Hub ignores keys while it goes, and a key then could press Play.)
     ("05-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "Home", "sleep:0.8", "Return", "sleep:1.5"]),
     ("05b-discover-carousel", ["Right", "sleep:1.5"]),   # ▸ on the featured game's button: the next one
+    ("05c-discover-shelf", ["Down", "sleep:1"]),          # the first shelf, the featured game still over it
+    ("05d-discover-along", ["Right"] * 7 + ["sleep:1"]),  # along it: the strip scrolls as far as needed
     ("06-library-down", ["Down", "Down", "Down", "sleep:1"]),
+    ("06a-discover-page", ["Next", "Next", "sleep:1"]),    # R2 twice: two shelves at a time
     # Browse: every game, a grid of square tiles; the outline a row down and across, then further on.
     ("06b-browse", ["Tab", "sleep:2.5"]),
     ("06c-browse-chosen", ["Down", "Down", "Right", "Right", "sleep:1.2"]),
@@ -240,10 +244,22 @@ STEPS = [
     ("06e-browse-top", ["Escape", "sleep:1"]),
     ("07-search", ["slash", "r", "e", "s", "i", "sleep:1"]),
     ("07b-search-keys", ["Escape", "Escape", "sleep:0.5"]),
+    # The empty field: the recent searches under it; one chosen, then used. Then a search that finds
+    # nothing, and the button it offers.
+    ("07c-recent-searches", ["slash", "sleep:0.8"]),
+    ("07d-recent-chosen", ["Down", "Down", "sleep:0.6"]),
+    ("07e-recent-used", ["Return", "sleep:1"]),
+    ("07f-search-nothing", ["slash", "x", "q", "z", "sleep:1"]),
+    ("07g-search-nothing-button", ["Down", "sleep:0.6"]),
     # The Options menu of the installed game: in the middle, then from the ··· button, beside it.
     ("08-menu", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.8"]),
     ("08b-menu-beside", ["Escape", "sleep:0.5", "Down", "Right", "Return", "sleep:0.8"]),
+    # Downloads (SWARMPLAY_DL_DEMO: one coming down, one ready to install): the card, a row, its options.
     ("08c-downloads", HOME + ["ctrl+d", "sleep:1.5"]),
+    ("08d-downloads-row", ["Down", "sleep:0.8"]),
+    ("08e-downloads-more", ["Right", "sleep:0.6"]),
+    ("08f-downloads-options", ["Return", "sleep:0.8"]),
+    ("08g-downloads-empty-tab", ["Escape", "sleep:0.6", "q", "sleep:0.8"]),
     *settings_steps(),
     # The Control Center (F1 tapped): its row of icons; Sound pressed (its volume over it); then
     # the white disc glided to Settings.
@@ -482,6 +498,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
          # Downloads only through a VPN that isn't there: a key that goes astray onto Download must
          # never reach other players from the real PC (src/downloads.rs: no session without it).
          "vpn_only": True, "vpn_interface": "no-such-vpn",
+         "recent_searches": ["god of war", "racing", "tlou"],
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
@@ -543,7 +560,7 @@ exit 0
            "SWARMPLAY_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
            "SWARMPLAY_BLUETOOTH": str(bluetooth),
-           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_PADS": str(pads), "SWARMPLAY_REMOTE_DEMO": "1"}
+           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_PADS": str(pads), "SWARMPLAY_REMOTE_DEMO": "1", "SWARMPLAY_DL_DEMO": "1"}
     # UI_MATRIX_PADS=1: controllers are read after all (stand-ins made with /dev/uinput, none of the PC's own in use).
     if os.environ.get("UI_MATRIX_PADS"):
         del env["SWARMPLAY_NO_PAD"], env["SWARMPLAY_PADS"]

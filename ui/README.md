@@ -8,7 +8,7 @@ Everything is laid out on a 1920×1080 canvas and scaled by `S.k` (set from Rust
 | `state.slint` | `global AppState`: every property Rust sets and every callback it handles. Rust reaches it through `ui.st()` (`ui.st().set_overlay(…)`, `ui.st().on_click(…)`). Screens read it as `AppState.…`. |
 | `theme.slint` | Tokens: `Theme` (colours), `Type` (text sizes), `Shape` (margins, corners), `Ring` (the focus ring), `Motion` (durations and curves), `S` (scale), `Icons`, `Zone` (focus zones, mirrored in `src/app.rs`) and the shared structs. |
 | `parts.slint` | Pieces several screens draw: the Home hero's layer, a theme's wallpaper. |
-| `widgets.slint` | What every screen shares: `ScreenHeader`, `Tabs`, `HintBar`, `RowFocus` and `FocusRing`; and small controls (buttons, chips, switches, key caps, covers). |
+| `widgets.slint` | What every screen shares: `ScreenHeader`, `Tabs`, `HintBar`, `EmptyState`, the highlights (`GlideRing`, `GlideRow`, `RowFocus`, `FocusRing`); and small controls (buttons, chips, switches, key caps, covers). |
 | `screens/*.slint` | One file per screen or panel (Home, Library/Store, Game Hub, Settings, Control Center…). |
 | `overlay.slint` | The in-game overlay, a window of its own (its globals are a copy: Rust syncs `S`, `Theme`, `Motion`, `FocusPrefs`, `LookPrefs`). |
 | `intro.slint`, `onboard.slint`, `downloads.slint`, `library.slint` | The start-up logo, the first-run pages, Downloads, the Library's pickers. |
@@ -23,6 +23,8 @@ where the hints are never change from one screen to the next:
 - **Tabs**: `Tabs`, words with a line under the chosen one, L1 and R1 at the sides.
 - **Focus**: a tile, card or button has a `FocusRing` (thin, white, a gap round the item); a row in a
   list has a `RowFocus` (an outline and a light fill). Bigger focus highlight reaches both through `Ring`.
+  One highlight travels: a `GlideRing` for tiles and buttons, a `GlideRow` for a list (the rows only draw their hover);
+  `FocusRing` is for what stands alone.
 - **Surfaces**: menus, cards and dialogs over a screen are `Theme.sheet` with a `Theme.sheet-line` round them.
   What sits straight on the art (a button, a chip, a card) is `Theme.glass` with a `Theme.glass-line`, and the line
   between a list's rows is `Theme.hair`: High contrast makes the first ones solid and all the lines clear. A surface

@@ -1,25 +1,33 @@
-//! The Downloads page: every download from looking it up to Play, newest first, over the selected
-//! one's key art. Downloads start from the Download & install panel (setup_ui.rs) and install by
+//! The Downloads page, as a console's: one list, what's under way first (a card with its numbers),
+//! then what needs you, then what's ready to play; ✕ does what matters now, Options the rest. Downloads start from the Download & install panel (setup_ui.rs) and install by
 //! themselves when they finish; installing by hand stays for downloads from before that.
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::downloads::{Job, State};
 use crate::installer::{Record, State as Install};
-use crate::present::req_url;
 use crate::setup_ui::size_label;
 use crate::{ActionData, DlStat, DlTab};
 use slint::{Model, ModelRc, VecModel};
 use tr::tr;
 
-/// The list (right): a row's height, and a group heading's above its first row (design px).
-const LIST_ROW: f32 = 104.0;
-const LIST_HEADING: f32 = 44.0;
+/// The list (design px): a row, one with a line saying what's wrong, the card of what's under way
+/// now, and a group's heading above its first row.
+const ROW: f32 = 116.0;
+const ROW_NOTE: f32 = 144.0;
+const LEAD: f32 = 236.0;
+const LEAD_NOTE: f32 = 272.0;
+const HEADING: f32 = 52.0;
+/// The room between rows.
+const ROW_GAP: f32 = 8.0;
+/// Rows L2 and R2 go past at once.
+const PAGE: usize = 5;
 
-/// Tile width and gap on the shelf, and the extra gap before each group (design units).
-const TILE: f32 = 288.0;
-const GAP: f32 = 20.0;
-const GROUP_GAP: f32 = 40.0;
-/// The shelf's groups' names, in order: in progress, needs you, ready to play.
+/// How tall a download's row is.
+fn row_height(lead: bool, note: bool) -> f32 {
+    match (lead, note) { (true, false) => LEAD, (true, true) => LEAD_NOTE, (false, false) => ROW, (false, true) => ROW_NOTE }
+}
+
+/// The groups' names, in order: in progress, needs you, ready to play.
 fn group_label(group: usize) -> String {
     match group {
         0 => tr!("In progress"),
@@ -319,6 +327,20 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
     d
 }
 
+/// SWARMPLAY_DL_DEMO: the page as it looks with one coming down and one ready to install
+/// (scripts/ui_matrix.py; nothing is downloaded, only what's shown changes).
+fn demo() -> bool { std::env::var_os("SWARMPLAY_DL_DEMO").is_some() }
+
+fn stage(jobs: &mut [Job]) {
+    jobs.sort_by_key(|j| std::cmp::Reverse(j.added));
+    let t = crate::util::now_secs();
+    if let Some(j) = jobs.first_mut() {
+        (j.state, j.speed, j.eta, j.peers) = (State::Downloading, 38.0 + 6.0 * (t / 3.0).sin(), "12 min".into(), 41);
+        j.done = j.total / 100 * 61;
+    }
+    if let Some(j) = jobs.get_mut(2) { (j.state, j.done) = (State::Complete, j.total); }
+}
+
 impl App {
     /// The catalog release a slow download could switch to (see `better_shared`): only while it
     /// downloads slowly, with most of it still to come.
@@ -362,7 +384,6 @@ impl App {
         if self.overlay != Overlay::Downloads { self.played_from.clear(); }
         if self.overlay != Overlay::Downloads {
             self.push_overlay(Overlay::Downloads, Z_DOWNLOADS, 0);
-            self.dl_shelf = 0.0;
         }
         let ui = self.ui();
         ui.st().set_download_consent(false);
@@ -382,7 +403,7 @@ impl App {
     fn download_more(&mut self, key: &str, sel: usize) {
         let Some(row) = self.download_model.row_data(sel) else { return };
         // Menu items keep a static id: the actions a download can have.
-        const IDS: [&str; 18] = ["pause", "resume", "cancel", "discard", "remove", "delete", "retry", "choose", "share", "stop_seed",
+        const IDS: [&str; 19] = ["better", "pause", "resume", "cancel", "discard", "remove", "delete", "retry", "choose", "share", "stop_seed",
             "play_install", "install", "install_other", "cancel_install", "locate", "info", "vpn", "play"];
         let items: Vec<ActionDef> = row.actions.iter().filter_map(|a| {
             let id = IDS.iter().copied().find(|i| *i == a.id.as_str())?;
@@ -406,6 +427,11 @@ impl App {
 
     pub fn download_action(&mut self, key: &str, action: &str) {
         if self.overlay != Overlay::Downloads || self.ui().st().get_download_consent() { return; }
+        // The row's ··· (a click).
+        if action == "more" {
+            if let Some(sel) = self.shelf_keys().iter().position(|k| k == key) { self.select_download(sel, true); self.download_more(key, sel); }
+            return;
+        }
         let jobs = self.downloads.snapshot();
         let Some(job) = jobs.iter().find(|job| job.key == key) else { return };
         let install = self.installer.snapshot().into_iter().find(|record| record.key == key);
@@ -499,7 +525,8 @@ impl App {
     }
 
     pub fn push_downloads(&mut self) {
-        let jobs = self.downloads.snapshot();
+        let mut jobs = self.downloads.snapshot();
+        if demo() { stage(&mut jobs); }
         self.dl_notes.retain(|key, _| jobs.iter().any(|job| &job.key == key));
         let installs = self.installer.snapshot();
         let mut changed = false;
@@ -557,50 +584,24 @@ impl App {
         let sel = self.dl_sel.as_ref().and_then(|key| rows.iter().position(|(i, _)| &jobs[*i].key == key)).unwrap_or(0);
         self.dl_sel = rows.get(sel).map(|(i, _)| jobs[*i].key.clone());
         let actions = rows.get(sel).map_or(0, |(_, d)| d.actions.len() + 1) as i32;
-        if self.dl_btn >= actions { self.dl_btn = actions - 1; }
-
-        // Keep the selected tile in view.
-        let (w, _) = self.logical_size();
-        let x_of = |n: usize| n as f32 * (TILE + GAP) + (1..=n).filter(|&k| rows[k].1.group != rows[k - 1].1.group).count() as f32 * GROUP_GAP;
-        if !rows.is_empty() {
-            let x = x_of(sel);
-            let view = (w - 240.0).max(TILE);
-            if x < self.dl_shelf { self.dl_shelf = x; }
-            if x + TILE > self.dl_shelf + view { self.dl_shelf = x + TILE - view; }
-        } else { self.dl_shelf = 0.0; }
+        if self.dl_btn >= 0 && actions <= 1 { self.dl_btn = -1; }
 
         self.dl_keys.clear();
-        let mut glass_key = None;
-        let scale = self.scale;
         let mut data = Vec::with_capacity(rows.len());
-        // The list's rows, under their group headings (design px).
         let mut list_y = 0.0f32;
         for (n, (i, d)) in rows.iter().enumerate() {
             let job = &jobs[*i];
             let game = self.games.iter().position(|game| game.g.id == job.topic);
             let target = Target { game, local: game.and_then(|g| self.games[g].local) };
-            let info = game.and_then(|_| self.target_info(target));
             let want = |app: &mut App, r: Option<crate::present::ImgReq>, prio: u8| -> Option<slint::Image> {
                 let r = r?;
                 app.dl_keys.insert(r.key.clone());
                 app.images.want(&r.key, r.src.clone(), r.w, r.crop, prio)
             };
-            // The same picture as the big art (usually on disk already), decoded small.
-            let tile_req = info.as_ref().filter(|i| !i.hub.is_empty()).map(|i| crate::present::ImgReq {
-                key: format!("{}#tile", i.hub), src: crate::images::Src::Url(crate::psn::sized(&i.hub, 1920)), w: 640, crop: 0.0,
-            });
-            let tile = want(self, tile_req.or_else(|| game.and_then(|_| self.cover_req(target))), crate::images::prio::TILE);
-            let (art, logo) = if n == sel {
-                let bg = game.and_then(|_| self.target_bg_url(target));
-                glass_key = bg.as_ref().map(|r| r.key.clone());
-                (want(self, bg, crate::images::prio::HERO),
-                 want(self, info.as_ref().and_then(|i| req_url(&i.logo, 960, 0.0)), crate::images::prio::HERO))
-            } else { (None, None) };
-            let (logo_w, logo_h) = logo.as_ref().map(|img| {
-                let s = img.size();
-                let k = (560.0 / s.width.max(1) as f32).min(140.0 / s.height.max(1) as f32);
-                (s.width as f32 * k * scale, s.height as f32 * k * scale)
-            }).unwrap_or((0.0, 0.0));
+            // Working on it now (coming down, being verified or unpacked): a card with its numbers.
+            let lead = d.working || installs.iter().any(|r| r.key == job.key && r.state.active());
+            let req = game.and_then(|g| self.square_req(g, if lead { 188.0 } else { 84.0 })).or_else(|| game.and_then(|_| self.cover_req(target)));
+            let tile = want(self, req, crate::images::prio::TILE);
             let first = n == 0 || rows[n - 1].1.group != d.group;
             let mut actions: Vec<ActionData> = d.actions.iter().enumerate().map(|(k, (id, label, icon))| ActionData {
                 // Delete is an icon beside the others until it's focused (it's never the main thing to do).
@@ -613,17 +614,19 @@ impl App {
             // What a press there did, else what the game started from it says now.
             let pressed = self.dl_notes.get(&job.key).cloned()
                 .or_else(|| self.played_from.get(&job.key).and_then(|game| self.game_notes.get(game).cloned()));
+            let note = pressed.as_ref().map(|(text, _)| text.clone()).unwrap_or_else(|| d.note.clone());
+            if first { list_y += HEADING; }
+            let (row_y, row_h) = (list_y, row_height(lead, !note.is_empty()));
+            list_y += row_h + ROW_GAP;
             data.push(crate::DownloadData {
                 key: job.key.clone().into(), title: job.name.clone().into(),
-                has_art: art.is_some(), art: art.unwrap_or_default(),
                 has_tile_art: tile.is_some(), tile_art: tile.unwrap_or_default(),
-                has_logo: logo.is_some(), logo: logo.unwrap_or_default(), logo_w, logo_h,
                 status: d.status.clone().into(), kind: d.kind, when: added_label(job.added).into(),
                 big: d.big.clone().into(), big_unit: d.unit.clone().into(),
                 stats: ModelRc::new(VecModel::from(d.stats.iter().map(|(v, l)| DlStat { value: v.clone().into(), label: l.clone().into() }).collect::<Vec<_>>())),
                 spark: if d.spark { self.dl_speeds.get(&job.key).map(spark_path).unwrap_or_default() } else { String::new() }.into(),
                 // What pressing something on it just did, else what it needs.
-                note: pressed.as_ref().map(|(text, _)| text.clone()).unwrap_or_else(|| d.note.clone()).into(),
+                note: note.into(),
                 // What a press there couldn't do: in amber, whatever the download's own colour.
                 // A finished or ready download's own error is a problem too (its files changed, a
                 // delete refused, it couldn't start with what was chosen).
@@ -632,10 +635,9 @@ impl App {
                 actions: ModelRc::new(VecModel::from(actions)),
                 line: d.line.clone().into(), tile_frac: d.tile, working: d.working,
                 group: d.group, group_first: first, group_label: group_label(d.group as usize).into(),
-                row_y: { if first { list_y += LIST_HEADING; } let y = list_y; list_y += LIST_ROW; y },
+                row_y, row_h, lead,
             });
         }
-        let glass = glass_key.and_then(|key| self.frost_of(&key));
         let tabs: Vec<DlTab> = [tr!("All"), group_label(0), group_label(1), group_label(2)].iter().enumerate().map(|(k, label)| DlTab {
             label: label.into(), count: counts[k].to_string().into(), warn: k == 2 && counts[2] > 0,
         }).collect();
@@ -664,7 +666,6 @@ impl App {
         ui.st().set_download_filter(self.dl_filter as i32);
         ui.st().set_download_sel(sel as i32);
         ui.st().set_download_focus_btn(self.dl_btn);
-        ui.st().set_download_shelf_x(self.dl_shelf * scale);
         ui.st().set_download_down(mbps(down).into());
         ui.st().set_download_up(mbps(up).into());
         let (vpn_text, vpn_kind) = match vpn { None => (String::new(), 0), Some(Some(_)) => (tr!("VPN on"), 1), Some(None) => (tr!("Waiting for your VPN"), 2) };
@@ -673,8 +674,6 @@ impl App {
         let choices = self.delete_choices();
         if !ui.st().get_download_delete_choices().iter().eq(choices.iter().cloned()) { ui.st().set_download_delete_choices(ModelRc::new(VecModel::from(choices))); }
         ui.st().set_download_delete_sel(self.dl_delete_sel as i32);
-        ui.st().set_download_has_glass(glass.is_some());
-        ui.st().set_download_glass(glass.unwrap_or_default());
         ui.st().set_download_has_any(!jobs.is_empty());
         ui.st().set_download_page_note(self.dl_page_note.as_str().into());
         ui.st().set_download_empty_title(match self.dl_filter { 0 => tr!("Nothing downloading"), 1 => tr!("Nothing in progress"), 2 => tr!("Nothing needs you"), _ => tr!("Nothing ready to play yet") }.into());
@@ -1031,36 +1030,30 @@ impl App {
         }
         let keys = self.shelf_keys();
         let sel = self.dl_sel.as_ref().and_then(|key| keys.iter().position(|k| k == key)).unwrap_or(0);
-        let buttons = self.download_model.row_data(sel).map_or(0, |row| row.actions.row_count()) as i32;
         match action {
             Act::Back if self.dl_btn >= 0 => { self.dl_btn = -1; audio::play(Sound::Back); }
             Act::Back => return self.back_soft(),
             Act::TabPrev => return self.filter_downloads((self.dl_filter + 3) % 4),
             Act::TabNext => return self.filter_downloads((self.dl_filter + 1) % 4),
             _ if keys.is_empty() => return,
-            // The chosen one's buttons (left): ◂ ▸ between them; past the last, back to the list.
-            Act::Left if self.dl_btn > 0 => { self.dl_btn -= 1; audio::play(Sound::Move); }
-            Act::Right if self.dl_btn >= 0 && self.dl_btn + 1 < buttons => { self.dl_btn += 1; audio::play(Sound::Move); }
-            Act::Right if self.dl_btn >= 0 => { self.dl_btn = -1; audio::play(Sound::Move); }
-            Act::Left | Act::Up | Act::Down if self.dl_btn >= 0 => {}
-            // The list (right), as a console's: ▴ ▾ go through it, ✕ does what matters now, the
-            // Options button has the rest, ◂ goes to the buttons.
+            // As a console's: ▴ ▾ go through the list, ✕ does what matters now, ▸ goes to the row's
+            // ··· (or the Options button straight away), which has everything else.
             Act::Up => return self.select_download(sel.saturating_sub(1), false),
             Act::Down => return self.select_download((sel + 1).min(keys.len() - 1), false),
+            Act::PageUp => return self.select_download(sel.saturating_sub(PAGE), false),
+            Act::PageDown => return self.select_download((sel + PAGE).min(keys.len() - 1), false),
             Act::First => return self.select_download(0, false),
             Act::Last => return self.select_download(keys.len() - 1, false),
-            Act::Left if buttons > 0 => { self.dl_btn = 0; audio::play(Sound::Move); }
+            Act::Right if self.dl_btn < 0 => { self.dl_btn = 0; audio::play(Sound::Move); }
+            Act::Left if self.dl_btn >= 0 => { self.dl_btn = -1; audio::play(Sound::Move); }
             Act::Confirm if self.dl_btn < 0 => {
-                if let Some(id) = self.download_model.row_data(sel).and_then(|row| row.actions.row_data(0)).map(|a| a.id.to_string()) {
-                    return self.download_action(&keys[sel], &id);
+                // Nothing to do but wait (its files being got ready): its options, if any.
+                match self.download_model.row_data(sel).and_then(|row| row.actions.row_data(0)).map(|a| a.id.to_string()) {
+                    Some(id) => return self.download_action(&keys[sel], &id),
+                    None => return,
                 }
             }
-            Act::Options if self.dl_btn < 0 => return self.download_more(&keys[sel].clone(), sel),
-            Act::Confirm if self.dl_btn >= 0 => {
-                if let Some(id) = self.download_model.row_data(sel).and_then(|row| row.actions.row_data(self.dl_btn as usize)).map(|a| a.id.to_string()) {
-                    return self.download_action(&keys[sel], &id);
-                }
-            }
+            Act::Confirm | Act::Options => return self.download_more(&keys[sel].clone(), sel),
             _ => return,
         }
         self.push_downloads();
@@ -1069,7 +1062,13 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::better_shared;
+    use super::*;
+
+    #[test]
+    fn what_is_under_way_is_a_card_and_a_problem_makes_room_for_its_line() {
+        assert!(row_height(true, false) > row_height(false, false) + 100.0);
+        assert!(row_height(true, true) > row_height(true, false) && row_height(false, true) > row_height(false, false));
+    }
 
     #[test]
     fn a_slow_download_is_pointed_to_a_version_many_more_people_share() {

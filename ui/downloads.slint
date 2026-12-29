@@ -1,5 +1,7 @@
-import { Pads, Motion, S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile, LookPrefs } from "theme.slint";
-import { BackButton, Btn, HintBar, RowFocus } from "widgets.slint";
+import { Pads, LookPrefs, Motion, S, Theme, Icons, Shape, Type, DownloadData, DlTab, DlChoice, SetupFile } from "theme.slint";
+import { BackButton, HintBar, RowFocus, GlideRow, ScreenHeader, Tabs, Cover, EmptyState } from "widgets.slint";
+import { Wallpaper } from "parts.slint";
+import { AppState } from "state.slint";
 
 component TransferButton inherits Rectangle {
     in property <string> label;
@@ -17,37 +19,6 @@ component TransferButton inherits Rectangle {
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-// Frosted glass, as a pill (Downloads page, top bar): a blurred copy of the art (`glass`, drawn
-// at the art's size `glass-w`×`glass-h` from the page's corner) lined up behind it, a tint so the
-// text reads, and a light along the top edge.
-export component Capsule inherits Rectangle {
-    in property <image> glass;
-    in property <bool> has-glass;
-    in property <length> glass-w;
-    in property <length> glass-h;
-    in property <color> tint: #121828a6;
-    // Hovered: the tint lightens.
-    in property <bool> lit;
-    height: (52px * S.k);
-    border-radius: self.height / 2;
-    background: root.has-glass ? transparent : #0e1424d9;
-    clip: true;
-    drop-shadow-blur: (24px * S.k);
-    drop-shadow-color: #00000059;
-    if root.has-glass: Image {
-        x: -root.absolute-position.x; y: -root.absolute-position.y;
-        width: root.glass-w; height: root.glass-h;
-        source: root.glass; image-fit: cover;
-    }
-    Rectangle {
-        border-radius: root.border-radius;
-        background: root.lit ? #2a3550a6 : LookPrefs.contrast ? Theme.glass : root.has-glass ? root.tint : transparent;
-        border-width: 1px; border-color: LookPrefs.contrast ? Theme.glass-line : #ffffff2e;
-        animate background { duration: Motion.micro; easing: Motion.standard; }
-    }
-    Rectangle { x: parent.height / 2; y: 1px; width: parent.width - parent.height; height: 1px; background: #ffffff47; }
-}
-
 component PadGlyph inherits Rectangle {
     in property <string> glyph;
     width: (26px * S.k); height: self.width; border-radius: self.width / 2;
@@ -55,15 +26,80 @@ component PadGlyph inherits Rectangle {
     Text { text: Pads.key(root.glyph); font-size: (13px * S.k); color: #dfe4ef; }
 }
 
-// The Downloads page: the chosen download over its key art, filters, and a shelf of every download.
+// One bar for the whole job: Download, Install, Play, each filling in turn, its name under it.
+component JobBar inherits Rectangle {
+    in property <DownloadData> d;
+    // 4: verifying what's on disk (teal), apart from downloading (blue).
+    property <color> tone: d.bar-kind == 1 ? Theme.hint : d.bar-kind == 2 ? Theme.danger : d.bar-kind == 3 ? Theme.ok : d.bar-kind == 4 ? #2dd4bf : #4d94ff;
+    height: (38px * S.k);
+    // A fixed list (only the widths): one built from the download's data was rebuilt on every
+    // update, which restarted the light sweeping across it.
+    for part[i] in [{ at: 0.0, of: 0.6 }, { at: 0.6, of: 0.3 }, { at: 0.9, of: 0.1 }]: Rectangle {
+        property <string> label: i == 0 ? root.d.dl-label : i == 1 ? root.d.inst-label : @tr("Play");
+        property <float> frac: i == 0 ? root.d.dl-frac : i == 1 ? root.d.inst-frac : root.d.ready ? 1.0 : 0.0;
+        x: root.width * part.at; width: root.width * part.of - (i < 2 ? (8px * S.k) : 0px);
+        Rectangle {
+            y: 0; height: (6px * S.k); border-radius: (3px * S.k); background: #ffffff26; clip: true;
+            fill := Rectangle {
+                x: 0; width: parent.width * frac; border-radius: (3px * S.k);
+                background: i == 2 ? Theme.ok : root.tone;
+                clip: true;
+                // While it's working, a light sweeps across what's done.
+                if i == 0 && root.d.working: Rectangle {
+                    width: (160px * S.k);
+                    x: mod(animation-tick() / 1ms * 0.25px * S.k, fill.width + self.width) - self.width;
+                    background: @linear-gradient(90deg, #ffffff00 0%, #ffffff8c 50%, #ffffff00 100%);
+                }
+            }
+        }
+        Text {
+            x: 0; y: (16px * S.k); width: parent.width; height: (22px * S.k);
+            text: (frac >= 1.0 && i < 2 ? "✓ " : "") + label;
+            font-size: Type.small; overflow: elide; vertical-alignment: center;
+            font-weight: frac > 0 && frac < 1 ? 600 : 500;
+            color: i == 2 && root.d.ready ? Theme.ok : frac >= 1.0 ? Theme.text2 : frac > 0 ? Theme.text : Theme.text3;
+        }
+    }
+}
+
+// What a row's ✕ does, and its ··· (everything else).
+component RowButtons inherits HorizontalLayout {
+    in property <DownloadData> d;
+    in property <bool> lit;       // ✕ presses the first
+    in property <bool> more-lit;  // the ··· is chosen
+    callback pressed();
+    callback more();
+    spacing: (12px * S.k);
+    height: (52px * S.k);
+    alignment: end;
+    if d.actions.length > 0: Rectangle {
+        width: max((150px * S.k), pt.preferred-width + (48px * S.k));
+        border-radius: self.height / 2;
+        background: root.lit ? #ffffff : pa.has-hover ? #ffffff38 : #ffffff1f;
+        animate background { duration: Motion.short; easing: Motion.standard; }
+        pt := Text { text: root.d.actions[0].label; font-size: (19px * S.k); font-weight: 600; color: root.lit ? #0a0d18 : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+        pa := TouchArea { mouse-cursor: pointer; clicked => { root.pressed(); } }
+    }
+    if d.actions.length > 1: Rectangle {
+        width: self.height;
+        border-radius: self.height / 2;
+        background: root.more-lit ? #ffffff : ma.has-hover ? #ffffff38 : #ffffff1f;
+        animate background { duration: Motion.short; easing: Motion.standard; }
+        Image { source: Icons.more; colorize: root.more-lit ? #0a0d18 : Theme.text; width: (24px * S.k); height: self.width; }
+        ma := TouchArea { mouse-cursor: pointer; clicked => { root.more(); } }
+    }
+}
+
+// The Downloads page, as a console's: one list under its tabs. What's under way comes first, as a
+// card with its cover, how far, how fast and how long; the rest in rows. One highlight glides down
+// it; the chosen one's button is what ✕ does, its ··· (▸, or Options) everything else.
 export component DownloadsPage inherits Rectangle {
     in property <[DownloadData]> data;
     in property <int> sel;
-    // -1: the shelf has focus; otherwise the selected download's button with focus.
+    // -1: the row; 0: its ···.
     in property <int> focus-btn;
     in property <[DlTab]> tabs;
     in property <int> filter;
-    in property <length> shelf-x;
     in property <string> down;
     in property <string> up;
     in property <string> vpn;
@@ -76,9 +112,6 @@ export component DownloadsPage inherits Rectangle {
     // What happened to a download whose row is gone (its game couldn't be deleted), in place of
     // the hint at the bottom.
     in property <string> note;
-    // The selected download's art, blurred, for the glass over it.
-    in property <image> glass;
-    in property <bool> has-glass;
     // Delete: what to delete, the choice with focus.
     in property <bool> delete-open;
     in property <string> delete-title;
@@ -90,281 +123,167 @@ export component DownloadsPage inherits Rectangle {
     callback select(int);
     callback filter-clicked(int);
     callback close();
+    property <bool> entered: false;
+    init => { self.entered = true; }
+    property <bool> on: entered && AppState.closing != 7;
     property <DownloadData> s: root.data[root.sel];
     property <bool> any: root.data.length > 0;
-    pure function bar-color() -> color {
-        // 4: verifying what's on disk (teal), apart from downloading (blue).
-        return root.s.bar-kind == 1 ? Theme.hint : root.s.bar-kind == 2 ? Theme.danger : root.s.bar-kind == 3 ? Theme.ok : root.s.bar-kind == 4 ? #2dd4bf : #4d94ff;
-    }
     pure function kind-color(kind: int) -> color {
         return kind == 1 ? Theme.warn : kind == 2 ? Theme.danger : kind == 3 ? Theme.ok : kind == 4 ? #5eead4 : #8dbaff;
     }
-    background: Theme.bg;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
     TouchArea { }
-
-    // Key art, edge to edge, fading into the page.
-    if root.any && root.s.has-art: Image {
-        x: 0; y: 0; width: root.width; height: (800px * S.k);
-        source: root.s.art; image-fit: cover;
-    }
-    Rectangle {
-        x: 0; y: 0; width: root.width; height: (800px * S.k);
-        background: @linear-gradient(90deg, #05070f 0%, #05070fe6 26%, #05070f80 50%, #05070f00 72%);
-    }
-    Rectangle {
-        x: 0; y: 0; width: root.width; height: (802px * S.k);
-        background: @linear-gradient(180deg, #05070fcc 0%, #05070f00 22%, #05070f00 45%, #05070fe6 72%, #05070f 82%);
-    }
-
-    // Top bar: the Hub's Back, where the Hub has it (its chevron in the margin, left of the page's
-    // edge), and the live numbers on a capsule so they read over any art. No title: the art says
-    // which download this is.
+    ScreenHeader { back: true; title: @tr("Downloads"); clicked => { root.close(); } }
+    // All together: down, up, and the VPN they go through.
     HorizontalLayout {
-        x: (96px * S.k); y: (40px * S.k); width: root.width - (216px * S.k); height: (52px * S.k);
-        spacing: (14px * S.k);
-        BackButton { pad: root.pad; clicked => { root.close(); } }
-        Rectangle { horizontal-stretch: 1; }
-        if root.any || root.vpn-kind != 0: Capsule {
-            glass: root.glass; has-glass: root.has-glass && root.any; glass-w: root.width; glass-h: (800px * S.k);
-            width: stats.preferred-width;
-            stats := HorizontalLayout {
-                padding-left: (24px * S.k); padding-right: (24px * S.k); spacing: (18px * S.k);
-                if root.any: Text { text: "↓ " + root.down; font-size: (18px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
-                if root.any: Rectangle { width: 1px; height: (22px * S.k); y: (15px * S.k); background: #ffffff24; }
-                if root.any: Text { text: "↑ " + root.up; font-size: (18px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
-                if root.any && root.vpn-kind != 0: Rectangle { width: 1px; height: (22px * S.k); y: (15px * S.k); background: #ffffff24; }
-                if root.vpn-kind != 0: HorizontalLayout {
-                    spacing: (8px * S.k);
-                    Image { source: Icons.lock; colorize: root.vpn-kind == 1 ? Theme.ok : Theme.warn; width: (17px * S.k); height: (17px * S.k); y: (17px * S.k); }
-                    Text { text: root.vpn; font-size: (18px * S.k); font-weight: 600; color: root.vpn-kind == 1 ? Theme.ok : Theme.warn; vertical-alignment: center; }
-                }
-            }
+        x: root.width - self.width - Shape.margin; y: (40px * S.k);
+        width: self.preferred-width; height: (64px * S.k);
+        spacing: (28px * S.k);
+        if root.has-any: Text { text: "↓ " + root.down; font-size: Type.sub; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        if root.has-any: Text { text: "↑ " + root.up; font-size: Type.sub; font-weight: 600; color: Theme.text2; vertical-alignment: center; }
+        if root.vpn-kind != 0: HorizontalLayout {
+            spacing: (8px * S.k);
+            Image { source: Icons.lock; colorize: root.vpn-kind == 1 ? Theme.ok : Theme.warn; width: (18px * S.k); height: (18px * S.k); y: (parent.height - self.height) / 2; }
+            Text { text: root.vpn; font-size: Type.sub; font-weight: 600; color: root.vpn-kind == 1 ? Theme.ok : Theme.warn; vertical-alignment: center; }
         }
     }
+    if root.has-any: Tabs {
+        pad: root.pad; current: root.filter;
+        tabs: [root.tabs[0].label + " · " + root.tabs[0].count, root.tabs[1].label + " · " + root.tabs[1].count,
+            root.tabs[2].label + " · " + root.tabs[2].count, root.tabs[3].label + " · " + root.tabs[3].count];
+        clicked(i) => { root.filter-clicked(i); }
+    }
 
-    // Nothing yet, or nothing under this filter.
-    // Quiet and centred, as a console's empty list.
-    if !root.any: VerticalLayout {
-        x: (root.width - self.width) / 2; y: (root.height - self.height) / 2 - (40px * S.k);
-        width: min((760px * S.k), root.width - (192px * S.k)); height: self.preferred-height;
-        spacing: (14px * S.k); alignment: start;
-        HorizontalLayout {
-            alignment: center;
+    // Nothing yet, or nothing under this tab.
+    if !root.any: EmptyState {
+        y: (200px * S.k); height: root.height - (300px * S.k);
+        icon: Icons.download;
+        title: root.has-any ? root.empty-title : @tr("No downloads");
+        text: root.has-any ? (root.pad && Pads.xbox ? @tr("Switch filters with LB and RB.") : root.pad ? @tr("Switch filters with L1 and R1.") : @tr("Switch filters with Q and E.")) : @tr("Pick a game in the Store and press Download. It installs by itself when it's done.");
+    }
+
+    if root.any: view := Flickable {
+        property <length> w: min((1480px * S.k), root.width - Shape.margin * 2);
+        x: 0; y: (186px * S.k);
+        width: root.width; height: root.height - self.y - (92px * S.k);
+        interactive: false;
+        property <DownloadData> end: root.data[root.data.length - 1];
+        content-height: (self.end.row-y + self.end.row-h + 12) * 1px * S.k;
+        // The chosen row in view, a third of the way down when there's more to see.
+        content-y: -max(0px, min((root.s.row-y * 1px * S.k) - self.height / 3, self.content-height - self.height));
+        animate content-y { duration: Motion.base; easing: Motion.row; }
+        for t in root.data: Rectangle {
+            x: (view.width - view.w) / 2; y: t.row-y * 1px * S.k;
+            width: view.w; height: t.row-h * 1px * S.k;
+            border-radius: Shape.row;
+            background: t.lead ? #ffffff0f : #ffffff08;
+        }
+        GlideRow {
+            x: (view.width - view.w) / 2; width: view.w;
+            on: !root.delete-open;
+            at-y: root.s.row-y * 1px * S.k; h: root.s.row-h * 1px * S.k;
+        }
+        for t[i] in root.data: Rectangle {
+            property <bool> chosen: root.sel == i;
+            property <length> cover: t.lead ? (188px * S.k) : (84px * S.k);
+            property <length> pad: t.lead ? (24px * S.k) : (16px * S.k);
+            property <length> tx: cover + pad * 2 + (t.lead ? 0px : (4px * S.k));
+            // The buttons show on the card always, on a row while it's chosen (or under the pointer).
+            property <bool> buttons: t.lead || chosen || ta-row.has-hover;
+            property <bool> shown: false;
+            init => { self.shown = true; }
+            opacity: self.shown ? 1 : 0;
+            animate opacity { duration: Motion.base; delay: min(i, 10) * 20ms; easing: Motion.standard; }
+            x: (view.width - view.w) / 2; y: t.row-y * 1px * S.k;
+            width: view.w; height: t.row-h * 1px * S.k;
+            if t.group-first: Text {
+                x: (4px * S.k); y: -(40px * S.k); height: (30px * S.k);
+                text: t.group-label; font-size: Type.sub; font-weight: 600; color: Theme.text2; vertical-alignment: center;
+            }
+            ta-row := TouchArea { mouse-cursor: pointer; clicked => { root.select(i); } }
             Rectangle {
-                width: (96px * S.k); height: self.width; border-radius: self.width / 2;
-                background: #ffffff12;
-                Image { source: Icons.download; colorize: Theme.text2; width: (44px * S.k); height: self.width; }
+                x: pad; y: pad; width: cover; height: self.width;
+                border-radius: Shape.row; clip: true; background: #ffffff12;
+                Cover { source: t.tile-art; loaded: t.has-tile-art; }
             }
-        }
-        Rectangle { height: (10px * S.k); }
-        Text { text: root.has-any ? root.empty-title : @tr("No downloads"); font-size: (34px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; }
-        Text {
-            text: root.has-any ? (root.pad && Pads.xbox ? @tr("Switch filters with LB and RB.") : root.pad ? @tr("Switch filters with L1 and R1.") : @tr("Switch filters with Q and E.")) : @tr("Pick a game in the Library and press Download. It installs by itself when it's done.");
-            font-size: (20px * S.k); color: Theme.text2; wrap: word-wrap; horizontal-alignment: center;
-        }
-    }
-
-    // The left column ends before the list at the right (with a gap): the buttons never run under it.
-    property <length> col-w: min((960px * S.k), root.width - min((740px * S.k), root.width * 0.42) - (96px * S.k) - (120px * S.k) - (24px * S.k));
-    // The buttons with every label shown, out of sight, only to measure: when they don't fit the
-    // column, the ones that aren't the main one are icons (their name under the row when chosen).
-    measure := HorizontalLayout {
-        x: -(4000px * S.k); y: 0; spacing: (14px * S.k); visible: false;
-        for a in root.s.actions: Btn { data: a; h: (60px * S.k); }
-    }
-    property <bool> compact: measure.preferred-width > root.col-w;
-
-    // The chosen download.
-    if root.any: VerticalLayout {
-        x: (120px * S.k); y: (150px * S.k); width: root.col-w;
-        spacing: 0;
-        alignment: start;
-        HorizontalLayout {
-            height: (26px * S.k); spacing: (18px * S.k); alignment: start;
-            HorizontalLayout {
-                spacing: (10px * S.k);
-                Rectangle { width: (8px * S.k); height: (8px * S.k); y: (9px * S.k); border-radius: (4px * S.k); background: root.kind-color(root.s.kind); }
-                Text { text: root.s.status; font-size: (18px * S.k); font-weight: 600; color: root.kind-color(root.s.kind); vertical-alignment: center; }
-            }
-            Text { text: root.s.when; font-size: (18px * S.k); color: Theme.hint; vertical-alignment: center; }
-        }
-        Rectangle { height: (18px * S.k); }
-        Rectangle {
-            height: (150px * S.k);
-            if root.s.has-logo: Image {
-                x: 0; y: (parent.height - self.height) / 2;
-                width: root.s.logo-w; height: root.s.logo-h;
-                source: root.s.logo; image-fit: contain;
-            }
-            if !root.s.has-logo: Text {
-                x: 0; width: parent.width; height: parent.height;
-                text: root.s.title; font-size: (56px * S.k); font-weight: 700; color: Theme.text;
-                letter-spacing: -(1.5px * S.k); wrap: word-wrap; overflow: elide; vertical-alignment: center;
-            }
-        }
-        // The big number and the few facts that matter. As tall as the number's line: a shorter
-        // row cut the top off a round 0 (scripts/lint-ui.mjs checks this).
-        HorizontalLayout {
-            height: (126px * S.k); spacing: (52px * S.k); alignment: start;
-            if root.s.big == "" && root.s.stats.length == 0 && root.s.note != "": Text {
-                width: (900px * S.k); text: root.s.note; font-size: (22px * S.k); color: root.s.note-bad ? Theme.warn : root.kind-color(root.s.kind);
-                wrap: word-wrap; overflow: elide; vertical-alignment: bottom;
-            }
-            if root.s.big != "": HorizontalLayout {
-                alignment: start;
-                Text { text: root.s.big; font-size: (104px * S.k); font-weight: 400; letter-spacing: -(4px * S.k); color: Theme.text; vertical-alignment: bottom; }
-                Text { text: root.s.big-unit; font-size: (44px * S.k); color: Theme.text2; vertical-alignment: bottom; }
-            }
-            for st[i] in root.s.stats: VerticalLayout {
-                alignment: end; spacing: (6px * S.k); padding-bottom: (4px * S.k);
+            // ---- Under way: the card.
+            if t.lead: Rectangle {
+                x: tx; y: (22px * S.k); width: parent.width - self.x - (28px * S.k); height: parent.height - (44px * S.k);
                 HorizontalLayout {
-                    spacing: (12px * S.k); alignment: start;
-                    Text { text: st.value; font-size: (28px * S.k); font-weight: 600; color: Theme.text; }
-                    if i == 0 && root.s.spark != "": Path {
-                        width: (96px * S.k); height: (28px * S.k); y: (4px * S.k);
-                        commands: root.s.spark; viewbox-width: 400; viewbox-height: 160;
-                        stroke: #8dbaff; stroke-width: (2.5px * S.k); fill: transparent;
-                    }
+                    x: 0; y: 0; height: (26px * S.k); spacing: (10px * S.k); alignment: start;
+                    Rectangle { width: (9px * S.k); height: self.width; y: (parent.height - self.height) / 2; border-radius: self.width / 2; background: root.kind-color(t.kind); }
+                    Text { text: t.status; font-size: Type.hint; font-weight: 600; color: root.kind-color(t.kind); vertical-alignment: center; }
                 }
-                Text { text: st.label; font-size: (16px * S.k); color: Theme.hint; }
-            }
-        }
-        // One bar for the whole job.
-        Rectangle { height: (30px * S.k); }
-        HorizontalLayout {
-            width: (780px * S.k); spacing: (8px * S.k); alignment: start;
-            // A fixed list (only the widths): one built from the download's data was rebuilt on
-            // every update, which restarted the light sweeping across it.
-            for stretch[i] in [6, 3, 1]: VerticalLayout {
-                property <string> label: i == 0 ? root.s.dl-label : i == 1 ? root.s.inst-label : @tr("Play");
-                property <float> frac: i == 0 ? root.s.dl-frac : i == 1 ? root.s.inst-frac : root.s.ready ? 1.0 : 0.0;
-                horizontal-stretch: stretch; width: (780px * S.k - 16px * S.k) * stretch / 10;
-                spacing: (12px * S.k);
-                Rectangle {
-                    height: (6px * S.k); border-radius: (3px * S.k); background: #ffffff26; clip: true;
-                    fill := Rectangle {
-                        x: 0; width: parent.width * frac; border-radius: (3px * S.k);
-                        background: i == 2 ? Theme.ok : root.bar-color();
-                        clip: true;
-                        // While it's working, a light sweeps across what's done (as Steam's does).
-                        if i == 0 && root.s.working: Rectangle {
-                            width: (160px * S.k);
-                            x: mod(animation-tick() / 1ms * 0.25px * S.k, fill.width + self.width) - self.width;
-                            background: @linear-gradient(90deg, #ffffff00 0%, #ffffff8c 50%, #ffffff00 100%);
+                Text { x: 0; y: (28px * S.k); width: parent.width - (220px * S.k); height: (44px * S.k); text: t.title; font-size: (32px * S.k); font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; }
+                HorizontalLayout {
+                    x: parent.width - self.width; y: -(6px * S.k); width: self.preferred-width; height: (78px * S.k);
+                    Text { text: t.big; font-size: (62px * S.k); font-weight: 400; letter-spacing: -(2px * S.k); color: Theme.text; vertical-alignment: center; }
+                    Text { text: t.big-unit; font-size: (30px * S.k); color: Theme.text2; vertical-alignment: center; }
+                }
+                JobBar { x: 0; y: (86px * S.k); width: parent.width; d: t; }
+                HorizontalLayout {
+                    x: 0; y: (136px * S.k); height: (56px * S.k); spacing: (48px * S.k); alignment: start;
+                    for st[k] in t.stats: VerticalLayout {
+                        alignment: center; spacing: (2px * S.k);
+                        HorizontalLayout {
+                            spacing: (12px * S.k); alignment: start;
+                            Text { text: st.value; font-size: (22px * S.k); font-weight: 600; color: Theme.text; }
+                            if k == 0 && t.spark != "": Path {
+                                width: (84px * S.k); height: (22px * S.k); y: (3px * S.k);
+                                commands: t.spark; viewbox-width: 400; viewbox-height: 160;
+                                stroke: #8dbaff; stroke-width: (2.5px * S.k); fill: transparent;
+                            }
                         }
+                        Text { text: st.label; font-size: Type.small; color: Theme.hint; }
                     }
                 }
-                Text {
-                    text: (frac >= 1.0 && i < 2 ? "✓ " : "") + label;
-                    font-size: (16px * S.k); overflow: elide;
-                    font-weight: frac > 0 && frac < 1 ? 600 : 500;
-                    color: i == 2 && root.s.ready ? Theme.ok : frac >= 1.0 ? Theme.text2 : frac > 0 ? Theme.text : Theme.text3;
+                RowButtons {
+                    x: parent.width - self.width; y: (140px * S.k); width: self.preferred-width;
+                    d: t; lit: chosen && root.focus-btn < 0; more-lit: chosen && root.focus-btn >= 0;
+                    pressed => { root.action(t.key, t.actions[0].id); }
+                    more => { root.action(t.key, "more"); }
+                }
+                if t.note != "": Text {
+                    x: 0; y: (200px * S.k); width: parent.width; height: (28px * S.k);
+                    text: t.note; font-size: Type.hint; color: t.note-bad ? Theme.warn : Theme.text2; overflow: elide; vertical-alignment: center;
                 }
             }
-        }
-        if root.s.note != "" && (root.s.big != "" || root.s.stats.length > 0): Text {
-            height: (34px * S.k); text: root.s.note; font-size: (19px * S.k); color: root.s.note-bad ? Theme.warn : root.kind-color(root.s.kind);
-            overflow: elide; vertical-alignment: bottom;
-        }
-        Rectangle { height: root.s.note != "" && (root.s.big != "" || root.s.stats.length > 0) ? (18px * S.k) : (30px * S.k); }
-        HorizontalLayout {
-            spacing: (14px * S.k); alignment: start; height: (60px * S.k);
-            for a[i] in root.s.actions: Btn {
-                data: a; h: (60px * S.k);
-                compact: root.compact && !a.primary && a.icon != "";
-                focused: root.focus-btn == i;
-                dim: root.focus-btn >= 0 && root.focus-btn != i;
-                clicked => { root.action(root.s.key, a.id); }
-            }
-        }
-        if root.compact && root.focus-btn >= 0 && root.focus-btn < root.s.actions.length: Text {
-            height: (30px * S.k); text: root.s.actions[root.focus-btn].label; font-size: (18px * S.k); color: Theme.text2;
-            vertical-alignment: bottom;
-        }
-    }
-
-    // The list, as a console's Downloads: every download in a row under its group, on glass at the
-    // right, its filters (L1/R1) on top. The chosen one's detail stays on the left.
-    if root.has-any: Rectangle {
-        x: root.width - self.width - (96px * S.k); y: (112px * S.k);
-        width: min((740px * S.k), root.width * 0.42);
-        height: root.height - self.y - (92px * S.k);
-        border-radius: (24px * S.k);
-        background: LookPrefs.contrast ? Theme.sheet : #070a14e0;
-        border-width: 1px; border-color: Theme.line;
-        clip: true;
-        HorizontalLayout {
-            x: (22px * S.k); y: (18px * S.k); height: (40px * S.k);
-            spacing: (18px * S.k); alignment: start;
-            Rectangle {
-                width: (34px * S.k); height: (24px * S.k); y: (8px * S.k); border-radius: (6px * S.k);
-                border-width: 1.5px; border-color: #ffffff40;
-                Text { text: root.pad ? Pads.key("L1") : "Q"; font-size: (13px * S.k); font-weight: 700; color: Theme.hint; }
-            }
-            for t[i] in root.tabs: Rectangle {
-                width: trow.preferred-width;
-                trow := HorizontalLayout {
-                    spacing: (6px * S.k);
-                    Text { text: t.label; font-size: (18px * S.k); font-weight: root.filter == i ? 600 : 500; color: root.filter == i ? Theme.text : Theme.hint; vertical-alignment: center; }
-                    Text { text: t.count; font-size: (18px * S.k); font-weight: 500; color: t.warn ? Theme.warn : root.filter == i ? Theme.text2 : Theme.text3; vertical-alignment: center; }
-                }
-                Rectangle { x: 0; y: parent.height + (2px * S.k); width: (24px * S.k); height: (3px * S.k); border-radius: (2px * S.k); background: root.filter == i ? Theme.text : transparent; }
-                TouchArea { mouse-cursor: pointer; clicked => { root.filter-clicked(i); } }
-            }
-            Rectangle {
-                width: (34px * S.k); height: (24px * S.k); y: (8px * S.k); border-radius: (6px * S.k);
-                border-width: 1.5px; border-color: #ffffff40;
-                Text { text: root.pad ? Pads.key("R1") : "E"; font-size: (13px * S.k); font-weight: 700; color: Theme.hint; }
-            }
-        }
-        if root.any: Flickable {
-            x: 0; y: (72px * S.k);
-            width: parent.width; height: parent.height - self.y;
-            interactive: false;
-            property <float> last: root.data[root.data.length - 1].row-y;
-            content-height: (root.data[root.data.length - 1].row-y + 140) * 1px * S.k;
-            // The chosen row in view, a third of the way down when there's more to see.
-            content-y: -max(0px, min((root.s.row-y * 1px * S.k) - self.height / 3, self.content-height - self.height));
-            animate content-y { duration: Motion.base; easing: Motion.standard; }
-            for t[i] in root.data: Rectangle {
-                property <bool> chosen: root.sel == i;
-                property <bool> f: chosen && root.focus-btn < 0;
-                x: (14px * S.k); y: (t.row-y * 1px * S.k);
-                width: parent.width - (28px * S.k); height: (96px * S.k);
-                if t.group-first: Text {
-                    x: (10px * S.k); y: -(36px * S.k); height: (28px * S.k);
-                    text: t.group-label; font-size: (14px * S.k); font-weight: 600; letter-spacing: (1px * S.k); color: Theme.hint; vertical-alignment: center;
-                }
-                // The one shown stays marked while its buttons have the focus.
-                RowFocus { on: f; hover: chosen || ta-row.has-hover; }
-                Rectangle {
-                    x: (12px * S.k); y: (12px * S.k); width: (72px * S.k); height: self.width;
-                    border-radius: (12px * S.k); clip: true; background: #101c32;
-                    if t.has-tile-art: Image { width: parent.width; height: parent.height; source: t.tile-art; image-fit: cover; }
-                }
-                Text { x: (100px * S.k); y: (16px * S.k); width: parent.width - (230px * S.k); height: (26px * S.k); text: t.title; font-size: (19px * S.k); font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: top; }
-                Text { x: (100px * S.k); y: (44px * S.k); width: parent.width - (230px * S.k); height: (22px * S.k); text: t.line; font-size: (15px * S.k); color: t.kind == 0 ? Theme.hint : root.kind-color(t.kind); overflow: elide; vertical-alignment: top; }
-                // Its progress, under the words (none once it's ready).
-                if t.tile-frac > 0 && t.tile-frac < 1: Rectangle {
-                    x: (100px * S.k); y: (74px * S.k); width: parent.width - (230px * S.k); height: (4px * S.k);
-                    border-radius: (2px * S.k); background: #ffffff22; clip: true;
-                    lfill := Rectangle {
-                        x: 0; width: parent.width * t.tile-frac; height: parent.height; border-radius: (2px * S.k);
-                        background: t.kind == 2 ? Theme.danger : t.kind == 1 ? Theme.hint : t.kind == 4 ? #2dd4bf : #4d94ff;
-                        if t.working: Rectangle {
-                            width: (60px * S.k);
-                            x: mod(animation-tick() / 1ms * 0.2px * S.k, lfill.width + self.width) - self.width;
-                            background: @linear-gradient(90deg, #ffffff00 0%, #ffffffaa 50%, #ffffff00 100%);
-                        }
+            // ---- The rest: a row.
+            if !t.lead: Rectangle {
+                x: tx; y: 0; width: parent.width - self.x - (24px * S.k); height: parent.height;
+                property <length> words: self.width - max(side.width, facts.width) - (32px * S.k);
+                VerticalLayout {
+                    x: 0; width: parent.words; alignment: center; spacing: (5px * S.k);
+                    Text { text: t.title; font-size: Type.label; font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text { text: t.status + (t.when != "" ? "  ·  " + t.when : ""); font-size: Type.hint; color: t.kind == 0 ? Theme.text2 : root.kind-color(t.kind); overflow: elide; }
+                    if t.note != "": Text { text: t.note; font-size: Type.hint; color: t.note-bad ? Theme.warn : Theme.text2; overflow: elide; }
+                    // How far it got (none once it's there).
+                    if t.tile-frac > 0 && t.tile-frac < 1: Rectangle {
+                        height: (5px * S.k); border-radius: self.height / 2; background: #ffffff22;
+                        Rectangle { x: 0; width: parent.width * t.tile-frac; border-radius: parent.border-radius; background: t.kind == 2 ? Theme.danger : t.kind == 1 ? Theme.hint : #4d94ff; }
                     }
                 }
-                // The big number of the chosen one's detail, small, at the row's end.
-                Text {
-                    x: parent.width - self.width - (18px * S.k); y: 0; width: (110px * S.k); height: parent.height;
-                    text: t.big != "" ? t.big + t.big-unit : "";
-                    font-size: (20px * S.k); font-weight: 700; color: Theme.text2; horizontal-alignment: right; vertical-alignment: center;
+                // Its size, or how far: the buttons take its place on the chosen one.
+                facts := HorizontalLayout {
+                    x: parent.width - self.width; width: self.preferred-width; height: parent.height;
+                    opacity: buttons ? 0 : 1;
+                    animate opacity { duration: Motion.short; easing: Motion.standard; }
+                    Text { text: t.big != "" ? t.big + t.big-unit : t.stats.length > 0 ? t.stats[0].value : ""; font-size: Type.label; font-weight: 600; color: Theme.text2; vertical-alignment: center; }
                 }
-                ta-row := TouchArea { mouse-cursor: pointer; clicked => { root.select(i); } }
+                side := RowButtons {
+                    x: parent.width - self.width; y: (parent.height - self.height) / 2; width: self.preferred-width;
+                    opacity: buttons ? 1 : 0;
+                    visible: self.opacity > 0;
+                    animate opacity { duration: Motion.short; easing: Motion.standard; }
+                    d: t; lit: chosen && root.focus-btn < 0; more-lit: chosen && root.focus-btn >= 0;
+                    pressed => { root.action(t.key, t.actions[0].id); }
+                    more => { root.action(t.key, "more"); }
+                }
             }
         }
     }
@@ -376,19 +295,28 @@ export component DownloadsPage inherits Rectangle {
         Rectangle {
             width: min(root.width - (160px * S.k), (780px * S.k)); height: box.preferred-height;
             x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-            border-radius: (24px * S.k); background: #0e1424; border-width: 1px; border-color: #ffffff24;
+            border-radius: Shape.card; background: Theme.sheet; border-width: 1px; border-color: Theme.sheet-line;
             drop-shadow-blur: (60px * S.k); drop-shadow-color: #00000099;
             TouchArea { }
+            glide := GlideRow {
+                property <bool> bad;
+                x: (40px * S.k); width: parent.width - (80px * S.k);
+                on: self.h > 0; danger: self.bad;
+            }
             box := VerticalLayout {
                 padding: (40px * S.k); spacing: (8px * S.k);
                 Text { text: @tr("Delete {}?", root.delete-title); font-size: (32px * S.t); font-weight: 600; color: Theme.text; wrap: word-wrap; }
                 Text { text: @tr("Deleted files can't be brought back. Downloading again is always possible."); font-size: (18px * S.t); color: Theme.text2; wrap: word-wrap; }
                 Rectangle { height: (16px * S.k); }
                 for c[i] in root.delete-choices: Rectangle {
+                    property <bool> f: root.delete-sel == i;
+                    property <length> end: self.y + self.height;
+                    function place() { if self.f { glide.at-y = self.y; glide.h = self.height; glide.bad = c.danger; } }
+                    init => { self.place(); }
+                    changed f => { self.place(); }
+                    changed end => { self.place(); }
                     height: choice.preferred-height;
-                    border-radius: (14px * S.k);
-                    background: root.delete-sel == i ? (c.danger ? #ff5a6a2e : #ffffff17) : pick.has-hover ? #ffffff0d : transparent;
-                    border-width: root.delete-sel == i ? (3px * S.k) : 0; border-color: c.danger ? Theme.danger : Theme.ring;
+                    RowFocus { hover: pick.has-hover && !f; }
                     choice := VerticalLayout {
                         padding: (16px * S.k); padding-left: (20px * S.k); spacing: (4px * S.k);
                         Text { text: c.label; font-size: (21px * S.t); font-weight: 600; color: c.danger ? #ff8f9c : Theme.text; }
@@ -400,22 +328,20 @@ export component DownloadsPage inherits Rectangle {
         }
     }
 
-    // Controller hints.
-    HorizontalLayout {
-        x: (96px * S.k); y: root.height - (66px * S.k); width: root.width * 0.45; height: (26px * S.k);
-        spacing: (28px * S.k);
-        Text {
-            text: root.note != "" ? root.note : @tr("Cancel never deletes what you've downloaded");
-            font-size: (16px * S.k); color: root.note != "" ? Theme.warn : Theme.hint;
-            vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
-        }
+    Text {
+        x: Shape.margin; y: root.height - (66px * S.k); width: root.width * 0.45; height: (26px * S.k);
+        text: root.note != "" ? root.note : root.has-any ? @tr("Cancel never deletes what you've downloaded") : "";
+        font-size: (16px * S.k); color: root.note != "" ? Theme.warn : Theme.hint;
+        vertical-alignment: center; overflow: elide;
     }
     HintBar {
         pad: root.pad;
-        hints: root.focus-btn < 0 && root.any
-            ? (root.pad ? [{ k: "✕", l: root.s.actions[0].label }, { k: "☰", l: @tr("More") }, { k: "○", l: @tr("Back") }]
-                : [{ k: "Enter", l: root.s.actions[0].label }, { k: "O", l: @tr("More") }, { k: "Esc", l: @tr("Back") }])
-            : (root.pad ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }]);
+        hints: !root.any || root.delete-open
+            ? (root.pad ? [{ k: "○", l: @tr("Back") }] : [{ k: "Esc", l: @tr("Back") }])
+            : root.focus-btn < 0 && root.s.actions.length > 0
+            ? (root.pad ? [{ k: "✕", l: root.s.actions[0].label }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: root.s.actions[0].label }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }])
+            : (root.pad ? [{ k: "✕", l: @tr("Options") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }]);
     }
 }
 

@@ -7736,6 +7736,50 @@ msgid_plural "{n} downloads wait until it's connected again."
 msgstr[0] "{n} download espera até ele se conectar de novo."
 msgstr[1] "{n} downloads esperam até ele se conectar de novo."
 
+#: src/present.rs
+msgid "The first time takes a moment. After that it opens at once."
+msgstr "A primeira vez demora um pouco. Depois, abre na hora."
+
+#: src/present.rs
+msgid "SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."
+msgstr "O SwarmPlay não conseguiu obter a lista de jogos. Verifique sua conexão com a internet e abra o SwarmPlay de novo."
+
+#: src/present.rs
+msgid "Clear them to see every game, or choose others in Sort and filter."
+msgstr "Limpe-os para ver todos os jogos ou escolha outros em Ordenar e filtrar."
+
+#: src/present.rs
+msgid "Clear filters"
+msgstr "Limpar filtros"
+
+#: src/present.rs
+msgid "Your filters hide what you're looking for"
+msgstr "Seus filtros escondem o que você procura"
+
+#: src/present.rs
+msgid "There are games that match “{}”, just not with these filters."
+msgstr "Há jogos que correspondem a “{}”, mas não com estes filtros."
+
+#: src/present.rs
+msgid "Check the spelling, or type less of the name. Initials work too (gow finds God of War), and so does a genre, like racing."
+msgstr "Confira a ortografia ou digite menos do nome. Iniciais também funcionam (gow encontra God of War), assim como um gênero, como corrida."
+
+#: src/present.rs
+msgid "Clear search"
+msgstr "Limpar pesquisa"
+
+#: ui/downloads.slint
+msgid "Pick a game in the Store and press Download. It installs by itself when it's done."
+msgstr "Escolha um jogo na Loja e selecione Fazer download. Ele se instala sozinho quando terminar."
+
+#: ui/screens/games.slint
+msgid "The games you install show up here, with the space each one takes: move them to another drive, or delete them."
+msgstr "Os jogos que você instalar aparecem aqui, com o espaço que cada um ocupa: mova-os para outra unidade ou exclua-os."
+
+#: ui/screens/library.slint
+msgid "Nothing in the Store yet"
+msgstr "Nada na Loja ainda"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

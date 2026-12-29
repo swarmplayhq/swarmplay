@@ -97,6 +97,22 @@ export component PadPulse inherits Rectangle {
     opacity: 1 - self.out;
 }
 
+// RowFocus for a whole list: one that glides from row to row (the list says where the row chosen
+// is). Put it before the rows, so it lies under their words.
+export component GlideRow inherits Rectangle {
+    in property <bool> on;
+    in property <bool> danger;
+    in property <length> at-y;
+    in property <length> h;
+    y: at-y;
+    height: h;
+    opacity: self.on ? 1 : 0;
+    // As GlideRing: it appears in place, and only travels once it shows.
+    animate y, height { duration: self.opacity > 0.05 ? Motion.base : 0ms; easing: Motion.row; }
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
+    RowFocus { on: true; danger: root.danger; }
+}
+
 // What the buttons do here, at the bottom right of a screen, as plain as they come: the key in a
 // circle (a controller's) or a cap (a keyboard's), then the word.
 export component HintBar inherits Rectangle {
@@ -566,4 +582,57 @@ export component AvatarCircle inherits Rectangle {
     if !has-picture: Text { text: root.initial; font-size: root.size * 0.43; font-weight: 600; color: #ffffff; }
     if has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: cover; }
     if ring: Rectangle { border-radius: parent.border-radius; border-width: max(2px, root.size * 0.03); border-color: #f5f7fb; }
+}
+
+// A page or a list with nothing in it (yet), as a console says it: what it is, in the middle, what
+// to do about it, and a button to do it. `busy` turns a spinner instead of the icon.
+export component EmptyState inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> busy;
+    in property <string> button;
+    in property <bool> button-on;
+    // Little room (over the on-screen keyboard): only the words.
+    in property <bool> compact;
+    callback clicked();
+    property <bool> shown: false;
+    init => { self.shown = true; }
+    opacity: self.shown ? 1 : 0;
+    animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    VerticalLayout {
+        y: root.shown ? 0 : (24px * S.k);
+        animate y { duration: Motion.page; easing: Motion.glide; }
+        alignment: center; spacing: (14px * S.k);
+        if !root.compact: HorizontalLayout {
+            alignment: center;
+            padding-bottom: (8px * S.k);
+            Rectangle {
+                width: (112px * S.k); height: self.width;
+                border-radius: self.width / 2;
+                background: #ffffff10;
+                border-width: 1px; border-color: #ffffff1f;
+                if !root.busy: Image { source: root.icon; colorize: Theme.text2; width: (48px * S.k); height: self.width; }
+                if root.busy: Image { source: Icons.spinner; colorize: Theme.text2; width: (44px * S.k); height: self.width; transform-rotation: animation-tick() / 1ms / 1000 * 400deg; }
+            }
+        }
+        Text { text: root.title; font-size: (30px * S.t); font-weight: 600; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+        if root.text != "": HorizontalLayout {
+            alignment: center;
+            Text { width: min((860px * S.t), root.width * 0.86); text: root.text; font-size: Type.sub; color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
+        }
+        if root.button != "" && !root.compact: HorizontalLayout {
+            alignment: center;
+            padding-top: (18px * S.k);
+            Rectangle {
+                width: ebt.preferred-width + (56px * S.k); height: (58px * S.k);
+                border-radius: self.height / 2;
+                background: root.button-on ? #ffffff : ta-eb.has-hover ? #ffffff2e : #ffffff1c;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                FocusRing { w: parent.width; h: parent.height; on: root.button-on; radius: parent.height / 2; glow: false; }
+                ebt := Text { text: root.button; font-size: (19px * S.t); font-weight: 700; color: root.button-on ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
+                ta-eb := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+            }
+        }
+    }
 }

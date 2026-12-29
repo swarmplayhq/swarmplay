@@ -21,6 +21,21 @@ pub fn req_url(url: &str, w: u32, crop: f32) -> Option<ImgReq> {
     (!url.is_empty()).then(|| ImgReq { key: format!("{url}#{w}#{crop}"), src: Src::Url(sized(url, w)), w, crop })
 }
 
+/// How wide to decode a square tile shown `shown` real pixels wide: the next of a few sizes, so
+/// screens of nearly the same size share a picture instead of each keeping its own.
+fn tile_px(shown: f32) -> u32 {
+    [160, 240, 320, 440].into_iter().find(|w| *w as f32 >= shown).unwrap_or(640)
+}
+
+/// A tile's picture, decoded no bigger than it's shown. The file is still asked for at the size
+/// already on disk (another size is another download); only past that is a bigger one fetched.
+fn shrunk(url: &str, crop: f32, px: u32) -> Option<ImgReq> {
+    let mut r = req_url(url, px.max(440), crop)?;
+    r.key = format!("{url}#sq{px}#{crop}");
+    r.w = px;
+    Some(r)
+}
+
 /// A screenshot the viewer shows: a file of the Media gallery (an absolute path), else a URL.
 /// A recording shows as its still, once made (src/media.rs).
 pub fn shot_req(u: &str, w: u32) -> Option<ImgReq> {
@@ -313,11 +328,16 @@ impl App {
         self.card_sources(gi).iter().find_map(|(url, w, crop)| req_url(url, *w, *crop))
     }
 
-    /// The Store grid's square tile: a console game's square key art, else the cover (cut to the
-    /// square from its middle; Steam's `master` is a wide strip, see `tile_req`).
-    fn square_req(&self, gi: usize) -> Option<ImgReq> {
+    /// A square tile `size` design px wide (the Store, the Game Library, Downloads): a console
+    /// game's square key art, else the cover (cut to the square from its middle; Steam's `master`
+    /// is a wide strip, see `tile_req`). Decoded as big as the chosen one, grown, is on screen.
+    pub fn square_req(&self, gi: usize, size: f32) -> Option<ImgReq> {
+        let px = tile_px(size * 1.06 * self.scale * self.ui().window().scale_factor().max(0.1));
         let info = self.games[gi].info.as_ref().filter(|i| i.source.as_deref() != Some("steam"));
-        info.and_then(|i| req_url(&i.master, 440, 0.0)).or_else(|| self.card_req(gi))
+        info.and_then(|i| shrunk(&i.master, 0.0, px)).or_else(|| {
+            // The last resort is a wide picture: its middle needs all of its height.
+            self.card_sources(gi).iter().find_map(|(url, w, crop)| if *w > 440 { req_url(url, *w, *crop) } else { shrunk(url, *crop, px) })
+        })
     }
 
     /// Where a card's picture comes from, best first (url, width, crop): `card_req` takes the
@@ -1019,6 +1039,8 @@ impl App {
     }
 
     pub fn push_library(&mut self) {
+        // The catalog changed under Discover: its shelves again.
+        if self.carousel.stale && self.view == 1 && self.store_tab == 0 { self.refresh_discover(); }
         let ui = self.ui();
         ui.st().set_sort_label(crate::app::sort_label(self.sort).into());
         ui.st().set_sort_options(model((0..SORTS.len()).map(|i| SharedString::from(crate::app::sort_label(i))).collect()));
@@ -1112,18 +1134,11 @@ impl App {
         ui.st().set_count_label(if self.filtered.len() == self.library_total {
             tr!("{n} game" | "{n} games" % self.filtered.len())
         } else { tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len()) }.into());
-        ui.st().set_grid_empty(if !self.filtered.is_empty() {
-            "".into()
-        } else if self.games.is_empty() {
-            (if self.syncing { tr!("Loading catalog…") } else { tr!("Catalog is empty") }).into()
-        } else if !self.searching() {
-            let filtered = self.status_filter != "All" || self.platform_filter.is_some() || self.genre != "All";
-            (if filtered { tr!("No games with these filters") } else { tr!("No games to show yet") }).into()
-        } else if self.hits.scores.iter().any(Option::is_some) {
-            tr!("No matches with these filters. Choose All to see them").into()
-        } else {
-            tr!("No games match “{}”", self.query.trim()).into()
-        });
+        let (title, tip, button) = self.grid_nothing();
+        ui.st().set_catalog_busy(self.games.is_empty() && self.syncing);
+        ui.st().set_grid_empty(title.into());
+        ui.st().set_grid_empty_tip(tip.into());
+        ui.st().set_grid_empty_button(button.into());
         ui.st().set_search_note(self.search_note.clone().into());
         if self.zone == Z_GRID && self.idx as usize >= self.filtered.len() {
             let i = self.filtered.len().saturating_sub(1) as i32;
@@ -1135,6 +1150,30 @@ impl App {
         if self.overlay == Overlay::SearchKeys {
             self.sk_push();
         }
+    }
+
+    /// What Browse says with nothing in its grid: what happened, what to try, and a button that
+    /// does it (`grid_nothing_pressed`). All empty with games to show.
+    fn grid_nothing(&self) -> (String, String, String) {
+        let none = String::new;
+        if !self.filtered.is_empty() {
+            (none(), none(), none())
+        } else if self.games.is_empty() {
+            if self.syncing { (tr!("Loading catalog…"), tr!("The first time takes a moment. After that it opens at once."), none()) }
+            else { (tr!("Catalog is empty"), tr!("SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."), none()) }
+        } else if !self.searching() {
+            if self.filters_on() { (tr!("No games with these filters"), tr!("Clear them to see every game, or choose others in Sort and filter."), tr!("Clear filters")) }
+            else { (tr!("No games to show yet"), none(), none()) }
+        } else if self.hits.scores.iter().any(Option::is_some) {
+            (tr!("Your filters hide what you're looking for"), tr!("There are games that match “{}”, just not with these filters.", self.query.trim()), tr!("Clear filters"))
+        } else {
+            (tr!("No games match “{}”", self.query.trim()),
+                tr!("Check the spelling, or type less of the name. Initials work too (gow finds God of War), and so does a genre, like racing."), tr!("Clear search"))
+        }
+    }
+
+    pub(crate) fn filters_on(&self) -> bool {
+        self.status_filter != "All" || self.platform_filter.is_some() || self.genre != "All"
     }
 
     /// Only rows around the viewport exist as UI elements; this keeps the grid instant with any catalog size.
@@ -1160,6 +1199,8 @@ impl App {
         if dy == 0.0 {
             return;
         }
+        // Discover goes shelf by shelf (src/store.rs).
+        if self.store_tab == 0 { return self.discover_wheel(dy); }
         let notches = dy / 60.0;
         let is_wheel = dy.abs() >= 59.0 && (notches - notches.round()).abs() < 0.01;
         let step = if is_wheel { notches * self.row_h * 0.5 } else { dy / self.scale };
@@ -1220,7 +1261,7 @@ impl App {
         // Look ahead so covers are ready before they scroll in.
         let ahead_to = ((last + 3) * self.cols).min(self.filtered.len());
         for k in (last * self.cols).min(ahead_to)..ahead_to {
-            if let Some(r) = self.square_req(self.filtered[k]) {
+            if let Some(r) = self.square_req(self.filtered[k], self.card_w) {
                 self.images.want(&r.key, r.src, r.w, r.crop, prio::PREFETCH);
             }
         }
@@ -1234,7 +1275,7 @@ impl App {
         for c in 0..self.cols {
             let k = r * self.cols + c;
             let Some(&gi) = self.filtered.get(k) else { break };
-            let req = self.square_req(gi);
+            let req = self.square_req(gi, self.card_w);
             let img = self.get_img(&req, prio::CARD);
             if let Some(r) = &req {
                 // Several cards can show the same cover (releases sharing Steam's art).

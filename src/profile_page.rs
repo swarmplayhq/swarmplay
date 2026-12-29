@@ -131,7 +131,7 @@ impl App {
             let req = self.tile_req(RowItem::Local(l));
             keys.push(req.as_ref().map(|r| r.key.clone()).unwrap_or_default());
             let img = self.get_img(&req, crate::images::prio::TILE);
-            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: name.into(), sub: sub.into(), badge: platform.into(), kind: 0, bar: -1.0 });
+            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: name.into(), sub: sub.into(), badge: platform.into(), kind: 0, bar: -1.0, no_art: false });
         }
         let time = if hours >= 1.0 { tr!("{} h", hours.floor() as u64) } else { tr!("{} min", (hours * 60.0).floor() as u64) };
         let mut stats = vec![
