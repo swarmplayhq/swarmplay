@@ -356,6 +356,7 @@ export struct TileData {
     // Home's first tile: SwarmPlay's Welcome (its widgets in place of a game's hero).
     welcome: bool,
     badge: string,      // "", "Installed", "Playing", "New"
+    away: bool,         // on a drive that's out (src/away.rs): dimmed
     // A repack waiting on a drive, shown as a console shows a disc put in (src/repack_ui.rs); and
     // how far its install is (0..1, below 0: not installing).
     disc: bool,
@@ -541,7 +542,7 @@ export struct GameRowData { image: image, loaded: bool, label: string, sub: stri
 
 // A cover of the Game Library (src/game_library.rs): badge over it (kind 0 the platform, 1 a call
 // to act like Install, 2 under way with `bar`, 3 stopped or paused), its name and where it stands.
-export struct LibTile { image: image, loaded: bool, label: string, sub: string, badge: string, kind: int, bar: float, no-art: bool }
+export struct LibTile { image: image, loaded: bool, label: string, sub: string, badge: string, kind: int, bar: float, no-art: bool, away: bool }
 
 // The Store's Discover (src/store.rs): a cover in a row (badge kind 1 Installed/Install, 2 a
 // download's %), a row, and the featured game.

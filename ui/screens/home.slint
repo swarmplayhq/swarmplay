@@ -125,7 +125,7 @@ export component HomeScreen inherits Rectangle {
                     width: parent.width;
                     height: parent.height;
                     image-fit: cover;
-                    opacity: t.loaded ? 1 : 0;
+                    opacity: !t.loaded ? 0 : t.away ? 0.4 : 1;
                     animate opacity { duration: Motion.base; easing: Motion.standard; }
                 }
                 if t.special: Image {

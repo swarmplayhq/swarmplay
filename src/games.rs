@@ -211,7 +211,7 @@ impl App {
     /// The games to show, biggest first (not counted yet: last, by name).
     fn games_list(&mut self) {
         let drive = self.games_view.drive;
-        let mut list: Vec<(PathBuf, String)> = self.locals.iter().map(|l| (l.l.path.clone(), l.name.clone()))
+        let mut list: Vec<(PathBuf, String)> = self.locals.iter().filter(|l| l.l.away.is_none()).map(|l| (l.l.path.clone(), l.name.clone()))
             .filter(|(p, _)| drive.is_none_or(|d| dev_of(p) == d)).collect();
         list.sort_by(|a, b| size_of(&b.0).cmp(&size_of(&a.0)).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
         self.games_view.list = list.into_iter().map(|(p, _)| p).collect();
@@ -343,6 +343,8 @@ impl App {
         let mut items = Vec::new();
         let Some(l) = t.local else { return items };
         let path = &self.locals[l].l.path;
+        // On a drive that's out: nothing to move or delete, only to stop showing.
+        if self.locals[l].l.away.is_some() { return vec![mk("away_forget", tr!("Take it off the list"), "close")]; }
         let running = self.live.iter().any(|s| Path::new(&s.path) == path);
         let moving = self.games_view.moving.as_ref().is_some_and(|m| m.from == *path);
         if play && !running && !moving { items.push(mk("play", tr!("Play"), "play")); }

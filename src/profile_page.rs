@@ -303,7 +303,7 @@ impl App {
                 else if pt.last > 0.0 { format!("{} · {}", played, util::fmt_last_played(pt.last)) }
                 else { played };
             let img = self.profile_img(self.tile_req(RowItem::Local(l)));
-            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: name.into(), sub: sub.into(), badge: platform.into(), kind: 0, bar: -1.0, no_art: false });
+            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: name.into(), sub: sub.into(), badge: platform.into(), kind: 0, bar: -1.0, no_art: false, away: self.locals[l].l.away.is_some() });
         }
         let time = if hours >= 1.0 { tr!("{} h", hours.floor() as u64) } else { tr!("{} min", (hours * 60.0).floor() as u64) };
         let mut stats = vec![(time, tr!("Play time"), 0), (games.len().to_string(), tr!("Game played" | "Games played" % games.len()), 1)];

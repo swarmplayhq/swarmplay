@@ -9,7 +9,7 @@ use crate::config::Config;
 use crate::display::Monitor;
 use crate::gamepad::Pad;
 use crate::images;
-use crate::library::{self, LocalGame};
+use crate::library::LocalGame;
 use crate::psn::{self, Info};
 use crate::sessions::{Session, Sessions};
 use crate::util::{self, norm};
@@ -891,7 +891,9 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     audio::init();
     audio::set_volume(cfg.lock().unwrap().ui_volume());
 
-    let library = Arc::new(Mutex::new(library::scan(&cfg.lock().unwrap().game_dir_paths())));
+    // Which drives are out, before the downloads load (they say so too); then every game.
+    crate::away::look(&cfg.lock().unwrap().drives, &crate::storage::mounted_drives());
+    let library = Arc::new(Mutex::new(crate::away::library(&cfg.lock().unwrap())));
     let art = psn::Store::load();
     let sessions = Sessions::start(library.clone(), cfg.clone(), || post(|app| app.on_sessions()));
     std::thread::spawn(images::trim_thumbs);
@@ -1587,7 +1589,9 @@ impl App {
         for g in &mut self.games {
             g.local = None;
         }
-        for (i, l) in locals.iter().enumerate() {
+        // The ones on a drive that's out first, so a copy that can be played is the one linked.
+        let (out, here): (Vec<_>, Vec<_>) = locals.iter().enumerate().partition(|(_, l)| l.l.away.is_some());
+        for (i, l) in out.into_iter().chain(here) {
             if let Some(c) = l.cat {
                 self.games[c].local = Some(i);
             }
@@ -1636,7 +1640,9 @@ impl App {
         let mut locals = self.shown_locals();
         locals.sort_by(|a, b| {
             let (pa, pb) = (self.playtime(&self.locals[*a].l).last, self.playtime(&self.locals[*b].l).last);
-            pb.partial_cmp(&pa).unwrap_or(std::cmp::Ordering::Equal).then_with(|| self.locals[*a].name.cmp(&self.locals[*b].name))
+            // Two copies of a game: the one that can be played, not the one on a drive that's out.
+            pb.partial_cmp(&pa).unwrap_or(std::cmp::Ordering::Equal).then_with(|| self.locals[*a].l.away.is_some().cmp(&self.locals[*b].l.away.is_some()))
+                .then_with(|| self.locals[*a].name.cmp(&self.locals[*b].name))
         });
         let mut seen = std::collections::HashSet::new();
         let row: Vec<RowItem> = locals.into_iter().filter(|i| {
@@ -2420,8 +2426,8 @@ impl App {
     }
 
     pub fn rescan_library(&mut self) {
-        let dirs = self.cfg.lock().unwrap().game_dir_paths();
-        *self.library.lock().unwrap() = library::scan(&dirs);
+        let cfg = self.cfg.lock().unwrap().clone();
+        *self.library.lock().unwrap() = crate::away::library(&cfg);
         self.refresh_locals();
         self.push_all();
         self.repack_scan();
@@ -3873,6 +3879,8 @@ impl App {
             if self.session_for_local(l).is_some() {
                 a.push(mk("resume", &tr!("Resume"), "play", true));
                 a.push(ActionDef { danger: true, ..mk("stop", &tr!("Stop"), "stop", false) });
+            } else if let Some(drive) = &self.locals[l].l.away {
+                a.push(mk("connect", &tr!("Connect {}", drive), "disk", true));
             } else {
                 a.push(mk("play", &tr!("Play"), "play", true));
             }
@@ -3944,7 +3952,8 @@ impl App {
         // Information, Move, Delete (src/games.rs).
         if self.game_care_action(id, t) || self.game_settings_action(id, t) { return; }
         match id {
-            "play" => {
+            "away_forget" => if let Some(id) = t.local.map(|l| self.locals[l].l.id.clone()) { self.away_forget(&id); },
+            "play" | "connect" => {
                 if let Some(l) = t.local {
                     self.launch(l);
                 }
@@ -4045,6 +4054,8 @@ impl App {
 
     pub fn launch(&mut self, l: usize) {
         let game = self.locals[l].l.clone();
+        // On a drive that's out (or that just went, not noticed yet).
+        if game.away.is_some() || !game.path.is_dir() && crate::away::drive_of(&game.path).is_some() { return self.away_press(&game.id); }
         // Being copied to another drive: its folder here goes once the copy is whole (src/games.rs).
         if let Some(m) = self.games_view.moving.as_ref().filter(|m| m.from == game.path) {
             let drive = m.drive.clone();
@@ -4366,12 +4377,12 @@ impl App {
         let pc = self.target_platform(t) == crate::platform::Platform::Pc;
         if let Some(l) = t.local {
             // Where it is and how big, on SwarmPlay's own list (no file manager).
-            items.push(mk("info", &tr!("Information"), "info"));
+            if self.locals[l].l.away.is_none() { items.push(mk("info", &tr!("Information"), "info")); }
             items.extend(self.game_settings_items(t));
             items.push(mk("log", &if pc { tr!("View game log") } else { tr!("View emulator log") }, "log"));
             if pc {
                 // When the launcher picked the wrong thing to start: the next candidate.
-                if let Some(m) = self.locals[l].l.pc.as_ref().filter(|m| !m.alternatives.is_empty()) {
+                if let Some(m) = self.locals[l].l.pc.as_ref().filter(|m| !m.alternatives.is_empty() && self.locals[l].l.away.is_none()) {
                     items.push(mk("start_with", &tr!("Start with {}", crate::pcgame::short_path(&m.alternatives[0], &m.launch)), "play"));
                 }
             } else {
@@ -4551,7 +4562,7 @@ impl App {
             Some((key, true)) if self.overlay == Overlay::None => {
                 if let Some(t) = self.target_for_key(&key) { self.open_hub(t); }
             }
-            Some((key, false)) if matches!(act, "play" | "trailer") || act.starts_with("rate_") && act != "rate_skip" => {
+            Some((key, false)) if matches!(act, "play" | "connect" | "trailer") || act.starts_with("rate_") && act != "rate_skip" => {
                 self.library_waiting = Some(key);
             }
             _ => {}

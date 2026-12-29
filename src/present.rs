@@ -352,7 +352,7 @@ impl App {
             let icon = match it { RowItem::Store => "bag", RowItem::Gallery => "gallery", _ => "" };
             let video = matches!(it, RowItem::Capture(c) if self.media_recent.get(*c).is_some_and(|p| crate::media::is_video(p)));
             tiles.push(TileData { loaded: img.is_some(), image: img.unwrap_or_default(), special: matches!(it, RowItem::All | RowItem::Store | RowItem::Gallery),
-                welcome: *it == RowItem::Welcome, badge: self.tile_badge(*it).into(), disc, progress, icon: icon.into(), video });
+                welcome: *it == RowItem::Welcome, badge: self.tile_badge(*it).into(), away: matches!(it, RowItem::Local(l) if self.locals[*l].l.away.is_some()), disc, progress, icon: icon.into(), video });
         }
         self.tile_keys = keys;
         // The same tiles: only those that changed, so the row doesn't redraw (or restart its
@@ -375,11 +375,12 @@ impl App {
         self.home_download_job(g).filter(|j| j.total > 0).map_or(-1.0, |j| (j.done as f64 / j.total as f64) as f32)
     }
 
-    fn tile_badge(&self, it: RowItem) -> &'static str {
+    fn tile_badge(&self, it: RowItem) -> String {
         match it {
-            RowItem::Local(l) if self.session_for_local(l).is_some() => "Playing",
-            // Everything on the Games tab is installed, so only a running game gets a badge.
-            _ => "",
+            RowItem::Local(l) if self.session_for_local(l).is_some() => "Playing".into(),
+            // Everything else on the Games tab is installed: only one on a drive that's out says so.
+            RowItem::Local(l) if self.locals[l].l.away.is_some() => tr!("Not connected"),
+            _ => String::new(),
         }
     }
 
@@ -403,6 +404,8 @@ impl App {
                     tr!("Playing now")
                 } else if let Some((_, line)) = self.move_progress(&lv.l.path) {
                     line
+                } else if let Some(drive) = &lv.l.away {
+                    tr!("Connect {} to play", drive)
                 } else {
                     let pt = self.playtime(&lv.l);
                     // As a console's: when, then how long in all (from an hour on).
@@ -420,7 +423,8 @@ impl App {
             Some(RowItem::Download(g)) => {
                 let job = self.home_download_job(g);
                 let pct = (self.home_download_frac(g).max(0.0) * 100.0).floor() as u32;
-                let line = match job.map(|j| j.state) {
+                let line = match job.as_ref().map(|j| j.state) {
+                    _ if job.as_ref().is_some_and(|j| j.waiting_drive) => tr!("Waiting for its drive · {}%", pct),
                     Some(crate::downloads::State::Paused) => tr!("Paused · {}%", pct),
                     Some(s) if s.active() => tr!("Downloading · {}%", pct),
                     _ => tr!("Waiting to download"),
@@ -1262,7 +1266,7 @@ impl App {
                 rating: g.info.as_ref().and_then(|i| i.rating.as_ref()).map(|r| crate::i18n::num(r.score as f64, 1)).unwrap_or_default().into(),
                 // As a console's store: installed, or where its download stands, else new.
                 // (Badge in ui/widgets.slint colours and translates Installed, Playing and New itself.)
-                badge: if let Some(l) = g.local { if self.is_hidden(l) { tr!("Hidden") } else { String::from("Installed") }.into() } else {
+                badge: if let Some(l) = g.local { if self.is_hidden(l) { tr!("Hidden") } else if self.locals[l].l.away.is_some() { tr!("Not connected") } else { String::from("Installed") }.into() } else {
                     let pct = |f: f32| (f * 100.0).floor() as u32;
                     match jobs.iter().find(|j| j.topic == g.g.id) {
                         Some(j) => match installs.iter().find(|i| i.key == j.key && i.state.active()) {

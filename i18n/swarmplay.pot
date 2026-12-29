@@ -8531,3 +8531,85 @@ msgstr ""
 #: src/wishlist.rs
 msgid "Removed from your wishlist."
 msgstr ""
+
+#: src/app.rs
+msgid "Connect {}"
+msgstr ""
+
+#: src/away.rs
+msgid "It shows again when its drive is connected"
+msgstr ""
+
+#: src/away.rs
+msgid "It's on {}: connect that drive to play"
+msgstr ""
+
+#: src/away.rs
+msgid "Ready to use"
+msgstr ""
+
+#: src/away.rs
+msgid "What's on it waits for it"
+msgstr ""
+
+#: src/away.rs
+msgid "{n} game ready to play"
+msgid_plural "{n} games ready to play"
+msgstr[0] ""
+
+#: src/away.rs
+msgid "{n} game waits for it"
+msgid_plural "{n} games wait for it"
+msgstr[0] ""
+
+#: src/away.rs
+msgid "{} connected"
+msgstr ""
+
+#: src/away.rs
+msgid "{} disconnected"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "Drive not connected"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "It goes on by itself when the drive is back"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "Its download is on {}: connect it to share it again"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "Its files are on it: connect it to go on"
+msgstr ""
+
+#: src/download_ui.rs src/games.rs
+msgid "Take it off the list"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "The game is on it: connect it to play"
+msgstr ""
+
+#: src/download_ui.rs src/storage.rs
+msgid "{} isn't connected"
+msgstr ""
+
+#: src/downloads.rs
+msgid "{} isn't connected: connect it, or choose another drive"
+msgstr ""
+
+#: src/game_library.rs src/present.rs
+msgid "Connect {} to play"
+msgstr ""
+
+#: src/game_library.rs src/present.rs
+msgid "Waiting for its drive · {}%"
+msgstr ""
+
+#: src/storage.rs
+msgid "Connect it to use it · {}"
+msgstr ""
