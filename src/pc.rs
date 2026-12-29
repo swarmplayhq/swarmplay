@@ -23,9 +23,13 @@ pub struct Gpu {
     /// without; `None` when the check couldn't run.
     pub ps5_ok: Option<bool>,
     pub ps4_ok: Option<bool>,
+    /// The driver, as it names itself ("Mesa 26.1.0 (radv)"); empty when it doesn't (Vulkan 1.1).
+    pub driver: String,
 }
 
 impl Gpu {
+    pub fn short_name(&self) -> String { tidy(&self.name) }
+
     /// An NVIDIA card from before Turing (GTX 600–10 series: Kepler GK, Maxwell GM, Pascal GP) on
     /// the open-source NVK driver, which can't raise its clock above the start-up speed, so games
     /// run very slowly. Mesa names the chip: "NVIDIA GeForce GTX 1050 Ti (NVK GP107)".
@@ -117,6 +121,7 @@ impl Verdict {
 }
 
 impl Specs {
+    pub fn cpu_name(&self) -> String { tidy(&self.cpu) }
 
     /// The graphics card games will use: the strongest one that isn't software.
     pub fn gpu(&self) -> Option<&Gpu> {
@@ -210,7 +215,8 @@ fn tidy(name: &str) -> String {
         .filter(|w| !matches!(*w, "AMD" | "Intel" | "NVIDIA" | "Corporation" | "Graphics" if s.split_whitespace().count() > 2))
         .filter(|w| !w.ends_with("-Core"))
         .collect();
-    words.join(" ")
+    // A built-in "AMD Radeon Graphics" has no model to be left with: all of its name, then.
+    if words.len() < 2 { s.split_whitespace().collect::<Vec<_>>().join(" ") } else { words.join(" ") }
 }
 
 /// Read this PC. Takes up to a few seconds (the graphics check); call off the UI thread.
@@ -331,8 +337,8 @@ fn probe_gpus() -> Option<Vec<Gpu>> {
     None
 }
 
-/// Lines of `name<TAB>major.minor<TAB>type<TAB>vram GiB<TAB>PS5 ok<TAB>PS4 ok` (1, 0 or ? for
-/// unknown), as [`print_gpus`] writes them.
+/// Lines of `name<TAB>major.minor<TAB>type<TAB>vram GiB<TAB>PS5 ok<TAB>PS4 ok<TAB>driver` (1, 0 or
+/// ? for unknown), as [`print_gpus`] writes them.
 fn parse_probe(text: &str) -> Vec<Gpu> {
     text.lines().filter_map(|line| {
         let f: Vec<&str> = line.split('\t').collect();
@@ -347,6 +353,7 @@ fn parse_probe(text: &str) -> Vec<Gpu> {
             vram_gb: vram.parse().ok()?,
             ps5_ok: flag(4),
             ps4_ok: flag(5),
+            driver: f.get(6).map(|d| d.trim().to_string()).unwrap_or_default(),
         })
     }).collect()
 }
@@ -357,7 +364,7 @@ pub fn print_gpus() {
     let flag = |ok: Option<bool>| match ok { Some(true) => "1", Some(false) => "0", None => "?" };
     for d in unsafe { vulkan_devices() } {
         let (major, minor) = d.vulkan;
-        println!("{}\t{major}.{minor}\t{}\t{:.1}\t{}\t{}", d.name, d.kind, d.vram_gb, flag(d.ps5_ok), flag(d.ps4_ok));
+        println!("{}\t{major}.{minor}\t{}\t{:.1}\t{}\t{}\t{}", d.name, d.kind, d.vram_gb, flag(d.ps5_ok), flag(d.ps4_ok), d.driver);
     }
 }
 
@@ -368,6 +375,15 @@ struct Probed {
     vram_gb: f32,
     ps5_ok: Option<bool>,
     ps4_ok: Option<bool>,
+    driver: String,
+}
+
+/// A driver as a person reads it, from its own name and version: "radv" and "Mesa 26.1.0" are
+/// "Mesa 26.1.0 (radv)"; "NVIDIA" and "570.86.16", "NVIDIA 570.86.16".
+fn driver_words(name: &str, info: &str) -> String {
+    let (name, info) = (name.trim(), info.trim());
+    if info.is_empty() || name.is_empty() { return format!("{name}{info}"); }
+    if info.chars().next().is_some_and(char::is_alphabetic) { format!("{info} ({name})") } else { format!("{name} {info}") }
 }
 
 /// Device extensions each emulator refuses to start without (KytyPS5's vulkanWindow.cpp,
@@ -464,6 +480,8 @@ unsafe fn vulkan_devices() -> Vec<Probed> {
     let queues_of: Option<GetQueues> = (!queues_of.is_null()).then(|| std::mem::transmute(queues_of));
     let features2 = get(c"vkGetPhysicalDeviceFeatures2");
     let features2: Option<GetFeatures2> = (!features2.is_null()).then(|| std::mem::transmute(features2));
+    let props2 = get(c"vkGetPhysicalDeviceProperties2");
+    let props2: Option<Props> = (!props2.is_null()).then(|| std::mem::transmute(props2));
     let mut count = 0u32;
     enumerate(instance, &mut count, std::ptr::null_mut());
     let mut devices = vec![std::ptr::null_mut(); count as usize];
@@ -489,6 +507,19 @@ unsafe fn vulkan_devices() -> Vec<Probed> {
         // features the emulators check, chained only for extensions the device has.
         let (mut ps5_ok, mut ps4_ok) = (None, None);
         let vulkan = (api >> 22, (api >> 12) & 0x3ff);
+        // The driver's name and version, asked of a Vulkan 1.2 device (where the question is part of
+        // Vulkan): VkPhysicalDeviceProperties2 {sType, pNext @8, the 824 bytes above @16}, with
+        // VkPhysicalDeviceDriverProperties {sType, pNext @8, id @16, name[256] @20, info[256] @276} after it.
+        let mut driver = String::new();
+        if let (Some(props2), true) = (props2, vulkan >= (1, 2)) {
+            let (mut d, mut p2) = ([0u64; 80], [0u64; 256]);
+            *(d.as_mut_ptr() as *mut u32) = 1000196000;
+            *(p2.as_mut_ptr() as *mut u32) = 1000059001;
+            p2[1] = d.as_mut_ptr() as usize as u64;
+            props2(device, p2.as_mut_ptr() as *mut u8);
+            let text = |at: usize| CStr::from_ptr((d.as_ptr() as *const c_char).add(at)).to_string_lossy().replace(['\t', '\n'], " ");
+            driver = driver_words(&text(20), &text(276));
+        }
         if let (Some(extensions_of), Some(features2), Some(format_of), Some(queues_of)) = (extensions_of, features2, format_of, queues_of) {
             let mut n = 0u32;
             extensions_of(device, std::ptr::null(), &mut n, std::ptr::null_mut());
@@ -560,7 +591,7 @@ unsafe fn vulkan_devices() -> Vec<Probed> {
             let robust = |i| feature("VK_EXT_robustness2|VK_KHR_robustness2", i);
             ps4_ok = Some(PS4_EXTENSIONS.iter().all(|e| has(e)) && robust(0) && robust(1) && robust(2));
         }
-        out.push(Probed { name, vulkan, kind, vram_gb: local as f32 / (1u64 << 30) as f32, ps5_ok, ps4_ok });
+        out.push(Probed { name, vulkan, kind, vram_gb: local as f32 / (1u64 << 30) as f32, ps5_ok, ps4_ok, driver });
     }
     destroy(instance, std::ptr::null());
     out
@@ -601,7 +632,7 @@ mod tests {
     }
 
     fn gpu(name: &str, vulkan: (u32, u32), discrete: bool, vram: f32) -> Gpu {
-        Gpu { name: name.into(), vulkan, discrete, software: name.starts_with("llvmpipe"), vram_gb: vram, ps5_ok: Some(true), ps4_ok: Some(true) }
+        Gpu { name: name.into(), vulkan, discrete, software: name.starts_with("llvmpipe"), vram_gb: vram, ps5_ok: Some(true), ps4_ok: Some(true), driver: String::new() }
     }
 
     #[test]
@@ -616,15 +647,20 @@ mod tests {
         let old = parse_cpu("processor\t: 0\nmodel name\t: Intel(R) Core(TM) i7-3770 CPU @ 3.40GHz\nflags\t\t: fpu sse4_2 avx\n");
         assert!(!old.x86_64_v3);
         assert_eq!(tidy(&old.cpu), "Core i7-3770");
+        assert_eq!(tidy("AMD Radeon Graphics (RADV RENOIR)"), "AMD Radeon Graphics", "no model: the whole name");
     }
 
     #[test]
     fn reads_the_graphics_probe() {
-        let gpus = parse_probe("NVIDIA GeForce RTX 3090\t1.4\tdiscrete\t24.0\t1\t1\nllvmpipe (LLVM 20.1.2, 256 bits)\t1.4\tcpu\t31.0\t0\t1\nOld\t1.3\tdiscrete\t2.0\nbroken line\n");
+        let gpus = parse_probe("NVIDIA GeForce RTX 3090\t1.4\tdiscrete\t24.0\t1\t1\tNVIDIA 570.86.16\nllvmpipe (LLVM 20.1.2, 256 bits)\t1.4\tcpu\t31.0\t0\t1\nOld\t1.3\tdiscrete\t2.0\nbroken line\n");
         assert_eq!(gpus.len(), 3);
         assert_eq!((gpus[0].vulkan, gpus[0].discrete, gpus[0].vram_gb, gpus[0].ps5_ok), ((1, 4), true, 24.0, Some(true)));
         assert!(gpus[1].software && gpus[1].ps5_ok == Some(false) && gpus[1].ps4_ok == Some(true));
         assert_eq!((gpus[2].ps5_ok, gpus[2].ps4_ok), (None, None), "older probe output: unknown");
+        assert_eq!((gpus[0].driver.as_str(), gpus[1].driver.as_str()), ("NVIDIA 570.86.16", ""));
+        assert_eq!(driver_words("radv", "Mesa 26.1.0"), "Mesa 26.1.0 (radv)");
+        assert_eq!(driver_words("NVIDIA", "570.86.16"), "NVIDIA 570.86.16");
+        assert_eq!(driver_words("", ""), "");
     }
 
     #[test]

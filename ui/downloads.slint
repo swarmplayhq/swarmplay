@@ -1,4 +1,4 @@
-import { Pads, Motion, S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile } from "theme.slint";
+import { Pads, Motion, S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile, LookPrefs } from "theme.slint";
 import { BackButton, Btn, HintBar, RowFocus } from "widgets.slint";
 
 component TransferButton inherits Rectangle {
@@ -41,8 +41,8 @@ export component Capsule inherits Rectangle {
     }
     Rectangle {
         border-radius: root.border-radius;
-        background: root.lit ? #2a3550a6 : root.has-glass ? root.tint : transparent;
-        border-width: 1px; border-color: #ffffff2e;
+        background: root.lit ? #2a3550a6 : LookPrefs.contrast ? Theme.glass : root.has-glass ? root.tint : transparent;
+        border-width: 1px; border-color: LookPrefs.contrast ? Theme.glass-line : #ffffff2e;
         animate background { duration: Motion.micro; easing: Motion.standard; }
     }
     Rectangle { x: parent.height / 2; y: 1px; width: parent.width - parent.height; height: 1px; background: #ffffff47; }
@@ -290,8 +290,8 @@ export component DownloadsPage inherits Rectangle {
         width: min((740px * S.k), root.width * 0.42);
         height: root.height - self.y - (92px * S.k);
         border-radius: (24px * S.k);
-        background: #070a14e0;
-        border-width: 1px; border-color: #ffffff1f;
+        background: LookPrefs.contrast ? Theme.sheet : #070a14e0;
+        border-width: 1px; border-color: Theme.line;
         clip: true;
         HorizontalLayout {
             x: (22px * S.k); y: (18px * S.k); height: (40px * S.k);
@@ -616,7 +616,7 @@ export component DownloadPanel inherits Rectangle {
             source: root.glass; image-fit: cover;
         }
         // Heavy enough that a long file list reads calmly over it.
-        Rectangle { background: root.has-glass ? #0c111ecc : transparent; border-width: 1px; border-color: #ffffff24; }
+        Rectangle { background: LookPrefs.contrast ? Theme.sheet : root.has-glass ? #0c111ecc : transparent; border-width: 1px; border-color: Theme.line; }
         Rectangle { x: 1px; width: 1px; background: #ffffff14; }
         TouchArea { }
         VerticalLayout {

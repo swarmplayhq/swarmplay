@@ -10,7 +10,7 @@ Everything is laid out on a 1920×1080 canvas and scaled by `S.k` (set from Rust
 | `parts.slint` | Pieces several screens draw: the Home hero's layer, a theme's wallpaper. |
 | `widgets.slint` | What every screen shares: `ScreenHeader`, `Tabs`, `HintBar`, `RowFocus` and `FocusRing`; and small controls (buttons, chips, switches, key caps, covers). |
 | `screens/*.slint` | One file per screen or panel (Home, Library/Store, Game Hub, Settings, Control Center…). |
-| `overlay.slint` | The in-game overlay, a window of its own (its globals are a copy: Rust syncs `S`, `Theme`, `Motion`). |
+| `overlay.slint` | The in-game overlay, a window of its own (its globals are a copy: Rust syncs `S`, `Theme`, `Motion`, `FocusPrefs`, `LookPrefs`). |
 | `intro.slint`, `onboard.slint`, `downloads.slint`, `library.slint` | The start-up logo, the first-run pages, Downloads, the Library's pickers. |
 
 ## One look for every screen
@@ -24,6 +24,10 @@ where the hints are never change from one screen to the next:
 - **Focus**: a tile, card or button has a `FocusRing` (thin, white, a gap round the item); a row in a
   list has a `RowFocus` (an outline and a light fill). Bigger focus highlight reaches both through `Ring`.
 - **Surfaces**: menus, cards and dialogs over a screen are `Theme.sheet` with a `Theme.sheet-line` round them.
+  What sits straight on the art (a button, a chip, a card) is `Theme.glass` with a `Theme.glass-line`, and the line
+  between a list's rows is `Theme.hair`: High contrast makes the first ones solid and all the lines clear. A surface
+  with a colour of its own asks `LookPrefs.contrast`.
+- **Bold text** is a font family (`LookPrefs.font`), each weight a step heavier: leave `font-family` alone and a text follows.
 - **Hints**: `HintBar`, bottom right, no box. Only keys that do something there.
 - **Controller buttons**: named the PlayStation way everywhere (`"✕"`, `"L1"`, `"☰"`, `"Guide"`, `"Create"`): `KeyCap` and
   `HintBar` show the ones of the controller in hand (`Pads.key`). A sentence that names one has two texts,

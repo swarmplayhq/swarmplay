@@ -87,7 +87,7 @@ export component SettingsScreen inherits Rectangle {
                 x: (4px * S.k); y: i * (root-page.rh + root-page.gap);
                 width: root-page.width; height: root-page.rh;
                 RowFocus { hover: !f && ta-root.has-hover; }
-                if !f: Rectangle { x: (24px * S.k); y: parent.height; width: parent.width - (48px * S.k); height: 1px; background: #ffffff12; }
+                if !f: Rectangle { x: (24px * S.k); y: parent.height; width: parent.width - (48px * S.k); height: 1px; background: Theme.hair; }
                 HorizontalLayout {
                     padding-left: (24px * S.k); padding-right: (24px * S.k);
                     spacing: (24px * S.k);
@@ -210,7 +210,7 @@ export component SettingsScreen inherits Rectangle {
                             spacing: (14px * S.k);
                             Text { text: s.group; font-size: Type.hint; font-weight: 600; letter-spacing: (0.6px * S.k); color: Theme.text2; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1;
-                                Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: #ffffff14; } }
+                                Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: Theme.hair; } }
                         }
                         // A status card (Remote play's top): how it stands, what to know, its switch.
                         if shown && s.kind == 7: card7 := Rectangle {
@@ -255,15 +255,15 @@ export component SettingsScreen inherits Rectangle {
                                 VerticalLayout { alignment: center; Switch { on: s.on; } }
                             }
                         }
-                        if shown && s.kind < 5: row := Rectangle {
+                        if shown && (s.kind < 5 || s.kind == 10): row := Rectangle {
                             property <bool> editing: s.kind == 1 && AppState.edit-index == i;
                             // What's on the right (a switch, a value, a choice, at least a
                             // chevron), centred on the row; the words wrap beside it.
                             property <bool> has-right: !editing;
                             height: max((80px * S.k), words.preferred-height);
                             RowFocus { on: f; hover: ta-row.has-hover; danger: s.danger; }
-                            if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
-                            ta-row := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
+                            if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: Theme.hair; }
+                            ta-row := TouchArea { mouse-cursor: s.kind == 10 ? default : pointer; clicked => { AppState.click(Zone.settings, i); } }
                             words := VerticalLayout {
                                 x: 0; y: 0; width: parent.width; height: parent.height;
                                 padding-left: (24px * S.k);
@@ -360,7 +360,7 @@ export component SettingsScreen inherits Rectangle {
                                     colorize: s.value-kind == 1 ? Theme.ok : s.value-kind == 2 ? Theme.danger : Theme.text2;
                                     width: (20px * S.k); height: self.width;
                                 }
-                                if s.kind == 1 || (s.kind == 4 && s.value != ""): Text {
+                                if s.kind == 1 || ((s.kind == 4 || s.kind == 10) && s.value != ""): Text {
                                     text: s.kind == 1 && s.value == "" ? (s.secret ? @tr("Not set") : "—") : s.value;
                                     font-size: Type.sub;
                                     font-family: s.kind == 1 ? "DejaVu Sans Mono" : "";
@@ -426,7 +426,7 @@ export component SettingsScreen inherits Rectangle {
                         if shown && s.kind == 6: Rectangle {
                             height: max((62px * S.k), part-v.preferred-height);
                             RowFocus { on: f; hover: ta-part.has-hover; }
-                            if !f: Rectangle { x: (64px * S.k); y: parent.height - 1px; width: parent.width - (84px * S.k); height: 1px; background: #ffffff10; }
+                            if !f: Rectangle { x: (64px * S.k); y: parent.height - 1px; width: parent.width - (84px * S.k); height: 1px; background: Theme.hair; }
                             ta-part := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
                             HorizontalLayout {
                                 padding-left: (28px * S.k); padding-right: (24px * S.k);
@@ -454,7 +454,7 @@ export component SettingsScreen inherits Rectangle {
                     if AppState.settings-page == AppState.settings-about: Rectangle {
                         border-radius: (18px * S.k);
                         background: #ffffff0f;
-                        border-width: 1px; border-color: #ffffff14;
+                        border-width: 1px; border-color: Theme.hair;
                         HorizontalLayout {
                             padding: (24px * S.k);
                             spacing: (20px * S.k);
@@ -488,6 +488,7 @@ export component SettingsScreen inherits Rectangle {
         hints: AppState.settings-root ? [{ k: self.ok, l: @tr("Select") }, { k: self.no, l: @tr("Close") }]
             : !in-rows ? [{ k: self.ok, l: @tr("Open") }, { k: self.no, l: @tr("Back") }]
             : AppState.settings[AppState.idx].removable ? [{ k: self.ok, l: @tr("Select") }, { k: AppState.pad-hints ? "□" : "T", l: @tr("Remove") }, { k: self.no, l: @tr("Back") }]
+            : AppState.settings[AppState.idx].kind == 10 ? [{ k: self.no, l: @tr("Back") }]
             : [{ k: self.ok, l: AppState.settings[AppState.idx].kind >= 4 && AppState.settings[AppState.idx].kind != 7 ? @tr("Select") : @tr("Change") }, { k: self.no, l: @tr("Back") }];
     }
 }

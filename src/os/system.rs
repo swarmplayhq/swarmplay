@@ -26,7 +26,7 @@ pub fn on_os() -> bool {
 
 /// Run a system tool and wait at most `seconds` (some wait forever for missing hardware, e.g.
 /// bluetoothctl without a Bluetooth adapter).
-fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String> {
+pub(super) fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String> {
     use std::process::Stdio;
     let mut cmd = Command::new(program);
     // Windows: console tools (shutdown.exe) without a console window flashing up.

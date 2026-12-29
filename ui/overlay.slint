@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Shape, Type, ToastData } from "theme.slint";
+import { Motion, LookPrefs, S, Theme, Icons, Shape, Type, ToastData } from "theme.slint";
 import { FocusRing, HintBar } from "widgets.slint";
 
 // The in-game overlay (src/overlay_ui.rs): a see-through window the size of the screen over a running
@@ -17,7 +17,7 @@ export component OverlayWindow inherits Window {
     title: "SwarmPlay Overlay";
     no-frame: true;
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: LookPrefs.font;
 
     // The panel is up (else only a notification, or nothing, shows).
     in property <bool> open;
@@ -80,7 +80,7 @@ export component OverlayWindow inherits Window {
     // this is what keeps the panel readable over whatever the game is showing.
     Rectangle {
         background: #04060e;
-        opacity: root.open ? (root.blurred ? 0.3 : 0.5) : 0;
+        opacity: root.open ? (root.blurred && !LookPrefs.contrast ? 0.3 : Theme.shade) : 0;
         animate opacity { duration: Motion.base; easing: Motion.standard; }
         TouchArea { enabled: root.open; clicked => { root.click(-1); } }
     }
@@ -138,7 +138,8 @@ export component OverlayWindow inherits Window {
                             width: btn-t.preferred-width + (40px * S.k);
                             height: (52px * S.k);
                             border-radius: self.height / 2;
-                            background: f ? (b.danger ? Theme.danger : #f5f7fb) : ta-b.has-hover ? #ffffff2e : #ffffff1a;
+                            background: f ? (b.danger ? Theme.danger : #f5f7fb) : ta-b.has-hover ? #ffffff2e : LookPrefs.contrast ? Theme.glass : #ffffff1a;
+                            border-width: LookPrefs.contrast && !f ? 1px : 0px; border-color: Theme.glass-line;
                             animate background { duration: Motion.micro; easing: Motion.standard; }
                             FocusRing { w: parent.width; h: parent.height; on: f; radius: parent.height / 2; glow: false; }
                             btn-t := Text { text: b.label; font-size: (18px * S.k); font-weight: 600; color: f ? (b.danger ? #ffffff : #0a0d18) : Theme.text; }

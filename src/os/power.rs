@@ -31,6 +31,8 @@ pub enum Power {
     /// Install a repack (src/repack_ui.rs): a button per drive (`power_choices`), then Cancel. It
     /// opens on the first drive: nothing is lost by pressing it.
     Repack,
+    /// The settings as they came (src/about.rs), then SwarmPlay again: what stays is said first.
+    Reset,
 }
 
 /// The Settings row that asks for it.
@@ -42,6 +44,7 @@ fn power_row(what: Power) -> SId {
         Power::Delete => SId::Rescan,
         Power::App => SId::AppUpdate,
         Power::Repack => SId::Rescan,
+        Power::Reset => SId::ResetSettings,
     }
 }
 
@@ -66,7 +69,7 @@ impl App {
     /// progress is saved (the card says so); SwarmPlay restarting or the system updating wait for
     /// it to be closed.
     pub fn power_ask(&mut self, what: Power) {
-        if matches!(what, Power::Update | Power::App) && !self.live.is_empty() {
+        if matches!(what, Power::Update | Power::App | Power::Reset) && !self.live.is_empty() {
             return self.note_setting(power_row(what), &tr!("A game is running: close it first, so its progress is saved"), 2);
         }
         // Rest mode at once, as a console's, a game and all: suspending keeps it where it was, and
@@ -128,14 +131,18 @@ impl App {
             self.back();
             return self.delete_games();
         }
-        audio::play(if what == Power::App { Sound::Select } else { Sound::PowerOff });
+        if what == Power::Reset && !self.settings_reset() {
+            return self.back();
+        }
+        let app_only = matches!(what, Power::App | Power::Reset);
+        audio::play(if app_only { Sound::Select } else { Sound::PowerOff });
         self.power.busy = true;
         self.power_push();
-        if what != Power::App && !self.live.is_empty() {
+        if !app_only && !self.live.is_empty() {
             self.stop_game(None);
             return self.power_after_game(what, 0);
         }
-        if what == Power::App {
+        if app_only {
             // A moment for "Restarting…" to show: stopping the downloads holds the window up.
             return slint::Timer::single_shot(std::time::Duration::from_millis(120), || with_app(|app| {
                 app.app_restart();
@@ -224,7 +231,9 @@ impl App {
             (Some(Power::Delete), _) => { let (t, x) = delete.unwrap_or_default(); (t, x, tr!("Delete")) }
             (Some(Power::Repack), _) => { let (t, x) = self.repack_card_words(); (t, x, String::new()) }
             (Some(Power::App), false) => (tr!("Restart SwarmPlay?"), self.app_restart_words(), tr!("Restart")),
-            (Some(Power::App), true) => (tr!("Restarting SwarmPlay…"), tr!("It's back in a moment."), String::new()),
+            (Some(Power::Reset), false) => (tr!("Reset settings?"),
+                tr!("Every setting goes back to how it came, and SwarmPlay starts again. Your games, downloads, saves and users stay, with your folders, VPN and remote play."), tr!("Reset")),
+            (Some(Power::App | Power::Reset), true) => (tr!("Restarting SwarmPlay…"), tr!("It's back in a moment."), String::new()),
             (Some(Power::ShutDown), true) => (tr!("Shutting down…"), tr!("See you soon."), String::new()),
             (Some(Power::Update), false) => (tr!("Restart and update?"),
                 tr!("SwarmPlayOS {} is downloaded. The PC restarts into it and comes back here.", p.next), tr!("Restart and update")),
@@ -239,8 +248,8 @@ impl App {
         ui.st().set_power_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
         ui.st().set_power_stack(p.what == Some(Power::Repack));
         let installing = p.what == Some(Power::App) && self.installer.snapshot().iter().any(|r| r.state.active());
-        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete)) || installing);
-        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
+        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete | Power::Reset)) || installing);
+        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App | Power::Reset) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
         ui.st().set_power_sel(p.sel as i32);
         ui.st().set_power_busy(p.busy);
     }
