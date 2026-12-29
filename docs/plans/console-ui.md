@@ -83,6 +83,28 @@ auto-captures, HDR and HDMI options [S1], date and time (the PC's own).
 10. Library, installed games, Store, downloads: headers and hints. 11. In-game overlay.
 12. Every screen again at 1280x720, 1920x1080, 3440x1440 and in pt_BR; frame times; tests.
 
+## Status
+
+Done: steps 1 to 11, on every screen in the table. Beyond the plan:
+
+- The Control Center opens over the screen you're on (Settings, a game's hub, your games, the gallery,
+  the profile) and Back returns to it; it used to close everything first.
+- The card that asks before restarting, turning off or deleting shows over that screen too. Settings
+  used to appear behind it, wherever it was asked.
+- `ui_matrix.py` can't start a download: its launcher only downloads through a VPN that doesn't exist.
+
+Still unlike a PS5, on purpose or for lack of something behind it:
+
+- No light travelling round the focus ring (it would redraw the window all the time).
+- The console settings listed above as missing.
+- The Control Center's icons can't be reordered or hidden [S3], and its cards are only for a running
+  game, remote play and downloads.
+- Button hints are one colour, and Home has them only with a keyboard.
+- Fonts, icons and sounds are SwarmPlay's own.
+
+Not done: the first-run setup and the splash (only their halo's colour changed), and `Type` on every
+older text: screens that weren't rebuilt keep some sizes of their own.
+
 ## Sources
 
 - **[S1]** bossrush.net, 2023-11-15, "How to navigate your PlayStation 5 settings menu": the
