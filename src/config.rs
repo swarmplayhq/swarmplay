@@ -30,6 +30,9 @@ pub struct Config {
     pub sounds_volume: Option<u8>,
     /// Calm music on Home and in the setup (src/music.rs).
     pub home_music: bool,
+    /// The music and the system sounds are apart, as on a console. In a settings file from before
+    /// (it hasn't this), sounds off meant no music either (`music_as_heard`).
+    pub music_apart: bool,
     pub return_on_exit: bool,
     /// Settings → System → Keep running when closed: the window's close button hides it and
     /// SwarmPlay goes on in the background (src/background.rs).
@@ -174,6 +177,7 @@ impl Default for Config {
             sounds_level: 2,
             sounds_volume: None,
             home_music: true,
+            music_apart: true,
             return_on_exit: true,
             keep_running: true,
             monitor: String::new(),
@@ -260,7 +264,23 @@ fn from_before_setup(json: &[u8]) -> bool {
     serde_json::from_slice::<serde_json::Value>(json).is_ok_and(|v| v.get("setup_done").is_none())
 }
 
+/// A settings file written while turning the system sounds off silenced the music too.
+fn from_before_music_apart(json: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(json).is_ok_and(|v| v.get("music_apart").is_none())
+}
+
 impl Config {
+    /// From when the sounds' volume held the music too: someone who had them off heard no music,
+    /// and still doesn't until they ask for it.
+    fn music_as_heard(&mut self) {
+        if self.ui_volume() == 0 { self.home_music = false; }
+    }
+
+    /// The music's level: the system sounds', or the usual one while those are off.
+    pub fn music_volume(&self) -> u8 {
+        match self.ui_volume() { 0 => 7, v => v }
+    }
+
     /// The system sounds' volume, 0–10: as set, or as the old Off/Low/Medium/High said.
     pub fn ui_volume(&self) -> u8 {
         self.sounds_volume.map(|v| v.min(crate::audio::MAX_VOLUME)).unwrap_or(if !self.sounds { 0 } else {
@@ -283,6 +303,9 @@ impl Config {
         let mut cfg: Config = bytes.as_deref().and_then(|b| serde_json::from_slice(b).ok()).unwrap_or_default();
         if bytes.as_deref().is_some_and(from_before_setup) {
             cfg.setup_done = true;
+        }
+        if bytes.as_deref().is_some_and(from_before_music_apart) {
+            cfg.music_as_heard();
         }
         // Every settings file has its first profile (made from the fields when it's older).
         cfg.keep_profile();
@@ -563,6 +586,19 @@ mod tests {
         c.set_ui_volume(99);
         assert_eq!(c.ui_volume(), 10);
         assert!(Config::default().home_music);
+    }
+
+    #[test]
+    fn someone_who_had_every_sound_off_hears_no_music_all_at_once() {
+        let read = |json: &str| { let mut c: Config = serde_json::from_str(json).unwrap(); if from_before_music_apart(json.as_bytes()) { c.music_as_heard(); } c };
+        assert!(!read(r#"{"sounds_volume":0,"home_music":true}"#).home_music);
+        assert!(!read(r#"{"sounds":false}"#).home_music);
+        assert!(read(r#"{"sounds_volume":4}"#).home_music, "sounds on: as it was");
+        // Since then it's their own choice.
+        let c = read(r#"{"sounds_volume":0,"home_music":true,"music_apart":true}"#);
+        assert!(c.home_music);
+        assert_eq!((c.music_volume(), read(r#"{"sounds_volume":4}"#).music_volume()), (7, 4));
+        assert!(!from_before_music_apart(&serde_json::to_vec(&Config::default()).unwrap()));
     }
 
     #[test]

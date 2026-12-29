@@ -151,7 +151,9 @@ impl App {
     /// field (a keyboard is at hand even with a controller plugged in).
     pub fn open_search(&mut self) {
         if !self.pad_hints {
-            return self.start_search_edit();
+            self.start_search_edit();
+            // (After: Browse coming up has its own.)
+            return audio::play(Sound::Select);
         }
         // Searching is Browse's (src/store.rs).
         if self.store_tab != 1 { self.store_tab = 1; self.ui().st().set_store_tab(1); }

@@ -63,6 +63,8 @@ impl App {
         if self.intro.on && at.elapsed() < LEAVING {
             self.intro.at = Instant::now().checked_sub(LEAVING);
             self.ui().st().invoke_skip_intro();
+            // Its chime leaves with it.
+            audio::fade(Sound::Boot, 0.5);
         }
     }
 

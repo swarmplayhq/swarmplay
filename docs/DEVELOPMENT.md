@@ -560,6 +560,33 @@ shoulders, Enter Options). The launcher only reports which controller is connect
 (`gamepad::connected`, from `/proc/bus/input/devices`) on the start-up splash and in
 **Settings → Controller & keyboard**, which shows that layout.
 
+## Sound
+
+Everything heard is synthesized at start ([src/audio.rs](../src/audio.rs), [src/music.rs](../src/music.rs)):
+no recordings in the repository. The plan it follows, moment by moment next to a PS5's, is in
+[plans/console-sound.md](plans/console-sound.md).
+
+- **A new sound** is a `Sound` variant with its timbre in `render`, its level in `Sound::level` (dB by
+  role; `render` sets the loudness, so timbre and level are apart) and what it is in `Sound::part`.
+- **One press, one sound.** Code plays what happened where it happens (`back()` plays its own); when
+  several come within 60 ms, `Player` keeps the one that says most. News (a failure, a notification, a
+  screenshot) is told once in 400 ms. `play_wherever` is for what answers inside a game.
+- **Music** follows what's on screen (`App::music_update`): the setup's, an installed game's own (composed
+  from its name, its mood from its genres), else Home's. It is apart from the system sounds' volume.
+- **Trophies:** shadPS4 plays them. `trophies::own_sound` leaves SwarmPlay's sound in its
+  `custom_trophy/trophy.wav` when a PS4 game starts and there is none of the player's own.
+
+To check it without speakers:
+
+```bash
+# Every take and piece as WAV files, with their loudness:
+SWARMPLAY_WAV=/tmp/sounds cargo test --locked export_wavs -- --ignored --nocapture
+# A whole session into a file, nothing to the speakers; the log names each sound, and each press without one:
+SWARMPLAY_SOUND_FILE=/tmp/session.wav swarmplay
+# The same through the screenshot run (hidden display; look at dist/ui-matrix/*/launcher.log):
+SWARMPLAY_SOUND_FILE=/tmp/session.wav scripts/ui_matrix.py 1280x720
+```
+
 ## On SwarmPlayOS
 
 On SwarmPlayOS the launcher is the whole screen, so it also has the OS's own screens: Settings →

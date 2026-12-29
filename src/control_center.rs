@@ -161,7 +161,8 @@ impl App {
                 slint::Timer::single_shot(std::time::Duration::from_millis(170), move || with_app(move |app| {
                     if app.overlay == Overlay::ControlCenter { app.back(); }
                     app.ui().st().set_closing(0);
-                    match item {
+                    // (The press was heard as the panel left.)
+                    audio::after_press(|| match item {
                         "resume" => app.resume_game(None),
                         "stop" => app.stop_game(None),
                         "downloads" => { let key = app.ring_key.clone(); app.open_downloads(key.as_deref()) }
@@ -175,7 +176,7 @@ impl App {
                         "settings" => app.open_settings(),
                         "controls" => app.open_controls(),
                         _ => app.open_power_menu(),
-                    }
+                    });
                 }));
             }
             _ => {}
@@ -189,7 +190,7 @@ impl App {
         let mk = |(id, label): (&'static str, String)| ActionDef { id, label: label.into(), icon: "power", primary: false, danger: false, round: false };
         self.menu_actions = power_menu(crate::os::system::on_os()).into_iter().map(mk).collect();
         self.menu_target = None;
-        audio::play(Sound::Select);
+        audio::play(Sound::Menu);
         self.ui().st().set_menu_anchor(2);
         self.push_overlay(Overlay::Menu, Z_MENU, 0);
         self.push_menu(&tr::tr!("Power"));
@@ -200,6 +201,7 @@ impl App {
         let mk = |id: &'static str, label: &str, danger: bool| ActionDef { id, label: label.into(), icon: "cast", primary: false, danger, round: false };
         self.menu_actions = vec![mk("remote_end", &tr::tr!("End remote play"), true), mk("remote_settings", &tr::tr!("Remote play settings"), false)];
         self.menu_target = None;
+        audio::play(Sound::Menu);
         self.ui().st().set_menu_anchor(0);
         self.push_overlay(Overlay::Menu, Z_MENU, 0);
         let device = self.remote.stream.as_ref().map(|s| s.device.clone()).unwrap_or_default();

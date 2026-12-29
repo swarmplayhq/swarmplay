@@ -319,10 +319,11 @@ impl App {
     pub fn ov_close(&mut self, to_game: bool) {
         if !self.ov_open { return; }
         self.ov_open = false;
+        // Still over the game: as quiet as the panel was, and heard with SwarmPlay hidden.
+        audio::play(Sound::Close);
         audio::set_over_game(false);
         crate::gamepad::GRAB.store(false, Ordering::Relaxed);
         for p in std::mem::take(&mut self.ov_paused) { unsafe { libc::kill(p as i32, libc::SIGCONT) }; }
-        audio::play(Sound::Close);
         if self.ov_hosted() {
             // Gamescope gives the game the input back as the panel goes; the desktop's focus never left it.
             return self.ov_push();
@@ -510,6 +511,8 @@ impl App {
         match a {
             Act::Back => self.ov_close(true),
             Act::Confirm => self.ov_choose(i),
+            // The panel's edge.
+            Act::Up | Act::Down | Act::Left | Act::Right => audio::play(Sound::Boundary),
             _ => {}
         }
     }
@@ -521,6 +524,7 @@ impl App {
             Act::Right if self.ov_idx + 1 < CREATE => { self.ov_idx += 1; audio::play(Sound::Move); self.ov_push(); }
             Act::Confirm => self.ov_create_choose(self.ov_idx),
             Act::Back => self.ov_close(true),
+            Act::Left | Act::Right => audio::play(Sound::Boundary),
             _ => {}
         }
     }
@@ -559,7 +563,7 @@ impl App {
     fn ov_choose(&mut self, i: usize) {
         match i {
             0 => self.ov_close(true),
-            1 if !self.ov_confirm => { self.ov_confirm = true; audio::play(Sound::Move); self.ov_push(); }
+            1 if !self.ov_confirm => { self.ov_confirm = true; audio::play(Sound::Select); self.ov_push(); }
             1 => { self.ov_close(false); self.stop_game(None); std::thread::spawn(|| { overlay::focus_main(); }); }
             // The game's activity: its page in SwarmPlay (Game Hub).
             2 => {
@@ -588,7 +592,7 @@ impl App {
                 audio::play(Sound::Select);
                 self.ov_push();
             }
-            9 => audio::play(Sound::Move),
+            9 => audio::play(Sound::Error),
             // Frames: none made, then 2, 3, 4 shown for each of the game's; the game takes it up at once.
             10 if crate::framegen::available() => {
                 let (now, even) = { let c = self.cfg.lock().unwrap(); (c.framegen.clone(), c.framegen_pace == "Even") };
@@ -631,7 +635,7 @@ impl App {
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Ok(()) => {
                     app.last_capture = Some(name.trim_end_matches(".png").to_string());
-                    audio::play(Sound::Shutter);
+                    app.play_wherever(Sound::Shutter);
                     // The answer to the player's own press: shown even in a game, as on a console.
                     app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Screenshot saved"), &tr!("Pictures → SwarmPlay → {}", folder),
                         crate::toast::Action::Media(path_s.clone()), "", true);
@@ -659,7 +663,7 @@ impl App {
             let result = crate::gamescope::save_recent(&base, secs);
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Ok(path) => {
-                    audio::play(Sound::Shutter);
+                    app.play_wherever(Sound::Shutter);
                     app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Recent gameplay saved"), &tr!("Videos → SwarmPlay → {}", folder),
                         crate::toast::Action::Media(path.to_string_lossy().into_owned()), "", true);
                 }

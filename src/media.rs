@@ -416,7 +416,7 @@ impl App {
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Ok(()) => {
                     app.recording = Some(Recording { since: util::now_secs(), game: folder.clone() });
-                    audio::play(Sound::Select);
+                    app.play_wherever(Sound::Notify);
                     app.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("Recording"),
                         &tr!("Create → Stop recording ends it"), crate::toast::Action::None, "recording", true);
                 }
@@ -433,7 +433,7 @@ impl App {
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
                 match result {
                     Ok(path) => {
-                        audio::play(Sound::Shutter);
+                        app.play_wherever(Sound::Shutter);
                         let action = path.map_or(crate::toast::Action::None, |p| crate::toast::Action::Media(p.to_string_lossy().into_owned()));
                         app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Recording saved"), &tr!("Videos → SwarmPlay → {}", game),
                             action, "recording", true);

@@ -243,11 +243,8 @@ impl App {
         let Some(ob) = self.ob.as_mut() else { return };
         let pads = crate::gamepad::connected();
         if pads != ob.pads {
-            let more = pads.len() > ob.pads.len();
+            // (It chimed as it connected, src/gamepad.rs.)
             ob.pads = pads;
-            if more && self.overlay == Overlay::Onboard {
-                audio::play(Sound::PadOn);
-            }
             if self.in_setup() { self.onboard_push(); }
         }
         if self.ob.as_ref().is_some_and(|o| !o.online) {

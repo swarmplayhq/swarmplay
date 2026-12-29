@@ -256,7 +256,9 @@ impl App {
             show => show,
         };
         crate::log!("notification: {title} · {:?}", show);
-        let sound = self.cfg.lock().unwrap().notify_sound;
+        // A controller coming or going chimed as it did (src/gamepad.rs), up to 10 s ago.
+        // Under the logo's chime and on the start screen, news shows without a sound: they have theirs.
+        let sound = self.cfg.lock().unwrap().notify_sound && !key.starts_with("pad:") && !self.intro.on && !self.boot.active;
         match show {
             Show::Popup => {
                 self.popups.retain(|(i, _)| *i != id);
@@ -270,7 +272,7 @@ impl App {
                 let data = ToastData { title: title.into(), sub: body.into(), icon: icon.into(), kind, id: id as i32, time: tr!("now").into(), leaving: false };
                 let seq = self.toast_seq;
                 self.ov_toast(&data, seq);
-                if sound { audio::play(note_sound(kind)); }
+                if sound { audio::play_in_game(note_sound(kind)); }
             }
             Show::Desktop => self.desktop_notice(id),
             Show::ListOnly => {}
