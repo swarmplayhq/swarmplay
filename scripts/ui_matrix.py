@@ -11,6 +11,7 @@ with a throwaway home folder seeded from your cache (no network wait, nothing pe
     UI_MATRIX_VIDEO=1 scripts/ui_matrix.py 1920x1080   # also a video of the run (run.mp4) and the
                                                        # launcher's frame times in launcher.log
     UI_MATRIX_GAMES=PPSA01325,PPSA02342 scripts/ui_matrix.py …   # more stand-in games on Home's row
+    SWARMPLAY_PAD_KIND=xbox scripts/ui_matrix.py …   # as with a controller in hand: xbox, playstation or other
     UI_MATRIX_STEPS=00-boot,01-home scripts/ui_matrix.py 1920x1080   # just these steps
 
 Writes dist/ui-matrix/<size>/<screen>.png and a contact sheet per size; another language's go to
@@ -82,6 +83,9 @@ def settings_steps():
     page("09p2-screen-ps5", "screen", 1)
     page("09p3-screen-frames", "screen", 2)
     page("09q-controllers", "controllers")
+    # What the buttons are on the keyboard (and on an Xbox controller), then whose buttons are shown.
+    steps += [("09q2-game-controls", ["Return", "sleep:0.8"]),
+              ("09q3-button-icons", ["Escape", "sleep:0.6", "Down", "Down", "Down", "sleep:0.6"])]
     page("09r-games", "games", 0)
     # Rescan twice: a notification, and the second takes the first one's place.
     steps.append(("09r2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]))
@@ -361,6 +365,9 @@ exit 0
            "SWARMPLAY_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
            "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
+    # UI_MATRIX_PADS=1: controllers are read after all (stand-ins made with /dev/uinput, none of the PC's own in use).
+    if os.environ.get("UI_MATRIX_PADS"):
+        del env["SWARMPLAY_NO_PAD"]
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"
         # A settings file with nothing said about the setup counts as someone set up before it, who
@@ -386,10 +393,17 @@ exit 0
     # A copy of its own: the run pretends to be an old version, and a key that lands on Update must
     # replace this one, never the build under test.
     binary = Path(shutil.copy2(binary, work / "swarmplay"))
-    app = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=subprocess.STDOUT)
-    procs.append(app)
     d = out / size
     d.mkdir(parents=True, exist_ok=True)
+    # Stills can't show motion: the whole run as a video, from before the start-up animation (30 fps; frames to look at with
+    # `ffmpeg -ss <s> -i run.mp4 -frames 1 x.png`).
+    if video:
+        rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30", "-video_size", f"{w}x{h}",
+                                "-i", disp, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-threads", "2",
+                                "-pix_fmt", "yuv420p", str(d / "run.mp4")], env=env, stdin=subprocess.PIPE)
+        procs.append(rec)
+    app = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=subprocess.STDOUT)
+    procs.append(app)
     try:
         # Its window by process, else by class (some X setups leave _NET_WM_PID unset); a start
         # with a big seeded cache can take several seconds.
@@ -404,13 +418,6 @@ exit 0
             raise SystemExit(f"the launcher showed no window (exit code {app.poll()})")
         time.sleep(2)
         win = ids[-1]
-        # Stills can't show motion: the whole run as a video (30 fps; frames to look at with
-        # `ffmpeg -ss <s> -i run.mp4 -frames 1 x.png`).
-        if video:
-            rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30", "-video_size", f"{w}x{h}",
-                                    "-i", disp, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-threads", "2",
-                                    "-pix_fmt", "yuv420p", str(d / "run.mp4")], env=env, stdin=subprocess.PIPE)
-            procs.append(rec)
         # UI_MATRIX_STEPS=00-boot,01-home,12-power: only these steps (to look at one screen quickly).
         only = set(filter(None, os.environ.get("UI_MATRIX_STEPS", "").split(",")))
         for name, keys in (ONBOARD_STEPS if onboard else STEPS):

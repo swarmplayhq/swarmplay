@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { Pads, Motion, S, Theme, Icons, Zone } from "../theme.slint";
 import { FocusRing, KeyCap, BackButton, HintBar, ScreenHeader, Tabs } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
@@ -38,7 +38,8 @@ export component MediaScreen inherits Rectangle {
             font-size: (26px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center;
         }
         Text {
-            text: AppState.pad-hints ? @tr("In a game, press Create for screenshots and recordings · hold it for a screenshot at once")
+            text: AppState.pad-hints && Pads.xbox ? @tr("In a game, press View for screenshots and recordings · hold it for a screenshot at once")
+                : AppState.pad-hints ? @tr("In a game, press Create for screenshots and recordings · hold it for a screenshot at once")
                 : @tr("In a game: swarmplay --screenshot and swarmplay --record, bound to keys in your desktop's settings");
             font-size: (18px * S.k); color: Theme.hint; horizontal-alignment: center; wrap: word-wrap;
         }

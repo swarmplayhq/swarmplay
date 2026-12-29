@@ -1,6 +1,6 @@
-import { Motion, MotionPrefs, FocusPrefs, S, Theme, Icons, Zone } from "theme.slint";
+import { Motion, MotionPrefs, FocusPrefs, Pads, S, Theme, Icons, Zone } from "theme.slint";
 import { Intro } from "intro.slint";
-import { HintBar, BackButton } from "widgets.slint";
+import { PadPulse, HintBar, BackButton } from "widgets.slint";
 import { DownloadsPage, DownloadConsent, DownloadPanel } from "downloads.slint";
 import { LibrarySortPicker } from "library.slint";
 import { Palette } from "std-widgets.slint";
@@ -24,7 +24,7 @@ import { OsInstallScreen } from "screens/os-install.slint";
 import { SearchKeyboard, WifiJoinScreen } from "screens/keyboards.slint";
 import { RemoteCard } from "screens/remote.slint";
 
-export { S, Theme, Zone, MotionPrefs, FocusPrefs }
+export { S, Theme, Zone, MotionPrefs, FocusPrefs, Pads }
 export { AppState } from "state.slint";
 export { OverlayWindow } from "overlay.slint";
 
@@ -362,6 +362,7 @@ export component AppWindow inherits Window {
                     width: (48px * S.k); height: self.width; y: (18px * S.k);
                     border-radius: self.width / 2;
                     background: toast-card.tone.with-alpha(0.22);
+                    if t.icon == "gamepad" && Pads.pulse < 1.4: PadPulse { size: parent.width; }
                     Image { source: Icons.get(t.icon); colorize: toast-card.tone; width: (24px * S.k); height: self.width; }
                 }
                 VerticalLayout {
@@ -385,7 +386,7 @@ export component AppWindow inherits Window {
             x: root.width - self.width - (100px * S.k);
             y: (108px * S.k) + AppState.toasts.length * (94px * S.k) + (2px * S.k);
             animate y { duration: Motion.long; easing: Motion.glide; }
-            text: AppState.pad-hints ? @tr("PS  to see it") : @tr("Click to open");
+            text: AppState.pad-hints ? (Pads.xbox ? @tr("Xbox button  to see it") : @tr("PS  to see it")) : @tr("Click to open");
             font-size: (14px * S.k); color: Theme.hint;
         }
 
@@ -412,6 +413,7 @@ export component AppWindow inherits Window {
     }
     if AppState.intro-t < 4: Intro {
         t: AppState.intro-t;
+        kind: AppState.intro-kind;
         skip => { AppState.intro-skip(); }
     }
 }

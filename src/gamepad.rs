@@ -104,11 +104,13 @@ struct Device {
     ranges: HashMap<u16, (i32, i32)>,
     axes: HashMap<u16, f32>,
     buttons: [bool; 4], // dpad buttons up/down/left/right
+    /// Its family, and what its driver does its own way.
+    who: crate::pad_kind::Who,
     grabbed: bool,
 }
 
 /// evdev nodes of gamepads (devices with a joystick handler and a south face button).
-fn gamepad_paths() -> Vec<String> {
+pub fn gamepad_paths() -> Vec<String> {
     let Ok(text) = std::fs::read_to_string("/proc/bus/input/devices") else { return Vec::new() };
     let mut out = Vec::new();
     for block in text.split("\n\n") {
@@ -199,13 +201,15 @@ fn open_device(path: &str) -> Option<Device> {
         return None;
     }
     let mut ranges = HashMap::new();
-    for axis in [0u16, 1, 16, 17] {
+    for axis in [0u16, 1, 2, 3, 4, 5, 9, 10, 16, 17] {
         if let Some(i) = abs_info(fd, axis) {
             ranges.insert(axis, (i.minimum, i.maximum));
         }
     }
-    crate::log!("controller connected: {path}");
-    Some(Device { fd, path: path.to_string(), ranges, axes: HashMap::new(), buttons: [false; 4], grabbed: false })
+    let mut who = crate::pad_kind::Who::of_node(path);
+    who.find_triggers(&ranges);
+    crate::log!("controller connected: {path} · {:?}", who.kind);
+    Some(Device { who, fd, path: path.to_string(), ranges, axes: HashMap::new(), buttons: [false; 4], grabbed: false })
 }
 
 /// Spawns the input thread. `emit` receives presses (directions auto-repeat while held).
@@ -251,6 +255,10 @@ fn run(emit: impl Fn(Pad)) {
                     }
                 }
             }
+            if first || devices.len() > had {
+                let kinds: Vec<_> = devices.iter().map(|d| d.who.kind).collect();
+                crate::pad_kind::connected(&kinds, if first { None } else { kinds.last().copied() });
+            }
             if !first && devices.len() > had { crate::audio::play(crate::audio::Sound::PadOn); }
         }
         if devices.is_empty() {
@@ -286,6 +294,8 @@ fn run(emit: impl Fn(Pad)) {
                 let typ = u16::from_ne_bytes([ev[16], ev[17]]);
                 let code = u16::from_ne_bytes([ev[18], ev[19]]);
                 let value = i32::from_ne_bytes([ev[20], ev[21], ev[22], ev[23]]);
+                let code = if typ == EV_KEY { dev.who.code(code) } else { code };
+                if typ == EV_KEY && value == 1 && map_button(code).is_some() { crate::pad_kind::in_hand(dev.who.kind); }
                 match typ {
                     EV_KEY => match map_button(code) {
                         Some(p @ (Pad::Up | Pad::Down | Pad::Left | Pad::Right)) => {
@@ -301,8 +311,14 @@ fn run(emit: impl Fn(Pad)) {
                         Some(Pad::Share) if value == 0 => {
                             if share_down.take().is_some() && !share_held { emit(Pad::Share); }
                         }
+                        // The triggers: buttons on some, axes on others (Xbox ones), both on many.
+                        Some(p @ (Pad::L2 | Pad::R2)) => if dev.who.trigger_button((p == Pad::R2) as usize, value != 0) { emit(p) },
                         Some(p) if value == 1 => emit(p),
                         _ => {}
+                    },
+                    EV_ABS if [2, 5, 9, 10].contains(&code) => if let Some(side) = dev.who.trigger_axis(code, value) {
+                        crate::pad_kind::in_hand(dev.who.kind);
+                        emit([Pad::L2, Pad::R2][side]);
                     },
                     EV_ABS if [0, 1, 16, 17].contains(&code) => {
                         let v = match dev.ranges.get(&code) {
@@ -329,16 +345,21 @@ fn run(emit: impl Fn(Pad)) {
             crate::log!("controller disconnected: {}", devices[i].path);
             unsafe { libc::close(devices[i].fd) };
             devices.remove(i);
+            crate::pad_kind::connected(&devices.iter().map(|d| d.who.kind).collect::<Vec<_>>(), None);
         }
 
         // Combine d-pad (hat or buttons) and left stick into directions with auto-repeat.
         let mut dirs = [false; 4];
-        for d in &devices {
+        for d in &mut devices {
             let ax = |c: u16| d.axes.get(&c).copied().unwrap_or(0.0);
-            dirs[0] |= d.buttons[0] || ax(17) < -0.5 || ax(1) < -0.55;
-            dirs[1] |= d.buttons[1] || ax(17) > 0.5 || ax(1) > 0.55;
-            dirs[2] |= d.buttons[2] || ax(16) < -0.5 || ax(0) < -0.55;
-            dirs[3] |= d.buttons[3] || ax(16) > 0.5 || ax(0) > 0.55;
+            let own = [
+                d.buttons[0] || ax(17) < -0.5 || ax(1) < -0.55,
+                d.buttons[1] || ax(17) > 0.5 || ax(1) > 0.55,
+                d.buttons[2] || ax(16) < -0.5 || ax(0) < -0.55,
+                d.buttons[3] || ax(16) > 0.5 || ax(0) > 0.55,
+            ];
+            d.who.moved(own.contains(&true));
+            for (all, own) in dirs.iter_mut().zip(own) { *all |= own; }
         }
         let now = Instant::now();
         for (i, p) in [Pad::Up, Pad::Down, Pad::Left, Pad::Right].into_iter().enumerate() {
@@ -443,6 +464,18 @@ mod win {
         }
     }
 
+    /// A controller's family. XInput ones that don't say (no vendor, a plain name) count as Xbox ones:
+    /// that's what they are to Windows.
+    fn kind_of(pad: &gilrs::Gamepad) -> Option<crate::pad_kind::Kind> {
+        crate::pad_kind::of(pad.vendor_id().unwrap_or(0), pad.product_id().unwrap_or(0), "", pad.name())
+    }
+
+    /// Who's connected, told to src/pad_kind.rs; `came`: the one just turned on.
+    fn tell_kinds(gilrs: &Gilrs, came: Option<gilrs::GamepadId>) {
+        let kinds: Vec<_> = gilrs.gamepads().map(|(_, p)| kind_of(&p)).collect();
+        crate::pad_kind::connected(&kinds, came.map(|id| kind_of(&gilrs.gamepad(id))));
+    }
+
     fn remember_pads(gilrs: &Gilrs) {
         let mut list: Vec<(String, String)> = Vec::new();
         for (_, pad) in gilrs.gamepads() {
@@ -480,6 +513,8 @@ mod win {
         let mut guide = Guide::load();
         if guide.is_none() { crate::log!("xinput1_4.dll not found: the Guide button of Xbox controllers isn't read"); }
         remember_pads(&gilrs);
+        tell_kinds(&gilrs, None);
+        let mut moving: HashMap<gilrs::GamepadId, bool> = HashMap::new();
         let started = Instant::now();
         // Batteries drain slowly: looked at again every half minute.
         let mut batteries_read = Instant::now();
@@ -495,16 +530,22 @@ mod win {
                 match event.event {
                     EventType::Connected => {
                         remember_pads(&gilrs);
+                        tell_kinds(&gilrs, (started.elapsed() > Duration::from_secs(2)).then_some(event.id));
                         crate::log!("controller connected: {}", gilrs.gamepad(event.id).name());
                         // The ones there at start are found quietly; one turned on later is heard.
                         if started.elapsed() > Duration::from_secs(2) { crate::audio::play(crate::audio::Sound::PadOn); }
                     }
                     EventType::Disconnected => {
                         remember_pads(&gilrs);
+                        tell_kinds(&gilrs, None);
+                        moving.remove(&event.id);
                         crate::log!("controller disconnected: {}", gilrs.gamepad(event.id).name());
                         crate::audio::play(crate::audio::Sound::PadOff);
                     }
-                    EventType::ButtonPressed(b, _) => if let Some(p) = map_button(b) { emit(p) },
+                    EventType::ButtonPressed(b, _) => {
+                        crate::pad_kind::in_hand(kind_of(&gilrs.gamepad(event.id)));
+                        if let Some(p) = map_button(b) { emit(p) }
+                    }
                     _ => {}
                 }
                 next = gilrs.next_event();
@@ -517,7 +558,9 @@ mod win {
             let pressed = |b: Button| pads.iter().any(|p| p.is_pressed(b));
 
             // PS / Guide: a tap is told apart from a hold when it's let go; held long enough, Home at once.
-            let ps = pressed(Button::Mode) || guide.as_mut().is_some_and(Guide::down);
+            let xbox_guide = guide.as_mut().is_some_and(Guide::down);
+            if xbox_guide && !ps_was { crate::pad_kind::in_hand(Some(crate::pad_kind::Kind::Xbox)); }
+            let ps = pressed(Button::Mode) || xbox_guide;
             if ps && !ps_was { ps_down = Some(Instant::now()); ps_held = false; }
             if !ps && ps_was && ps_down.take().is_some() && !ps_held { emit(Pad::Ps); }
             ps_was = ps;
@@ -533,10 +576,15 @@ mod win {
             let mut dirs = [false; 4];
             for p in &pads {
                 let ax = |a: Axis| p.value(a);
-                dirs[0] |= p.is_pressed(Button::DPadUp) || ax(Axis::DPadY) > 0.5 || ax(Axis::LeftStickY) > 0.55;
-                dirs[1] |= p.is_pressed(Button::DPadDown) || ax(Axis::DPadY) < -0.5 || ax(Axis::LeftStickY) < -0.55;
-                dirs[2] |= p.is_pressed(Button::DPadLeft) || ax(Axis::DPadX) < -0.5 || ax(Axis::LeftStickX) < -0.55;
-                dirs[3] |= p.is_pressed(Button::DPadRight) || ax(Axis::DPadX) > 0.5 || ax(Axis::LeftStickX) > 0.55;
+                let own = [
+                    p.is_pressed(Button::DPadUp) || ax(Axis::DPadY) > 0.5 || ax(Axis::LeftStickY) > 0.55,
+                    p.is_pressed(Button::DPadDown) || ax(Axis::DPadY) < -0.5 || ax(Axis::LeftStickY) < -0.55,
+                    p.is_pressed(Button::DPadLeft) || ax(Axis::DPadX) < -0.5 || ax(Axis::LeftStickX) < -0.55,
+                    p.is_pressed(Button::DPadRight) || ax(Axis::DPadX) > 0.5 || ax(Axis::LeftStickX) > 0.55,
+                ];
+                let any = own.contains(&true);
+                if moving.insert(p.id(), any) != Some(any) && any { crate::pad_kind::in_hand(kind_of(p)); }
+                for (all, own) in dirs.iter_mut().zip(own) { *all |= own; }
             }
             let now = Instant::now();
             for (i, p) in [Pad::Up, Pad::Down, Pad::Left, Pad::Right].into_iter().enumerate() {
@@ -574,5 +622,89 @@ mod win {
             assert_eq!(battery(PowerInfo::Wired), None);
             assert_eq!(battery(PowerInfo::Unknown), None);
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod linux_tests {
+    use super::*;
+
+    /// A stand-in controller (/dev/uinput), gone when dropped.
+    struct FakePad(RawFd);
+
+    impl FakePad {
+        fn new(vendor: u16, product: u16, name: &str, keys: &[u16], axes: &[(u16, i32, i32)]) -> Option<FakePad> {
+            let fd = unsafe { libc::open(c"/dev/uinput".as_ptr(), libc::O_WRONLY | libc::O_NONBLOCK | libc::O_CLOEXEC) };
+            if fd < 0 { return None; }
+            let pad = FakePad(fd);
+            let set = |req: u64, v: u16| unsafe { libc::ioctl(fd, req as _, v as libc::c_int) };
+            for typ in [EV_KEY, EV_ABS] { set(0x4004_5564, typ); }
+            for k in keys { set(0x4004_5565, *k); }
+            for (a, ..) in axes { set(0x4004_5567, *a); }
+            // struct uinput_user_dev: the name, the ids, then each axis's highest and lowest values.
+            let mut dev = vec![0u8; 80 + 8 + 4 + 4 * 64 * 4];
+            dev[..name.len()].copy_from_slice(name.as_bytes());
+            for (i, v) in [3u16, vendor, product, 0x0110].into_iter().enumerate() { dev[80 + i * 2..82 + i * 2].copy_from_slice(&v.to_ne_bytes()); }
+            for (a, lo, hi) in axes {
+                let at = |table: usize| 92 + table * 256 + *a as usize * 4;
+                dev[at(0)..at(0) + 4].copy_from_slice(&hi.to_ne_bytes());
+                dev[at(1)..at(1) + 4].copy_from_slice(&lo.to_ne_bytes());
+            }
+            let wrote = unsafe { libc::write(fd, dev.as_ptr() as *const _, dev.len()) };
+            (wrote == dev.len() as isize && unsafe { libc::ioctl(fd, 0x5501 as _) } == 0).then_some(pad)
+        }
+
+        fn send(&self, typ: u16, code: u16, value: i32) {
+            for (t, c, v) in [(typ, code, value), (0, 0, 0)] {
+                let mut ev = [0u8; 24];
+                ev[16..18].copy_from_slice(&t.to_ne_bytes());
+                ev[18..20].copy_from_slice(&c.to_ne_bytes());
+                ev[20..24].copy_from_slice(&v.to_ne_bytes());
+                unsafe { libc::write(self.0, ev.as_ptr() as *const _, 24) };
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+
+        fn tap(&self, code: u16) { self.send(EV_KEY, code, 1); self.send(EV_KEY, code, 0); }
+    }
+
+    impl Drop for FakePad {
+        fn drop(&mut self) { unsafe { libc::ioctl(self.0, 0x5502 as _); libc::close(self.0); } }
+    }
+
+    /// By hand (`--ignored`): it plugs a stand-in Xbox pad into this PC. Grabbed before anything is
+    /// pressed, so nothing else running here hears it.
+    #[test]
+    #[ignore = "adds a controller to this PC for a few seconds (/dev/uinput)"]
+    fn an_xbox_pad_is_read_whole() {
+        // As xpad reports a Series pad.
+        let keys = [0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c, 0x13d, 0x13e, 0xa7];
+        let stick = |a| (a, -32768, 32767);
+        let axes = [stick(0), stick(1), (2, 0, 1023), stick(3), stick(4), (5, 0, 1023), (16, -1, 1), (17, -1, 1)];
+        let pad = FakePad::new(0x045e, 0x0b12, "SwarmPlay test pad (Xbox)", &keys, &axes).expect("/dev/uinput can't be written");
+        std::thread::sleep(Duration::from_millis(1500));
+        GRAB.store(true, std::sync::atomic::Ordering::Relaxed);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || run(move |p| { let _ = tx.send(p); }));
+        std::thread::sleep(Duration::from_millis(700));
+        let heard = || { std::thread::sleep(Duration::from_millis(60)); rx.try_iter().collect::<Vec<_>>() };
+        for (code, what) in [(0x130, Pad::Confirm), (0x131, Pad::Back), (0x133, Pad::Square), (0x134, Pad::Triangle), (0x136, Pad::L1),
+            (0x137, Pad::R1), (0x13a, Pad::Share), (0xa7, Pad::Share), (0x13b, Pad::Options), (0x13c, Pad::Ps)] {
+            pad.tap(code);
+            assert_eq!(heard(), [what], "{code:#x}");
+        }
+        for (axis, what) in [(2, Pad::L2), (5, Pad::R2)] {
+            for v in [100, 500, 1023, 600, 0] { pad.send(EV_ABS, axis, v); }
+            assert_eq!(heard(), [what], "one pull, one press");
+        }
+        for (axis, value, what) in [(17, -1, Pad::Up), (17, 1, Pad::Down), (16, -1, Pad::Left), (16, 1, Pad::Right), (1, -32768, Pad::Up), (0, 32767, Pad::Right)] {
+            pad.send(EV_ABS, axis, value);
+            pad.send(EV_ABS, axis, 0);
+            assert_eq!(heard(), [what], "axis {axis} at {value}");
+        }
+        pad.send(EV_KEY, 0x13c, 1);
+        std::thread::sleep(HOLD + Duration::from_millis(250));
+        pad.send(EV_KEY, 0x13c, 0);
+        assert_eq!(heard(), [Pad::PsHold], "the Xbox button held");
     }
 }

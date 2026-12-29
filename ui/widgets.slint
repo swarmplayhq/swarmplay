@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData } from "theme.slint";
+import { Motion, Pads, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData } from "theme.slint";
 import { AppState } from "state.slint";
 
 // White focus ring with a faint halo, drawn around its parent with a little room between.
@@ -64,6 +64,39 @@ export component RowFocus inherits Rectangle {
     animate background, border-color { duration: Motion.short; easing: Motion.standard; }
 }
 
+// A button's name in its cap, as the controller in hand has it (Pads.key): its letter or words, or, on
+// an Xbox one, the drawings on Menu (three lines) and View (two windows).
+component KeyName inherits Rectangle {
+    in property <string> k;
+    in property <length> size;
+    in property <int> weight: 600;
+    in property <color> ink: Theme.text;
+    property <bool> view: Pads.xbox && k == "Create";
+    property <bool> menu: Pads.xbox && k == "☰";
+    preferred-width: root.view || root.menu ? root.size * 1.1 : name.preferred-width;
+    name := Text { visible: !root.view && !root.menu; text: Pads.key(root.k); font-size: root.size; font-weight: root.weight; color: root.ink; }
+    if root.menu: Rectangle {
+        width: root.size * 0.86; height: root.size * 0.66;
+        for i in 3: Rectangle { y: i * (parent.height - self.height) / 2; height: max(1.5px, root.size * 0.12); border-radius: self.height / 2; background: root.ink; }
+    }
+    if root.view: Rectangle {
+        width: root.size * 0.96; height: root.size * 0.86;
+        Rectangle { x: 0; y: 0; width: parent.width * 0.68; height: parent.height * 0.68; border-radius: 2px * S.k; border-width: max(1px, root.size * 0.1); border-color: root.ink.with-alpha(0.55); }
+        Rectangle { x: parent.width * 0.32; y: parent.height * 0.32; width: parent.width * 0.68; height: parent.height * 0.68; border-radius: 2px * S.k; border-width: max(1px, root.size * 0.1); border-color: root.ink; }
+    }
+}
+
+// A ring of light leaving its parent (a round one), once, in the controller's colour.
+export component PadPulse inherits Rectangle {
+    property <float> out: Motion.settle(Motion.ramp(Pads.pulse, 0, 1.2));
+    in property <length> size;
+    width: root.size * (1 + self.out * 0.9); height: self.width;
+    border-radius: self.width / 2;
+    border-width: (3px * S.k);
+    border-color: Pads.tone;
+    opacity: 1 - self.out;
+}
+
 // What the buttons do here, at the bottom right of a screen, as plain as they come: the key in a
 // circle (a controller's) or a cap (a keyboard's), then the word.
 export component HintBar inherits Rectangle {
@@ -85,7 +118,7 @@ export component HintBar inherits Rectangle {
                 height: 30px * S.t;
                 border-radius: root.pad ? self.height / 2 : (7px * S.t);
                 background: #ffffff1f;
-                cap := Text { text: h.k; font-size: Type.small; font-weight: 600; color: Theme.text; }
+                cap := KeyName { k: h.k; size: Type.small; width: self.preferred-width; }
             }
             hint-word := Text { text: h.l; font-size: Type.hint; color: ta-hint.has-hover ? Theme.text : Theme.text2; vertical-alignment: center;
                 ta-hint := TouchArea { enabled: h.k == root.press && root.press != ""; mouse-cursor: self.enabled ? pointer : default; clicked => { root.pressed(); } }
@@ -154,7 +187,8 @@ export component KeyCap inherits Rectangle {
     background: bg;
     border-width: 1px;
     border-color: #ffffff1f;
-    t := Text { text: root.text; font-size: (15px * S.k); font-weight: 700; color: root.fg; }
+    // A coloured ✕ is blue; A is green.
+    t := KeyName { k: root.text; size: (15px * S.k); weight: 700; width: self.preferred-width; ink: Pads.xbox && root.text == "✕" && root.fg == #8fb6ff ? #9be584 : root.fg; }
 }
 
 // A screen's tabs: words, the chosen one bright with a line under it, L1 and R1 either side.
@@ -275,7 +309,7 @@ export component BackButton inherits Rectangle {
         }
         Text { text: @tr("Back"); font-size: (18px * S.k); font-weight: 500; color: Theme.text; vertical-alignment: center; }
         Text {
-            text: root.pad ? "○" : "Esc"; font-size: (15px * S.k); color: root.pad ? #ff8f9c : Theme.text3;
+            text: root.pad ? Pads.key("○") : "Esc"; font-size: (15px * S.k); color: root.pad ? #ff8f9c : Theme.text3;
             vertical-alignment: center; opacity: root.pad || ta.has-hover ? 1 : 0;
             animate opacity { duration: Motion.micro; easing: Motion.standard; }
         }

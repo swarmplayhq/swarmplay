@@ -624,7 +624,7 @@ impl App {
                 h.kicker = tr!("MEDIA").into();
                 h.title = tr!("Media Gallery").into();
                 h.chips = model(vec![chip("camera", tr!("{n} screenshot" | "{n} screenshots" % shots), false), chip("record", tr!("{n} video clip" | "{n} video clips" % clips), false)]);
-                h.desc = if all.is_empty() { tr!("Your screenshots and recordings show here: in a game, Create (or Share) takes one.") }
+                h.desc = if all.is_empty() { crate::pad_kind::pick(tr!("Your screenshots and recordings show here: in a game, Create (or Share) takes one."), tr!("Your screenshots and recordings show here: in a game, View (or Share) takes one.")) }
                     else { tr!("Your screenshots and recordings, newest first.") }.into();
                 self.hero_actions = vec![mk("gallery", &tr!("Open the gallery"), "gallery", true)];
             }
@@ -1711,7 +1711,7 @@ impl App {
             self.hub_capture = Some(latest.to_string_lossy().into_owned());
         } else {
             card.value = tr!("No captures yet").into();
-            card.sub = tr!("In the game, Create takes a screenshot or a clip").into();
+            card.sub = crate::pad_kind::pick(tr!("In the game, Create takes a screenshot or a clip"), tr!("In the game, View takes a screenshot or a clip")).into();
         }
         cards.push(card);
         self.hub_activity.push("captures");

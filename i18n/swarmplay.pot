@@ -7246,3 +7246,87 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/background.rs
+msgid "Downloads and sharing go on. Press the Xbox button, or open SwarmPlay again, to bring it back."
+msgstr ""
+
+#: src/onboard.rs
+msgid "Hold the pair button on top of the controller until the Xbox button flashes fast, then pair it here"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "The Xbox button in a game: the panel over it · hold it: Home · View: a screenshot or a clip"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, Xbox button → FPS changes it"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, Xbox button → Frames changes it"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Installed · log out and in once, then press the Xbox button in a game"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Ready: press the Xbox button while a game runs"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "In Steam's Game Mode, the Xbox button opens Steam's overlay"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "{} has no way to show it over games: the Xbox button brings SwarmPlay up instead"
+msgstr ""
+
+#: src/pad_kind.rs
+msgid "Button icons"
+msgstr ""
+
+#: src/pad_kind.rs
+msgid "Automatic shows the buttons of the controller you're using"
+msgstr ""
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the PS button on your controller"
+msgstr ""
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the Xbox button on your controller"
+msgstr ""
+
+#: src/present.rs
+msgid "Your screenshots and recordings show here: in a game, View (or Share) takes one."
+msgstr ""
+
+#: src/present.rs
+msgid "In the game, View takes a screenshot or a clip"
+msgstr ""
+
+#: src/settings.rs
+msgid "SwarmPlay starts in the background when you log in · the Xbox button brings it up"
+msgstr ""
+
+#: ui/app.slint
+msgid "Xbox button  to see it"
+msgstr ""
+
+#: ui/downloads.slint
+msgid "Switch filters with LB and RB."
+msgstr ""
+
+#: ui/screens/media.slint
+msgid "In a game, press View for screenshots and recordings · hold it for a screenshot at once"
+msgstr ""
+
+#: ui/screens/launch.slint
+msgid "Control Center · hold for Home"
+msgstr ""
+
+#: ui/screens/launch.slint
+msgid "Captures · hold for a screenshot"
+msgstr ""

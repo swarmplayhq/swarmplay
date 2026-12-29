@@ -7069,6 +7069,90 @@ msgstr "Imagem do jogo"
 msgid "Microphone"
 msgstr "Microfone"
 
+#: src/background.rs
+msgid "Downloads and sharing go on. Press the Xbox button, or open SwarmPlay again, to bring it back."
+msgstr "Os downloads e o compartilhamento continuam. Pressione o botão Xbox ou abra o SwarmPlay de novo para trazê-lo de volta."
+
+#: src/onboard.rs
+msgid "Hold the pair button on top of the controller until the Xbox button flashes fast, then pair it here"
+msgstr "Segure o botão de parear no topo do controle até o botão Xbox piscar rápido e pareie aqui"
+
+#: src/overlay_ui.rs
+msgid "The Xbox button in a game: the panel over it · hold it: Home · View: a screenshot or a clip"
+msgstr "Botão Xbox no jogo: o painel por cima dele · segurar: Início · Exibir: uma captura de tela ou um clipe"
+
+#: src/overlay_ui.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, Xbox button → FPS changes it"
+msgstr "Simples: a taxa de quadros · Detalhada: CPU, GPU e memória · no jogo, botão Xbox → FPS muda"
+
+#: src/overlay_ui.rs
+msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, Xbox button → Frames changes it"
+msgstr "Cria quadros entre os do jogo, até esse tanto para cada um: 30 por segundo parecem 60 · adiciona um pequeno atraso · no jogo, botão Xbox → Quadros muda"
+
+#: src/overlay_ui.rs
+msgid "Installed · log out and in once, then press the Xbox button in a game"
+msgstr "Instalado · saia e entre na sessão uma vez, depois pressione o botão Xbox num jogo"
+
+#: src/overlay_ui.rs
+msgid "Ready: press the Xbox button while a game runs"
+msgstr "Pronto: pressione o botão Xbox com um jogo aberto"
+
+#: src/overlay_ui.rs
+msgid "In Steam's Game Mode, the Xbox button opens Steam's overlay"
+msgstr "No Modo Jogo do Steam, o botão Xbox abre a sobreposição do Steam"
+
+#: src/overlay_ui.rs
+msgid "{} has no way to show it over games: the Xbox button brings SwarmPlay up instead"
+msgstr "O {} não consegue mostrá-la por cima dos jogos: o botão Xbox traz o SwarmPlay para a frente"
+
+#: src/pad_kind.rs
+msgid "Button icons"
+msgstr "Ícones dos botões"
+
+#: src/pad_kind.rs
+msgid "Automatic shows the buttons of the controller you're using"
+msgstr "Automático mostra os botões do controle que você está usando"
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the PS button on your controller"
+msgstr "Pressione o botão PS do seu controle"
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the Xbox button on your controller"
+msgstr "Pressione o botão Xbox do seu controle"
+
+#: src/present.rs
+msgid "Your screenshots and recordings show here: in a game, View (or Share) takes one."
+msgstr "Suas capturas de tela e gravações aparecem aqui: num jogo, Exibir (ou Compartilhar) faz uma."
+
+#: src/present.rs
+msgid "In the game, View takes a screenshot or a clip"
+msgstr "No jogo, Exibir faz uma captura de tela ou um clipe"
+
+#: src/settings.rs
+msgid "SwarmPlay starts in the background when you log in · the Xbox button brings it up"
+msgstr "O SwarmPlay inicia em segundo plano quando você entra na sessão · o botão Xbox o traz de volta"
+
+#: ui/app.slint
+msgid "Xbox button  to see it"
+msgstr "Botão Xbox  para ver"
+
+#: ui/downloads.slint
+msgid "Switch filters with LB and RB."
+msgstr "Troque os filtros com LB e RB."
+
+#: ui/screens/media.slint
+msgid "In a game, press View for screenshots and recordings · hold it for a screenshot at once"
+msgstr "Num jogo, aperte Exibir para capturas de tela e gravações · segure para capturar a tela na hora"
+
+#: ui/screens/launch.slint
+msgid "Control Center · hold for Home"
+msgstr "Central de controle · segure para Início"
+
+#: ui/screens/launch.slint
+msgid "Captures · hold for a screenshot"
+msgstr "Capturas · segure para capturar a tela"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

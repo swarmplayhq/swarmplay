@@ -265,7 +265,7 @@ impl App {
         };
         let n = rows.len();
         let picked = self.games_view.picked.len();
-        let sub = if picked > 0 { tr!("{n} picked · □ deletes them · ○ lets go" | "{n} picked · □ deletes them · ○ lets go" % picked) }
+        let sub = if picked > 0 { crate::pad_kind::keys(tr!("{n} picked · □ deletes them · ○ lets go" | "{n} picked · □ deletes them · ○ lets go" % picked)) }
             else { tr!("{} game · {}" | "{} games · {}" % n, n, crate::storage::size(total)) };
         let ui = self.ui();
         ui.st().set_games_title(title.into());

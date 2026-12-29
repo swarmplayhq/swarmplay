@@ -221,7 +221,7 @@ impl App {
                 for (i, d) in p.drives.iter().enumerate() {
                     let mut sub = match (&d.root, p.busy == Some(i)) {
                         (_, true) => tr!("Mounting…"),
-                        (None, _) => tr!("Not mounted · {} · ✕ mounts it", crate::storage::size(d.total)),
+                        (None, _) => crate::pad_kind::keys(tr!("Not mounted · {} · ✕ mounts it", crate::storage::size(d.total))),
                         (Some(_), _) => free_line(d),
                     };
                     if d.removable && d.root.is_some() { sub = tr!("Removable · {sub}", sub); }

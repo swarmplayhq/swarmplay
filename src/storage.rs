@@ -517,8 +517,8 @@ impl App {
         let path = util::expand_home(&d);
         let n = self.locals.iter().filter(|l| l.l.path.starts_with(&path)).count();
         crate::audio::play(crate::audio::Sound::Select);
-        let text = if path.is_dir() { tr!("{n} game here · □ takes the folder off the list" | "{n} games here · □ takes the folder off the list" % n) }
-            else { tr!("Its drive isn't connected · □ takes the folder off the list") };
+        let text = if path.is_dir() { crate::pad_kind::keys(tr!("{n} game here · □ takes the folder off the list" | "{n} games here · □ takes the folder off the list" % n)) }
+            else { crate::pad_kind::keys(tr!("Its drive isn't connected · □ takes the folder off the list")) };
         self.note_setting(SId::GameDir(i as u16), &text, 0);
     }
 

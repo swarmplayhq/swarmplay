@@ -76,6 +76,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | overlay_host.rs | overlay inside Gamescope's X display | L |
 | overlay_ui.rs | in-game panel | W (later: no Windows overlay in v1; its Settings rows are hidden, the GNOME-helper notice is Linux-only) |
 | gamepad.rs | raw evdev + EVIOCGRAB (Linux); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
+| pad_kind.rs | whose buttons are shown: the family of the controller in hand (or Settings' choice), sentences naming a button (`pick`, `keys`), what each Linux driver does its own way (`Who`: X/Y codes, trigger axes, Share) | ✓ gilrs' vendor id and name |
 | audio.rs | synthesized UI sounds, each at its role's loudness; the mixer (one press one sound, runs of moves softer, music fades); ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows), or a file (`SWARMPLAY_SOUND_FILE`) | ✓ |
 | sound.rs | which music plays when (`music_update`), sounds over a game; volume/mute via pactl | ✓ IAudioEndpointVolume (COM by hand, `sound::endpoint`) for volume, mute, mic mute; no output switching (Windows has no public API) |
 | music.rs | Home's and the setup's music, and a piece composed for each installed game (name → notes, genres → mood) | P |

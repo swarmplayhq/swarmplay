@@ -27,6 +27,8 @@ pub struct OvState {
     pub create: bool,
     pub idx: i32,
     pub pad_hints: bool,
+    /// Xbox buttons in the hints (src/pad_kind.rs).
+    pub pad_xbox: bool,
     pub game_name: String,
     pub game_time: String,
     pub confirm_close: bool,
@@ -97,6 +99,7 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     w.set_create(s.create);
     w.set_idx(s.idx);
     w.set_pad_hints(s.pad_hints);
+    w.global::<crate::Pads>().set_xbox(s.pad_xbox);
     w.set_game_name(s.game_name.as_str().into());
     w.set_game_time(s.game_time.as_str().into());
     w.set_confirm_close(s.confirm_close);
