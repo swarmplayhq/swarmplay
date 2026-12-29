@@ -7468,6 +7468,40 @@ msgstr "A tela deste notebook · ◂ ▸ para mudar"
 msgid "Hold the Xbox button for"
 msgstr "Segurar o botão Xbox por"
 
+#: src/control_center.rs
+msgid "Accessories"
+msgstr "Acessórios"
+
+#: src/control_center.rs
+msgid "Controller settings"
+msgstr "Configurações dos controles"
+
+#: src/control_center.rs
+msgid "Sound settings"
+msgstr "Configurações de som"
+
+#: src/control_center.rs
+msgid "Show {}"
+msgstr "Mostrar {}"
+
+#: src/control_center.rs
+msgid "Restore the default order"
+msgstr "Restaurar a ordem padrão"
+
+#: src/control_center.rs
+msgid "{n} controller connected"
+msgid_plural "{n} controllers connected"
+msgstr[0] "{n} controle conectado"
+msgstr[1] "{n} controles conectados"
+
+#: src/os/power.rs
+msgid "Close {}?"
+msgstr "Fechar {}?"
+
+#: src/os/power.rs
+msgid "Progress you haven't saved will be lost."
+msgstr "O progresso que você não salvou será perdido."
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

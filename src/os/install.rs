@@ -136,10 +136,10 @@ impl App {
 
     /// Leave for the launcher: on the stick, the launcher starts now that SwarmPlayOS is tried.
     fn osi_leave(&mut self) {
-        self.back();
-        if let Some((first_run, stale)) = self.held_start.take() {
-            self.start_launcher(first_run, stale);
-        }
+        audio::play(closing_sound(Overlay::OsInstall));
+        self.leave(true, |app| if let Some((first_run, stale)) = app.held_start.take() {
+            app.start_launcher(first_run, stale);
+        });
     }
 
     /// Back to the welcome while the launcher hasn't started (there's nothing behind it yet).

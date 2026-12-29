@@ -32,6 +32,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles, themes | P |
 | toast.rs | notifications | ✓ desktop notices while hidden: the tray icon's notification (a Windows toast), click = Open |
 | control_center.rs | the row of icons over any screen, and cards for what's going on | P (its sound, network and controller use sound.rs / os) |
+| flow.rs | leaving a layer (its fade, what's pressed meanwhile), a game starting and the way back to its tile, asking before closing one | P |
 | download_ui.rs, setup_ui.rs, install_ui.rs, repack_ui.rs, pc_ui.rs, kyty_ui.rs, shad_ui.rs, remote_ui.rs | UI for those modules | P (follow their module) |
 | images.rs, psn.rs, trophies.rs, results.rs, compat.rs | artwork, metadata, trophies, Kyty reports | P; compat ✓ `Os::HERE`: on Windows the lists' Windows results count (fields `on_linux`/`linux` mean "this system"), reports say Windows, system info from the registry |
 | trailer.rs | libmpv trailers (dlopen) | W: load `libmpv-2.dll` |

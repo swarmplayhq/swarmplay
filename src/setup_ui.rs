@@ -290,7 +290,7 @@ impl App {
         if self.overlay != Overlay::Setup { return; }
         // Its download was removed meanwhile (from Downloads, opened over the panel).
         if self.setup.as_ref().is_some_and(|setup| setup.key.as_ref().is_some_and(|key| self.downloads.job(key).is_none())) {
-            return self.back();
+            return self.back_soft();
         }
         // The file list arrived: every file the player can choose starts ticked.
         if let Some(setup) = self.setup.as_mut() {
@@ -399,7 +399,7 @@ impl App {
                 audio::play(Sound::Back);
                 return self.push_setup();
             }
-            (Act::Back, _) => return self.back(),
+            (Act::Back, _) => return self.back_soft(),
             (Act::Search, _) if open => return self.setup_toggle(-1),
             (Act::Search, _) => return,
             (Act::Up, Focus::Row(i)) => Focus::Row(i.saturating_sub(1)),
@@ -424,7 +424,7 @@ impl App {
             (Act::Confirm, Focus::ChangeDownload) => return self.setup_change(1),
             (Act::Confirm, Focus::ChangeInstall) => return self.setup_change(2),
             (Act::Confirm, Focus::Go) => return self.setup_go(),
-            (Act::Confirm, Focus::Cancel) => return self.back(),
+            (Act::Confirm, Focus::Cancel) => return self.back_soft(),
             (_, focus) => focus,
         };
         self.setup_focus(next);
@@ -522,9 +522,10 @@ impl App {
                 self.chosen_dirs = Some((key.clone(), download_dir, install_dir));
                 if let Some(setup) = self.setup.as_mut() { setup.begun = true; }
                 audio::play(Sound::Select);
-                self.back();
-                self.dl_filter = 0;
-                self.open_downloads(Some(&key));
+                self.leave(true, move |app| {
+                    app.dl_filter = 0;
+                    app.open_downloads(Some(&key));
+                });
             }
             Err(error) => {
                 if let Some(setup) = self.setup.as_mut() { setup.begin_error = format!("{error:#}"); }

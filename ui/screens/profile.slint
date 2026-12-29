@@ -607,8 +607,11 @@ export component ProfileCard inherits Rectangle {
 export component AvatarPicker inherits Rectangle {
     property <bool> came: false;
     init => { self.came = true; }
-    opacity: came ? 1 : 0;
+    property <bool> on: came && AppState.closing != 20;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
     animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     background: #05070f;
     TouchArea {}
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 6 : AppState.wallpaper-kind; image: AppState.wallpaper-image; opacity: 0.55; }

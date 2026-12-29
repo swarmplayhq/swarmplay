@@ -163,21 +163,31 @@ export component AppWindow inherits Window {
                 : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }, { k: "T", l: @tr("Trailer") }, { k: "O", l: @tr("Options") }];
         }
 
+        // ============================================================ THE LAYERS
+        // The pages, cards and menus over Home and the Store. Each goes out the way it came in, by
+        // `closing` (its number in src/app.rs Overlay); all of them at once by `all-leaving`.
+        // (Not indented, so what's in it stays where it was.)
+        Rectangle {
+        opacity: AppState.all-leaving ? 0 : 1;
+        animate opacity { duration: AppState.all-leaving ? Motion.short : 0ms; easing: Motion.standard; }
+
         // ------------------------------------------------------------ GAME HUB
-        if AppState.overlay == 1 || AppState.hub-open: HubScreen {}
+        if AppState.hub-open: HubScreen {}
 
         // The page scrolls under a dark band, so Back always reads.
         if AppState.overlay == 1: Rectangle {
             y: 0;
             height: (124px * S.k);
             background: @linear-gradient(180deg, #04060ef7 0%, #04060ed9 55%, #04060e00 100%);
-            opacity: AppState.hub-y < -1px ? 1 : 0;
+            opacity: AppState.hub-y < -1px && !AppState.hub-leaving ? 1 : 0;
             animate opacity { duration: Motion.short; easing: Motion.standard; }
         }
         if AppState.overlay == 1: BackButton {
             x: (96px * S.k);
             y: (44px * S.k);
             pad: AppState.pad-hints;
+            opacity: AppState.hub-leaving ? 0 : 1;
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
             clicked => { AppState.click(Zone.hub, -1); }
         }
 
@@ -186,23 +196,25 @@ export component AppWindow inherits Window {
         // then a section's page (the sections on the left, its rows on the right). Also behind
         // what opens over it (Join Wi-Fi, Restart now?, the Control Center, a menu), so it's clear
         // where they lead back.
-        if AppState.overlay == 2 || AppState.overlay == 12 || (AppState.settings-open && (AppState.overlay == 5 || AppState.overlay == 13 || AppState.overlay == 16 || AppState.overlay == 40)) || (AppState.overlay == 25 && AppState.remote-over-settings): SettingsScreen {}
+        if AppState.settings-open: SettingsScreen {}
 
         // ------------------------------------------------------------ BACKGROUND DOWNLOADS
         if AppState.overlay == 8: LibrarySortPicker {
+            leaving: AppState.closing == 8;
             options: AppState.sort-options; selected: AppState.idx; current: AppState.sort-selected;
             type-scale: AppState.library-type-scale; anchor-x: root.library-sort-anchor;
             choose(index) => { AppState.click(Zone.sort-picker, index); }
             close => { AppState.click(Zone.sort-picker, -1); }
         }
-        // Open, perhaps under its More menu (which shows over it).
-        if (AppState.overlay == 7 || AppState.dl-open) && !AppState.download-consent: DownloadsPage {
+        // Open, perhaps under its More menu or the Control Center (which show over it).
+        if AppState.dl-open && !AppState.download-consent: DownloadsPage {
             property <bool> entered: false;
             init => { self.entered = true; }
-            opacity: self.entered && AppState.closing != 7 ? 1 : 0;
-            y: self.entered && AppState.closing != 7 ? 0 : (28px * S.k);
+            property <bool> on: self.entered && AppState.closing != 7;
+            opacity: self.on ? 1 : 0;
+            transform-scale: self.on ? 1 : 0.985;
             animate opacity { duration: Motion.base; easing: Motion.standard; }
-            animate y { duration: Motion.long; easing: Motion.glide; }
+            animate transform-scale { duration: Motion.long; easing: Motion.glide; }
             data: AppState.downloads; sel: AppState.download-sel; focus-btn: AppState.download-focus-btn; pad: AppState.pad-hints;
             tabs: AppState.download-tabs; filter: AppState.download-filter; shelf-x: AppState.download-shelf-x;
             down: AppState.download-down; up: AppState.download-up; vpn: AppState.download-vpn; vpn-kind: AppState.download-vpn-kind;
@@ -218,6 +230,7 @@ export component AppWindow inherits Window {
             close => { AppState.download-close(); }
         }
         if AppState.overlay == 15: DownloadPanel {
+            leaving: AppState.closing == 15;
             title: AppState.setup-title; vpn: AppState.setup-vpn; vpn-ok: AppState.setup-vpn-ok; pad: AppState.pad-hints;
             glass: AppState.setup-glass; has-glass: AppState.setup-has-glass;
             state: AppState.setup-state; message-title: AppState.setup-message-title; message: AppState.setup-message;
@@ -239,6 +252,7 @@ export component AppWindow inherits Window {
             edit-done => { AppState.setup-edit-done(); root.focus-root(); }
         }
         if AppState.overlay == 7 && AppState.download-consent: DownloadConsent {
+            leaving: AppState.closing == 7;
             focus-path: AppState.download-focus-path;
             install: AppState.download-is-install;
             title: AppState.download-title; error: AppState.download-error; privacy: AppState.download-privacy; install-note: AppState.download-install-note; warning: AppState.download-warning;
@@ -292,13 +306,18 @@ export component AppWindow inherits Window {
         // elsewhere it sits in the middle.
         if AppState.overlay == 5: OptionsMenu {}
 
+        // ------------------------------------------------------------ NOTIFICATIONS
+        // The list (src/toast.rs), as a console's: Today and Earlier, the chosen row outlined.
+        if AppState.notes-open: NotificationsList {}
+
         // ------------------------------------------------------------ CONTROL CENTER
-        // Guide's panel (src/control_center.rs). Items in focus order: [Back to game, Close game]
-        // when a game runs, Downloads, then Library, Settings, Controls, Power.
+        // Guide's panel (src/control_center.rs), over any of the screens above.
         if AppState.overlay == 16: ControlCenter {}
+        }
 
         // ------------------------------------------------------------ LAUNCH SPLASH
-        if AppState.overlay == 4: LaunchSplash {}
+        // A game starting; then its art alone, behind the game until SwarmPlay is in front again.
+        if AppState.overlay == 4 || AppState.launch-cover: LaunchSplash {}
 
         // ------------------------------------------------------------ BOOT / WELCOME
         boot := BootScreen {}
@@ -391,10 +410,6 @@ export component AppWindow inherits Window {
             text: AppState.pad-hints ? (Pads.xbox ? @tr("Xbox button  to see it") : @tr("PS  to see it")) : @tr("Click to open");
             font-size: (14px * S.k); color: Theme.hint;
         }
-
-        // ------------------------------------------------------------ NOTIFICATIONS
-        // The list (src/toast.rs), as a console's: Today and Earlier, the chosen row outlined.
-        if AppState.overlay == 17: NotificationsList {}
 
         // ------------------------------------------------------------ DRIVES AND FOLDERS
         // Choosing where games go with a controller (src/folder_pick.rs): the drives, then the

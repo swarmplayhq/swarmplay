@@ -221,7 +221,7 @@ impl App {
                 // The grid under the picker goes too.
                 if self.overlay == Overlay::Avatar {
                     self.avatar_pick = None;
-                    self.back();
+                    self.leave(true, |_| {});
                 }
             }
             Err(e) => {

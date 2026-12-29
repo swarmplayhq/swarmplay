@@ -70,6 +70,9 @@ export global Shape {
     out property <length> margin: 96px * S.k;  // from the screen's sides
     out property <length> card: 20px * S.k;    // cards, menus, dialogs
     out property <length> row: 12px * S.k;     // rows in a list
+    // Home's chosen tile: its side, and its top (a game starting comes out of it).
+    out property <length> tile: 196px * S.k;
+    out property <length> tile-y: 128px * S.k;
 }
 
 // Whose buttons are shown (src/pad_kind.rs sets it from the controller in hand). The screens name
@@ -240,7 +243,7 @@ export global Icons {
             : name == "lock" ? lock : name == "shift" ? shift : name == "eye" ? eye : name == "eye-off" ? eye-off
             : name == "pause" ? pause : name == "close" ? close : name == "trash" ? trash : name == "retry" ? retry
             : name == "unshare" ? unshare : name == "share" ? share : name == "more" ? more
-            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : none;
+            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : name == "mic" ? mic : name == "mic-off" ? mic-off : none;
     }
 }
 

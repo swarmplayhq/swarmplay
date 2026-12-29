@@ -140,6 +140,11 @@ def settings_steps():
 
 
 # (screen name, keys to press before the shot)
+# SwarmPlay's window over the stand-in game (a backdrop the window manager leaves alone).
+RAISE = "run:xdotool search --name '^SwarmPlay$' windowraise windowfocus"
+# The stand-in game takes the focus, as a real game's window does: SwarmPlay is behind it.
+TO_GAME = "run:for w in $(xdotool search --name 'Stand-in game'); do xdotool windowfocus $w; done"
+
 STEPS = [
     ("00a-intro", []),                                     # the start-up animation: the dot logo
     ("00-boot", ["sleep:3.5"]),                            # the start screen: "Press the button"
@@ -210,13 +215,13 @@ STEPS = [
     ("11f-cc-remote", ["F1", "sleep:1.4"]),
     ("11g-cc-remote-menu", ["Return", "sleep:0.8"]),
     ("11h-remote-ended", ["Return", "sleep:1.2"]),
-    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6"]),  # Control Center → Power
+    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down"] + ["Right"] * 11 + ["Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Down", "Down", "Down", "Down", "Return", "sleep:0.7"]),      # Restart SwarmPlay (after rest mode and the PC's own)
     # Turn off the PC: the card, on Cancel (systemctl is a stand-in here anyway).
-    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Down", "Return", "sleep:0.7"]),
+    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 11 + ["Return", "sleep:0.6", "Down", "Down", "Return", "sleep:0.7"]),
     # The sleep timer, from the Power menu: its choices, then 30 minutes chosen.
-    ("12a3-sleep-timer-menu", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.8"]),
+    ("12a3-sleep-timer-menu", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 11 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.8"]),
     ("12a4-sleep-timer-set", ["Down", "Return", "sleep:0.8"]),
     ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Right", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
     ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
@@ -253,6 +258,48 @@ STEPS = [
     ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Up", "Right", "Right", "Right", "Right", "Return", "sleep:0.9"]),
     # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
     ("13e-media-gallery", ["Right", "Right", "Right", "Return", "sleep:1.6", "win:"]),
+    # The moves between screens, one after another: for a video (UI_MATRIX_VIDEO=1) more than for stills.
+    ("20a-to-store", HOME + ["Return", "sleep:1.2"]),
+    ("20b-store-back", ["Escape", "sleep:1"]),
+    ("20c-to-library", ["End", "sleep:0.8", "Return", "sleep:1.2"]),
+    ("20d-library-back", ["Escape", "sleep:1"]),
+    ("20e-to-settings", ["s", "sleep:1.2"]),
+    ("20f-settings-back", ["Escape", "sleep:1"]),
+    ("20g-to-hub", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.6", "Down", "Return", "sleep:1.5"]),
+    ("20h-hub-back", ["Escape", "sleep:1"]),
+    ("20i-to-downloads", ["ctrl+d", "sleep:1.2"]),
+    ("20j-cc-over-downloads", ["F1", "sleep:1.2"]),        # Downloads stays behind it
+    ("20k-back-in-downloads", ["Escape", "sleep:1"]),
+    # Back pressed twice at once: the Control Center and the Game Library under it both close.
+    ("20l-double-back", HOME + ["End", "sleep:0.8", "Return", "sleep:1.2", "F1", "sleep:1.2", "keys:Escape Escape", "sleep:1"]),
+    ("20m-options-nothing", HOME + ["o", "sleep:0.6"]),     # Options on the Store's tile: nothing opens
+    # The Control Center's Sound card, its Accessories card, an icon's Options, moving it.
+    ("21a-cc-sound-card", HOME + ["F1", "sleep:1.4", "Down"] + ["Right"] * 5 + ["sleep:0.5", "Return", "sleep:0.8"]),
+    ("21b-cc-sound-output", ["Down", "sleep:0.6"]),
+    ("21c-cc-mic-muted", ["Escape", "sleep:0.4", "Right", "Return", "sleep:0.8"]),
+    ("21d-cc-accessories", ["Right", "Return", "sleep:0.8"]),
+    ("21e-cc-icon-options", ["Escape", "sleep:0.4", "Left", "Left", "o", "sleep:0.8"]),
+    ("21f-cc-moving", ["Return", "Left", "Left", "sleep:0.8"]),
+    ("21g-cc-moved", ["Return", "sleep:0.8"]),
+    ("21h-cc-hidden", ["Right", "o", "sleep:0.4", "Down", "Return", "sleep:0.8"]),
+    ("21i-cc-show-again", ["o", "sleep:0.8"]),
+    ("21j-cc-closed", ["Escape", "sleep:0.4", "Escape", "sleep:1"]),
+    # The trailer, and a menu's choice: in and out. The power card in and out.
+    ("21k-power-menu", ["F1", "sleep:1.2", "Down"] + ["Right"] * 11 + ["Return", "sleep:1"]),
+    ("21l-power-card", ["Down", "Return", "sleep:1"]),
+    ("21m-power-card-gone", ["Escape", "sleep:1"]),
+    # A game started, and its end: back at its tile.
+    ("22a-to-play", ["run:touch $HOME/.play"] + HOME + ["End", "Left", "sleep:0.8"]),
+    ("22b-launch", ["Return", "sleep:1"]),
+    ("22c-in-game", ["sleep:4", TO_GAME, "sleep:1.5"]),
+    # (Its Gamescope gone too soon, it's started again without; ended then, it has ended.)
+    ("22d-game-ended", ['run:pkill -f "$PWD/game.png"', "sleep:5", TO_GAME, "sleep:2", 'run:pkill -f "$PWD/game.png"', "sleep:2.5"]),
+    # Started again: Back while it starts, then (SwarmPlay in front of it) the Control Center's
+    # Close game, asked first; confirmed, it closes.
+    ("22e-back-from-splash", ["Escape", "sleep:1.2", "Return", "sleep:0.3", "Escape", "sleep:0.9"]),
+    ("22f-close-card", ["sleep:4", TO_GAME, "sleep:1.5", RAISE, "sleep:2", "F1", "sleep:1.2", "Right", "Return", "sleep:1.2"]),
+    ("22g-close-cancelled", ["Return", "sleep:1"]),
+    ("22h-game-closed", ["F1", "sleep:1.2", "Right", "Return", "sleep:1", "Left", "Return", "sleep:3"]),
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to Home.
@@ -503,6 +550,10 @@ exit 0
         for name, keys in (ONBOARD_STEPS if onboard else STEPS):
             if only and name not in only:
                 continue
+            # Where each step starts in the video, in seconds.
+            if video:
+                with open(d / "steps.txt", "a") as f:
+                    f.write(f"{time.time() - rec_from:.2f} {name}\n")
             for k in keys:
                 if k.startswith("sleep:"):
                     time.sleep(float(k[6:]))
@@ -517,6 +568,11 @@ exit 0
                 if k.startswith("win:"):
                     found = run(["xdotool", "search", "--name", k[4:]], env=env, capture_output=True, text=True).stdout.split() if k[4:] else []
                     win = found[-1] if found else ids[-1]
+                    continue
+                # Several keys at once, faster than a layer closes ("keys:Escape Escape").
+                if k.startswith("keys:"):
+                    run(["xdotool", "windowfocus", win], env=env)
+                    run(["xdotool", "key", "--delay", "40", "--window", win, *k[5:].split()], env=env)
                     continue
                 if k.startswith("run:"):
                     run(["sh", "-c", k[4:].replace("{bin}", str(binary))], env=env, cwd=work)

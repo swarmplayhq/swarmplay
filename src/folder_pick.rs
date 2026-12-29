@@ -377,8 +377,7 @@ impl App {
             Entry::File(f) => {
                 // Straight back to what asked for it (the avatars), then the picture is used.
                 self.pick = None;
-                self.back();
-                self.avatar_from_file(&f);
+                self.leave(true, move |app| app.avatar_from_file(&f));
             }
             Entry::Folder(f) => {
                 if let Some((_, dir)) = p.at.as_mut() { *dir = f; }

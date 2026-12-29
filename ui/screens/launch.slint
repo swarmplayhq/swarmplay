@@ -1,38 +1,74 @@
-import { Pads, Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { Pads, Motion, S, Theme, Icons, Zone, Shape } from "../theme.slint";
 import { KeyCap, BackButton } from "../widgets.slint";
 import { AppState } from "../state.slint";
 
+// As a console starts a game: its art comes forward from its tile until it's the whole screen, its
+// logo rises in the middle, and the wait is in a corner. The same art is what's behind the game
+// while it runs (`launch-cover`), and goes back into the tile when SwarmPlay is in front again
+// (src/flow.rs).
 export component LaunchSplash inherits Rectangle {
     property <bool> entered: false;
-    init => { entered = true; }
-    opacity: entered ? 1 : 0;
-    animate opacity { duration: Motion.medium; easing: Motion.standard; }
-    background: #000000;
-    // As a console starts a game: its art across the screen, drifting slowly closer, its logo
-    // rising in the middle, and the wait in a corner.
-    Image {
-        source: AppState.launch-bg;
-        width: AppState.win-w;
-        height: AppState.win-h;
-        image-fit: cover;
-        opacity: root.entered ? 0.85 : 0;
-        animate opacity { duration: Motion.slow; easing: Motion.standard; }
-        transform-scale: root.entered ? 1.06 : 1.0;
-        animate transform-scale { duration: 8s * Motion.k; easing: ease-out; }
+    // A frame first with the art still at its tile: the first one takes a while (its pictures go to
+    // the graphics card), and the move would be over before it's seen.
+    Timer { interval: 40ms; running: !root.entered; triggered => { root.entered = true; } }
+    property <bool> up: entered && !AppState.launch-back;
+    // Waiting for the game: what's said about it shows only then.
+    property <bool> wait: up && AppState.overlay == 4;
+    property <bool> tile: AppState.launch-at-tile;
+    // 0 at the tile, 1 across the screen.
+    property <float> out: up ? 1 : 0;
+    animate out { duration: up ? Motion.page : Motion.long; easing: Motion.standard; }
+    Rectangle { background: #000000; opacity: root.out; }
+    Rectangle {
+        property <float> in: 1 - root.out;
+        x: root.tile ? Shape.margin * self.in : 0px;
+        y: root.tile ? Shape.tile-y * self.in : 0px;
+        width: root.tile ? AppState.win-w - (AppState.win-w - Shape.tile) * self.in : AppState.win-w;
+        height: root.tile ? AppState.win-h - (AppState.win-h - Shape.tile) * self.in : AppState.win-h;
+        border-radius: root.tile ? Shape.tile * 0.11 * min(1, self.in * 2) : 0px;
+        clip: true;
+        opacity: root.tile ? 1 : root.out;
+        transform-scale: root.tile ? 1 : 0.94 + 0.06 * root.out;
+        // The tile's own picture, giving way to the art as it grows.
+        if root.tile: Image {
+            source: AppState.launch-icon;
+            width: parent.width; height: parent.height;
+            image-fit: cover;
+        }
+        Image {
+            source: AppState.launch-bg;
+            width: parent.width; height: parent.height;
+            image-fit: cover;
+            opacity: root.tile ? max(0.01, Motion.ramp(root.out, 0.1, 0.6)) : 1;
+            // Drifting slowly closer while it waits.
+            transform-scale: root.wait ? 1.06 : 1.0;
+            animate transform-scale { duration: root.wait ? 8s * Motion.k : Motion.long; easing: ease-out; }
+        }
+        // Darker, for the logo and the words; more so where the tile's picture is all there is.
+        Rectangle { background: #000000; opacity: root.out * (AppState.launch-bg.width == 0 ? 0.75 : 0.15); }
     }
-    Rectangle { background: @radial-gradient(circle, #00000000 30%, #000000b3 100%); }
-    Rectangle { background: @linear-gradient(0deg, #000000e6 0%, #00000000 45%); }
+    Rectangle { background: @radial-gradient(circle, #00000000 30%, #000000b3 100%); opacity: root.out; }
+    Rectangle { background: @linear-gradient(0deg, #000000e6 0%, #00000000 45%); opacity: root.out; }
     VerticalLayout {
         alignment: center;
         spacing: 0;
-        y: root.entered ? 0 : (36px * S.k);
-        animate y { duration: Motion.page; easing: Motion.glide; }
+        y: root.up ? 0 : (36px * S.k);
+        opacity: root.up ? 1 : 0;
+        // Once the art is most of the way there; away before it.
+        animate y { duration: root.up ? Motion.page : 0ms; delay: root.up ? Motion.short : 0ms; easing: Motion.glide; }
+        animate opacity { duration: root.up ? Motion.medium : Motion.micro; delay: root.up ? Motion.short : 0ms; easing: Motion.standard; }
         if AppState.launch-has-logo: HorizontalLayout {
             alignment: center;
             Image { source: AppState.launch-logo; width: AppState.launch-logo-w; height: AppState.launch-logo-h; image-fit: contain; }
         }
         if !AppState.launch-has-logo: Text { text: AppState.launch-name; font-size: (64px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center; }
     }
+    // What's said while it waits; nothing here behind the game (the spinner would keep the window
+    // drawing).
+    Rectangle {
+    opacity: root.wait ? 1 : 0;
+    visible: self.opacity > 0;
+    animate opacity { duration: root.wait ? Motion.medium : Motion.micro; delay: root.wait ? Motion.base : 0ms; easing: Motion.standard; }
     // The wait: bottom right, as a console's.
     HorizontalLayout {
         x: AppState.win-w - self.width - (96px * S.k);
@@ -89,9 +125,14 @@ export component LaunchSplash inherits Rectangle {
             }
         }
     }
+    }
 }
 
 export component TrailerPlayer inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    opacity: entered && AppState.closing != 9 ? 1 : 0;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
     background: #000000;
     Image {
         width: parent.width;

@@ -216,8 +216,7 @@ impl App {
         } else {
             std::thread::spawn(|| { overlay::focus_main(); });
         }
-        if self.overlay == Overlay::ControlCenter { self.back(); }
-        if self.view != 0 { self.switch_view(0, true); }
+        self.go_home();
         audio::play(Sound::Select);
     }
 

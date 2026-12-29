@@ -24,9 +24,10 @@ export component LibraryScreen inherits Rectangle {
     public function search-cursor-to-end() { search-input.set-selection-offsets(AppState.query.character-count * 4, AppState.query.character-count * 4); }
     opacity: AppState.view == 1 ? 1 : 0;
     visible: self.opacity > 0;
-    x: AppState.view == 1 ? 0 : (40px * S.k);
+    // Into a page, as every page over Home: it fades in, coming a little closer, and out the same way.
+    transform-scale: AppState.view == 1 ? 1 : 0.985;
     animate opacity { duration: Motion.base; easing: Motion.standard; }
-    animate x { duration: Motion.long; easing: Motion.glide; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
 
     // Grid (virtualized: only rows near the viewport exist).
     // Scrolling is driven from Rust (wheel, touchpad, keyboard, controller) so each input

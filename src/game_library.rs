@@ -268,9 +268,7 @@ impl App {
     /// The button: Sort and filter, or (nothing in the library at all) the Store.
     fn lib_sort_pressed(&mut self) {
         if self.lib_empty_everywhere() {
-            audio::play(Sound::Select);
-            self.back();
-            self.switch_view(1, true);
+            self.leave_for(|app| app.switch_view(1, true));
         } else {
             self.open_lib_filters();
         }

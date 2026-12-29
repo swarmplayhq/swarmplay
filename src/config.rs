@@ -139,6 +139,10 @@ pub struct Config {
     pub notify_desktop: bool,
     pub notify_dnd_until: f64,
     pub notify_off: Vec<String>,
+    /// The Control Center's icons as the player put them, and the hidden ones (src/control_center.rs).
+    /// Empty: as they come.
+    pub cc_order: Vec<String>,
+    pub cc_hidden: Vec<String>,
     pub last_digest_day: i64,
     /// The interface's language (src/i18n.rs): "en", "pt_BR", or empty for the system's.
     pub language: String,
@@ -259,6 +263,8 @@ impl Default for Config {
             notify_desktop: true,
             notify_dnd_until: 0.0,
             notify_off: Vec::new(),
+            cc_order: Vec::new(),
+            cc_hidden: Vec::new(),
             last_digest_day: 0,
             language: String::new(),
             setup_done: false,

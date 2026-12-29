@@ -33,6 +33,8 @@ pub enum Power {
     Repack,
     /// The settings as they came (src/about.rs), then SwarmPlay again: what stays is said first.
     Reset,
+    /// Close the running game (src/flow.rs `stop_ask`, what `PowerAsk.game` holds), from anywhere.
+    CloseGame,
 }
 
 /// The Settings row that asks for it.
@@ -43,7 +45,7 @@ fn power_row(what: Power) -> SId {
         Power::Update => SId::SystemUpdate,
         Power::Delete => SId::Rescan,
         Power::App => SId::AppUpdate,
-        Power::Repack => SId::Rescan,
+        Power::Repack | Power::CloseGame => SId::Rescan,
         Power::Reset => SId::ResetSettings,
     }
 }
@@ -57,6 +59,8 @@ pub struct PowerAsk {
     pub sel: usize,
     /// Confirmed: waiting for the PC to restart or shut down.
     pub busy: bool,
+    /// The game to close (Power::CloseGame): its process and name.
+    pub game: Option<(u32, String)>,
 }
 
 /// Where Cancel is: last, after the one button (two buttons), or after every drive (a repack).
@@ -82,7 +86,7 @@ impl App {
         // A card asking first: Repack's is a choice, the others a question.
         audio::play(if what == Power::Repack { Sound::Open } else { Sound::Warning });
         let next = if what == Power::App { self.upd.installed.clone() } else { self.sys.update.as_ref().and_then(|u| u.staged.clone()) }.unwrap_or_default();
-        self.power = PowerAsk { what: Some(what), next, sel: 0, busy: false };
+        self.power = PowerAsk { what: Some(what), next, ..Default::default() };
         self.power.sel = if what == Power::Repack { 0 } else { cancel_at(self) };
         self.push_overlay(Overlay::Power, Z_POWER, 0);
         self.power_push();
@@ -96,7 +100,7 @@ impl App {
             Act::Left | Act::Up if self.power.sel > 0 => self.power.sel -= 1,
             Act::Right | Act::Down if self.power.sel < cancel_at(self) => self.power.sel += 1,
             Act::Confirm => return self.power_choose(self.power.sel),
-            Act::Back => return self.back(),
+            Act::Back => { self.power_install = None; return self.back_soft() }
             _ => return,
         }
         audio::play(Sound::Move);
@@ -109,27 +113,26 @@ impl App {
             return;
         }
         if idx < 0 {
-            return self.back();
+            return self.back_soft();
         }
         self.power.sel = (idx as usize).min(cancel_at(self));
         self.power_choose(self.power.sel);
     }
 
     fn power_choose(&mut self, sel: usize) {
-        let Some(what) = self.power.what else { return self.back() };
+        let Some(what) = self.power.what else { return self.back_soft() };
         if sel == cancel_at(self) {
             self.power_install = None;
-            return self.back();
+            return self.back_soft();
         }
         if what == Power::Repack {
             let base = self.power_choices.get(sel).map(|(p, _)| p.clone());
-            self.back();
-            if let Some(base) = base { self.repack_start(base); }
-            return;
+            return self.leave_for(move |app| if let Some(base) = base { app.repack_start(base); });
         }
-        if what == Power::Delete {
-            self.back();
-            return self.delete_games();
+        if what == Power::Delete { return self.leave_for(|app| app.delete_games()); }
+        if what == Power::CloseGame {
+            let game = self.power.game.take();
+            return self.leave_for(move |app| if let Some((pid, _)) = game { app.stop_session(pid); });
         }
         if what == Power::Reset && !self.settings_reset() {
             return self.back();
@@ -148,7 +151,7 @@ impl App {
                 app.app_restart();
                 // Still here: it couldn't start the new one (app_restart said why).
                 app.power.busy = false;
-                if app.overlay == Overlay::Power { app.back(); }
+                if app.overlay == Overlay::Power { app.back_soft(); }
             }));
         }
         self.power_go(what);
@@ -182,7 +185,7 @@ impl App {
                 // Rest mode: asleep in a moment, and back here as it was when woken.
                 Ok(()) if what == Power::Rest => {
                     app.power.busy = false;
-                    if app.overlay == Overlay::Power { app.back(); }
+                    if app.overlay == Overlay::Power { app.back_soft(); }
                 }
                 // The session ends within moments. If the PC is still here long after, something
                 // held it up: give the screen back rather than leave it waiting forever.
@@ -201,7 +204,7 @@ impl App {
         crate::log!("power: {what:?} failed: {why}");
         self.power.busy = false;
         if self.overlay == Overlay::Power {
-            self.back();
+            self.back_soft();
         }
         let title = match what {
             Power::ShutDown => tr!("Couldn't shut down"),
@@ -230,6 +233,7 @@ impl App {
         let (title, text, yes) = if let Some(words) = pc { words } else { match (p.what, p.busy) {
             (Some(Power::Delete), _) => { let (t, x) = delete.unwrap_or_default(); (t, x, tr!("Delete")) }
             (Some(Power::Repack), _) => { let (t, x) = self.repack_card_words(); (t, x, String::new()) }
+            (Some(Power::CloseGame), _) => (tr!("Close {}?", p.game.as_ref().map_or("", |g| &g.1)), tr!("Progress you haven't saved will be lost."), tr!("Close game")),
             (Some(Power::App), false) => (tr!("Restart SwarmPlay?"), self.app_restart_words(), tr!("Restart")),
             (Some(Power::Reset), false) => (tr!("Reset settings?"),
                 tr!("Every setting goes back to how it came, and SwarmPlay starts again. Your games, downloads, saves and users stay, with your folders, VPN and remote play."), tr!("Reset")),
@@ -248,8 +252,8 @@ impl App {
         ui.st().set_power_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
         ui.st().set_power_stack(p.what == Some(Power::Repack));
         let installing = p.what == Some(Power::App) && self.installer.snapshot().iter().any(|r| r.state.active());
-        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete | Power::Reset)) || installing);
-        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App | Power::Reset) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
+        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete | Power::CloseGame | Power::Reset)) || installing);
+        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::CloseGame) => "close", Some(Power::App | Power::Reset) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
         ui.st().set_power_sel(p.sel as i32);
         ui.st().set_power_busy(p.busy);
     }
