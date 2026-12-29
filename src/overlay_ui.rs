@@ -103,6 +103,8 @@ pub struct Panel {
     from_panel: bool,
     /// The recent play is being saved: a second press waits for it.
     saving: bool,
+    /// When it last began to close: a screenshot waits for it to be off the screen.
+    closed: Option<std::time::Instant>,
 }
 
 /// "Save recent gameplay"'s lengths, in seconds (0: off).
@@ -429,6 +431,7 @@ impl App {
     pub fn ov_close(&mut self, to_game: bool) {
         if !self.ov_open { return; }
         self.ov_open = false;
+        self.ov_panel.closed = Some(std::time::Instant::now());
         // Still over the game: as quiet as the panel was, and heard with SwarmPlay hidden.
         audio::play(Sound::Close);
         audio::set_over_game(false);
@@ -973,15 +976,16 @@ impl App {
     /// picture (its PipeWire stream); else the screen, through the desktop.
     pub fn ov_capture(&mut self) {
         let game = self.live.first().map(|s| s.name.clone()).unwrap_or_else(|| "SwarmPlay".into());
-        let was_open = self.ov_open;
-        if was_open { self.ov_close(true); }
+        self.ov_close(true);
+        // The panel slides away in 0.38 s (just now, or a moment ago), then its window goes.
+        let wait = self.ov_panel.closed.map_or(Duration::ZERO, |t| Duration::from_millis(600).saturating_sub(t.elapsed())).max(Duration::from_millis(50));
         let folder = crate::media::folder_for(&game);
         let name = format!("{}.png", crate::media::stamp_now());
         let path = crate::media::pictures_dir().join(&folder).join(&name);
         let gs = self.gs_pid();
         std::thread::spawn(move || {
             // The panel's slide away (and Gamescope hiding it), before the picture.
-            std::thread::sleep(Duration::from_millis(if was_open { 480 } else { 50 }));
+            std::thread::sleep(wait);
             let result = match gs {
                 Some(pid) => crate::gamescope::screenshot(pid, &path).or_else(|e| { crate::log!("screenshot: Gamescope: {e}"); overlay::screenshot(&path) }),
                 None => overlay::screenshot(&path),
