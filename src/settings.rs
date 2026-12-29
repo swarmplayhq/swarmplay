@@ -1566,7 +1566,7 @@ fn place(id: SId) -> Option<(&'static str, &'static str)> {
         SId::Sounds | SId::HomeMusic => ("SOUND", "EFFECTS"),
         SId::Display | SId::Fullscreen | SId::GameGamescope => ("SCREEN", "OUTPUT"),
         SId::Resolution | SId::Present => ("SCREEN", "PS5 GAMES"),
-        SId::FrameGen | SId::FrameGenQuality => ("SCREEN", "FRAMES"),
+        SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::FrameGenReset => ("SCREEN", "FRAMES"),
         SId::Controls | SId::PcPad | SId::WineSdlPads => ("CONTROLLERS", "GENERAL"),
         SId::BtPair | SId::BtFound(_) | SId::BtDevice(_) => ("CONTROLLERS", "BLUETOOTH"),
         SId::InstalledGames | SId::GameDir(_) | SId::GameDirAdd | SId::Rescan => ("GAMES", "FOLDERS"),
