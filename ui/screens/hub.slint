@@ -460,6 +460,9 @@ export component HubScreen inherits Rectangle {
                         // Explicit width: wrapped text inside a nested block is otherwise measured
                         // unwrapped (one line), which made the page too short to scroll to the end.
                         width: min(AppState.hub-text-w, 1120px * S.t);
+                        // As tall as it is at that width: the layout measures it at its own, wider one,
+                        // and the last line of a long paragraph was cut.
+                        height: self.preferred-height;
                         text: p;
                         font-size: Type.label;
                         color: Theme.text2;
