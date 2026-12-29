@@ -17,9 +17,6 @@ const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJo
 /// The screens it opens over, as they are: Back returns to them. Anything else closes first.
 const SCREENS: [Overlay; 6] = [Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile];
 
-/// How long F1 is held to mean Home, as the controller's Guide (src/gamepad.rs).
-const F1_HOLD_MS: u64 = 600;
-
 /// The cards, then the round icons; the count returned is how many are cards.
 pub(crate) fn items(running: bool, remote: bool, downloading: bool) -> (Vec<&'static str>, usize) {
     let mut items = Vec::new();
@@ -90,7 +87,7 @@ impl App {
         self.f1_seq += 1;
         let seq = self.f1_seq;
         self.f1_held = Some(seq);
-        slint::Timer::single_shot(std::time::Duration::from_millis(F1_HOLD_MS), move || with_app(move |app| {
+        slint::Timer::single_shot(crate::gamepad::ps_hold(), move || with_app(move |app| {
             if app.f1_held == Some(seq) {
                 app.f1_held = None;
                 app.hold_home();

@@ -796,7 +796,7 @@ fn end_wizards(pids: &[u32]) {
 #[cfg(unix)]
 fn mute(pids: &[u32]) {
     if pids.is_empty() { return; }
-    let Ok(out) = Command::new("pactl").args(["-f", "json", "list", "sink-inputs"]).output() else { return };
+    let Ok(out) = Command::new("pactl").env("LC_ALL", "C.UTF-8").args(["-f", "json", "list", "sink-inputs"]).output() else { return };
     let Ok(streams) = serde_json::from_slice::<serde_json::Value>(&out.stdout) else { return };
     for s in streams.as_array().into_iter().flatten() {
         let pid = s["properties"]["application.process.id"].as_str().and_then(|p| p.parse::<u32>().ok());

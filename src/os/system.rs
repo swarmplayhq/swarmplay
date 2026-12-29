@@ -205,8 +205,10 @@ pub struct Output {
 
 /// Sound outputs and the current one's index.
 pub fn outputs() -> (Vec<Output>, Option<usize>) {
-    let list = run("pactl", &["-f", "json", "list", "sinks"]).map(|t| parse_outputs(&t)).unwrap_or_default();
-    let current = run("pactl", &["get-default-sink"]).ok().map(|s| s.trim().to_string());
+    // In English: what it answers is read, not shown.
+    let pactl = |args: &[&str]| run("env", &[&["LC_ALL=C.UTF-8", "pactl"], args].concat());
+    let list = pactl(&["-f", "json", "list", "sinks"]).map(|t| parse_outputs(&t)).unwrap_or_default();
+    let current = pactl(&["get-default-sink"]).ok().map(|s| s.trim().to_string());
     let index = current.and_then(|c| list.iter().position(|o| o.name == c));
     (list, index)
 }

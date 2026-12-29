@@ -1,0 +1,266 @@
+import { Motion, S, Theme, Zone, Type, Icons, Shape } from "../theme.slint";
+import { KeyCap, ScreenHeader } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+
+// Settings → Controllers → Test controller (src/pad_ui.rs): the controller drawn, and what's pressed
+// on it lighting up as it's pressed. Nothing here moves by itself: it's drawn again only when the
+// controller moves.
+export global PadTestState {
+    in property <bool> connected;
+    in property <string> name;
+    in property <string> battery;
+    // The buttons in src/gamepad.rs `Button`'s order: down now, and pressed at least once.
+    in property <[bool]> down;
+    in property <[bool]> tried;
+    in property <int> count;
+    // The sticks from -1 to 1, the triggers from 0 to 1.
+    in property <float> left-x;
+    in property <float> left-y;
+    in property <float> right-x;
+    in property <float> right-y;
+    in property <float> l2;
+    in property <float> r2;
+    // It can vibrate, and no game has it.
+    in-out property <bool> can-shake;
+    // ○ held (leaving once the bar fills), △ held, and it's vibrating.
+    in property <bool> leaving;
+    in property <bool> shaking;
+    in property <bool> shaken;
+}
+
+// Its colours: at rest, pressed now, and pressed before (it works).
+global Paint {
+    pure public function fill(down: bool, tried: bool) -> color { return down ? #f5f7fb : tried ? Theme.accent.with-alpha(0.55) : #ffffff1a; }
+    pure public function ink(down: bool) -> color { return down ? #0a0d18 : #f5f7fb; }
+}
+
+// A button with its name on it, as the hints draw it (KeyCap), at the controller's size.
+component PadKey inherits Rectangle {
+    in property <int> id;
+    in property <string> text;
+    in property <length> size: (62px * S.k);
+    property <bool> down: PadTestState.down[id];
+    width: size;
+    height: size;
+    KeyCap {
+        text: root.text;
+        round: true;
+        bg: Paint.fill(root.down, PadTestState.tried[root.id]);
+        fg: Paint.ink(root.down);
+        transform-scale: root.size / (30px * S.k) * (root.down ? 0.94 : 1);
+    }
+}
+
+// L1, R1, Create and Options: a cap as wide as the button.
+component PadBar inherits Rectangle {
+    in property <int> id;
+    in property <string> text;
+    property <bool> down: PadTestState.down[id];
+    KeyCap {
+        width: root.width;
+        height: root.height;
+        text: root.text;
+        bg: Paint.fill(root.down, PadTestState.tried[root.id]);
+        fg: Paint.ink(root.down);
+    }
+}
+
+// L2 and R2: filled as far as they're pulled.
+component PadTrigger inherits Rectangle {
+    in property <int> id;
+    in property <string> text;
+    in property <float> pull;
+    width: (170px * S.k);
+    height: (74px * S.k);
+    border-radius: (20px * S.k);
+    background: Paint.fill(false, PadTestState.tried[id]);
+    border-width: 1px;
+    border-color: #ffffff1f;
+    clip: true;
+    Rectangle {
+        y: parent.height - self.height;
+        height: parent.height * clamp(root.pull, 0, 1);
+        background: #f5f7fb;
+    }
+    Text {
+        text: root.pull > 0.02 ? round(root.pull * 100) + "%" : root.text;
+        font-size: (19px * S.k); font-weight: 700;
+        color: root.pull > 0.55 ? #0a0d18 : Theme.text;
+    }
+}
+
+component PadStick inherits Rectangle {
+    in property <int> id;
+    in property <string> text;
+    in property <float> dx;
+    in property <float> dy;
+    property <bool> down: PadTestState.down[id];
+    // Pushed as far as it goes: the rim lights up.
+    property <bool> far: root.dx * root.dx + root.dy * root.dy > 0.81;
+    width: (138px * S.k);
+    height: self.width;
+    border-radius: self.width / 2;
+    background: #00000059;
+    border-width: (3px * S.k);
+    border-color: far ? #f5f7fb : #ffffff24;
+    Rectangle {
+        width: (88px * S.k);
+        height: self.width;
+        border-radius: self.width / 2;
+        x: (parent.width - self.width) / 2 + clamp(root.dx, -1, 1) * (22px * S.k);
+        y: (parent.height - self.height) / 2 + clamp(root.dy, -1, 1) * (22px * S.k);
+        background: root.down ? #f5f7fb : PadTestState.tried[root.id] ? Theme.accent.mix(#2a3148, 0.6) : #2a3148;
+        border-width: (2px * S.k);
+        border-color: #ffffff33;
+        Text { text: root.text; font-size: (18px * S.k); font-weight: 700; color: root.down ? #0a0d18 : Theme.text2; }
+    }
+}
+
+// One arm of the d-pad.
+component PadArm inherits Rectangle {
+    in property <int> id;
+    width: (54px * S.k);
+    height: self.width;
+    border-radius: (12px * S.k);
+    background: Paint.fill(PadTestState.down[id], PadTestState.tried[id]);
+    border-width: 1px;
+    border-color: #ffffff1f;
+}
+
+// What holding a button does: its key, the words, and a bar that fills while it's held.
+component HoldPill inherits Rectangle {
+    in property <string> key;
+    in property <bool> round-key;
+    in property <string> words;
+    in property <bool> held;
+    in property <bool> lit;
+    callback clicked();
+    width: pill.preferred-width;
+    height: (60px * S.t);
+    border-radius: self.height / 2;
+    background: ta.has-hover ? #ffffff26 : #ffffff14;
+    border-width: 1px;
+    border-color: Theme.line;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: root.held || root.lit ? parent.width : 0px;
+        background: Theme.accent.with-alpha(0.7);
+        // It empties at once when let go.
+        animate width { duration: root.held ? Motion.slow : 0ms; }
+    }
+    pill := HorizontalLayout {
+        padding-left: (18px * S.t); padding-right: (26px * S.t);
+        spacing: (14px * S.t);
+        VerticalLayout { alignment: center; KeyCap { text: root.key; round: root.round-key; } }
+        Text { text: root.words; font-size: Type.sub; color: Theme.text; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component PadTestScreen inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 40;
+    opacity: on ? 1 : 0;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
+    TouchArea {}
+    ScreenHeader {
+        back: true;
+        title: @tr("Test controller");
+        sub: PadTestState.name + (PadTestState.battery != "" ? "  ·  " + PadTestState.battery : "");
+        clicked => { AppState.click(Zone.pad-test, 0); }
+    }
+
+    pad := Rectangle {
+        width: (1000px * S.k);
+        height: (640px * S.k);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 - (30px * S.k) + (root.on ? 0px : (28px * S.k));
+        animate y { duration: Motion.long; easing: Motion.glide; }
+        opacity: PadTestState.connected ? 1 : 0.35;
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+
+        // Behind it: the triggers, then L1 and R1.
+        PadTrigger { x: (158px * S.k); y: 0; id: 10; text: "L2"; pull: PadTestState.l2; }
+        PadTrigger { x: (672px * S.k); y: 0; id: 11; text: "R2"; pull: PadTestState.r2; }
+        PadBar { x: (150px * S.k); y: (84px * S.k); width: (186px * S.k); height: (38px * S.k); id: 8; text: "L1"; }
+        PadBar { x: (664px * S.k); y: (84px * S.k); width: (186px * S.k); height: (38px * S.k); id: 9; text: "R1"; }
+
+        Path {
+            x: 0; y: (132px * S.k);
+            width: (1000px * S.k); height: (508px * S.k);
+            viewbox-width: 1000; viewbox-height: 508;
+            commands: "M 212 6 C 290 -6 350 14 420 14 L 580 14 C 650 14 710 -6 788 6 C 868 20 896 74 922 172 C 950 278 972 372 958 436 C 944 498 876 512 826 466 C 784 426 758 372 700 360 L 300 360 C 242 372 216 426 174 466 C 124 512 56 498 42 436 C 28 372 50 278 78 172 C 104 74 132 20 212 6 Z";
+            fill: @linear-gradient(180deg, #2b3247 0%, #171c2b 100%);
+            stroke: #ffffff2b;
+            stroke-width: (2px * S.k);
+        }
+
+        // The d-pad.
+        PadArm { id: 0; x: (218px * S.k); y: (180px * S.k); }
+        PadArm { id: 1; x: (218px * S.k); y: (296px * S.k); }
+        PadArm { id: 2; x: (160px * S.k); y: (238px * S.k); }
+        PadArm { id: 3; x: (276px * S.k); y: (238px * S.k); }
+
+        PadKey { id: 7; text: "△"; x: (724px * S.k); y: (166px * S.k); }
+        PadKey { id: 4; text: "✕"; x: (724px * S.k); y: (302px * S.k); }
+        PadKey { id: 6; text: "□"; x: (656px * S.k); y: (234px * S.k); }
+        PadKey { id: 5; text: "○"; x: (792px * S.k); y: (234px * S.k); }
+
+        PadBar { id: 14; text: @tr("Create"); x: (352px * S.k); y: (170px * S.k); width: (92px * S.k); height: (34px * S.k); }
+        PadBar { id: 15; text: "☰"; x: (556px * S.k); y: (170px * S.k); width: (92px * S.k); height: (34px * S.k); }
+        PadKey { id: 16; text: "PS"; size: (54px * S.k); x: (473px * S.k); y: (394px * S.k); }
+
+        PadStick { id: 12; text: "L3"; dx: PadTestState.left-x; dy: PadTestState.left-y; x: (318px * S.k); y: (330px * S.k); }
+        PadStick { id: 13; text: "R3"; dx: PadTestState.right-x; dy: PadTestState.right-y; x: (544px * S.k); y: (330px * S.k); }
+
+        // How many have worked so far; a tick once they all have.
+        VerticalLayout {
+            x: (400px * S.k); y: (232px * S.k);
+            width: (200px * S.k);
+            spacing: (2px * S.k);
+            if PadTestState.count >= 17: Rectangle {
+                height: (46px * S.k);
+                Image { source: Icons.check; colorize: Theme.ok; width: (40px * S.k); height: self.width; }
+            }
+            if PadTestState.count < 17: Text { text: PadTestState.count + " / 17"; height: (46px * S.k); font-size: (34px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+            Text { text: PadTestState.count >= 17 ? @tr("Every button works") : @tr("buttons tried"); font-size: (17px * S.k); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
+        }
+    }
+
+    Text {
+        x: Shape.margin;
+        width: parent.width - Shape.margin * 2;
+        y: parent.height - (190px * S.k);
+        horizontal-alignment: center;
+        text: PadTestState.connected ? @tr("Press each button, move the sticks and pull the triggers: what works lights up")
+            : @tr("Turn on a controller, or connect it with a cable");
+        font-size: Type.label; color: Theme.text2; overflow: elide;
+    }
+    HorizontalLayout {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - (130px * S.k);
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: (20px * S.k);
+        HoldPill {
+            key: AppState.pad-hints ? "○" : "Esc";
+            round-key: AppState.pad-hints;
+            words: AppState.pad-hints ? @tr("Hold to go back") : @tr("Back");
+            held: PadTestState.leaving;
+            clicked => { AppState.click(Zone.pad-test, 0); }
+        }
+        if PadTestState.can-shake: HoldPill {
+            key: AppState.pad-hints ? "△" : "Enter";
+            round-key: AppState.pad-hints;
+            words: PadTestState.shaken ? @tr("Vibrating…") : AppState.pad-hints ? @tr("Hold to vibrate") : @tr("Vibrate");
+            held: PadTestState.shaking;
+            lit: PadTestState.shaken;
+            clicked => { AppState.click(Zone.pad-test, 1); }
+        }
+    }
+}

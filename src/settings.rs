@@ -315,6 +315,7 @@ impl App {
 
         header(&mut rows, "CONTROLLERS");
         rows.extend(bluetooth);
+        rows.extend(self.pad_rows(&cfg));
         let connected = !crate::gamepad::connected().is_empty();
         let mut r = row(4, &tr!("Controller & keyboard"));
         r.value = crate::gamepad::status().into();
@@ -329,8 +330,6 @@ impl App {
         r.on = cfg.wine_xinput_pads;
         r.help = tr!("Only for Windows games that don't see your controller").into();
         rows.push((SId::WineSdlPads, r));
-
-        rows.extend(self.pad_rows(&cfg));
 
         header(&mut rows, "OVERLAY");
         rows.extend(self.overlay_rows(&cfg));

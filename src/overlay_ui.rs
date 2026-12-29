@@ -647,7 +647,7 @@ impl App {
 
     /// Create → Save recent gameplay: the last minutes Gamescope's capture kept, as a video in
     /// Videos/SwarmPlay/<game>/.
-    fn ov_save_recent(&mut self) {
+    pub fn ov_save_recent(&mut self) {
         let (ok, why) = self.replay_words();
         if !ok {
             audio::play(Sound::Error);

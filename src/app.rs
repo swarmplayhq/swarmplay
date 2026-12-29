@@ -86,6 +86,7 @@ pub const Z_HUB_ACTIVITY: i32 = 43;
 pub const Z_LIB_SORT: i32 = 50;
 /// The lines of the Game Library's Sort and filter (src/game_library.rs).
 pub const Z_LIB_FILTERS: i32 = 51;
+pub const Z_PAD_TEST: i32 = 60;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -135,6 +136,8 @@ pub enum Overlay {
     Profile = 27,
     /// The Game Library's Sort and filter panel (src/game_library.rs).
     LibFilters = 30,
+    /// Trying a controller's buttons (src/pad_ui.rs).
+    PadTest = 40,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -613,6 +616,8 @@ pub struct App {
     pub watch_at: f64,
     pub pads_seen: Vec<String>,
     pub pad_low_told: bool,
+    /// Settings → Controllers, the test screen, and what a held direction did last (src/pad_ui.rs).
+    pub pad: crate::pad_ui::State,
     pub low_space_day: i64,
     pub dl_moved: HashMap<String, (u64, f64, bool)>,
     pub vpn_told: std::collections::HashSet<String>,
@@ -1056,6 +1061,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         watch_at: 0.0,
         pads_seen: Vec::new(),
         pad_low_told: false,
+        pad: Default::default(),
         low_space_day: 0,
         dl_moved: HashMap::new(),
         vpn_told: Default::default(),
@@ -1161,7 +1167,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         c if c.starts_with(crate::ipc::REMOTE_START) => app.stream_begin(c[crate::ipc::REMOTE_START.len()..].trim()),
         _ => app.ov_capture(),
     }));
-    crate::gamepad::spawn(|p| post(move |app| app.on_pad(p)));
+    crate::gamepad::spawn(|p| post(move |app| app.on_pad_press(p)), || post(|app| app.pad_test_live()));
 
     // Clock + session timers: one cheap tick per second (only changed text is pushed).
     let tick = slint::Timer::default();
@@ -2489,6 +2495,7 @@ impl App {
             self.clock = clock;
         }
         self.battery_tick();
+        self.pad_tick();
         self.music_update();
         self.welcome_tick();
         self.notes_tick();
@@ -2526,7 +2533,9 @@ impl App {
             Pad::PsHold => return self.hold_home(),
             Pad::Share if self.ov_open || self.in_game() => return self.ov_create(),
             Pad::ShareHold if self.ov_open || self.in_game() => return self.ov_capture(),
-            Pad::Share if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
+            // Twice, as a console's: the last minutes of play, saved.
+            Pad::ShareDouble if self.ov_open || self.in_game() => return self.ov_save_recent(),
+            Pad::Share | Pad::ShareDouble if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
             _ => {}
         }
         // The panel over the game has the controller.
@@ -2560,7 +2569,7 @@ impl App {
             Pad::R1 => Act::TabNext,
             Pad::L2 => Act::PageUp,
             Pad::R2 => Act::PageDown,
-            Pad::Ps | Pad::PsHold | Pad::Share | Pad::ShareHold => return,
+            Pad::Ps | Pad::PsHold | Pad::PsDouble | Pad::Share | Pad::ShareHold | Pad::ShareDouble => return,
         };
         if self.search_editing || self.edit_index >= 0 {
             // Controller input ends text editing.
@@ -2587,6 +2596,7 @@ impl App {
     pub fn on_key(&mut self, text: &str, ctrl: bool, alt: bool, repeat: bool) -> bool {
         // Hidden in the background: keys are the desktop's.
         if self.hidden { return false; }
+        self.held_on(repeat);
         if self.pad_hints {
             self.pad_hints = false;
             self.ui().st().set_pad_hints(false);
@@ -2795,6 +2805,9 @@ impl App {
         if zone == Z_REMOTE && self.overlay == Overlay::Remote {
             return self.click_remote(idx);
         }
+        if zone == Z_PAD_TEST && self.overlay == Overlay::PadTest {
+            return self.click_pad_test(idx);
+        }
         if zone == Z_PICK && self.overlay == Overlay::Folders {
             return self.click_folder_pick(idx);
         }
@@ -2955,7 +2968,7 @@ impl App {
             && !(self.boot.active && self.boot.first && !self.in_setup())
             && !matches!(self.overlay, Overlay::Launch | Overlay::Trailer);
         if edge {
-            audio::play(Sound::Boundary);
+            self.bump();
         }
         if audio::recording() && audio::asked() == before.0 && !edge {
             crate::log!("sound: none for {a:?} in {:?} (zone {}, item {}), now {:?}", before.1, before.2, before.3, self.overlay);
@@ -2994,6 +3007,7 @@ impl App {
                 _ => {}
             },
             Overlay::Menu => self.act_menu(a),
+            Overlay::PadTest => self.act_pad_test(a),
             Overlay::OsInstall => self.act_os_install(a),
             Overlay::WifiJoin => self.act_wifi_join(a),
             Overlay::SearchKeys => self.act_search_keys(a),
@@ -3500,7 +3514,7 @@ impl App {
     /// a moment, then closes. Everything else closes at once. (Code that needs the page gone right
     /// away calls `back`.)
     pub fn back_soft(&mut self) {
-        const SOFT: [Overlay; 18] = [Overlay::SearchKeys, Overlay::WifiJoin, Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::LibFilters, Overlay::ProfileCard, Overlay::Profile];
+        const SOFT: [Overlay; 19] = [Overlay::PadTest, Overlay::SearchKeys, Overlay::WifiJoin, Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::LibFilters, Overlay::ProfileCard, Overlay::Profile];
         let ov = self.overlay;
         if !SOFT.contains(&ov) || (ov == Overlay::Downloads && self.ui().st().get_download_consent()) {
             return self.back();
@@ -3546,6 +3560,9 @@ impl App {
             }
             if self.overlay == Overlay::Remote {
                 self.remote_card_closed();
+            }
+            if self.overlay == Overlay::PadTest {
+                self.pad_test_closed();
             }
             // (A soft close played it when Back was pressed.)
             if self.ui().st().get_closing() == 0 { audio::play(closing_sound(self.overlay)); }

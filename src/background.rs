@@ -168,7 +168,7 @@ pub fn hidden_pad(p: crate::gamepad::Pad, game_running: bool) -> Hidden {
     use crate::gamepad::Pad;
     match p {
         Pad::Ps | Pad::PsHold if !game_running => Hidden::Show,
-        Pad::Ps | Pad::PsHold | Pad::Share | Pad::ShareHold if game_running => Hidden::AsInGame,
+        Pad::Ps | Pad::PsHold | Pad::Share | Pad::ShareHold | Pad::ShareDouble if game_running => Hidden::AsInGame,
         _ => Hidden::Ignore,
     }
 }

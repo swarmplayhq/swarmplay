@@ -75,12 +75,14 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | overlay.rs | desktop detection, raise overlay (GNOME/KWin/xdotool), ffmpeg x11grab | W (new): `Desktop::Windows`, topmost window + SetForegroundWindow; capture gdigrab/WGC. No exclusive-fullscreen |
 | overlay_host.rs | overlay inside Gamescope's X display | L |
 | overlay_ui.rs | in-game panel | W (later: no Windows overlay in v1; its Settings rows are hidden, the GNOME-helper notice is Linux-only) |
-| gamepad.rs | raw evdev + EVIOCGRAB (Linux); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
+| gamepad.rs | taps, holds, double taps and held directions gathering speed (shared); raw evdev + EVIOCGRAB (Linux), or stand-ins from a folder (`SWARMPLAY_PADS`); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
+| pad_ui.rs, mic_ui.rs | Settings → Controllers (batteries, vibration, the PS button's hold) and the screen that tries a controller's buttons (ui/screens/pad-test.slint), what every controller press goes through first (`on_pad_press`); Settings → Sound → Microphone and the test sound | ✓ (no vibration, no microphone page) |
+| haptics.rs | vibration in menus, felt from the sounds a controller's press sets off; evdev force feedback on a thread of its own | L (`available` says no) |
 | audio.rs | synthesized UI sounds, each at its role's loudness; the mixer (one press one sound, runs of moves softer, music fades); ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows), or a file (`SWARMPLAY_SOUND_FILE`) | ✓ |
 | sound.rs | which music plays when (`music_update`), sounds over a game; volume/mute via pactl | ✓ IAudioEndpointVolume (COM by hand, `sound::endpoint`) for volume, mute, mic mute; no output switching (Windows has no public API) |
 | music.rs | Home's and the setup's music, and a piece composed for each installed game (name → notes, genres → mood) | P |
 | media.rs | screenshots/recordings gallery | Pictures/Videos ✓ known folders (SHGetKnownFolderPath); capture: later (overlay); opening files ✓ |
-| battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`) |
+| battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`, `battery_of`) |
 | tray.rs | ksni tray over D-Bus | ✓ Shell_NotifyIcon (no crate): click = Open, menu Open/downloads/Quit, back after Explorer restarts; `tray::notify` for toasts |
 | background.rs | autostart (.desktop), hide on close | ✓ HKCU `…\CurrentVersion\Run` value `SwarmPlay` = `"<exe>" --background`; hide on close as on Linux, tray brings it back |
 | display.rs | monitors via xrandr | ✓ EnumDisplayMonitors (per-monitor DPI), names as winit's (`\\.\DISPLAY1`), shown without the prefix |
