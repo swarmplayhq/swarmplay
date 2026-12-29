@@ -1,5 +1,5 @@
 import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { FocusRing, Badge, KeyCap, Shimmer, Cover } from "../widgets.slint";
+import { FocusRing, Badge, KeyCap, HintBar, Tabs, Shimmer, Cover } from "../widgets.slint";
 import { LibraryFilter } from "../library.slint";
 import { AppState } from "../state.slint";
 
@@ -249,7 +249,7 @@ export component LibraryScreen inherits Rectangle {
                     border-radius: self.height / 2;
                     background: hero.f ? #ffffff : #ffffff26;
                     drop-shadow-blur: hero.f ? (24px * S.k) : 0;
-                    drop-shadow-color: #8cb9ffaa;
+                    drop-shadow-color: Theme.glow;
                     transform-scale: hero.f ? 1.04 : 1;
                     animate background { duration: Motion.short; easing: Motion.standard; }
                     animate transform-scale { duration: Motion.medium; easing: Motion.spring; }
@@ -433,15 +433,10 @@ export component LibraryScreen inherits Rectangle {
             }
         }
         // The two ways out of a long grid: search from anywhere, back to its top.
-        HorizontalLayout {
-            x: (AppState.win-w - self.width) / 2; y: (191px * S.k); height: (26px * S.k);
-            width: self.preferred-width;
-            spacing: (10px * S.k);
-            KeyCap { text: AppState.pad-hints ? "△" : "/"; round: AppState.pad-hints; }
-            Text { text: @tr("Search"); font-size: (15px * S.k); color: Theme.hint; vertical-alignment: center; }
-            Rectangle { width: (8px * S.k); }
-            KeyCap { text: AppState.pad-hints ? "○" : "Esc"; round: AppState.pad-hints; }
-            Text { text: @tr("Top"); font-size: (15px * S.k); color: Theme.hint; vertical-alignment: center; }
+        HintBar {
+            x: (AppState.win-w - self.width) / 2; y: (188px * S.k);
+            pad: AppState.pad-hints;
+            hints: AppState.pad-hints ? [{ k: "△", l: @tr("Search") }, { k: "○", l: @tr("Top") }] : [{ k: "/", l: @tr("Search") }, { k: "Esc", l: @tr("Top") }];
         }
         // What's chosen on Sort and filter, and how many games that leaves.
         Text {
@@ -516,18 +511,10 @@ export component LibraryScreen inherits Rectangle {
         }
     }
     // Discover · Browse, where Browse's search starts (it moves right to make room).
-    HorizontalLayout {
-        x: (96px * S.k); y: (112px * S.k); height: (56px * S.k);
-        width: (300px * S.k);
-        spacing: (10px * S.k); alignment: start;
-        for t[i] in [@tr("Discover"), @tr("Browse")]: Rectangle {
-            property <bool> cur: i == AppState.store-tab;
-            width: sdt.preferred-width + (40px * S.k);
-            border-radius: self.height / 2;
-            background: cur ? #f2f5fb : ta-dt.has-hover ? #ffffff24 : #ffffff12;
-            animate background { duration: Motion.short; easing: Motion.standard; }
-            sdt := Text { text: t; font-size: (18px * S.k); font-weight: 600; color: cur ? #0a0f22 : Theme.text2; vertical-alignment: center; horizontal-alignment: center; }
-            ta-dt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, -2 - i); } }
-        }
+    Tabs {
+        y: (116px * S.k);
+        pad: AppState.pad-hints; keys: false;
+        tabs: [@tr("Discover"), @tr("Browse")]; current: AppState.store-tab;
+        clicked(i) => { AppState.click(Zone.discover, -2 - i); }
     }
 }

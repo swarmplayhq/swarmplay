@@ -54,8 +54,8 @@ export component LibrarySortPicker inherits Rectangle {
         y: (184px * S.k);
         width: min(root.width - (192px * S.k), max((440px * S.k), (360px * root.type-scale)));
         height: body.preferred-height;
-        border-radius: (18px * S.k); background: #1a1e2bfa;
-        border-width: 1px; border-color: #ffffff28;
+        border-radius: (18px * S.k); background: Theme.sheet;
+        border-width: 1px; border-color: Theme.sheet-line;
         drop-shadow-blur: (36px * S.k); drop-shadow-color: #00000088;
         TouchArea { }
         body := VerticalLayout {
