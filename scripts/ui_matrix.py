@@ -71,20 +71,20 @@ def settings_steps():
     page("09b9-contrast-back", "accessibility", None, ["Down", "Down", "Down", "Return", "Down", "Return"])
     # Internet, as the stand-in nmcli has it (scripts/ui_stubs): what it's connected to, its details
     # unfolded, the test, the menus of the network in use and of a saved one.
-    page("09c-net", "network", 0, ["sleep:2"])
-    steps += [("09c1-net-details", ["Return", "sleep:1"]),
-              ("09c2-net-test", ["Return", "sleep:0.6", "Down", "Return", "sleep:2.5"]),
+    page("09c-net", "network", 0, ["sleep:4"])
+    steps += [("09c1-net-details", ["Return", "sleep:3.5"]),
+              ("09c2-net-test", ["Return", "sleep:1", "Down", "Return", "sleep:4"]),
               ("09c3-net-menu-in-use", ["Down", "Down", "Return", "sleep:0.8"]),
               ("09c4-net-menu-saved", ["Escape", "sleep:0.6", "Down", "Return", "sleep:0.8"]),
               # A company's network can't be joined here; the neighbour's asks for its password.
               ("09c5-net-enterprise", ["Escape", "sleep:0.6", "Down", "Down", "Down", "Return", "sleep:0.8"]),
               ("09c6-net-password", ["Up", "Return", "sleep:1", *"wrong1234", "sleep:0.3"]),
               ("09c7-net-joining", ["Return", "sleep:0.2"]),
-              ("09c8-net-wrong", ["sleep:2.5"]),
-              ("09c9-net-joined", ["BackSpace"] * 9 + [*"letmein123", "Return", "sleep:4.5"]),
+              ("09c8-net-wrong", ["sleep:5"]),
+              ("09c9-net-joined", ["BackSpace"] * 9 + [*"letmein123", "Return", "sleep:7"]),
               ("09ca-net-more", ["Down"] * 8 + ["Return", "sleep:0.8"]),
               ("09cb-net-hidden-name", ["Down"] * 12 + ["Return", "sleep:0.8", *"Attic", "sleep:0.3"]),
-              ("09cc-net-hidden-password", ["Return", "sleep:0.8"]),
+              ("09cc-net-hidden-password", ["Return", "sleep:1.5"]),
               ("09cd-net-hidden-joined", [*"letmein123", "Return", "sleep:4.5"])]
     # Forgotten; then Wi-Fi off, asked first while a device plays remotely.
     page("09ce-net-forgotten", "network", 0, ["sleep:1", "Down", "Down", "Down", "Return", "sleep:0.6", "Down", "Return", "sleep:3"])
