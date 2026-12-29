@@ -117,6 +117,8 @@ export component DownloadsPage inherits Rectangle {
     in property <string> delete-title;
     in property <[DlChoice]> delete-choices;
     in property <int> delete-sel;
+    // The Control Center is over it: its clock goes where the speeds are.
+    in property <bool> under-panel;
     callback delete-choose(int);
     callback delete-close();
     callback action(string, string);
@@ -144,6 +146,8 @@ export component DownloadsPage inherits Rectangle {
         x: root.width - self.width - Shape.margin; y: (40px * S.k);
         width: self.preferred-width; height: (64px * S.k);
         spacing: (28px * S.k);
+        opacity: root.under-panel ? 0 : 1;
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
         if root.has-any: Text { text: "↓ " + root.down; font-size: Type.sub; font-weight: 600; color: Theme.text; vertical-alignment: center; }
         if root.has-any: Text { text: "↑ " + root.up; font-size: Type.sub; font-weight: 600; color: Theme.text2; vertical-alignment: center; }
         if root.vpn-kind != 0: HorizontalLayout {

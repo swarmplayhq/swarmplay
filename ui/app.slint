@@ -192,7 +192,7 @@ export component AppWindow inherits Window {
         }
         // Open, perhaps under its More menu or the Control Center (which show over it).
         if AppState.dl-open && !AppState.download-consent: DownloadsPage {
-            data: AppState.downloads; sel: AppState.download-sel; focus-btn: AppState.download-focus-btn; pad: AppState.pad-hints;
+            under-panel: AppState.overlay == 16; data: AppState.downloads; sel: AppState.download-sel; focus-btn: AppState.download-focus-btn; pad: AppState.pad-hints;
             tabs: AppState.download-tabs; filter: AppState.download-filter;
             down: AppState.download-down; up: AppState.download-up; vpn: AppState.download-vpn; vpn-kind: AppState.download-vpn-kind;
             has-any: AppState.download-has-any; empty-title: AppState.download-empty-title; note: AppState.download-page-note;
