@@ -306,7 +306,7 @@ impl App {
             tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: name.into(), sub: sub.into(), badge: platform.into(), kind: 0, bar: -1.0, no_art: false });
         }
         let time = if hours >= 1.0 { tr!("{} h", hours.floor() as u64) } else { tr!("{} min", (hours * 60.0).floor() as u64) };
-        let mut stats = vec![(time, tr!("Play time"), 0), (games.len().to_string(), tr!("Games played"), 1)];
+        let mut stats = vec![(time, tr!("Play time"), 0), (games.len().to_string(), tr!("Game played" | "Games played" % games.len()), 1)];
         // Every game's trophies together.
         let mut total = TrophySetRow::default();
         let mut earned = 0;
@@ -317,8 +317,8 @@ impl App {
         }
         total.title = tr!("{n} trophy" | "{n} trophies" % earned).into();
         total.line = tr!("In {n} game" | "In {n} games" % self.profile_view.sets.len()).into();
-        if !self.profile_view.sets.is_empty() { stats.push((earned.to_string(), tr!("Trophies"), 3)); }
-        stats.push((self.profile_view.capture_count.to_string(), tr!("Captures"), 2));
+        if !self.profile_view.sets.is_empty() { stats.push((earned.to_string(), tr!("Trophy" | "Trophies" % earned), 3)); }
+        stats.push((self.profile_view.capture_count.to_string(), tr!("Capture" | "Captures" % self.profile_view.capture_count), 2));
         // The captures and the trophies, their art as it comes.
         let mut caps = Vec::new();
         for path in self.profile_view.captures.clone() {

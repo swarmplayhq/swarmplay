@@ -8248,6 +8248,24 @@ msgstr "Suas capturas"
 msgid "Game files"
 msgstr "Arquivos do jogo"
 
+#: src/profile_page.rs
+msgid "Game played"
+msgid_plural "Games played"
+msgstr[0] "Jogo jogado"
+msgstr[1] "Jogos jogados"
+
+#: src/profile_page.rs
+msgid "Trophy"
+msgid_plural "Trophies"
+msgstr[0] "Troféu"
+msgstr[1] "Troféus"
+
+#: src/profile_page.rs
+msgid "Capture"
+msgid_plural "Captures"
+msgstr[0] "Captura"
+msgstr[1] "Capturas"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

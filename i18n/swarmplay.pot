@@ -8425,3 +8425,21 @@ msgstr ""
 #: src/hub_page.rs
 msgid "Game files"
 msgstr ""
+
+#: src/profile_page.rs
+msgid "Game played"
+msgid_plural "Games played"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Trophy"
+msgid_plural "Trophies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Capture"
+msgid_plural "Captures"
+msgstr[0] ""
+msgstr[1] ""
