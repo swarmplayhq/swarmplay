@@ -339,8 +339,10 @@ export component BackButton inherits Rectangle {
 
 export component Chip inherits Rectangle {
     in property <ChipData> data;
-    height: (40px * S.k);
-    border-radius: (20px * S.k);
+    // Its words' size: a page that follows Text size gives one of Type's.
+    in property <length> size: (17px * S.k);
+    height: max((40px * S.k), self.size * 1.75);
+    border-radius: self.height / 2;
     background: LookPrefs.contrast ? Theme.glass : #ffffff17;
     border-width: 1px;
     border-color: LookPrefs.contrast ? Theme.glass-line : #ffffff12;
@@ -369,7 +371,7 @@ export component Chip inherits Rectangle {
         Text {
             text: data.text;
             color: Theme.text;
-            font-size: (17px * S.k);
+            font-size: root.size;
             vertical-alignment: center;
         }
     }
@@ -382,6 +384,7 @@ export component Btn inherits Rectangle {
     // button ever looks selected.
     in property <bool> dim;
     in property <length> h: (68px * S.k);
+    in property <length> size: (22px * S.k);
     property <bool> solid: focused || (data.primary && !dim);
     callback clicked();
     // Icon-only buttons show their label when selected or hovered.
@@ -418,7 +421,7 @@ export component Btn inherits Rectangle {
         }
         if open: Text {
             text: data.label;
-            font-size: (22px * S.k);
+            font-size: root.size;
             font-weight: 600;
             color: solid && !(focused && data.danger) ? #0a0d18 : #ffffff;
             vertical-alignment: center;
@@ -436,12 +439,13 @@ export component Kicker inherits HorizontalLayout {
     in property <string> text;
     in property <string> accent;
     in property <bool> live;
+    in property <length> size: (18px * S.k);
     spacing: (12px * S.k);
     alignment: start;
-    height: (30px * S.k);
+    height: max((30px * S.k), root.size * 1.4);
     if accent != "": Text {
         text: accent;
-        font-size: (18px * S.k);
+        font-size: root.size;
         font-weight: 600;
         letter-spacing: (2px * S.k);
         color: Theme.ok;
@@ -449,7 +453,7 @@ export component Kicker inherits HorizontalLayout {
     }
     Text {
         text: root.text;
-        font-size: (18px * S.k);
+        font-size: root.size;
         font-weight: 600;
         letter-spacing: (2px * S.k);
         color: live ? Theme.text : Theme.text2;

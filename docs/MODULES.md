@@ -29,7 +29,8 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
 | library.rs, library_layout.rs | installed-game scan, Library geometry | P |
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |
-| profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles, themes | P |
+| hub_page.rs | the Game Hub's Activity cards (trophies, play time, captures, files), the trailer's card, the technical details in groups, L2/R2 there (present.rs `push_hub` builds the rest) | P |
+| profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles (the page's sections, a game's trophy list and its sorting; `grid_move`: moving through a grid of any width), themes | P |
 | toast.rs | notifications | ✓ desktop notices while hidden: the tray icon's notification (a Windows toast), click = Open |
 | control_center.rs | the row of icons over any screen, and cards for what's going on | P (its sound, network and controller use sound.rs / os) |
 | flow.rs | leaving a layer (its fade, what's pressed meanwhile), a game starting and the way back to its tile, asking before closing one | P |

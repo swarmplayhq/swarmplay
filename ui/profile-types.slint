@@ -7,5 +7,9 @@ export struct ProfStat { value: string, label: string, icon: int }
 // progress 0..1 and how many of each grade you have.
 export struct TrophySetRow { image: image, loaded: bool, title: string, line: string, progress: float, platinum: int, gold: int, silver: int, bronze: int }
 
-// One trophy in a game's list. grade: 0 bronze, 1 silver, 2 gold, 3 platinum.
-export struct TrophyRow { name: string, detail: string, grade: int, earned: bool, when: string, icon: image, loaded: bool }
+// One trophy in a game's list. grade: 0 bronze, 1 silver, 2 gold, 3 platinum. secret: a hidden one
+// not earned yet; shown: its words were asked for.
+export struct TrophyRow { name: string, detail: string, grade: int, earned: bool, when: string, icon: image, loaded: bool, secret: bool, shown: bool }
+
+// One of the last trophies earned in any game: its name, and "ASTRO BOT · Today" under it.
+export struct LatestTrophy { name: string, line: string, grade: int, icon: image, loaded: bool }

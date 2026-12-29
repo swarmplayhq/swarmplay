@@ -82,6 +82,8 @@ pub const Z_MEDIA: i32 = 41;
 pub const Z_PROFILE_PAGE: i32 = 42;
 /// The Game Hub's Activity cards (play time, captures, the game's files).
 pub const Z_HUB_ACTIVITY: i32 = 43;
+/// The Game Hub's Compatibility.
+pub const Z_HUB_COMPAT: i32 = 60;
 /// The Game Library's Sort and filter button, over its covers (src/game_library.rs).
 pub const Z_LIB_SORT: i32 = 50;
 /// The lines of the Game Library's Sort and filter (src/game_library.rs).
@@ -425,6 +427,8 @@ pub struct App {
     /// capture of its game (the Captures card opens it).
     pub hub_activity: Vec<&'static str>,
     pub hub_capture: Option<String>,
+    /// What the Hub's cards read from disk (src/hub_page.rs).
+    pub hub_view: crate::hub_page::HubView,
     /// What the screenshot viewer pages through: the Game Hub's screenshots (URLs) or the Media
     /// gallery's (files, src/storage.rs), and the strip's picture keys.
     pub viewer_shots: Vec<String>,
@@ -955,6 +959,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         hub_shots: Vec::new(),
         hub_activity: Vec::new(),
         hub_capture: None,
+        hub_view: Default::default(),
         viewer_shots: Vec::new(),
         viewer_strip_keys: Vec::new(),
         peek_shot_key: String::new(),
@@ -2764,9 +2769,9 @@ impl App {
             Act::Trailer
         } else if text == "/" {
             Act::Search
-        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media) && (text == "q" || text == "Q") {
+        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media | Overlay::Profile) && (text == "q" || text == "Q") {
             Act::TabPrev
-        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media) && (text == "e" || text == "E") {
+        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media | Overlay::Profile) && (text == "e" || text == "E") {
             Act::TabNext
         } else if (text == "s" || text == "S") && self.overlay == Overlay::None && self.view == 0 {
             Act::Settings
@@ -3461,9 +3466,11 @@ impl App {
                 }
                 return;
             }
+            Act::PageUp if self.zone != Z_DESC && self.zone != Z_HUB => return self.hub_page(-1),
+            Act::PageDown if self.zone != Z_DESC => return self.hub_page(1),
             _ => {}
         }
-        let shots = self.hub_shots.len() as i32;
+        let shots = self.hub_shot_count();
         match (self.zone, a) {
             // A Hub scrolled into from Home: Up from its top scrolls back to the cards.
             (Z_HUB, Act::Up) if self.ui().st().get_hub_scrolled() && self.stack.len() == 1 => self.back_soft(),
@@ -3476,14 +3483,15 @@ impl App {
                 self.scroll_hub();
             }
             (Z_HUB_ACTIVITY, Act::Confirm) => self.hub_activity_pressed(),
-            (Z_HUB | Z_HUB_ACTIVITY | Z_VERSIONS | Z_RELEASES, Act::Down) => {
+            (Z_HUB | Z_HUB_ACTIVITY | Z_HUB_COMPAT | Z_VERSIONS | Z_RELEASES, Act::Down) => {
                 self.hub_step(1);
                 self.scroll_hub();
             }
+            (Z_HUB_COMPAT, Act::Confirm) => self.hub_open_details(),
             (Z_VERSIONS, Act::Left) if self.idx > 0 => self.move_focus(Z_VERSIONS, self.idx - 1),
             (Z_VERSIONS, Act::Right) if (self.idx as usize) + 1 < self.hub_version_count() => self.move_focus(Z_VERSIONS, self.idx + 1),
             (Z_VERSIONS, Act::Confirm) => self.switch_version(self.idx as usize),
-            (Z_VERSIONS | Z_RELEASES, Act::Up) => {
+            (Z_HUB_COMPAT | Z_VERSIONS | Z_RELEASES, Act::Up) => {
                 self.hub_step(-1);
                 self.scroll_hub();
             }
@@ -3521,8 +3529,12 @@ impl App {
                 self.hub_step(1);
                 self.scroll_hub();
             }
-            (Z_SHOTS, Act::Confirm) => self.open_viewer(self.idx as usize),
-            (Z_DESC, Act::Up) => {
+            // The trailer's card comes before the screenshots.
+            (Z_SHOTS, Act::Confirm) => match self.idx - self.hub_trailer_cards() {
+                i if i < 0 => if let Some(t) = self.hub { self.play_trailer(t); },
+                i => self.open_viewer(i as usize),
+            },
+            (Z_DESC, Act::Up | Act::PageUp) => {
                 if self.idx > 0 {
                     self.idx -= 1;
                 } else {
@@ -4208,7 +4220,7 @@ impl App {
         self.ui().st().set_hub_scrolled(true);
         match card {
             1 if self.hub_version_count() > 0 || self.hub.and_then(|t| t.game).is_some_and(|i| self.release_count(i) > 1) => self.hub_step(1),
-            2 if !self.hub_shots.is_empty() => { self.set_focus(Z_SHOTS, 0); self.prefetch_viewer(); }
+            2 if self.hub_shot_count() > 0 => { self.set_focus(Z_SHOTS, 0); self.prefetch_viewer(); }
             1..=3 => {
                 self.set_focus(Z_HUB_DETAILS, 0);
                 // Opened, as pressing it in the Hub does (Down then reads on, as there).

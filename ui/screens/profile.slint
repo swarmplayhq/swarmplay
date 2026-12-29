@@ -1,150 +1,222 @@
-import { Motion, S, Theme, Icons, Zone, Shape, Type } from "../theme.slint";
-import { FocusRing, RowFocus, HintBar, ScreenHeader, AvatarCircle } from "../widgets.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, Type, LibTile, MediaTile } from "../theme.slint";
+import { GlideRing, HintBar, ScreenHeader, Tabs, KeyCap, AvatarCircle } from "../widgets.slint";
+import { TrophyCup, GradeCounts, ProgressLine } from "../trophy-parts.slint";
+import { LatestTrophy } from "../profile-types.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
-// A trophy's cup, filled with its grade's colour.
-component TrophyCup inherits Path {
-    in property <int> grade;
-    viewbox-width: 24; viewbox-height: 24;
-    commands: "M 6 2 L 18 2 L 18 4 L 22 4 L 22 7 C 22 10 20 12 17.4 12.4 C 16.4 14.4 14.6 15.6 13 15.9 L 13 19 L 17 19 L 17 22 L 7 22 L 7 19 L 11 19 L 11 15.9 C 9.4 15.6 7.6 14.4 6.6 12.4 C 4 12 2 10 2 7 L 2 4 L 6 4 Z M 4 6 L 4 7 C 4 8.6 5 9.8 6.2 10.3 C 6 9.4 6 8.6 6 8 L 6 6 Z M 20 6 L 18 6 L 18 8 C 18 8.6 18 9.4 17.8 10.3 C 19 9.8 20 8.6 20 7 Z";
-    fill: grade == 3 ? @linear-gradient(135deg, #f2f6ff 0%, #9fb2d6 100%)
-        : grade == 2 ? @linear-gradient(135deg, #ffe08a 0%, #c8922a 100%)
-        : grade == 1 ? @linear-gradient(135deg, #f1f4f8 0%, #9aa3ae 100%)
-        : @linear-gradient(135deg, #f0b48a 0%, #9c5a2e 100%);
+// What's selected on the page (src/profile_page.rs has the same numbers).
+global At {
+    out property <int> games: 10000;
+    out property <int> caps: 20000;
+    out property <int> sets: 30000;
+    out property <int> latest: 40000;
+    out property <int> trophies: 50000;
+    out property <int> sort: -50;
+    out property <int> tab: -100;
 }
 
-// A game's trophies on one line: each grade's cup and how many.
-component GradeCounts inherits Rectangle {
-    in property <int> platinum;
-    in property <int> gold;
-    in property <int> silver;
-    in property <int> bronze;
-    in property <color> fg: Theme.text2;
-    in property <length> cup: (20px * S.k);
-    // Its own size: a layout left to fill its parent put the numbers out of line with the cups.
-    width: grades.preferred-width;
-    height: root.cup * 1.2;
-    grades := HorizontalLayout {
-    spacing: (18px * S.k);
-    for g[i] in [{ n: root.platinum, k: 3 }, { n: root.gold, k: 2 }, { n: root.silver, k: 1 }, { n: root.bronze, k: 0 }]: HorizontalLayout {
-        spacing: (8px * S.k);
-        TrophyCup { grade: g.k; width: root.cup; height: root.cup; y: root.cup * 0.1; }
-        Text { text: g.n; font-size: root.cup * 0.9; font-weight: 600; color: root.fg; vertical-alignment: center; }
-    }
+// A picture cut to its corners, fading in when it's there.
+component Art inherits Rectangle {
+    in property <image> source;
+    in property <bool> loaded;
+    in property <float> strength: 1;
+    clip: true;
+    background: #ffffff12;
+    Image {
+        source: root.source; width: parent.width; height: parent.height; image-fit: cover;
+        opacity: root.loaded ? root.strength : 0;
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
     }
 }
 
-// One game's trophies. It stays in place and fades and slides with prof-trophy-open, so it goes
-// out as smoothly as it comes in (the list it shows is kept while it leaves).
+// Something coming in as its section shows, one after another: `i` is its place.
+component Arrival inherits Rectangle {
+    in property <int> i;
+    property <bool> shown: false;
+    init => { self.shown = true; }
+    opacity: self.shown ? 1 : 0;
+    animate opacity { duration: Motion.base; delay: Motion.step * min(root.i, 12); easing: Motion.standard; }
+}
+
+// A line of a list: a card that lights up under the highlight.
+component ListRow inherits Rectangle {
+    in property <bool> f;
+    callback clicked;
+    border-radius: Shape.row;
+    background: root.f ? #ffffff21 : ta.has-hover ? #ffffff17 : #ffffff0d;
+    animate background { duration: Motion.short; easing: Motion.standard; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    @children
+}
+
+// A game you've played: its cover, name and your time in it. `w` wide.
+component GameTile inherits Arrival {
+    in property <LibTile> t;
+    in property <bool> f;
+    in property <length> w;
+    callback clicked;
+    width: root.w;
+    Art {
+        x: 0; y: 0; width: root.w; height: root.w;
+        border-radius: (18px * S.k);
+        source: root.t.image; loaded: root.t.loaded;
+        Rectangle {
+            x: (10px * S.k); y: (10px * S.k);
+            width: badge.preferred-width + 14px * S.t; height: badge.preferred-height + 6px * S.t;
+            border-radius: (7px * S.k);
+            background: #000000b8;
+            badge := Text { text: root.t.badge; font-size: Type.small; font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+        }
+    }
+    Text { x: 0; y: root.w + (14px * S.k); width: parent.width; text: root.t.label; font-size: Type.sub; font-weight: 600; color: root.f ? Theme.text : Theme.text2; overflow: elide; }
+    Text { x: 0; y: root.w + (16px * S.k) + Type.sub * 1.25; width: parent.width; text: root.t.sub; font-size: Type.small; color: Theme.hint; overflow: elide; }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// A screenshot, or a recording's still with its length.
+component CaptureTile inherits Arrival {
+    in property <MediaTile> c;
+    callback clicked;
+    Art { border-radius: (14px * S.k); source: root.c.image; loaded: root.c.loaded; }
+    if root.c.video: Rectangle {
+        x: parent.width - self.width - (10px * S.k); y: parent.height - self.height - (10px * S.k);
+        width: len.preferred-width + 36px * S.t; height: 28px * S.t;
+        border-radius: (8px * S.k);
+        background: #000000b8;
+        Image { x: 9px * S.t; source: Icons.play; colorize: #ffffff; width: 12px * S.t; height: self.width; }
+        len := Text { x: 26px * S.t; text: root.c.length; font-size: Type.small; font-weight: 600; color: #ffffff; vertical-alignment: center; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// How a list is sorted, and the key that changes it.
+component SortLabel inherits Rectangle {
+    callback clicked;
+    width: row.preferred-width; height: max((44px * S.k), Type.sub * 1.6);
+    border-radius: self.height / 2;
+    background: ta.has-hover ? #ffffff17 : #ffffff00;
+    row := HorizontalLayout {
+        spacing: (12px * S.k);
+        padding-left: (14px * S.k); padding-right: (14px * S.k);
+        VerticalLayout { alignment: center; KeyCap { text: AppState.pad-hints ? "△" : "/"; round: true; } }
+        Text { text: @tr("Sort: {}", AppState.prof-sort); font-size: Type.sub; color: Theme.text2; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// One game's trophies: the game and how far along on the left, the list on the right. It stays in
+// place and fades and slides with prof-trophy-open, so it goes out as smoothly as it comes in (the
+// list it shows is kept while it leaves).
 component TrophyList inherits Rectangle {
     property <bool> open: AppState.prof-trophy-open;
-    property <length> m: (96px * S.k);
+    property <length> m: Shape.margin;
+    property <int> n: AppState.prof-trophies.length;
+    property <bool> focused: root.open && AppState.zone == Zone.profile-page && AppState.idx >= At.trophies;
+    // The one selected, kept while the focus is on something over the page.
+    property <int> li: 0;
+    property <int> at: root.focused ? AppState.idx - At.trophies : -1;
+    init => { if (self.at >= 0) { self.li = self.at; } }
+    changed at => { if (self.at >= 0) { self.li = self.at; } }
+    out property <bool> on-secret: root.li < root.n && AppState.prof-trophies[root.li].secret;
+    out property <bool> on-shown: root.on-secret && AppState.prof-trophies[root.li].shown;
     visible: self.opacity > 0.01;
     opacity: open ? 1 : 0;
     animate opacity { duration: Motion.base; easing: Motion.standard; }
     background: @linear-gradient(180deg, #0a0f1f 0%, #05070f 100%);
     if open: TouchArea {}
+
+    // The list, under the header as it scrolls.
+    list := Rectangle {
+        property <length> lh: max((112px * S.k), Type.label * 1.25 + Type.hint * 2.5 + (26px * S.k));
+        property <length> lr: self.lh + (10px * S.k);
+        property <length> pad: (16px * S.k);
+        property <length> content: root.n * self.lr + 2 * self.pad + (80px * S.k);
+        x: root.m + (490px * S.k) + (root.open ? 0 : (60px * S.k)); y: (176px * S.k);
+        width: AppState.win-w - root.m - (490px * S.k);
+        height: AppState.win-h - self.y;
+        animate x { duration: Motion.long; easing: Motion.glide; }
+        clip: true;
+        Rectangle {
+            x: 0; width: parent.width - root.m; height: list.content;
+            y: -max(0px, min(root.li * list.lr - (list.height - list.lr) * 0.42, list.content - list.height));
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+            for t[i] in AppState.prof-trophies: Rectangle {
+                x: (12px * S.k); y: list.pad + i * list.lr;
+                width: parent.width - (24px * S.k); height: list.lh;
+                opacity: root.open ? 1 : 0;
+                animate opacity { duration: Motion.base; delay: root.open ? Motion.step * min(i, 12) : 0ms; easing: Motion.standard; }
+                ListRow {
+                    f: root.focused && root.li == i;
+                    clicked => { AppState.click(Zone.profile-page, At.trophies + i); }
+                    Art {
+                        x: (12px * S.k); y: (parent.height - self.height) / 2;
+                        width: (88px * S.k); height: self.width;
+                        border-radius: (10px * S.k);
+                        source: t.icon; loaded: t.loaded; strength: t.earned ? 1 : 0.35;
+                        if !t.loaded && !t.earned: Image { source: Icons.lock; colorize: Theme.hint; width: (28px * S.k); height: self.width; }
+                    }
+                    VerticalLayout {
+                        x: (120px * S.k); width: parent.width - self.x - side.width - (48px * S.k); height: parent.height;
+                        alignment: center;
+                        spacing: (2px * S.k);
+                        Text { text: t.name; font-size: Type.label; font-weight: 600; color: t.earned ? Theme.text : Theme.text2; overflow: elide; }
+                        Text { text: t.detail; font-size: Type.hint; color: Theme.hint; wrap: word-wrap; overflow: elide; max-height: Type.hint * 2.5; }
+                    }
+                    side := HorizontalLayout {
+                        x: parent.width - self.width - (24px * S.k); width: self.preferred-width; height: parent.height;
+                        spacing: (16px * S.k);
+                        Text { text: t.when; font-size: Type.hint; color: Theme.hint; vertical-alignment: center; }
+                        VerticalLayout { alignment: center; TrophyCup { grade: t.grade; width: 34px * S.t; height: self.width; opacity: t.earned ? 1 : 0.35; } }
+                    }
+                }
+            }
+            GlideRing {
+                on: root.focused && root.n > 0;
+                at-x: (12px * S.k); at-y: list.pad + root.li * list.lr;
+                w: parent.width - (24px * S.k); h: list.lh; radius: Shape.row;
+            }
+        }
+    }
     ScreenHeader { back: true; title: @tr("Trophies"); clicked => { AppState.click(Zone.profile-page, -1); } }
+    SortLabel { x: AppState.win-w - self.width - root.m; y: (122px * S.k); clicked => { AppState.click(Zone.profile-page, At.sort); } }
     // The game: its art, title, progress and grades.
     Rectangle {
         x: root.m - (root.open ? 0 : (40px * S.k)); y: (144px * S.k);
-        width: (440px * S.k); height: AppState.win-h - self.y - (100px * S.k);
+        width: (420px * S.k); height: AppState.win-h - self.y;
         animate x { duration: Motion.long; easing: Motion.glide; }
-        Rectangle {
+        Art {
             x: 0; y: 0; width: (300px * S.k); height: self.width;
             border-radius: (22px * S.k);
-            clip: true;
-            background: #ffffff12;
-            drop-shadow-blur: (30px * S.k);
-            drop-shadow-color: #00000080;
-            transform-scale: root.open ? 1 : 0.92;
-            animate transform-scale { duration: Motion.page; easing: Motion.pop; }
-            Image { source: AppState.prof-trophy-head.image; width: parent.width; height: parent.height; image-fit: cover; opacity: AppState.prof-trophy-head.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
+            source: AppState.prof-trophy-head.image; loaded: AppState.prof-trophy-head.loaded;
         }
         VerticalLayout {
             // Its own height, or its lines spread down the whole column.
-            y: (330px * S.k); width: parent.width; height: self.preferred-height;
+            y: (328px * S.k); width: parent.width; height: self.preferred-height;
             spacing: (10px * S.k);
-            Text { text: AppState.prof-trophy-head.title; font-size: (28px * S.k); font-weight: 700; color: Theme.text; wrap: word-wrap; }
-            Text { text: AppState.prof-trophy-head.line; font-size: (17px * S.k); color: Theme.text2; }
+            Text { text: AppState.prof-trophy-head.title; font-size: Type.head; font-weight: 700; color: Theme.text; width: (420px * S.k); wrap: word-wrap; max-height: Type.head * 3.8; overflow: elide; }
+            Text { text: AppState.prof-trophy-head.line; font-size: Type.sub; color: Theme.text2; width: (420px * S.k); wrap: word-wrap; }
             Rectangle { height: (6px * S.k); }
             HorizontalLayout {
-                spacing: (14px * S.k);
-                Text { text: round(AppState.prof-trophy-head.progress * 100) + "%"; font-size: (40px * S.k); font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                Rectangle {
-                    Rectangle {
-                        y: (parent.height - self.height) / 2; height: (8px * S.k);
-                        border-radius: self.height / 2;
-                        background: #ffffff1c;
-                        Rectangle {
-                            x: 0; height: parent.height; border-radius: parent.border-radius;
-                            width: parent.width * (root.open ? AppState.prof-trophy-head.progress : 0);
-                            background: Theme.accent.brighter(0.3);
-                            animate width { duration: Motion.slow; delay: Motion.step * 4; easing: Motion.glide; }
-                        }
-                    }
-                }
+                spacing: (18px * S.k);
+                Text { text: floor(AppState.prof-trophy-head.progress * 100) + "%"; font-size: Type.title; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                VerticalLayout { alignment: center; horizontal-stretch: 1; ProgressLine { height: (8px * S.k); value: AppState.prof-trophy-head.progress; shown: root.open; } }
             }
             Rectangle { height: (6px * S.k); }
             HorizontalLayout { alignment: start; GradeCounts {
                 platinum: AppState.prof-trophy-head.platinum; gold: AppState.prof-trophy-head.gold;
                 silver: AppState.prof-trophy-head.silver; bronze: AppState.prof-trophy-head.bronze;
-                cup: (26px * S.k);
+                cup: 25px * S.t;
             } }
-        }
-    }
-    // The list: earned first, as the console sorts it by default.
-    Flickable {
-        x: root.m + (500px * S.k) + (root.open ? 0 : (60px * S.k)); y: (144px * S.k);
-        width: AppState.win-w - self.x - root.m;
-        height: AppState.win-h - self.y - (90px * S.k);
-        animate x { duration: Motion.long; easing: Motion.glide; }
-        interactive: false;
-        property <length> lr: (104px * S.k);
-        property <int> li: AppState.zone == Zone.profile-page && AppState.idx >= 1000 ? AppState.idx - 1000 : 0;
-        content-height: AppState.prof-trophies.length * self.lr;
-        content-y: -max(0px, min(self.li * self.lr - (self.height - 2 * self.lr), self.content-height - self.height));
-        animate content-y { duration: Motion.medium; easing: Motion.glide; }
-        for t[i] in AppState.prof-trophies: Rectangle {
-            property <bool> f: AppState.zone == Zone.profile-page && AppState.idx == 1000 + i;
-            y: i * parent.lr;
-            height: parent.lr - (10px * S.k);
-            border-radius: Shape.row;
-            background: #ffffff0a;
-            RowFocus { on: f; hover: pp-ta-tr.has-hover; }
-            opacity: root.open ? 1 : 0;
-            animate opacity { duration: Motion.base; delay: root.open ? Motion.step * min(i, 12) : 0ms; easing: Motion.standard; }
-            pp-ta-tr := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, 1000 + i); } }
-            Rectangle {
-                x: (12px * S.k); y: (12px * S.k);
-                width: parent.height - (24px * S.k); height: self.width;
-                border-radius: (10px * S.k);
-                clip: true;
-                background: #ffffff10;
-                Image { source: t.icon; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? (t.earned ? 1 : 0.35) : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-                if !t.loaded: Image { source: Icons.lock; colorize: Theme.hint; width: (26px * S.k); height: self.width; opacity: t.earned ? 0 : 1; }
-            }
-            VerticalLayout {
-                x: parent.height + (8px * S.k); width: parent.width - self.x - (240px * S.k);
-                alignment: center;
-                spacing: (4px * S.k);
-                Text { text: t.name; font-size: (19px * S.k); font-weight: 600; color: t.earned ? Theme.text : Theme.text2; overflow: elide; }
-                Text { text: t.detail; font-size: (15px * S.k); color: Theme.hint; overflow: elide; }
-            }
-            HorizontalLayout {
-                x: parent.width - self.width - (24px * S.k); width: self.preferred-width; height: parent.height;
-                spacing: (12px * S.k);
-                Text { text: t.when; font-size: (15px * S.k); color: Theme.hint; vertical-alignment: center; }
-                TrophyCup { grade: t.grade; width: (30px * S.k); height: self.width; y: (parent.height - self.height) / 2; opacity: t.earned ? 1 : 0.35; }
-            }
         }
     }
 }
 
+// Your page, as a console's: who you are and your numbers over your wallpaper, then its sections as
+// tabs. Going down a section, the header folds away and the tabs stay under the title.
 export component ProfilePage inherits Rectangle {
     property <bool> entered: false;
-    init => { entered = true; }
+    init => { entered = true; self.keep(); }
     property <bool> on: entered && AppState.closing != 27;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
@@ -152,392 +224,423 @@ export component ProfilePage inherits Rectangle {
     animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     background: @linear-gradient(180deg, #0a0f1f 0%, #05070f 100%);
     TouchArea {}
-    property <length> m: (96px * S.k);
+
+    property <length> m: Shape.margin;
+    property <length> full: AppState.win-w - 2 * root.m;
     property <bool> focused: AppState.zone == Zone.profile-page && !AppState.prof-edit && !AppState.prof-trophy-open;
-    // The cover: your wallpaper, lower while editing (the rows need the room).
-    property <length> cover-h: AppState.prof-edit ? AppState.win-h * 0.27 : AppState.win-h * 0.36;
-    animate cover-h { duration: Motion.long; easing: Motion.glide; }
-    property <length> av: AppState.prof-edit ? (150px * S.k) : (184px * S.k);
-    animate av { duration: Motion.long; easing: Motion.glide; }
-    property <length> body-y: root.cover-h + root.av * 0.4 + (44px * S.k);
+    // What the highlight is on in the section, kept while the focus is elsewhere (it fades in place).
+    property <int> at: root.focused && AppState.idx >= At.games && AppState.idx < At.trophies ? AppState.idx : -1;
+    property <int> li: -1;
+    property <bool> lon: false;
+    changed at => { self.keep(); }
+    function keep() { if (self.at >= 0) { self.li = self.at; self.lon = true; } else { self.lon = false; } }
 
-    // The sections, one under the other: your numbers, your games, your captures, your trophies.
-    property <length> stats-h: (118px * S.k);
-    property <length> tw: (200px * S.k);
+    // ---------------------------------------------------------------- the page's measures
+    property <length> av: AppState.prof-edit ? (140px * S.k) : (164px * S.k);
+    property <length> head-y: (128px * S.k);
+    property <length> tabs-y: (322px * S.k);
+    // Past the first row (or the list's second line) the header is out of the way.
+    property <bool> deep: !AppState.prof-edit && root.at >= 0 && (
+        AppState.prof-tab == 0 ? root.at >= At.caps
+        : AppState.prof-tab == 1 ? root.at - At.games >= AppState.prof-cols
+        : AppState.prof-tab == 2 ? root.at - At.sets >= 2
+        : root.at - At.caps >= AppState.prof-cap-cols);
+    property <length> lift: root.deep ? root.tabs-y - (112px * S.k) : 0px;
+    animate lift { duration: Motion.long; easing: Motion.glide; }
+    property <length> body-y: root.tabs-y - root.lift + (62px * S.k);
+    // The section's height once the header has settled: what scrolling goes by.
+    property <length> view: AppState.win-h - (root.deep ? (174px * S.k) : root.tabs-y + (62px * S.k));
+    property <length> top: (18px * S.k);
+    property <length> foot: (96px * S.k);
     property <length> gap: (24px * S.k);
-    property <length> head: (46px * S.k);
-    property <length> games-y: root.body-y + root.stats-h + (48px * S.k);
-    property <length> games-h: root.head + (AppState.prof-games.length > 0 ? root.tw + (96px * S.k) : (60px * S.k));
-    property <length> cw: (300px * S.k);
-    property <length> ch: root.cw * 9 / 16;
-    property <length> caps-y: root.games-y + root.games-h + (28px * S.k);
-    property <length> caps-h: root.head + (AppState.prof-captures.length > 0 ? root.ch + (40px * S.k) : (60px * S.k));
-    property <length> rh: (108px * S.k);
-    property <length> sets-y: root.caps-y + root.caps-h + (28px * S.k);
-    property <length> sets-h: AppState.prof-sets.length > 0 ? root.head + AppState.prof-sets.length * root.rh : 0;
-    property <length> content-h: root.sets-y + root.sets-h + (110px * S.k);
-    // Down the page with the focus, as far as needed to keep the focused section in view.
-    property <int> fi: root.focused ? AppState.idx : 0;
-    property <length> want: root.fi >= 300 ? root.sets-y + root.head + (root.fi - 300) * root.rh - AppState.win-h * 0.45
-        : root.fi >= 200 ? root.caps-y - AppState.win-h * 0.32
-        : root.fi >= 100 ? root.games-y - AppState.win-h * 0.28
-        : 0;
-    property <length> scroll: AppState.prof-edit ? 0 : max(0px, min(root.want, root.content-h - AppState.win-h));
+    property <length> title-h: Type.label * 1.3 + (14px * S.k);
+    // Under a cover: its name and your time in it.
+    property <length> words: Type.sub * 1.25 + Type.small * 1.3 + (18px * S.k);
 
-    page := Rectangle {
-        y: -root.scroll;
-        height: max(AppState.win-h, root.content-h);
-        animate y { duration: Motion.medium; easing: Motion.glide; }
-        // The cover comes down into place as the page opens.
-        Rectangle {
-            x: 0; y: root.entered ? 0 : -(36px * S.k); width: root.width; height: root.cover-h;
-            opacity: root.entered ? 1 : 0;
-            animate y { duration: Motion.page; easing: Motion.glide; }
-            animate opacity { duration: Motion.long; easing: Motion.standard; }
-            clip: true;
-            Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
-            // A wash of your colour, then down into the page.
-            Rectangle { background: @linear-gradient(120deg, AppState.user-color.with-alpha(0.35) 0%, AppState.user-color.with-alpha(0) 60%); }
-            Rectangle { background: @linear-gradient(180deg, #05070f00 35%, #0a0f1fee 92%, #0a0f1f 100%); }
+    // ---------------------------------------------------------------- the cover: your wallpaper
+    if !AppState.prof-direct: Rectangle {
+        x: 0; y: -root.lift * 0.5; width: root.width; height: (430px * S.k);
+        opacity: !root.entered ? 0 : root.deep ? 0.35 : 1;
+        animate opacity { duration: Motion.long; easing: Motion.standard; }
+        clip: true;
+        Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+        // A wash of your colour, then down into the page.
+        Rectangle { background: @linear-gradient(120deg, AppState.user-color.with-alpha(0.35) 0%, AppState.user-color.with-alpha(0) 60%); }
+        Rectangle { background: @linear-gradient(180deg, #05070f66 0%, #0a0f1f99 55%, #090e1d 100%); }
+    }
+    if !AppState.prof-direct: ScreenHeader { back: true; title: AppState.prof-edit ? @tr("Edit profile") : @tr("Profile"); clicked => { AppState.click(Zone.profile-page, -1); } }
+
+    // ---------------------------------------------------------------- who you are
+    if !AppState.prof-direct: Rectangle {
+        x: 0; y: -root.lift; width: root.width; height: root.tabs-y;
+        opacity: !root.entered || root.deep ? 0 : 1;
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        AvatarCircle {
+            x: root.m; y: root.head-y;
+            size: root.av;
+            initial: AppState.user-initial; tint: AppState.user-color;
+            picture: AppState.user-picture; has-picture: AppState.user-has-picture;
+            transform-scale: root.entered ? 1 : 0.8;
+            animate transform-scale { duration: Motion.page; easing: Motion.pop; }
         }
-        ScreenHeader { back: true; title: AppState.prof-edit ? @tr("Edit profile") : @tr("Profile"); clicked => { AppState.click(Zone.profile-page, -1); } }
-        // Your avatar, large, over the cover's edge; it pops in once the cover is down.
-        Rectangle {
-            x: root.m - (8px * S.k); y: root.cover-h - root.av * 0.6 - (8px * S.k);
-            width: root.av + (16px * S.k); height: self.width;
-            border-radius: self.width / 2;
-            background: #0a0f1f;
-            drop-shadow-blur: (40px * S.k);
-            drop-shadow-color: #00000099;
-            opacity: root.entered ? 1 : 0;
-            transform-scale: root.entered ? 1 : 0.6;
-            animate opacity { duration: Motion.base; delay: Motion.step * 4; easing: Motion.standard; }
-            animate transform-scale { duration: Motion.page; delay: Motion.step * 4; easing: Motion.pop; }
-            AvatarCircle {
-                x: (8px * S.k); y: (8px * S.k);
-                size: root.av;
-                initial: AppState.user-initial; tint: AppState.user-color;
-                picture: AppState.user-picture; has-picture: AppState.user-has-picture;
-            }
-        }
-        // Name, what you're doing, who plays here.
         VerticalLayout {
-            x: root.m + root.av + (40px * S.k) + (root.entered ? 0 : (24px * S.k)); y: root.cover-h - (4px * S.k);
-            width: AppState.win-w - root.m * 2 - root.av - (40px * S.k) - pp-pbtn.preferred-width - (24px * S.k);
+            x: root.m + root.av + (36px * S.k); y: root.head-y;
+            width: root.full - root.av - (36px * S.k) - buttons.width - (24px * S.k);
+            height: root.av;
+            alignment: center;
             spacing: (6px * S.k);
-            opacity: root.entered ? 1 : 0;
-            animate x { duration: Motion.long; delay: Motion.step * 6; easing: Motion.glide; }
-            animate opacity { duration: Motion.medium; delay: Motion.step * 6; easing: Motion.standard; }
-            Text { text: AppState.user-name; font-size: (44px * S.t); font-weight: 700; color: Theme.text; overflow: elide; }
+            Text { text: AppState.user-name; font-size: Type.title; font-weight: 700; color: Theme.text; overflow: elide; }
             HorizontalLayout {
                 spacing: (10px * S.k);
+                VerticalLayout { alignment: center; Rectangle { width: 11px * S.t; height: self.width; border-radius: self.width / 2; background: AppState.profile-playing ? Theme.ok : Theme.accent.brighter(0.4); } }
+                Text { text: AppState.profile-status + "  ·  " + AppState.prof-people; font-size: Type.hint; color: AppState.profile-playing ? Theme.ok : Theme.text2; overflow: elide; horizontal-stretch: 1; }
+            }
+            // Your numbers, on one line: only what's really counted.
+            if !AppState.prof-edit: HorizontalLayout {
                 alignment: start;
-                Rectangle { width: (12px * S.k); height: self.width; y: (8px * S.k); border-radius: self.width / 2; background: AppState.profile-playing ? Theme.ok : Theme.accent.brighter(0.4); }
-                Text { text: AppState.profile-status + "  ·  " + AppState.prof-people; font-size: (18px * S.k); color: AppState.profile-playing ? Theme.ok : Theme.text2; overflow: elide; }
+                spacing: (34px * S.k);
+                padding-top: (4px * S.k);
+                for st in AppState.prof-stats: HorizontalLayout {
+                    spacing: (10px * S.k);
+                    if st.icon == 3: VerticalLayout { alignment: center; TrophyCup { grade: 2; width: 24px * S.t; height: self.width; } }
+                    Text { text: st.value; font-size: Type.head; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    Text { text: st.label; font-size: Type.hint; color: Theme.text2; vertical-alignment: center; }
+                }
             }
         }
         // Edit profile, Switch user: to the right, level with the name.
-        pp-pbtn := HorizontalLayout {
-            x: AppState.win-w - self.width - root.m; y: root.cover-h + (8px * S.k);
-            width: self.preferred-width; height: (54px * S.k);
+        buttons := HorizontalLayout {
+            x: AppState.win-w - self.width - root.m; y: root.head-y + (root.av - self.height) / 2;
+            width: self.preferred-width; height: max((56px * S.k), Type.sub * 2.4);
             spacing: (14px * S.k);
-            opacity: root.entered ? 1 : 0;
-            animate opacity { duration: Motion.medium; delay: Motion.step * 7; easing: Motion.standard; }
             for b[i] in AppState.prof-buttons: Rectangle {
                 property <bool> f: root.focused && AppState.idx == i;
                 property <bool> cur: AppState.prof-edit && i == 0;
-                width: pp-pbl.preferred-width + (48px * S.k);
+                width: word.preferred-width + (48px * S.k);
                 border-radius: self.height / 2;
-                background: f ? #f2f5fb : cur ? #ffffff30 : pp-ta-pbt.has-hover ? #ffffff26 : #ffffff14;
-                border-width: 1px;
-                border-color: f ? transparent : #ffffff1c;
-                transform-scale: f ? 1.04 : 1.0;
+                background: f ? #f2f5fb : cur ? #ffffff3d : ta-b.has-hover ? #ffffff33 : #ffffff21;
                 animate background { duration: Motion.short; easing: Motion.standard; }
-                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
-                FocusRing { w: parent.width; h: parent.height; on: f; radius: parent.height / 2; glow: false; }
-                pp-pbl := Text { text: b; font-size: (18px * S.k); font-weight: 600; color: f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
-                pp-ta-pbt := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
+                word := Text { text: b; font-size: Type.sub; font-weight: 600; color: f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
+                ta-b := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
             }
         }
-        // Your numbers: a card each, one after another.
-        if !AppState.prof-edit: HorizontalLayout {
-            x: root.m; y: root.body-y;
-            width: AppState.win-w - root.m * 2;
-            height: root.stats-h;
-            spacing: (16px * S.k);
-            for st[i] in AppState.prof-stats: Rectangle {
-                property <bool> shown: false;
-                init => { self.shown = true; }
-                border-radius: (20px * S.k);
-                background: @linear-gradient(160deg, #ffffff14 0%, #ffffff08 100%);
-                border-width: 1px;
-                border-color: #ffffff14;
-                opacity: self.shown ? 1 : 0;
-                transform-scale: self.shown ? 1 : 0.94;
-                animate opacity { duration: Motion.medium; delay: Motion.step * (6 + i * 2); easing: Motion.standard; }
-                animate transform-scale { duration: Motion.long; delay: Motion.step * (6 + i * 2); easing: Motion.pop; }
-                Rectangle {
-                    x: (24px * S.k); y: (parent.height - self.height) / 2;
-                    width: (52px * S.k); height: self.width;
-                    border-radius: self.width / 2;
-                    background: st.icon == 3 ? #ffffff10 : AppState.user-color.with-alpha(0.28);
-                    if st.icon == 3: TrophyCup { grade: 2; width: (28px * S.k); height: self.width; }
-                    if st.icon != 3: Image {
-                        source: st.icon == 0 ? Icons.play : st.icon == 1 ? Icons.gamepad : Icons.gallery;
-                        colorize: Theme.text; width: (26px * S.k); height: self.width;
+        GlideRing {
+            property <int> i: root.focused && AppState.idx == 1 ? 1 : 0;
+            property <length> w0: b0.preferred-width + (48px * S.k);
+            on: root.focused && AppState.idx < 2;
+            at-x: buttons.x + (self.i == 1 ? self.w0 + (14px * S.k) : 0px); at-y: buttons.y;
+            w: self.i == 1 ? b1.preferred-width + (48px * S.k) : self.w0; h: buttons.height;
+            radius: buttons.height / 2;
+        }
+        // The buttons' words again, only to measure them for the highlight.
+        b0 := Text { visible: false; text: AppState.prof-buttons[0]; font-size: Type.sub; font-weight: 600; }
+        b1 := Text { visible: false; text: AppState.prof-buttons[1]; font-size: Type.sub; font-weight: 600; }
+    }
+    if !AppState.prof-edit && !AppState.prof-direct: Tabs {
+        y: root.tabs-y - root.lift;
+        tabs: [@tr("Overview"), @tr("Games"), @tr("Trophies"), @tr("Captures")];
+        current: AppState.prof-tab;
+        pad: AppState.pad-hints;
+        clicked(i) => { AppState.click(Zone.profile-page, At.tab - i); }
+    }
+
+    // ---------------------------------------------------------------- the section
+    if !AppState.prof-edit && !AppState.prof-direct: body := Rectangle {
+        x: 0; y: root.body-y; width: root.width; height: AppState.win-h - root.body-y;
+        clip: true;
+
+        // Overview: a line of what you last played, earned and captured, each scrolling across.
+        if AppState.prof-tab == 0: over := Rectangle {
+            property <length> tw: (200px * S.k);
+            property <length> lw: (420px * S.k);
+            property <length> lh: max((104px * S.k), Type.sub * 1.25 + Type.hint * 1.25 + (40px * S.k));
+            property <length> cw: (320px * S.k);
+            property <length> ch: self.cw * 9 / 16;
+            property <int> games: min(AppState.prof-games.length, 12);
+            property <int> caps: min(AppState.prof-captures.length, 12);
+            property <length> none-h: Type.sub * 1.4;
+            property <length> latest-y: root.top + root.title-h + (self.games > 0 ? self.tw + root.words : self.none-h) + (30px * S.k);
+            property <length> caps-y: self.latest-y + (AppState.prof-latest.length > 0 ? root.title-h + self.lh + (34px * S.k) : 0px);
+            property <length> content: self.caps-y + root.title-h + (self.caps > 0 ? self.ch : self.none-h) + root.foot;
+            // Which row the highlight is on, and how far along: the others stay where they were left.
+            property <int> kind: root.li >= At.latest ? 2 : root.li >= At.caps ? 3 : 1;
+            property <int> n: root.li < 0 ? 0 : self.kind == 2 ? root.li - At.latest : self.kind == 3 ? root.li - At.caps : root.li - At.games;
+            // A row slides as far as its selected thing needs to show whole, on the highlight's clock.
+            pure function slide(k: int, step: length, count: int) -> length {
+                return self.kind != k ? 0px : -max(0px, min(self.n * step - (root.full - 2 * step), count * step - root.gap - root.full));
+            }
+            x: 0; width: root.width; height: self.content;
+            y: root.lon ? -max(0px, min((self.kind == 3 ? self.caps-y : self.kind == 2 ? self.latest-y - (120px * S.k) : 0px), self.content - root.view)) : 0;
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+
+            Text { x: root.m; y: root.top; text: @tr("Recently played"); font-size: Type.label; font-weight: 600; color: Theme.text; }
+            if over.games == 0: Text { x: root.m; y: root.top + root.title-h; width: root.full; text: @tr("Nothing played yet · the games you play show here, with your hours"); font-size: Type.sub; color: Theme.hint; overflow: elide; }
+            row1 := Rectangle {
+                x: root.m + over.slide(1, over.tw + root.gap, over.games); y: root.top + root.title-h; width: 0; height: over.tw + root.words;
+                animate x { duration: Motion.medium; easing: Motion.row; }
+                for i in over.games: GameTile {
+                    i: i; t: AppState.prof-games[i]; w: over.tw;
+                    x: i * (over.tw + root.gap); y: 0; height: parent.height;
+                    f: root.at == At.games + i;
+                    clicked => { AppState.click(Zone.profile-page, At.games + i); }
+                }
+            }
+            if AppState.prof-latest.length > 0: Text { x: root.m; y: over.latest-y; text: @tr("Latest trophies"); font-size: Type.label; font-weight: 600; color: Theme.text; }
+            row2 := Rectangle {
+                x: root.m + over.slide(2, over.lw + root.gap, AppState.prof-latest.length); y: over.latest-y + root.title-h; width: 0; height: over.lh;
+                animate x { duration: Motion.medium; easing: Motion.row; }
+                for t[i] in AppState.prof-latest: Arrival {
+                    i: i + 2;
+                    x: i * (over.lw + root.gap); y: 0; width: over.lw; height: over.lh;
+                    ListRow {
+                        border-radius: (16px * S.k);
+                        f: root.at == At.latest + i;
+                        clicked => { AppState.click(Zone.profile-page, At.latest + i); }
+                        Art {
+                            x: (14px * S.k); y: (parent.height - self.height) / 2; width: (76px * S.k); height: self.width;
+                            border-radius: (10px * S.k); source: t.icon; loaded: t.loaded;
+                        }
+                        VerticalLayout {
+                            x: (106px * S.k); width: parent.width - self.x - (20px * S.k) - 44px * S.t; height: parent.height;
+                            alignment: center; spacing: (3px * S.k);
+                            Text { text: t.name; font-size: Type.sub; font-weight: 600; color: Theme.text; overflow: elide; }
+                            Text { text: t.line; font-size: Type.hint; color: Theme.hint; overflow: elide; }
+                        }
+                        TrophyCup { x: parent.width - self.width - (20px * S.k); y: (parent.height - self.height) / 2; grade: t.grade; width: 30px * S.t; height: self.width; }
                     }
                 }
+            }
+            Text { x: root.m; y: over.caps-y; text: @tr("Latest captures"); font-size: Type.label; font-weight: 600; color: Theme.text; }
+            if over.caps == 0: Text { x: root.m; y: over.caps-y + root.title-h; width: root.full; text: @tr("No captures yet · your screenshots and video clips show here"); font-size: Type.sub; color: Theme.hint; overflow: elide; }
+            row3 := Rectangle {
+                x: root.m + over.slide(3, over.cw + root.gap, over.caps); y: over.caps-y + root.title-h; width: 0; height: over.ch;
+                animate x { duration: Motion.medium; easing: Motion.row; }
+                for i in over.caps: CaptureTile {
+                    i: i + 4; c: AppState.prof-captures[i];
+                    x: i * (over.cw + root.gap); y: 0; width: over.cw; height: over.ch;
+                    clicked => { AppState.click(Zone.profile-page, At.caps + i); }
+                }
+            }
+            GlideRing {
+                on: root.lon;
+                at-x: root.m + (over.kind == 2 ? over.slide(2, over.lw + root.gap, AppState.prof-latest.length) + over.n * (over.lw + root.gap)
+                    : over.kind == 3 ? over.slide(3, over.cw + root.gap, over.caps) + over.n * (over.cw + root.gap)
+                    : over.slide(1, over.tw + root.gap, over.games) + over.n * (over.tw + root.gap));
+                at-y: root.title-h + (over.kind == 2 ? over.latest-y : over.kind == 3 ? over.caps-y : root.top);
+                w: over.kind == 2 ? over.lw : over.kind == 3 ? over.cw : over.tw;
+                h: over.kind == 2 ? over.lh : over.kind == 3 ? over.ch : over.tw;
+                radius: over.kind == 2 ? (16px * S.k) : over.kind == 3 ? (14px * S.k) : (18px * S.k);
+            }
+        }
+
+        // Games: every one you've played, most recent first.
+        if AppState.prof-tab == 1: games := Rectangle {
+            property <int> cols: AppState.prof-cols;
+            property <length> tw: (root.full - (self.cols - 1) * root.gap) / self.cols;
+            property <length> rh: self.tw + root.words + (22px * S.k);
+            property <int> n: clamp(root.li - At.games, 0, max(0, AppState.prof-games.length - 1));
+            property <int> at-row: floor(self.n / self.cols);
+            property <length> content: root.top + ceil(AppState.prof-games.length / self.cols) * self.rh + root.foot;
+            x: 0; width: root.width; height: self.content;
+            y: -max(0px, min(self.at-row == 0 ? 0px : self.at-row * self.rh - (root.view - self.rh) * 0.4, self.content - root.view));
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+            if AppState.prof-games.length == 0: Text { x: root.m; y: root.top; width: root.full; text: @tr("Nothing played yet · the games you play show here, with your hours"); font-size: Type.sub; color: Theme.hint; wrap: word-wrap; }
+            for t[i] in AppState.prof-games: GameTile {
+                i: i; t: t; w: games.tw;
+                x: root.m + mod(i, games.cols) * (games.tw + root.gap);
+                y: root.top + floor(i / games.cols) * games.rh;
+                height: games.tw + root.words;
+                f: root.at == At.games + i;
+                clicked => { AppState.click(Zone.profile-page, At.games + i); }
+            }
+            GlideRing {
+                on: root.lon;
+                at-x: root.m + mod(games.n, games.cols) * (games.tw + root.gap); at-y: root.top + games.at-row * games.rh;
+                w: games.tw; h: games.tw; radius: (18px * S.k);
+            }
+        }
+
+        // Trophies: all of them counted, then a game a row, its progress and how many of each grade.
+        if AppState.prof-tab == 2: sets := Rectangle {
+            property <int> count: AppState.prof-sets.length;
+            property <length> sum-h: max((66px * S.k), Type.body * 1.25 + (28px * S.k));
+            property <length> lh: max((104px * S.k), Type.label * 1.25 + Type.hint * 1.25 + (36px * S.k));
+            property <length> lr: self.lh + (12px * S.k);
+            property <int> n: clamp(root.li - At.sets, 0, max(0, self.count - 1));
+            property <length> content: root.top + self.sum-h + self.count * self.lr + root.foot;
+            x: 0; width: root.width; height: self.content;
+            y: self.n < 2 ? 0 : -max(0px, min(self.sum-h + self.n * self.lr - (root.view - self.lr) * 0.4, self.content - root.view));
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+            if sets.count == 0: VerticalLayout {
+                x: root.m; y: root.top; width: root.full; height: self.preferred-height; spacing: (6px * S.k);
+                Text { text: @tr("No trophies yet"); font-size: Type.label; font-weight: 600; color: Theme.text; }
+                Text { text: @tr("PS4 games keep them when shadPS4 has the trophy key"); font-size: Type.sub; color: Theme.hint; width: root.full; wrap: word-wrap; }
+            }
+            if sets.count > 0: HorizontalLayout {
+                x: root.m; y: root.top - (6px * S.k); width: self.preferred-width; height: sets.sum-h - (12px * S.k);
+                spacing: (28px * S.k);
+                Text { text: AppState.prof-total.title; font-size: Type.body; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Text { text: AppState.prof-total.line; font-size: Type.hint; color: Theme.hint; vertical-alignment: center; }
                 VerticalLayout {
-                    x: (96px * S.k); width: parent.width - self.x - (16px * S.k);
                     alignment: center;
-                    spacing: (2px * S.k);
-                    Text { text: st.value; font-size: (32px * S.k); font-weight: 700; color: Theme.text; overflow: elide; }
-                    Text { text: st.label; font-size: (16px * S.k); color: Theme.hint; overflow: elide; }
-                }
-            }
-        }
-        // Your games, most recently played first.
-        if !AppState.prof-edit: Text {
-            x: root.m; y: root.games-y;
-            text: @tr("Recently played");
-            font-size: (24px * S.k); font-weight: 600; color: Theme.text;
-        }
-        if !AppState.prof-edit && AppState.prof-games.length == 0: Text {
-            x: root.m; y: root.games-y + root.head;
-            text: @tr("Nothing played yet · the games you play show here, with your hours");
-            font-size: (19px * S.k); color: Theme.hint;
-        }
-        if !AppState.prof-edit: Flickable {
-            x: root.m - (12px * S.k);
-            y: root.games-y + root.head - (12px * S.k);
-            width: AppState.win-w - root.m * 2 + (24px * S.k);
-            height: root.tw + (90px * S.k);
-            interactive: false;
-            property <int> gi: root.fi >= 100 && root.fi < 200 ? root.fi - 100 : 0;
-            content-width: AppState.prof-games.length * (root.tw + root.gap) + (24px * S.k);
-            // As far as needed to show the selected cover whole.
-            content-x: -max(0px, min(self.gi * (root.tw + root.gap) - (self.width - root.tw - 2 * root.gap), self.content-width - self.width));
-            animate content-x { duration: Motion.medium; easing: Motion.glide; }
-            for t[i] in AppState.prof-games: Rectangle {
-                property <bool> f: root.focused && AppState.idx == 100 + i;
-                property <bool> shown: false;
-                init => { self.shown = true; }
-                x: (12px * S.k) + i * (root.tw + root.gap);
-                y: (12px * S.k) + (self.shown ? 0 : (18px * S.k));
-                width: root.tw; height: root.tw + (70px * S.k);
-                opacity: self.shown ? 1 : 0;
-                animate opacity { duration: Motion.base; delay: Motion.step * (10 + min(i, 10)); easing: Motion.standard; }
-                animate y { duration: Motion.long; delay: Motion.step * (10 + min(i, 10)); easing: Motion.glide; }
-                pp-pcov := Rectangle {
-                    x: 0; y: 0; width: root.tw; height: root.tw;
-                    border-radius: (18px * S.k);
-                    clip: true;
-                    background: #ffffff12;
-                    transform-scale: f ? 1.05 : 1.0;
-                    animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
-                    Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-                    Rectangle {
-                        x: (10px * S.k); y: (10px * S.k);
-                        width: pp-ptb.preferred-width + (14px * S.k); height: (24px * S.k);
-                        border-radius: (7px * S.k);
-                        background: #000000a8;
-                        pp-ptb := Text { text: t.badge; font-size: (12px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
-                    }
-                }
-                Rectangle {
-                    x: -(root.tw * 0.025); y: -(root.tw * 0.025); width: root.tw * 1.05; height: root.tw * 1.05;
-                    FocusRing { w: parent.width; h: parent.height; on: f; radius: (19px * S.k); glow: false; }
-                }
-                Text { x: 0; y: root.tw + (16px * S.k); width: parent.width; height: (24px * S.k); vertical-alignment: top; text: t.label; font-size: (18px * S.k); font-weight: 600; color: f ? Theme.text : Theme.text2; overflow: elide; }
-                Text { x: 0; y: root.tw + (42px * S.k); width: parent.width; height: (20px * S.k); vertical-alignment: top; text: t.sub; font-size: (14px * S.k); color: Theme.hint; overflow: elide; }
-                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, 100 + i); } }
-            }
-        }
-        // Your latest screenshots and video clips.
-        if !AppState.prof-edit: Text {
-            x: root.m; y: root.caps-y;
-            text: @tr("Captures");
-            font-size: (24px * S.k); font-weight: 600; color: Theme.text;
-        }
-        if !AppState.prof-edit && AppState.prof-captures.length == 0: Text {
-            x: root.m; y: root.caps-y + root.head;
-            text: @tr("No captures yet · your screenshots and video clips show here");
-            font-size: (19px * S.k); color: Theme.hint;
-        }
-        if !AppState.prof-edit: Flickable {
-            x: root.m - (12px * S.k);
-            y: root.caps-y + root.head - (12px * S.k);
-            width: AppState.win-w - root.m * 2 + (24px * S.k);
-            height: root.ch + (36px * S.k);
-            interactive: false;
-            property <int> ci: root.fi >= 200 && root.fi < 300 ? root.fi - 200 : 0;
-            content-width: AppState.prof-captures.length * (root.cw + root.gap) + (24px * S.k);
-            content-x: -max(0px, min(self.ci * (root.cw + root.gap) - (self.width - root.cw - 2 * root.gap), self.content-width - self.width));
-            animate content-x { duration: Motion.medium; easing: Motion.glide; }
-            for c[i] in AppState.prof-captures: Rectangle {
-                property <bool> f: root.focused && AppState.idx == 200 + i;
-                property <bool> shown: false;
-                init => { self.shown = true; }
-                x: (12px * S.k) + i * (root.cw + root.gap);
-                y: (12px * S.k) + (self.shown ? 0 : (18px * S.k));
-                width: root.cw; height: root.ch;
-                opacity: self.shown ? 1 : 0;
-                animate opacity { duration: Motion.base; delay: Motion.step * (14 + min(i, 10)); easing: Motion.standard; }
-                animate y { duration: Motion.long; delay: Motion.step * (14 + min(i, 10)); easing: Motion.glide; }
-                pp-cap := Rectangle {
-                    border-radius: (14px * S.k);
-                    clip: true;
-                    background: #ffffff12;
-                    transform-scale: f ? 1.05 : 1.0;
-                    animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
-                    Image { source: c.image; width: parent.width; height: parent.height; image-fit: cover; opacity: c.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-                    if c.video: Rectangle {
-                        x: parent.width - self.width - (10px * S.k); y: parent.height - self.height - (10px * S.k);
-                        width: pp-cl.preferred-width + (34px * S.k); height: (26px * S.k);
-                        border-radius: (8px * S.k);
-                        background: #000000b0;
-                        Image { x: (8px * S.k); source: Icons.play; colorize: #ffffff; width: (12px * S.k); height: self.width; }
-                        pp-cl := Text { x: (24px * S.k); text: c.length; font-size: (13px * S.k); font-weight: 600; color: #ffffff; vertical-alignment: center; }
-                    }
-                }
-                Rectangle {
-                    x: -(root.cw * 0.025); y: -(root.ch * 0.025); width: root.cw * 1.05; height: root.ch * 1.05;
-                    FocusRing { w: parent.width; h: parent.height; on: f; radius: (15px * S.k); glow: false; }
-                }
-                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, 200 + i); } }
-            }
-        }
-        // Your trophies: a game a row, its progress and how many of each grade.
-        if !AppState.prof-edit && AppState.prof-sets.length > 0: Text {
-            x: root.m; y: root.sets-y;
-            text: @tr("Trophies");
-            font-size: (24px * S.k); font-weight: 600; color: Theme.text;
-        }
-        if !AppState.prof-edit: Rectangle {
-          x: 0; y: 0; width: root.width; height: parent.height;
-          for s[i] in AppState.prof-sets: Rectangle {
-            property <bool> f: root.focused && AppState.idx == 300 + i;
-            property <bool> shown: false;
-            init => { self.shown = true; }
-            x: root.m; y: root.sets-y + root.head + i * root.rh;
-            width: min(AppState.win-w - root.m * 2, (1280px * S.k)); height: root.rh - (12px * S.k);
-            border-radius: Shape.row;
-            background: #ffffff0a;
-            RowFocus { on: f; hover: pp-ta-set.has-hover; }
-            opacity: self.shown ? 1 : 0;
-            animate opacity { duration: Motion.base; delay: Motion.step * (18 + min(i, 10)); easing: Motion.standard; }
-            Rectangle {
-                x: (12px * S.k); y: (12px * S.k);
-                width: parent.height - (24px * S.k); height: self.width;
-                border-radius: (12px * S.k);
-                clip: true;
-                background: #ffffff12;
-                Image { source: s.image; width: parent.width; height: parent.height; image-fit: cover; opacity: s.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-            }
-            VerticalLayout {
-                x: parent.height + (8px * S.k); width: parent.width * 0.42;
-                alignment: center;
-                spacing: (4px * S.k);
-                Text { text: s.title; font-size: (20px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                Text { text: s.line; font-size: (15px * S.k); color: Theme.hint; overflow: elide; }
-            }
-            GradeCounts {
-                x: parent.width * 0.42 + parent.height + (32px * S.k); y: (parent.height - self.height) / 2;
-                platinum: s.platinum; gold: s.gold; silver: s.silver; bronze: s.bronze;
-                fg: Theme.text2;
-            }
-            // Progress: the share of the set's points earned.
-            Rectangle {
-                x: parent.width - self.width - (28px * S.k); y: (parent.height - self.height) / 2;
-                width: (200px * S.k); height: (40px * S.k);
-                Text { x: 0; y: 0; width: parent.width; horizontal-alignment: right; text: round(s.progress * 100) + "%"; font-size: (18px * S.k); font-weight: 700; color: Theme.text; }
-                Rectangle {
-                    y: parent.height - self.height; height: (6px * S.k);
-                    border-radius: self.height / 2;
-                    background: #ffffff1c;
-                    Rectangle {
-                        x: 0; height: parent.height; border-radius: parent.border-radius;
-                        width: parent.width * (root.entered ? s.progress : 0);
-                        background: Theme.accent.brighter(0.3);
-                        animate width { duration: Motion.slow; delay: Motion.step * (20 + min(i, 10)); easing: Motion.glide; }
+                    GradeCounts {
+                        platinum: AppState.prof-total.platinum; gold: AppState.prof-total.gold; silver: AppState.prof-total.silver; bronze: AppState.prof-total.bronze;
+                        cup: 24px * S.t; fg: Theme.text;
                     }
                 }
             }
-            pp-ta-set := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, 300 + i); } }
-        }
-        }
-        // Edit profile: who you are, row by row (Settings' own rows).
-        if AppState.prof-edit: Flickable {
-            x: root.m; y: root.body-y;
-            width: min(AppState.win-w - root.m * 2, (1100px * S.k));
-            height: AppState.win-h - self.y - (84px * S.k);
-            interactive: false;
-            property <length> er: (74px * S.k);
-            content-height: AppState.prof-rows.length * self.er;
-            content-y: -max(0px, min(AppState.idx * self.er - (self.height - 2 * self.er), self.content-height - self.height));
-            animate content-y { duration: Motion.medium; easing: Motion.standard; }
-            for r[i] in AppState.prof-rows: Rectangle {
-                property <bool> f: AppState.zone == Zone.profile-page && AppState.idx == i;
-                property <bool> cycle: r.kind == 3;
-                property <bool> shown: false;
-                init => { self.shown = true; }
-                y: i * parent.er;
-                height: parent.er - (8px * S.k);
-                border-radius: Shape.row;
-                background: #ffffff0a;
-                RowFocus { on: f; hover: pp-ta-pr.has-hover; }
-                opacity: self.shown ? 1 : 0;
-                animate opacity { duration: Motion.base; delay: Motion.step * i; easing: Motion.standard; }
-                pp-ta-pr := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, i); } }
-                VerticalLayout {
-                    x: (24px * S.k);
-                    width: parent.width * 0.55;
-                    alignment: center;
-                    spacing: (2px * S.k);
-                    Text { text: r.label; font-size: (19px * S.k); font-weight: 600; color: r.danger ? #ff8a80 : Theme.text; overflow: elide; }
-                    if r.hint != "": Text { text: r.hint; font-size: (14px * S.k); color: r.hint-kind == 2 ? #ffb4a8 : Theme.hint; overflow: elide; }
-                }
-                HorizontalLayout {
-                    x: parent.width - self.width - (18px * S.k);
-                    width: self.preferred-width; height: parent.height;
-                    spacing: (10px * S.k);
-                    if cycle: Rectangle {
-                        width: (34px * S.k); height: self.width; y: (parent.height - self.height) / 2;
-                        border-radius: self.width / 2;
-                        background: pp-ta-pl.has-hover ? #ffffff1a : transparent;
-                        Image { source: Icons.chevl; colorize: Theme.text2; width: (18px * S.k); height: self.width; }
-                        pp-ta-pl := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, -2 - 2 * i); } }
+            if sets.count > 0: SortLabel { x: AppState.win-w - self.width - root.m; y: root.top - (6px * S.k) + (sets.sum-h - (12px * S.k) - self.height) / 2; clicked => { AppState.click(Zone.profile-page, At.sort); } }
+            for s[i] in AppState.prof-sets: Arrival {
+                i: i;
+                x: root.m; y: root.top + sets.sum-h + i * sets.lr;
+                width: root.full; height: sets.lh;
+                ListRow {
+                    f: root.at == At.sets + i;
+                    clicked => { AppState.click(Zone.profile-page, At.sets + i); }
+                    Art {
+                        x: (12px * S.k); y: (parent.height - self.height) / 2; width: (80px * S.k); height: self.width;
+                        border-radius: (12px * S.k); source: s.image; loaded: s.loaded;
                     }
-                    Text { text: r.value; font-size: (18px * S.k); color: Theme.text2; vertical-alignment: center; }
-                    if cycle: Rectangle {
-                        width: (34px * S.k); height: self.width; y: (parent.height - self.height) / 2;
-                        border-radius: self.width / 2;
-                        background: pp-ta-pn.has-hover ? #ffffff1a : transparent;
-                        Image { source: Icons.chevr; colorize: Theme.text2; width: (18px * S.k); height: self.width; }
-                        pp-ta-pn := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, -3 - 2 * i); } }
+                    VerticalLayout {
+                        x: (114px * S.k); width: parent.width - self.x - (300px * S.k) - grades.width - (60px * S.k); height: parent.height;
+                        alignment: center; spacing: (3px * S.k);
+                        Text { text: s.title; font-size: Type.label; font-weight: 600; color: Theme.text; overflow: elide; }
+                        Text { text: s.line; font-size: Type.hint; color: Theme.hint; overflow: elide; }
                     }
-                    if !cycle: Image { source: Icons.chevr; colorize: Theme.hint; width: (20px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+                    grades := GradeCounts {
+                        x: parent.width - (300px * S.k) - self.width - (36px * S.k); y: (parent.height - self.height) / 2;
+                        platinum: s.platinum; gold: s.gold; silver: s.silver; bronze: s.bronze;
+                        cup: 20px * S.t;
+                    }
+                    // Progress: the share of the set's points earned.
+                    HorizontalLayout {
+                        x: parent.width - self.width - (28px * S.k); width: (272px * S.k); height: parent.height;
+                        spacing: (16px * S.k);
+                        VerticalLayout { alignment: center; horizontal-stretch: 1; ProgressLine { value: s.progress; } }
+                        Text { text: floor(s.progress * 100) + "%"; width: 58px * S.t; horizontal-alignment: right; font-size: Type.sub; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    }
                 }
+            }
+            GlideRing {
+                on: root.lon && sets.count > 0;
+                at-x: root.m; at-y: root.top + sets.sum-h + sets.n * sets.lr;
+                w: root.full; h: sets.lh; radius: Shape.row;
+            }
+        }
+
+        // Captures: your latest, as in the Media gallery.
+        if AppState.prof-tab == 3: caps := Rectangle {
+            property <int> cols: AppState.prof-cap-cols;
+            property <length> gap: (16px * S.k);
+            property <length> cw: (root.full - (self.cols - 1) * self.gap) / self.cols;
+            property <length> ch: self.cw * 9 / 16;
+            property <length> rh: self.ch + self.gap;
+            property <length> note-h: AppState.prof-captures-note != "" ? Type.hint * 1.3 + (16px * S.k) : 0px;
+            property <int> n: clamp(root.li - At.caps, 0, max(0, AppState.prof-captures.length - 1));
+            property <int> at-row: floor(self.n / self.cols);
+            property <length> content: root.top + self.note-h + ceil(AppState.prof-captures.length / self.cols) * self.rh + root.foot;
+            x: 0; width: root.width; height: self.content;
+            y: -max(0px, min(self.at-row == 0 ? 0px : self.note-h + self.at-row * self.rh - (root.view - self.rh) * 0.4, self.content - root.view));
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+            if AppState.prof-captures.length == 0: Text { x: root.m; y: root.top; width: root.full; text: @tr("No captures yet · your screenshots and video clips show here"); font-size: Type.sub; color: Theme.hint; wrap: word-wrap; }
+            if AppState.prof-captures-note != "": Text { x: root.m; y: root.top - (6px * S.k); text: AppState.prof-captures-note; font-size: Type.hint; color: Theme.hint; }
+            for c[i] in AppState.prof-captures: CaptureTile {
+                i: i; c: c;
+                x: root.m + mod(i, caps.cols) * (caps.cw + caps.gap); y: root.top + caps.note-h + floor(i / caps.cols) * caps.rh;
+                width: caps.cw; height: caps.ch;
+                clicked => { AppState.click(Zone.profile-page, At.caps + i); }
+            }
+            GlideRing {
+                on: root.lon;
+                at-x: root.m + mod(caps.n, caps.cols) * (caps.cw + caps.gap); at-y: root.top + caps.note-h + caps.at-row * caps.rh;
+                w: caps.cw; h: caps.ch; radius: (14px * S.k);
             }
         }
     }
-    // A game's trophies, over the page: the game and its progress on the left, the list on the right.
-    TrophyList {}
+
+    // ---------------------------------------------------------------- Edit profile
+    // Who you are, row by row (Settings' own rows).
+    if AppState.prof-edit: edit := Rectangle {
+        property <length> lh: max((68px * S.k), Type.label * 1.25 + Type.hint * 1.25 + (22px * S.k));
+        property <length> er: self.lh + (8px * S.k);
+        property <int> n: AppState.zone == Zone.profile-page ? clamp(AppState.idx, 0, max(0, AppState.prof-rows.length - 1)) : self.kept;
+        property <int> kept: 0;
+        changed n => { self.kept = self.n; }
+        property <length> content: root.top + AppState.prof-rows.length * self.er + root.foot;
+        x: 0; y: root.head-y + root.av + (16px * S.k);
+        width: root.width; height: AppState.win-h - self.y;
+        clip: true;
+        Rectangle {
+            x: root.m; width: min(root.full, (1200px * S.k)); height: edit.content;
+            y: -max(0px, min(edit.n * edit.er - (edit.height - edit.er) * 0.5, edit.content - edit.height));
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+            for r[i] in AppState.prof-rows: Arrival {
+                property <bool> cycle: r.kind == 3;
+                i: i;
+                x: 0; y: root.top + i * edit.er; width: parent.width; height: edit.lh;
+                ListRow {
+                    f: AppState.zone == Zone.profile-page && edit.n == i;
+                    clicked => { AppState.click(Zone.profile-page, i); }
+                    VerticalLayout {
+                        x: (24px * S.k); width: parent.width - value.width - (60px * S.k); height: parent.height;
+                        alignment: center;
+                        spacing: (2px * S.k);
+                        Text { text: r.label; font-size: Type.label; font-weight: 600; color: r.danger ? #ff8a80 : Theme.text; overflow: elide; }
+                        if r.hint != "": Text { text: r.hint; font-size: Type.hint; color: r.hint-kind == 2 ? #ffb4a8 : Theme.hint; overflow: elide; }
+                    }
+                    value := HorizontalLayout {
+                        x: parent.width - self.width - (18px * S.k);
+                        width: self.preferred-width; height: parent.height;
+                        spacing: (10px * S.k);
+                        if cycle: VerticalLayout { alignment: center; Rectangle {
+                            width: (36px * S.k); height: self.width; border-radius: self.width / 2;
+                            background: ta-l.has-hover ? #ffffff1a : transparent;
+                            Image { source: Icons.chevl; colorize: Theme.text2; width: (20px * S.k); height: self.width; }
+                            ta-l := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, -2 - 2 * i); } }
+                        } }
+                        Text { text: r.value; font-size: Type.sub; color: Theme.text2; vertical-alignment: center; }
+                        VerticalLayout { alignment: center; Rectangle {
+                            width: (36px * S.k); height: self.width; border-radius: self.width / 2;
+                            background: cycle && ta-r.has-hover ? #ffffff1a : transparent;
+                            Image { source: Icons.chevr; colorize: cycle ? Theme.text2 : Theme.hint; width: (20px * S.k); height: self.width; }
+                            ta-r := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-page, cycle ? -3 - 2 * i : i); } }
+                        } }
+                    }
+                }
+            }
+            GlideRing {
+                on: AppState.zone == Zone.profile-page && AppState.prof-rows.length > 0;
+                at-x: 0; at-y: root.top + edit.n * edit.er; w: parent.width; h: edit.lh; radius: Shape.row;
+            }
+        }
+    }
+
+    // A game's trophies, over the page.
+    trophy-list := TrophyList {}
     // What the buttons do, over everything (a soft shade under them where the page scrolls by).
     Rectangle {
         y: AppState.win-h - self.height; height: (110px * S.k);
         background: @linear-gradient(180deg, #05070f00 0%, #05070fe6 70%);
-        opacity: root.scroll > 0 && !AppState.prof-trophy-open ? 1 : 0;
-        animate opacity { duration: Motion.short; easing: Motion.standard; }
     }
+    property <bool> sorts: AppState.prof-trophy-open || (AppState.prof-tab == 2 && AppState.prof-sets.length > 0);
     HintBar {
         pad: AppState.pad-hints;
         hints: AppState.prof-edit
             ? (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "◂ ▸", l: @tr("Change") }, { k: "○", l: @tr("Back") }]
                 : [{ k: "Enter", l: @tr("Select") }, { k: "◂ ▸", l: @tr("Change") }, { k: "Esc", l: @tr("Back") }])
-            : AppState.prof-trophy-open ? (AppState.pad-hints ? [{ k: "○", l: @tr("Back") }] : [{ k: "Esc", l: @tr("Back") }])
-            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Back") }]
-                : [{ k: "Enter", l: @tr("Select") }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }]);
+            : AppState.prof-trophy-open && trophy-list.on-secret
+            ? (AppState.pad-hints ? [{ k: "✕", l: trophy-list.on-shown ? @tr("Hide") : @tr("Show") }, { k: "△", l: @tr("Sort") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: trophy-list.on-shown ? @tr("Hide") : @tr("Show") }, { k: "/", l: @tr("Sort") }, { k: "Esc", l: @tr("Back") }])
+            : AppState.prof-trophy-open
+            ? (AppState.pad-hints ? [{ k: "△", l: @tr("Sort") }, { k: "○", l: @tr("Back") }] : [{ k: "/", l: @tr("Sort") }, { k: "Esc", l: @tr("Back") }])
+            : root.sorts
+            ? (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "△", l: @tr("Sort") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: @tr("Select") }, { k: "/", l: @tr("Sort") }, { k: "Esc", l: @tr("Back") }])
+            : root.at >= At.games && root.at < At.caps
+            ? (AppState.pad-hints ? [{ k: "✕", l: @tr("Play") }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: @tr("Play") }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }])
+            : (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }]);
     }
 }
 
@@ -549,16 +652,15 @@ export component ProfileCard inherits Rectangle {
     animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.profile-card, -1); } }
     Rectangle {
-        x: AppState.win-w - self.width - (96px * S.k);
+        x: AppState.win-w - self.width - Shape.margin;
         y: (100px * S.k);
-        width: (460px * S.k);
+        // Wider as its words grow.
+        width: max((480px * S.k), 440px * S.t);
         height: pcl.preferred-height;
         border-radius: Shape.card;
         background: Theme.sheet;
         border-width: 1px;
         border-color: Theme.sheet-line;
-        drop-shadow-blur: (50px * S.k);
-        drop-shadow-color: #000000aa;
         opacity: root.on ? 1 : 0;
         transform-scale: root.on ? 1.0 : 0.96;
         animate opacity { duration: Motion.short; easing: Motion.standard; }
@@ -569,36 +671,45 @@ export component ProfileCard inherits Rectangle {
             spacing: (6px * S.k);
             HorizontalLayout {
                 spacing: (18px * S.k);
-                Rectangle {
-                    width: (88px * S.k); height: self.width;
-                    border-radius: self.width / 2;
-                    clip: true;
-                    background: AppState.user-color;
-                    border-width: (3px * S.k);
-                    border-color: #ffffff30;
-                    if AppState.user-has-picture: Image { source: AppState.user-picture; width: parent.width; height: parent.height; image-fit: cover; }
-                    if !AppState.user-has-picture: Text { text: AppState.user-initial; font-size: (40px * S.k); font-weight: 700; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    AvatarCircle {
+                        size: (88px * S.k);
+                        initial: AppState.user-initial; tint: AppState.user-color;
+                        picture: AppState.user-picture; has-picture: AppState.user-has-picture;
+                    }
                 }
                 VerticalLayout {
                     alignment: center;
                     spacing: (4px * S.k);
-                    Text { text: AppState.user-name; font-size: (26px * S.k); font-weight: 700; color: Theme.text; overflow: elide; }
+                    horizontal-stretch: 1;
+                    Text { text: AppState.user-name; font-size: Type.head; font-weight: 700; color: Theme.text; overflow: elide; }
                     HorizontalLayout {
                         spacing: (8px * S.k);
-                        alignment: start;
-                        Rectangle { width: (10px * S.k); height: self.width; y: (7px * S.k); border-radius: self.width / 2; background: AppState.profile-playing ? Theme.ok : Theme.accent.brighter(0.4); }
-                        Text { text: AppState.profile-status; font-size: (16px * S.k); color: AppState.profile-playing ? Theme.ok : Theme.text2; overflow: elide; }
+                        VerticalLayout { alignment: center; Rectangle { width: 10px * S.t; height: self.width; border-radius: self.width / 2; background: AppState.profile-playing ? Theme.ok : Theme.accent.brighter(0.4); } }
+                        Text { text: AppState.profile-status; font-size: Type.hint; color: AppState.profile-playing ? Theme.ok : Theme.text2; overflow: elide; horizontal-stretch: 1; }
                     }
                 }
             }
-            Text { text: AppState.profile-stats; font-size: (16px * S.k); color: Theme.text2; }
-            Rectangle { height: (10px * S.k); }
-            for it[i] in AppState.profile-items: Rectangle {
-                property <bool> f: AppState.zone == Zone.profile-card && AppState.idx == i;
-                height: (58px * S.k);
-                RowFocus { on: f; hover: ta-pi.has-hover; }
-                Text { x: (18px * S.k); text: it; font-size: (18px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; height: parent.height; }
-                ta-pi := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.profile-card, i); } }
+            Rectangle { height: (4px * S.k); }
+            Text { text: AppState.profile-stats; font-size: Type.hint; color: Theme.text2; width: max((480px * S.k), 440px * S.t) - (56px * S.k); wrap: word-wrap; }
+            Rectangle { height: (8px * S.k); }
+            items := Rectangle {
+                property <length> rh: max((60px * S.k), Type.label * 1.25 + (28px * S.k));
+                property <bool> focused: AppState.zone == Zone.profile-card;
+                height: AppState.profile-items.length * self.rh;
+                for it[i] in AppState.profile-items: ListRow {
+                    f: items.focused && AppState.idx == i;
+                    x: 0; y: i * items.rh; width: parent.width; height: items.rh - (4px * S.k);
+                    clicked => { AppState.click(Zone.profile-card, i); }
+                    // A menu's lines, not cards: only the chosen one has a fill.
+                    background: self.f ? Theme.row-on : transparent;
+                    Text { x: (18px * S.k); width: parent.width - (36px * S.k); text: it; font-size: Type.label; font-weight: 500; color: Theme.text; vertical-alignment: center; height: parent.height; overflow: elide; }
+                }
+                GlideRing {
+                    on: items.focused;
+                    at-x: 0; at-y: max(0, AppState.idx) * items.rh; w: parent.width; h: items.rh - (4px * S.k); radius: Shape.row;
+                }
             }
         }
     }
@@ -616,59 +727,60 @@ export component AvatarPicker inherits Rectangle {
     TouchArea {}
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 6 : AppState.wallpaper-kind; image: AppState.wallpaper-image; opacity: 0.55; }
     Rectangle { background: #05070fa6; }
-    ScreenHeader { back: true; title: @tr("Choose an avatar"); clicked => { AppState.click(Zone.avatar, -1); } }
-    Rectangle {
-        x: (96px * S.k); y: (160px * S.k);
-        width: parent.width - (192px * S.k); height: parent.height - (240px * S.k);
+    grid := Rectangle {
+        // As many across as fit, spread over the whole width (Rust moves by the same count).
+        property <int> cols: AppState.avatar-cols;
+        property <length> pitch: (AppState.win-w - 2 * Shape.margin) / self.cols;
+        property <length> size: (142px * S.k);
+        property <length> rh: self.size + Type.small * 1.4 + (36px * S.k);
+        property <length> top: (20px * S.k);
+        property <int> n: AppState.zone == Zone.avatar ? max(0, AppState.idx) : self.kept;
+        property <int> kept: 0;
+        changed n => { self.kept = self.n; }
+        property <int> at-row: floor(self.n / self.cols);
+        property <length> content: self.top + ceil(AppState.avatar-choices.length / self.cols) * self.rh + (90px * S.k);
+        x: 0; y: (130px * S.k); width: parent.width; height: parent.height - self.y;
         clip: true;
         // The highlighted row stays in view: the grid slides up under it.
         Rectangle {
-        y: -max(0, floor(AppState.idx / 7) - 1) * (196px * S.k);
-        animate y { duration: Motion.base; easing: Motion.standard; }
-        for c[i] in AppState.avatar-choices: Rectangle {
-            property <bool> f: AppState.zone == Zone.avatar && AppState.idx == i;
-            property <bool> shown: false;
-            init => { self.shown = true; }
-            x: mod(i, 7) * (176px * S.k) + (8px * S.k);
-            y: floor(i / 7) * (196px * S.k) + (8px * S.k);
-            width: (150px * S.k); height: (180px * S.k);
-            opacity: shown ? 1 : 0;
-            animate opacity { duration: Motion.base; delay: min(i, 20) * 25ms; easing: Motion.standard; }
-            av-c := AvatarCircle {
-                x: (7px * S.k); y: (4px * S.k);
-                size: (136px * S.k);
-                initial: c.kind == 0 ? AppState.user-initial : "";
-                tint: c.kind == 0 ? AppState.user-color : #1b2236;
-                picture: c.image;
-                has-picture: c.has-image;
-                transform-scale: f ? 1.08 : 1;
-                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
+            x: Shape.margin; width: parent.width - 2 * Shape.margin; height: grid.content;
+            y: -max(0px, min(grid.at-row * grid.rh - (grid.height - grid.rh) * 0.4, grid.content - grid.height));
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+            for c[i] in AppState.avatar-choices: Arrival {
+                property <bool> f: AppState.zone == Zone.avatar && grid.n == i;
+                i: i;
+                x: mod(i, grid.cols) * grid.pitch; y: grid.top + floor(i / grid.cols) * grid.rh;
+                width: grid.pitch; height: grid.rh;
+                AvatarCircle {
+                    x: (parent.width - self.width) / 2; y: 0;
+                    size: grid.size;
+                    initial: c.kind == 0 ? AppState.user-initial : "";
+                    tint: c.kind == 0 ? AppState.user-color : #1b2236;
+                    picture: c.image;
+                    has-picture: c.has-image;
+                    if c.kind == 2: Image { source: Icons.folder; colorize: Theme.text2; width: (46px * S.k); height: self.width; }
+                }
+                Text {
+                    // Clear of the ring around a chosen circle.
+                    y: grid.size + (14px * S.k); x: (4px * S.k); width: parent.width - (8px * S.k);
+                    text: c.label;
+                    font-size: Type.small; color: f ? Theme.text : Theme.text2;
+                    horizontal-alignment: center; overflow: elide;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { AppState.click(Zone.avatar, i); }
+                    moved => { AppState.hover(Zone.avatar, i); }
+                }
             }
-            Rectangle {
-                x: (7px * S.k) - (136px * S.k * 0.04); y: (4px * S.k) - (136px * S.k * 0.04);
-                width: (136px * S.k * 1.08); height: self.width;
-                FocusRing { w: parent.width; h: parent.height; on: f; radius: parent.width / 2; glow: false; }
-            }
-            if c.kind == 2: Image { x: (52px * S.k); y: (49px * S.k); source: Icons.folder; colorize: Theme.text2; width: (46px * S.k); height: self.width; }
-            if c.kind == 3 && !c.has-image: Rectangle {
-                x: (7px * S.k); y: (4px * S.k); width: (136px * S.k); height: self.width; border-radius: self.width / 2;
-                background: #ffffff10;
-            }
-            Text {
-                // Clear of the ring around a chosen circle.
-                y: (157px * S.k); width: parent.width;
-                text: c.label;
-                font-size: (15px * S.t); color: f ? Theme.text : Theme.text2;
-                horizontal-alignment: center; overflow: elide;
-            }
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { AppState.click(Zone.avatar, i); }
-                moved => { AppState.hover(Zone.avatar, i); }
+            GlideRing {
+                on: AppState.zone == Zone.avatar;
+                at-x: mod(grid.n, grid.cols) * grid.pitch + (grid.pitch - grid.size) / 2; at-y: grid.top + grid.at-row * grid.rh;
+                w: grid.size; h: grid.size; radius: grid.size / 2;
             }
         }
     }
-    }
+    ScreenHeader { back: true; title: @tr("Choose an avatar"); clicked => { AppState.click(Zone.avatar, -1); } }
     HintBar {
         pad: AppState.pad-hints;
         hints: AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }];

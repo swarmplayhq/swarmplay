@@ -8026,6 +8026,228 @@ msgstr "Usar como seu avatar"
 msgid "Wallpaper changed"
 msgstr "Papel de parede alterado"
 
+#: src/profile_card.rs src/profile_page.rs
+msgid "{n} trophy"
+msgid_plural "{n} trophies"
+msgstr[0] "{n} troféu"
+msgstr[1] "{n} troféus"
+
+#: src/profile_page.rs
+msgid "Most recent"
+msgstr "Mais recentes"
+
+#: src/profile_page.rs
+msgid "Grade"
+msgstr "Tipo"
+
+#: src/profile_page.rs
+msgid "Name"
+msgstr "Nome"
+
+#: src/profile_page.rs
+msgid "Progress"
+msgstr "Progresso"
+
+#: src/profile_page.rs
+msgid "In {n} game"
+msgid_plural "In {n} games"
+msgstr[0] "Em {n} jogo"
+msgstr[1] "Em {n} jogos"
+
+#: src/profile_page.rs
+msgid "Your latest {0} of {1} · the Media gallery has them all"
+msgstr "As últimas {0} de {1} · todas estão na Galeria de mídia"
+
+#: src/hub_page.rs src/versions.rs
+msgid "On Linux"
+msgstr "No Linux"
+
+#: src/versions.rs
+msgid "Windows game"
+msgstr "Jogo de Windows"
+
+#: src/versions.rs
+msgid "ProtonDB · Wine"
+msgstr "ProtonDB · Wine"
+
+#: src/versions.rs
+msgid "ProtonDB · runs with Wine"
+msgstr "ProtonDB · roda com o Wine"
+
+#: src/versions.rs
+msgid "Runs with"
+msgstr "Roda com"
+
+#: src/versions.rs
+msgid "Windows game · runs with"
+msgstr "Jogo de Windows · roda com"
+
+#: ui/screens/hub.slint
+msgid "Community reports"
+msgstr "Relatos da comunidade"
+
+#: ui/screens/hub.slint
+msgid "Technical details"
+msgstr "Detalhes técnicos"
+
+#: ui/screens/profile.slint
+msgid "Sort: {}"
+msgstr "Ordenar: {}"
+
+#: ui/screens/profile.slint
+msgid "Overview"
+msgstr "Visão geral"
+
+#: ui/screens/profile.slint
+msgid "Latest trophies"
+msgstr "Últimos troféus"
+
+#: ui/screens/profile.slint
+msgid "Latest captures"
+msgstr "Últimas capturas"
+
+#: ui/screens/profile.slint
+msgid "No trophies yet"
+msgstr "Nenhum troféu ainda"
+
+#: ui/screens/profile.slint
+msgid "PS4 games keep them when shadPS4 has the trophy key"
+msgstr "Os jogos de PS4 os guardam quando o shadPS4 tem a chave de troféus"
+
+#: src/hub_page.rs
+msgid "Your result"
+msgstr "Seu resultado"
+
+#: src/hub_page.rs
+msgid "On Windows"
+msgstr "No Windows"
+
+#: src/hub_page.rs
+msgid "Last tested"
+msgstr "Último teste"
+
+#: src/hub_page.rs
+msgid "Tested on"
+msgstr "Testado em"
+
+#: src/hub_page.rs
+msgid "Publisher"
+msgstr "Publicadora"
+
+#: src/hub_page.rs
+msgid "Players"
+msgstr "Jogadores"
+
+#: src/hub_page.rs
+msgid "Title ID"
+msgstr "ID do título"
+
+#: src/hub_page.rs
+msgid "Region"
+msgstr "Região"
+
+#: src/hub_page.rs src/installer.rs
+msgid "Update"
+msgstr "Atualização"
+
+#: src/hub_page.rs
+msgid "Sharing it (seeders)"
+msgstr "Compartilhando (seeders)"
+
+#: src/hub_page.rs
+msgid "Getting it (leechers)"
+msgstr "Baixando (leechers)"
+
+#: src/hub_page.rs
+msgid "Counted"
+msgstr "Contado em"
+
+#: src/hub_page.rs src/overlay.rs
+msgid "Version"
+msgstr "Versão"
+
+#: src/hub_page.rs
+msgid "Developer"
+msgstr "Desenvolvedora"
+
+#: src/hub_page.rs
+msgid "Format"
+msgstr "Formato"
+
+#: src/hub_page.rs
+msgid "Console firmware"
+msgstr "Firmware do console"
+
+#: src/hub_page.rs
+msgid "Screen languages"
+msgstr "Idiomas de tela"
+
+#: src/hub_page.rs
+msgid "Voice languages"
+msgstr "Idiomas de voz"
+
+#: src/hub_page.rs
+msgid "Source"
+msgstr "Fonte"
+
+#: src/hub_page.rs
+msgid "Installed version"
+msgstr "Versão instalada"
+
+#: src/hub_page.rs
+msgid "Location"
+msgstr "Local"
+
+#: src/hub_page.rs
+msgid "Download size"
+msgstr "Tamanho do download"
+
+#: src/hub_page.rs
+msgid "Metacritic"
+msgstr "Metacritic"
+
+#: src/hub_page.rs
+msgid "Steam"
+msgstr "Steam"
+
+#: src/hub_page.rs
+msgid "Starts with"
+msgstr "Inicia com"
+
+#: src/hub_page.rs
+msgid "The game"
+msgstr "O jogo"
+
+#: src/hub_page.rs
+msgid "Test results"
+msgstr "Resultados dos testes"
+
+#: src/hub_page.rs
+msgid "This release"
+msgstr "Esta versão"
+
+#: src/hub_page.rs
+msgid "On this PC"
+msgstr "Neste PC"
+
+#: src/hub_page.rs
+msgid "Latest: {}"
+msgstr "Último: {}"
+
+#: src/hub_page.rs
+msgid "{n} trophy to earn"
+msgid_plural "{n} trophies to earn"
+msgstr[0] "{n} troféu a conquistar"
+msgstr[1] "{n} troféus a conquistar"
+
+#: src/hub_page.rs
+msgid "Your captures"
+msgstr "Suas capturas"
+
+#: src/hub_page.rs
+msgid "Game files"
+msgstr "Arquivos do jogo"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

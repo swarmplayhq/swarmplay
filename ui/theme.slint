@@ -238,6 +238,7 @@ export global Icons {
     out property <image> mouse: @image-url("../assets/icons/mouse.svg");
     out property <image> cable: @image-url("../assets/icons/cable.svg");
     out property <image> sliders: @image-url("../assets/icons/sliders.svg");
+    out property <image> trophy: @image-url("../assets/icons/trophy.svg");
     out property <image> none;
 
     public pure function get(name: string) -> image {
@@ -250,7 +251,7 @@ export global Icons {
             : name == "pause" ? pause : name == "close" ? close : name == "trash" ? trash : name == "retry" ? retry
             : name == "unshare" ? unshare : name == "share" ? share : name == "more" ? more
             : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : name == "mic" ? mic : name == "mic-off" ? mic-off
-            : name == "bluetooth" ? bluetooth : name == "headphones" ? headphones : name == "keyboard" ? keyboard : name == "mouse" ? mouse : name == "cable" ? cable : name == "sliders" ? sliders : none;
+            : name == "bluetooth" ? bluetooth : name == "headphones" ? headphones : name == "keyboard" ? keyboard : name == "mouse" ? mouse : name == "cable" ? cable : name == "sliders" ? sliders : name == "trophy" ? trophy : none;
     }
 }
 
@@ -300,6 +301,7 @@ export global Zone {
     out property <int> media: 41;
     out property <int> profile-page: 42;
     out property <int> hub-activity: 43;
+    out property <int> hub-compat: 60;
     out property <int> lib-sort: 50;
     out property <int> lib-filters: 51;
     out property <int> game-settings: 60;
@@ -415,6 +417,8 @@ export struct CardRow { index: int, cards: [CardData] }
 export struct GenreChip { index: int, label: string, count: string, on: bool, x: length, w: length }
 export struct Fact { key: string, value: string, /* 1 good, 2 warning, 3 bad, 4 none (grey) */ kind: int }
 export struct FactRow { items: [Fact] }
+// Details that go together, under a heading (the Game Hub's technical details).
+export struct FactGroup { title: string, items: [Fact] }
 export struct Shot { image: image, loaded: bool, video: bool }
 
 // One capture on the Media gallery page: a screenshot, or a recording's still and its length.
@@ -430,8 +434,12 @@ export struct CaptureHead { label: string, count: string, row: int, heads: int }
 export struct VersionData { platform: string, verdict: string, verdict-kind: int, detail: string, best: bool, current: bool }
 
 // A card of the Game Hub's Activity row, as a console's: what it's about, the figure, a line under
-// it, and a picture behind (a capture).
-export struct ActivityCard { icon: string, kicker: string, value: string, sub: string, image: image, has-image: bool }
+// it, and a picture behind (a capture). The trophies' card (`trophies`) has its progress and grades
+// too, and its picture is the latest trophy's, beside the line about it.
+export struct ActivityCard {
+    icon: string, kicker: string, value: string, sub: string, image: image, has-image: bool,
+    trophies: bool, progress: float, platinum: int, gold: int, silver: int, bronze: int,
+}
 
 export struct HubData {
     kicker: string,
@@ -451,15 +459,20 @@ export struct HubData {
     age-icon: image,
     actions: [ActionData],
     facts: [FactRow],
-    details: [FactRow],
+    // The technical details, in two columns of groups.
+    details-a: [FactGroup],
+    details-b: [FactGroup],
     subtitle: string,
     // The release's own name, when it says more than the title ("… Splinter Cell: Blacklist
     // Deluxe Edition" under Steam's "Tom Clancy's Splinter Cell"); empty when it repeats it.
     release-name: string,
-    // Will it play here? One headline (kind: the Fact colours, 0 grey) and the results behind it.
+    // Will it play here? One headline (kind: the Fact colours, 0 grey), the results behind it, where
+    // they come from, and this PC (empty: no card).
     verdict: string,
     verdict-kind: int,
     verdict-detail: string,
+    verdict-source: string,
+    verdict-pc: string,
     // Under Download: its size, where it goes and what comes next; warn: not enough free space.
     download-note: string,
     download-note-warn: bool,
@@ -471,7 +484,7 @@ export struct HubData {
     versions: [VersionData],
     shots: [Shot],
     about: [string],
-    // Activity (an installed game): play time, your captures of it, its files.
+    // Activity: your trophies in it, and (an installed game) play time, your captures of it, its files.
     activity: [ActivityCard],
 }
 
