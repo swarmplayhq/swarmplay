@@ -49,6 +49,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | exfat.rs, pfs.rs, sfo.rs | exFAT / PFS images, param.sfo | P |
 | repack.rs | Inno Setup repacks via Wine; the installed game checked against its own MD5 list | ✓ native `setup.exe /VERYSILENT …` in a Job Object; setup.exe that asks for administrator rights (740) is restarted with `ShellExecuteExW` "runas" (the person accepts UAC; waited on, can't be ended from here) (Wine helpers unix-only) |
 | pcgame.rs | how a PC game starts, manifest | ✓ only `.exe` chosen on Windows, `which` with PATHEXT |
+| game_settings.rs | one game's own settings (`Config::for_game`, its page), hidden games | ✓ (on Windows no line applies yet, so the page isn't offered; hiding works) |
 | games.rs | installed games, move/copy | ✓ MoveFileExW (no replace), volume serial as drive; a game holding links can't be copied |
 | storage.rs | Settings → Storage, free space, drives | ✓ drive letters, volume serial as id/UUID, names (label + letter) |
 | folder_pick.rs | drive/folder picker (lsblk, udisksctl) | ✓ home + drive letters, no mount step; its "not mounted" texts still Linux wording |
@@ -66,7 +67,9 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | pc.rs | CPU/RAM/GPU check (/proc, libvulkan) | ✓ CPU name/vendor from the registry, cores (GetLogicalProcessorInformation), x86-64-v3 (cpuid), RAM (GlobalMemoryStatusEx); Vulkan probe `vulkan-1.dll` |
 | pc_pads.rs | Feral ports' prefs (L); Goldberg controller rename (P) | L/P |
 | wine_pads.rs | winebus in system.reg | L |
-| gamescope.rs | games inside Gamescope, capture | L |
+| gamescope.rs | games inside Gamescope: its arguments (`Look`), frame limit (`Pace`), what the installed one takes (`Caps`), capture | L |
+| picture.rs | Settings → Game picture: frame limit, upscaling, VRR, HDR | L (no rows elsewhere) |
+| edid.rs | what a display says it can do (HDR, VRR), from /sys/class/drm | L |
 | perf_hud.rs | MangoHud | L |
 | framegen.rs, framegen/ | frame generation: installing the Vulkan layer and its config (how many, quality, pace); the layer itself (own crate, see FRAMEGEN.md) | L |
 

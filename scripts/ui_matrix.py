@@ -140,8 +140,13 @@ def settings_steps():
     page("09o2-sound-effects", "sound", 2)
     page("09p-screen-output", "screen", 0, ["Down"])
     steps.append(("09p1-screen-brightness", ["Down", "Right", "sleep:0.8"]))
-    page("09p2-screen-ps5", "screen", 1)
-    page("09p3-screen-frames", "screen", 2)
+    # Game picture (a stand-in Gamescope and display that can do it all): a frame limit, then a
+    # sharp upscaling, which brings its Sharpness row.
+    page("09p1c-screen-picture", "screen", 1, ["Down", "Right", "Down", "Right", "Down", "Right"])
+    steps.append(("09p1d-screen-picture-hdr", ["Down", "Return", "Down", "Return", "sleep:0.8"]))
+    page("09p2-screen-ps5", "screen", 2)
+    page("09p2-screen-ps5", "screen", 2)
+    page("09p3-screen-frames", "screen", 3)
     page("09q-controllers", "controllers", 0)
     # Whose buttons are shown, and what the buttons are on the keyboard (and on an Xbox controller).
     steps += [("09q1-button-icons", ["Down", "sleep:0.6"]), ("09q1b-game-controls", ["Down", "Return", "sleep:0.8"]),
@@ -185,6 +190,9 @@ def settings_steps():
     steps.append(("09u2-settings-themed", ["Escape", "sleep:0.8"]))                  # back on the first page, themed
     return steps
 
+
+# The installed game's Options (Home's last tile but one), on "Game settings".
+TO_GAME_SETTINGS = HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.8"] + ["Down"] * 4
 
 # (screen name, keys to press before the shot)
 # SwarmPlay's window over the stand-in game (a backdrop the window manager leaves alone).
@@ -254,6 +262,17 @@ STEPS = [
     # The Options menu of the installed game: in the middle, then from the ··· button, beside it.
     ("08-menu", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.8"]),
     ("08b-menu-beside", ["Escape", "sleep:0.5", "Down", "Right", "Return", "sleep:0.8"]),
+    # That game's own settings, from its Options: as in Settings, then a few of its own.
+    ("08p-game-settings", ["Escape", "sleep:0.5"] + TO_GAME_SETTINGS + ["Return", "sleep:1.2"]),
+    ("08p2-game-settings-own", ["Down", "Right", "Down", "Right", "Right", "Down", "Down", "Down", "Right", "sleep:0.8"]),
+    ("08p3-game-settings-end", ["End", "sleep:0.8"]),
+    ("08p4-menu-own", ["Escape", "sleep:0.6"] + TO_GAME_SETTINGS + ["sleep:0.6"]),
+    # Hidden from Home: gone from its row and the Library; Settings → Games lists it, and ✕ there brings it back.
+    ("08q-hidden", ["Down", "Return", "sleep:1.2"]),
+    ("08q2-hidden-library", HOME + ["End", "Return", "sleep:1.2"]),
+    ("08q3-hidden-row", ["Escape", "sleep:0.6"] + HOME + ["s", "sleep:0.8"] + ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Return", "sleep:0.4", "End", "sleep:0.8"]),
+    ("08q4-hidden-list", ["Return", "sleep:1.2"]),
+    ("08q5-shown-again", ["Return", "sleep:1.2"]),
     # Downloads (SWARMPLAY_DL_DEMO: one coming down, one ready to install): the card, a row, its options.
     ("08c-downloads", HOME + ["ctrl+d", "sleep:1.5"]),
     ("08d-downloads-row", ["Down", "sleep:0.8"]),
@@ -553,6 +572,27 @@ exit 0
 """)
     for tool in ("powerprofilesctl", "busctl"):
         (stubs / tool).chmod(0o755)
+    # A stand-in Gamescope that takes everything, and a display that says it can (VRR, HDR): the Game
+    # picture rows. It starts nothing: a game asked of it plays without it, as when the real one fails.
+    (stubs / "gamescope").write_text("""#!/bin/sh
+[ "$1" = --help ] || { echo "$@" >> "$HOME/gamescope.args"; exit 1; }
+cat >&2 <<'HELP'
+  -S, --scaler                   upscaler type (auto, integer, fit, fill, stretch)
+  -F, --filter                   upscaler filter (linear, nearest, fsr, nis, pixel, sgsr)
+  --sharpness, --fsr-sharpness   upscaler sharpness from 0 (max) to 20 (min)
+  --hdr-enabled                  enable HDR output
+  --framerate-limit              Set a simple framerate limit
+  --adaptive-sync                Enable adaptive sync if available (variable rate refresh)
+HELP
+""")
+    (stubs / "gamescope").chmod(0o755)
+    edid = bytearray(256)
+    edid[:8] = b"\x00\xff\xff\xff\xff\xff\xff\x00"
+    edid[24] = 1
+    edid[72:83] = bytes([0, 0, 0, 0xfd, 0, 48, 144, 30, 222, 60, 1])
+    edid[128:136] = bytes([2, 3, 8, 0, 0xe3, 6, 5, 1])
+    (work / "drm/card1-DP-1").mkdir(parents=True)
+    (work / "drm/card1-DP-1/edid").write_bytes(edid)
     # Its own runtime folder (the command socket: never the real SwarmPlay's), pictures folder and
     # desktop (an X11 one: no GNOME helper, no session bus).
     (work / "run").mkdir(mode=0o700)
@@ -560,7 +600,7 @@ exit 0
            "SWARMPLAY_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
            "SWARMPLAY_BLUETOOTH": str(bluetooth),
-           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_PADS": str(pads), "SWARMPLAY_REMOTE_DEMO": "1", "SWARMPLAY_DL_DEMO": "1"}
+           "SWARMPLAY_DRM": str(work / "drm"), "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_PADS": str(pads), "SWARMPLAY_REMOTE_DEMO": "1", "SWARMPLAY_DL_DEMO": "1"}
     # UI_MATRIX_PADS=1: controllers are read after all (stand-ins made with /dev/uinput, none of the PC's own in use).
     if os.environ.get("UI_MATRIX_PADS"):
         del env["SWARMPLAY_NO_PAD"], env["SWARMPLAY_PADS"]

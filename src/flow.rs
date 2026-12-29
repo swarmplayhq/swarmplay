@@ -62,7 +62,7 @@ fn scaled(ms: u64, k: f32) -> Duration { Duration::from_millis((ms as f32 * k.ma
 fn kept(p: Press, chosen: bool) -> bool { !(chosen && p == Press::Act(Act::Confirm)) }
 
 /// The screens as ui/app.slint draws them, the first under the others.
-const PAGES: [Overlay; 8] = [Overlay::Hub, Overlay::Settings, Overlay::Downloads, Overlay::Media, Overlay::GameLibrary, Overlay::Profile, Overlay::Games, Overlay::Notifications];
+const PAGES: [Overlay; 9] = [Overlay::Hub, Overlay::Settings, Overlay::Downloads, Overlay::Media, Overlay::GameLibrary, Overlay::Profile, Overlay::Games, Overlay::GameSettings, Overlay::Notifications];
 
 /// Whether `page` is drawn, of what's `open` (the top one last): not while a screen opened from it
 /// is one of those drawn under it (Settings, from Downloads), which it would hide.
@@ -159,6 +159,7 @@ impl App {
         st.set_overlay(self.overlay as i32);
         st.set_hub_open(self.hub.is_some() && open(Overlay::Hub));
         st.set_games_open(open(Overlay::Games));
+        st.set_gset_open(open(Overlay::GameSettings));
         st.set_settings_open(open(Overlay::Settings));
         st.set_lib_open(open(Overlay::GameLibrary));
         st.set_media_open(open(Overlay::Media));

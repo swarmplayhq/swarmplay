@@ -428,7 +428,8 @@ impl App {
         let v = self.sound.volume;
         // The settings read once: a guard taken inside the struct below lives to its end, so a
         // second lock there (text_k() takes one too) would wait for itself, freezing the launcher.
-        let (hud, frames, reduce_motion, big_focus, high_contrast, bold_text) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.framegen.clone(), c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
+        let (reduce_motion, big_focus, high_contrast, bold_text) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
+        let (hud, frames) = { let c = self.playing_cfg(); (c.perf_hud, c.framegen) };
         let text_k = self.text_k();
         let (replay_ok, replay_sub) = self.replay_words();
         let (activity_title, activity_sub) = self.activity_words();
@@ -591,15 +592,15 @@ impl App {
             },
             // FPS: each press shows more, then none again; the game shows it at once.
             9 if crate::perf_hud::available() => {
-                let next = crate::perf_hud::step(&self.cfg.lock().unwrap().perf_hud, 1);
-                self.set_perf_hud(next);
+                let next = crate::perf_hud::step(&self.playing_cfg().perf_hud, 1);
+                self.change_playing(|o| o.perf_hud.is_some(), |o| o.perf_hud = Some(next.into()), |c| c.perf_hud = next.into());
                 audio::play(Sound::Select);
                 self.ov_push();
             }
             9 => audio::play(Sound::Error),
             // Frames: none made, then 2, 3, 4 shown for each of the game's; the game takes it up at once.
             10 if crate::framegen::available() => {
-                let (now, even) = { let c = self.cfg.lock().unwrap(); (c.framegen.clone(), c.framegen_pace == "Even") };
+                let (now, even) = { let c = self.playing_cfg(); (c.framegen, c.framegen_pace == "Even") };
                 // In even steps the game is held to a share of the screen's rate: asked before it's on.
                 let hz = self.screen_hz();
                 if even && crate::framegen::index(&now) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
@@ -607,7 +608,8 @@ impl App {
                     self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("This game already runs at {} fps", hz),
                         &tr!("This may put it in slow motion"), crate::toast::Action::None, "framegen", true);
                 }
-                self.set_framegen(crate::framegen::step(&now, 1));
+                let next = crate::framegen::step(&now, 1);
+                self.change_playing(|o| o.framegen.is_some(), |o| o.framegen = Some(next.into()), |c| c.framegen = next.into());
                 audio::play(Sound::Select);
                 self.ov_push();
             }
@@ -731,13 +733,14 @@ impl App {
     /// Start `game` (one of the library's): in a Gamescope of its own when that's on and works
     /// here (and didn't fail for this game since SwarmPlay started).
     pub fn game_screen(&self, game_id: &str) -> Option<crate::gamescope::Screen> {
-        if !self.cfg.lock().unwrap().game_gamescope || !crate::gamescope::usable() || self.gs_skip.contains(game_id) { return None; }
+        if !self.cfg.lock().unwrap().for_game(game_id).game_gamescope || !crate::gamescope::usable() || self.gs_skip.contains(game_id) { return None; }
+        let can = self.screen_can();
         let ui = self.ui();
         ui.window().with_winit_window(|win: &winit::window::Window| {
             let mon = win.current_monitor().or_else(|| win.primary_monitor())?;
             let s = mon.size();
             let hz = mon.refresh_rate_millihertz().map_or(0, |m| (m + 500) / 1000);
-            (s.width >= 640 && s.height >= 360).then_some(crate::gamescope::Screen { w: s.width, h: s.height, hz })
+            (s.width >= 640 && s.height >= 360).then_some(crate::gamescope::Screen { w: s.width, h: s.height, hz, can })
         }).flatten()
     }
 
@@ -799,7 +802,7 @@ impl App {
     /// its config file when it changes).
     pub fn set_perf_hud(&mut self, level: &str) {
         self.save_cfg(|c| c.perf_hud = level.to_string());
-        crate::perf_hud::write(level);
+        self.play_files();
     }
 
     /// The refresh rate of the screen SwarmPlay (and its games) are on; 0: unknown.
@@ -837,9 +840,31 @@ impl App {
 
     pub fn framegen_change(&mut self, f: impl FnOnce(&mut crate::config::Config)) {
         self.save_cfg(f);
-        // A running game's screen was told when it started (its Gamescope may show fewer).
-        if self.live.is_empty() { crate::framegen::set_screen_hz(self.screen_hz()); }
-        crate::framegen::write(&self.cfg.lock().unwrap());
+        self.play_files();
+    }
+
+    /// The files a running game's overlay and frame generation read again when they change, as the
+    /// game playing has its settings (its own over everyone's).
+    pub fn play_files(&self) {
+        let mut cfg = self.playing_cfg();
+        crate::perf_hud::write(&cfg.perf_hud);
+        match self.live.first() {
+            // A running game's screen was told when it started (its Gamescope may show fewer).
+            None => crate::framegen::set_screen_hz(self.screen_hz()),
+            // Under a frame limit, more or fewer frames made means Gamescope showing more or fewer.
+            Some(s) => if let (Some(pace), Some(info)) = (s.pace, &s.gamescope) {
+                if crate::gamescope::can_set_limit() {
+                    let (told, shown) = pace.apply(&cfg);
+                    cfg = told;
+                    crate::framegen::set_screen_hz(shown);
+                    crate::gamescope::set_limit(info, shown);
+                } else {
+                    // It keeps showing what it started with: frames are made only where there's room.
+                    cfg.framegen_pace = crate::framegen::PACES[0].into();
+                }
+            },
+        }
+        crate::framegen::write(&cfg);
     }
 
     pub fn overlay_helper_pressed(&mut self) {

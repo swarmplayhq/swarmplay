@@ -428,7 +428,11 @@ impl App {
                 None => deletable(p, &dirs).and_then(|real| delete_folder(&real)),
             };
             match result {
-                Ok(()) => { gone += 1; freed += size; forget_size(p); self.games_view.picked.remove(p); }
+                Ok(()) => {
+                    // Installed again one day, it shows again (its own settings stay with it).
+                    let key = util::sha1_hex(&p.to_string_lossy())[..12].to_string();
+                    self.save_cfg(|c| c.hidden_games.retain(|k| *k != key));
+                    gone += 1; freed += size; forget_size(p); self.games_view.picked.remove(p); }
                 Err(e) => failed.push(format!("{name}: {e:#}")),
             }
         }
@@ -495,6 +499,7 @@ impl App {
                 let prefixes = util::data_dir().join("prefixes");
                 let id = |p: &Path| util::sha1_hex(&p.to_string_lossy())[..12].to_string();
                 if prefixes.join(id(from)).is_dir() { let _ = std::fs::rename(prefixes.join(id(from)), prefixes.join(id(to))); }
+                self.save_cfg(|c| c.game_moved(&id(from), &id(to)));
                 if let Some(root) = to.parent() {
                     let root = root.to_string_lossy().into_owned();
                     self.save_cfg(|c| if !c.game_dir_paths().iter().any(|d| *d == Path::new(&root)) { c.game_dirs.push(root) });

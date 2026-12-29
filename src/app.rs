@@ -86,7 +86,10 @@ pub const Z_HUB_ACTIVITY: i32 = 43;
 pub const Z_LIB_SORT: i32 = 50;
 /// The lines of the Game Library's Sort and filter (src/game_library.rs).
 pub const Z_LIB_FILTERS: i32 = 51;
-pub const Z_PAD_TEST: i32 = 60;
+/// One game's settings; the hidden games (src/game_settings.rs).
+pub const Z_GAME_SETTINGS: i32 = 60;
+pub const Z_HIDDEN_GAMES: i32 = 61;
+pub const Z_PAD_TEST: i32 = 62;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -138,6 +141,9 @@ pub enum Overlay {
     LibFilters = 30,
     /// Trying a controller's buttons (src/pad_ui.rs).
     PadTest = 40,
+    /// One game's own settings, and the hidden games (src/game_settings.rs).
+    GameSettings = 33,
+    HiddenGames = 34,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -576,6 +582,7 @@ pub struct App {
     pub pick: Option<crate::folder_pick::Pick>,
     /// Installed games (src/games.rs): the list, what's picked, a move under way.
     pub games_view: crate::games::GamesView,
+    pub game_page: crate::game_settings::GamePage,
     /// Downloads' More menu is open for this download (its actions run on it, src/download_ui.rs).
     pub menu_download: Option<String>,
     /// The Game Library (src/game_library.rs): its tab and covers.
@@ -1039,6 +1046,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         notes: crate::toast::Store::load(),
         pick: None,
         games_view: Default::default(),
+        game_page: Default::default(),
         menu_download: None,
         lib_view: Default::default(),
         profile_view: Default::default(),
@@ -1167,7 +1175,12 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     // (The sound too: whether there's a microphone, before the Control Center first opens.)
     with_app(|app| { app.apply_theme(); app.ov_check_helper(); app.sound_poll(); });
     // What a capture left behind when SwarmPlay last closed during a game.
-    std::thread::spawn(crate::gamescope::sweep);
+    // And what the installed Gamescope takes, for Settings → Game picture.
+    std::thread::spawn(|| {
+        crate::gamescope::sweep();
+        crate::gamescope::probe();
+        post(|app| if app.overlay == Overlay::Settings { app.refresh_settings() });
+    });
     crate::ipc::listen(|command| post(move |app| match { crate::log!("command: {command}"); command.as_str() } {
         "overlay" => app.ov_ps(true),
         "home" => app.ov_home(),
@@ -1605,7 +1618,7 @@ impl App {
             return self.build_media_row();
         }
         let prev = self.row.get(self.sel).copied();
-        let mut locals: Vec<usize> = (0..self.locals.len()).collect();
+        let mut locals = self.shown_locals();
         locals.sort_by(|a, b| {
             let (pa, pb) = (self.playtime(&self.locals[*a].l).last, self.playtime(&self.locals[*b].l).last);
             pb.partial_cmp(&pa).unwrap_or(std::cmp::Ordering::Equal).then_with(|| self.locals[*a].name.cmp(&self.locals[*b].name))
@@ -1633,7 +1646,8 @@ impl App {
         // Then the games on their way (not done, not stopped), newest first, as a console's row.
         let downloading = self.home_downloads();
         let lead = [RowItem::Store, RowItem::Welcome];
-        self.row = if row.is_empty() && repacks.is_empty() && downloading.is_empty() { row }
+        // Every game hidden is still games: the Store and the Library stay in reach.
+        self.row = if self.locals.is_empty() && repacks.is_empty() && downloading.is_empty() { row }
             else { lead.into_iter().chain(repacks).chain(downloading).chain(row).chain(std::iter::once(RowItem::All)).collect() };
         self.sel = prev.and_then(|p| self.row.iter().position(|r| *r == p))
             .unwrap_or(if first && self.row.len() > lead.len() { lead.len() } else { self.sel.min(self.row.len().saturating_sub(1)) });
@@ -2856,6 +2870,8 @@ impl App {
         if zone == Z_GAMES && self.overlay == Overlay::Games {
             return self.click_games(idx);
         }
+        if zone == Z_GAME_SETTINGS && self.overlay == Overlay::GameSettings { return self.click_game_settings(idx); }
+        if zone == Z_HIDDEN_GAMES && self.overlay == Overlay::HiddenGames { return self.click_hidden_games(idx); }
         if zone == Z_PROFILE_CARD && self.overlay == Overlay::ProfileCard {
             return self.click_profile_card(idx);
         }
@@ -3072,6 +3088,8 @@ impl App {
             Overlay::Notifications => self.act_notifications(a),
             Overlay::Folders => self.act_folder_pick(a),
             Overlay::Games => self.act_games(a),
+            Overlay::GameSettings => self.act_game_settings(a),
+            Overlay::HiddenGames => self.act_hidden_games(a),
             Overlay::GameLibrary => self.act_game_library(a),
             Overlay::Media => self.act_media(a),
             Overlay::Filters => self.act_filters(a),
@@ -3635,8 +3653,8 @@ impl App {
             } else if ov == Overlay::Profile {
                 // Back from the avatar's or the name's page, or a game's menu.
                 self.profile_page_push();
-            } else if ov == Overlay::Settings && from == Overlay::ControlCenter {
-                // Its volume may have changed there.
+            } else if ov == Overlay::Settings && matches!(from, Overlay::ControlCenter | Overlay::HiddenGames) {
+                // Its volume, or how many are hidden, may have changed there.
                 self.refresh_settings();
             }
             self.music_update();
@@ -3876,7 +3894,7 @@ impl App {
 
     pub fn run_action(&mut self, id: &str, t: Target) {
         // Information, Move, Delete (src/games.rs).
-        if self.game_care_action(id, t) { return; }
+        if self.game_care_action(id, t) || self.game_settings_action(id, t) { return; }
         match id {
             "play" => {
                 if let Some(l) = t.local {
@@ -4298,6 +4316,7 @@ impl App {
         if let Some(l) = t.local {
             // Where it is and how big, on SwarmPlay's own list (no file manager).
             items.push(mk("info", &tr!("Information"), "info"));
+            items.extend(self.game_settings_items(t));
             items.push(mk("log", &if pc { tr!("View game log") } else { tr!("View emulator log") }, "log"));
             if pc {
                 // When the launcher picked the wrong thing to start: the next candidate.

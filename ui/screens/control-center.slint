@@ -111,7 +111,7 @@ export component ControlCenter inherits Rectangle {
         text: AppState.clock;
         font-size: (28px * S.k); font-weight: 500; color: Theme.text;
         // Home's and the Store's own shows through there.
-        opacity: root.on && (AppState.settings-open || AppState.hub-open || AppState.media-open || AppState.lib-open || AppState.prof-open || AppState.games-open || AppState.dl-open || AppState.notes-open) ? 1 : 0;
+        opacity: root.on && (AppState.settings-open || AppState.hub-open || AppState.media-open || AppState.lib-open || AppState.prof-open || AppState.games-open || AppState.gset-open || AppState.dl-open || AppState.notes-open) ? 1 : 0;
         animate opacity { duration: Motion.medium; easing: Motion.standard; }
     }
 

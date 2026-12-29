@@ -21,7 +21,7 @@ use tr::tr;
 const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys, Overlay::Remote];
 
 /// The screens it opens over, as they are: Back returns to them. Anything else closes first.
-const SCREENS: [Overlay; 8] = [Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile, Overlay::Downloads, Overlay::Notifications];
+const SCREENS: [Overlay; 9] = [Overlay::GameSettings, Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile, Overlay::Downloads, Overlay::Notifications];
 
 /// The icons, in the order they come in.
 const ICONS: [&str; 12] = ["home", "store", "notifications", "downloads", "media", "sound", "mic", "pad", "network", "settings", "profile", "power"];

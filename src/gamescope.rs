@@ -13,7 +13,11 @@
 //! The game itself runs under `env` inside Gamescope, so what SwarmPlay sets for it (MangoHud,
 //! Proton's options) reaches the game and not Gamescope; a small `sh` line first writes the
 //! X display Gamescope gives it to a file, which is how SwarmPlay finds the game's screen.
+//!
+//! Settings → Game picture (src/picture.rs) becomes Gamescope's arguments here: `Caps` is what the
+//! installed one takes, `Pace` a frame limit's place around frame generation, `Look` the arguments.
 
+use crate::config::Config;
 use crate::sys::libc;
 use crate::util::{cache_dir, now_secs};
 use std::ffi::OsString;
@@ -24,12 +28,14 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tr::tr;
 
-/// A screen for the game: the launcher's monitor, in pixels, and its refresh rate (0: unknown).
+/// A screen for the game: the launcher's monitor, in pixels, its refresh rate (0: unknown), and
+/// what else it can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Screen {
     pub w: u32,
     pub h: u32,
     pub hz: u32,
+    pub can: crate::edid::Can,
 }
 
 fn on_path(program: &str) -> bool {
@@ -56,19 +62,20 @@ pub fn info_path() -> PathBuf {
     dir.join(format!("swarmplay-gamescope-{}-{}.display", std::process::id(), N.fetch_add(1, Ordering::Relaxed)))
 }
 
-/// Run in the game's place: writes `$DISPLAY` to the file named first (whole, or not at all), then
-/// becomes the game.
-const FIRST: &str = r#"printf '%s\n' "$DISPLAY" > "$0.part" && mv -f "$0.part" "$0"; exec "$@""#;
+/// Run in the game's place: writes `$DISPLAY`, and Gamescope's own name under it, to the file named
+/// first (whole, or not at all), then becomes the game.
+const FIRST: &str = r#"printf '%s\n' "$DISPLAY" "$GAMESCOPE_WAYLAND_DISPLAY" > "$0.part" && mv -f "$0.part" "$0"; exec "$@""#;
 
 /// `command`, inside a Gamescope the size of `screen`, full screen. What `command` sets in the
 /// environment goes to the game alone (through `env`), so Gamescope itself doesn't load MangoHud.
-pub fn wrap(command: &Command, screen: Screen, info: &Path) -> Command {
+pub fn wrap(command: &Command, screen: Screen, look: &Look, info: &Path) -> Command {
     let mut c = Command::new("gamescope");
     let (w, h) = (screen.w.to_string(), screen.h.to_string());
-    // The game's size and the screen's: the same, so nothing is scaled.
+    // The game's size and the screen's: the same, so only a game drawing smaller is scaled.
     c.args(["-W", &w, "-H", &h, "-w", &w, "-h", &h]);
-    if screen.hz > 0 { c.args(["-r", &screen.hz.to_string()]); }
-    c.args(["-f", "--", "env"]);
+    let hz = look.pace.map_or(screen.hz, |p| p.refresh);
+    if hz > 0 { c.args(["-r", &hz.to_string()]); }
+    c.args(&look.args).args(["-f", "--", "env"]);
     let envs: Vec<(OsString, Option<OsString>)> = command.get_envs().map(|(k, v)| (k.to_os_string(), v.map(|v| v.to_os_string()))).collect();
     // `env` takes what to unset before what to set.
     for (k, _) in envs.iter().filter(|(_, v)| v.is_none()) { c.arg("-u").arg(k); }
@@ -85,7 +92,184 @@ pub fn wrap(command: &Command, screen: Screen, info: &Path) -> Command {
 
 /// The X display Gamescope gave the game, once it has started it.
 pub fn read_display(info: &Path) -> Option<String> {
-    std::fs::read_to_string(info).ok().map(|s| s.trim().to_string()).filter(|s| s.starts_with(':'))
+    std::fs::read_to_string(info).ok()?.lines().next().map(|s| s.trim().to_string()).filter(|s| s.starts_with(':'))
+}
+
+// ------------------------------------------------------------------ the game's picture, as Settings has it
+
+/// What the installed Gamescope takes, by its own `--help`: an older or a trimmed one is offered less.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Caps {
+    pub vrr: bool,
+    pub limit: bool,
+    pub hdr: bool,
+    pub sharp: bool,
+    /// The filters, as the config names them, "Linear" (its usual one) always.
+    pub filters: Vec<&'static str>,
+}
+
+/// The filters, as saved in the config.
+pub const FILTERS: [&str; 5] = ["Linear", "FSR", "NIS", "Integer", "Pixel"];
+
+impl Caps {
+    fn parse(help: &str) -> Caps {
+        let line = |flag: &str| help.lines().find(|l| l.split([' ', ',']).any(|w| w == flag)).unwrap_or_default();
+        let names = |flag: &str, name: &str| line(flag).split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == name);
+        let filters = FILTERS.into_iter().filter(|f| match *f {
+            "FSR" => names("--filter", "fsr"),
+            "NIS" => names("--filter", "nis"),
+            "Integer" => names("--scaler", "integer") && names("--filter", "nearest"),
+            "Pixel" => names("--filter", "pixel"),
+            _ => true,
+        }).collect();
+        Caps {
+            vrr: !line("--adaptive-sync").is_empty(), limit: !line("--framerate-limit").is_empty(),
+            hdr: !line("--hdr-enabled").is_empty(), sharp: !line("--sharpness").is_empty(), filters,
+        }
+    }
+}
+
+static CAPS: OnceLock<Caps> = OnceLock::new();
+
+/// Ask the installed Gamescope what it takes (at start, off the UI thread).
+pub fn probe() {
+    if !usable() { return; }
+    let mut c = Command::new("gamescope");
+    c.arg("--help").env("LC_ALL", "C.UTF-8").stdin(Stdio::null());
+    // It says it on stderr. Read from a file: a full pipe would stop it while it's waited for.
+    let Ok(mut out) = scratch_file() else { return };
+    let (Ok(a), Ok(b)) = (out.try_clone(), out.try_clone()) else { return };
+    let Ok(mut child) = c.stdout(a).stderr(b).spawn() else { return };
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    while child.try_wait().ok().flatten().is_none() {
+        if std::time::Instant::now() > end { let _ = child.kill(); let _ = child.wait(); return; }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    use std::io::{Read, Seek};
+    let mut help = Vec::new();
+    if out.rewind().and_then(|_| out.read_to_end(&mut help)).is_ok() {
+        let _ = CAPS.set(Caps::parse(&String::from_utf8_lossy(&help)));
+    }
+}
+
+/// A file of this process's alone, already without a name.
+fn scratch_file() -> std::io::Result<std::fs::File> {
+    let path = info_path().with_extension("help");
+    let f = std::fs::File::options().read(true).write(true).create_new(true).open(&path)?;
+    std::fs::remove_file(&path)?;
+    Ok(f)
+}
+
+/// What the installed Gamescope takes; None: there's none, or it hasn't answered.
+pub fn caps() -> Option<&'static Caps> {
+    CAPS.get()
+}
+
+/// A frame limit, in the game's own frames: Gamescope limits what is *shown*, by showing on every
+/// so many of its refreshes, while frame generation (src/framegen.rs) sits before it, inside the
+/// game. Limiting to 30 with 2x on would leave the game 15; so the limit handed to Gamescope is the
+/// game's times what's made from each, and its refresh rate a whole number of those.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pace {
+    pub fps: u32,
+    /// What Gamescope runs at: `fps` times a whole number, no more than the screen.
+    pub refresh: u32,
+}
+
+impl Pace {
+    /// The game held to `fps` on a screen of `hz`, `frames` shown for each of its own (1: frame
+    /// generation is off). None: nothing to hold.
+    pub fn new(fps: u32, hz: u32, frames: u32) -> Option<Pace> {
+        let hz = if hz == 0 { 60 } else { hz };
+        if fps == 0 || fps >= hz { return None; }
+        let room = hz / fps;
+        let steps = (1..=room).rev().find(|n| n % frames.max(1) == 0).unwrap_or(room);
+        Some(Pace { fps, refresh: fps * steps })
+    }
+
+    /// How many are shown for each of the game's when `frames` are asked for: as many as fall
+    /// evenly on the screen's refreshes (3x on a 60 Hz screen at 30 is 2x).
+    pub fn frames(self, frames: u32) -> u32 {
+        (1..=frames.max(1)).rev().find(|n| (self.refresh / self.fps) % n == 0).unwrap_or(1)
+    }
+
+    /// What Gamescope is to show in a second.
+    pub fn shown(self, frames: u32) -> u32 {
+        self.fps * self.frames(frames)
+    }
+
+    /// The settings as frame generation gets them under this limit, and the rate it fills.
+    pub fn apply(self, cfg: &Config) -> (Config, u32) {
+        let asked = frames_of(cfg);
+        let mut cfg = cfg.clone();
+        cfg.framegen = crate::framegen::LEVELS[self.frames(asked) as usize - 1].into();
+        // Held to its limit already, even steps slow it no further.
+        if self.frames(asked) > 1 { cfg.framegen_pace = crate::framegen::PACES[1].into(); }
+        (cfg, self.shown(asked))
+    }
+}
+
+/// How many frames are shown for each of the game's, by the settings.
+fn frames_of(cfg: &Config) -> u32 {
+    if crate::framegen::available() { crate::framegen::index(&cfg.framegen) as u32 + 1 } else { 1 }
+}
+
+/// How one game's Gamescope draws it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    pub pace: Option<Pace>,
+    pub args: Vec<String>,
+    /// The game is told it may draw in HDR.
+    pub hdr: bool,
+}
+
+impl Look {
+    /// By the game's settings, what this Gamescope takes and what the screen can do: a setting
+    /// kept from another screen or another Gamescope is left out, never passed to one that can't.
+    pub fn new(cfg: &Config, caps: &Caps, screen: Screen) -> Look {
+        let mut look = Look::default();
+        let mut add = |args: &[&str]| look.args.extend(args.iter().map(|a| a.to_string()));
+        if caps.limit {
+            look.pace = Pace::new(cfg.game_fps, screen.hz, frames_of(cfg));
+            if let Some(p) = look.pace { add(&["--framerate-limit", &p.shown(frames_of(cfg)).to_string()]); }
+        }
+        if cfg.game_vrr && caps.vrr && screen.can.vrr { add(&["--adaptive-sync"]); }
+        if cfg.game_hdr && caps.hdr && screen.can.hdr { add(&["--hdr-enabled"]); look.hdr = true; }
+        match cfg.game_filter.as_str() {
+            f if !caps.filters.contains(&f) => {}
+            f @ ("FSR" | "NIS") => {
+                add(&["-F", if f == "FSR" { "fsr" } else { "nis" }]);
+                // Gamescope counts the other way: 0 is the sharpest.
+                if caps.sharp { add(&["--sharpness", &(20 - cfg.game_sharp.min(20)).to_string()]); }
+            }
+            "Integer" => add(&["-S", "integer", "-F", "nearest"]),
+            "Pixel" => add(&["-F", "pixel"]),
+            _ => {}
+        }
+        look
+    }
+}
+
+/// The running game's limit can change (gamescopectl comes with Gamescope).
+pub fn can_set_limit() -> bool {
+    static C: OnceLock<bool> = OnceLock::new();
+    *C.get_or_init(|| on_path("gamescopectl"))
+}
+
+/// Tell the Gamescope of `info` to show `fps` a second, now.
+pub fn set_limit(info: &Path, fps: u32) {
+    let Some(name) = std::fs::read_to_string(info).ok().and_then(|s| s.lines().nth(1).map(|l| l.trim().to_string())).filter(|n| !n.is_empty()) else { return };
+    std::thread::spawn(move || {
+        let child = Command::new("gamescopectl").args(["debug_set_fps_limit", &fps.to_string()]).env("GAMESCOPE_WAYLAND_DISPLAY", name)
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        let Ok(mut child) = child else { return };
+        for _ in 0..60 {
+            if child.try_wait().ok().flatten().is_some() { return; }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    });
 }
 
 // ------------------------------------------------------------------ X properties (in Gamescope)
@@ -472,11 +656,83 @@ fn join(list: &[PathBuf], out: &Path) -> Result<PathBuf, String> {
 mod tests {
     use super::*;
 
+    const AT_144: Screen = Screen { w: 2560, h: 1440, hz: 144, can: crate::edid::Can { vrr: true, hdr: true } };
+
+    /// The lines that matter of 3.17's `--help`.
+    const HELP: &str = "  -S, --scaler                   upscaler type (auto, integer, fit, fill, stretch)
+  -F, --filter                   upscaler filter (linear, nearest, fsr, nis, pixel, sgsr)
+                                     fsr => AMD FidelityFX™ Super Resolution 1.0
+  --sharpness, --fsr-sharpness   upscaler sharpness from 0 (max) to 20 (min)
+  --hdr-enabled                  enable HDR output (needs Gamescope WSI layer enabled for support from clients)
+  --framerate-limit              Set a simple framerate limit. Used as a divisor of the refresh rate
+  --adaptive-sync                Enable adaptive sync if available (variable rate refresh)";
+
+    #[test]
+    fn only_what_the_installed_gamescope_takes_is_offered() {
+        let c = Caps::parse(HELP);
+        assert!(c.vrr && c.limit && c.hdr && c.sharp);
+        assert_eq!(c.filters, FILTERS);
+        let old = Caps::parse("  -r  refresh\n  -F, --filter  upscaler filter (linear, nearest, fsr, nis)\n  --hdr-enabled-not-really\n");
+        assert_eq!(old, Caps { filters: vec!["Linear", "FSR", "NIS"], ..Default::default() });
+        assert_eq!(Caps::parse("").filters, ["Linear"]);
+    }
+
+    #[test]
+    fn a_limit_is_the_games_own_frames_and_generated_ones_come_on_top() {
+        let shown = |fps, hz, frames| Pace::new(fps, hz, frames).map(|p| (p.refresh, p.frames(frames), p.shown(frames)));
+        assert_eq!(shown(0, 60, 1), None);
+        assert_eq!(shown(60, 60, 2), None, "the screen holds it already");
+        assert_eq!(shown(30, 60, 1), Some((60, 1, 30)));
+        assert_eq!(shown(30, 60, 2), Some((60, 2, 60)), "the game's 30, shown as 60");
+        assert_eq!(shown(30, 60, 4), Some((60, 2, 60)), "no room for more");
+        assert_eq!(shown(30, 120, 3), Some((90, 3, 90)));
+        assert_eq!(shown(60, 144, 2), Some((120, 2, 120)));
+        assert_eq!(shown(45, 60, 2), Some((45, 1, 45)), "one of each fits: none made");
+        assert_eq!(shown(30, 0, 2), Some((60, 2, 60)), "an unknown screen is a usual one");
+        // Whatever the choices, Gamescope's limit is a whole share of its refresh (else it rounds up).
+        for hz in [60, 75, 90, 120, 144, 165, 240] { for fps in 24..hz { for n in 1..=4 {
+            let p = Pace::new(fps, hz, n).unwrap();
+            assert!(p.refresh <= hz && p.refresh % p.shown(n) == 0 && p.shown(n) >= fps, "{fps} at {hz}, {n}x: {p:?}");
+        } } }
+    }
+
+    #[test]
+    fn the_settings_become_gamescopes_arguments() {
+        let caps = Caps::parse(HELP);
+        let args = |cfg: &Config, screen: Screen| Look::new(cfg, &caps, screen).args.join(" ");
+        let mut cfg = Config::default();
+        assert_eq!(args(&cfg, AT_144), "", "as it comes, nothing is asked of it");
+        (cfg.game_vrr, cfg.game_hdr, cfg.game_fps, cfg.game_filter, cfg.game_sharp) = (true, true, 72, "FSR".into(), 20);
+        assert_eq!(args(&cfg, AT_144), "--framerate-limit 72 --adaptive-sync --hdr-enabled -F fsr --sharpness 0");
+        assert_eq!(args(&cfg, Screen { hz: 60, can: Default::default(), ..AT_144 }), "-F fsr --sharpness 0", "a plain 60 Hz screen");
+        assert!(!Look::new(&cfg, &caps, Screen { can: Default::default(), ..AT_144 }).hdr);
+        assert_eq!(Look::new(&cfg, &Caps::default(), AT_144), Look::default(), "an old Gamescope isn't given what it doesn't know");
+        cfg = Config { game_filter: "Integer".into(), ..Default::default() };
+        assert_eq!(args(&cfg, AT_144), "-S integer -F nearest");
+        cfg.game_filter = "Pixel".into();
+        assert_eq!(args(&cfg, AT_144), "-F pixel");
+        cfg = Config { game_fps: 30, ..Default::default() };
+        let look = Look::new(&cfg, &caps, Screen { hz: 100, ..AT_144 });
+        let c = wrap(&Command::new("game"), Screen { hz: 100, ..AT_144 }, &look, Path::new("/x"));
+        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args[8..14], ["-r", "90", "--framerate-limit", "30", "-f", "--"], "a refresh the limit divides");
+    }
+
+    #[test]
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    fn frame_generation_is_told_what_the_limit_leaves_it() {
+        let cfg = Config { game_fps: 30, framegen: "4x".into(), ..Default::default() };
+        let (told, hz) = Pace::new(30, 60, 4).unwrap().apply(&cfg);
+        assert_eq!((told.framegen.as_str(), told.framegen_pace.as_str(), hz), ("2x", "Even", 60));
+        let (told, hz) = Pace::new(30, 60, 1).unwrap().apply(&Config { framegen: "Off".into(), ..cfg });
+        assert_eq!((told.framegen.as_str(), told.framegen_pace.as_str(), hz), ("Off", "Free", 30));
+    }
+
     #[test]
     fn the_game_runs_inside_gamescope_with_its_own_environment() {
         let mut game = Command::new("/games/Hades/start");
         game.arg("--fast").env("MANGOHUD", "1").env_remove("LD_PRELOAD").current_dir("/games/Hades");
-        let c = wrap(&game, Screen { w: 2560, h: 1440, hz: 144 }, Path::new("/run/user/1000/x.display"));
+        let c = wrap(&game, AT_144, &Look::default(), Path::new("/run/user/1000/x.display"));
         assert_eq!(c.get_program(), "gamescope");
         let args: Vec<String> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(args[..12], ["-W", "2560", "-H", "1440", "-w", "2560", "-h", "1440", "-r", "144", "-f", "--"]);
@@ -493,9 +749,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("swarmplay-gs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let info = dir.join("x.display");
-        let out = Command::new("sh").args(["-c", FIRST]).arg(&info).args(["sh", "-c", "echo game"]).env("DISPLAY", ":7").output().unwrap();
+        let out = Command::new("sh").args(["-c", FIRST]).arg(&info).args(["sh", "-c", "echo game"]).env("DISPLAY", ":7").env("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-3").output().unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "game");
         assert_eq!(read_display(&info).as_deref(), Some(":7"));
+        assert_eq!(std::fs::read_to_string(&info).unwrap().lines().nth(1), Some("gamescope-3"));
         assert_eq!(read_display(&dir.join("none")), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }

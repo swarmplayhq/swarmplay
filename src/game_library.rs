@@ -129,10 +129,11 @@ impl App {
         let consoles = self.lib_consoles();
         if self.lib_view.console.is_some_and(|p| consoles.len() < 2 || !consoles.contains(&p)) { self.lib_view.console = None; }
         let console = self.lib_view.console;
+        let shown = self.shown_locals();
         let stats: Vec<_> = self.locals.iter().map(|lv| self.playtime(&lv.l)).collect();
         let keys: Vec<SortKey> = self.locals.iter().zip(&stats).map(|(lv, pt)| SortKey { name: &lv.name, last: pt.last, total: pt.total }).collect();
         let locals: Vec<usize> = sort_order(&keys, self.lib_view.sort).into_iter()
-            .filter(|l| console.is_none_or(|p| self.locals[*l].l.platform == p)).collect();
+            .filter(|l| shown.contains(l) && console.is_none_or(|p| self.locals[*l].l.platform == p)).collect();
         let mut items: Vec<LibItem> = Vec::new();
         if self.lib_view.tab == 1 {
             let installs = self.installer.snapshot();
@@ -193,7 +194,7 @@ impl App {
                 no_art: img.is_none() && req.as_ref().is_none_or(|r| self.images.has_failed(&r.key)) });
         }
         self.lib_view.keys = keys;
-        let installed = self.locals.len();
+        let installed = self.shown_locals().len();
         let collection = self.lib_view.items.len().max(installed);
         let ui = self.ui();
         ui.st().set_lib_tab(self.lib_view.tab);
@@ -216,6 +217,16 @@ impl App {
         self.locals[l].cat.and_then(|g| self.square_req(g, self.card_w)).or_else(|| self.tile_req(RowItem::Local(l)))
     }
 
+    /// A game was hidden or shown (src/game_settings.rs): the grid without it, the selection on a cover.
+    pub fn lib_games_changed(&mut self) {
+        if !self.ui().st().get_lib_open() { return; }
+        self.lib_items();
+        self.lib_push();
+        if self.overlay != Overlay::GameLibrary || self.zone != Z_LIBRARY { return; }
+        let n = self.lib_view.items.len() as i32;
+        if n == 0 { self.set_focus(Z_LIB_SORT, 0); } else if self.idx >= n { self.set_focus(Z_LIBRARY, n - 1); }
+    }
+
     /// What Sort and filter has chosen, in a few words (on its button).
     fn lib_filter_summary(&self) -> String {
         let mut parts = vec![self.lib_view.sort.label()];
@@ -228,7 +239,7 @@ impl App {
         let installs = self.installer.snapshot();
         let downloads = self.downloads.snapshot().into_iter().filter(|j| j.total > 0 && !matches!(j.state, State::Cancelled)
             && !installs.iter().any(|r| r.key == j.key && r.state == crate::installer::State::Installed)).count();
-        downloads + self.locals.len()
+        downloads + self.shown_locals().len()
     }
 
     /// Art for a tile came in.
@@ -303,7 +314,7 @@ impl App {
 
     /// No games and nothing downloading: no filter would show any, the Store is the way on.
     fn lib_empty_everywhere(&self) -> bool {
-        self.lib_view.items.is_empty() && self.lib_view.console.is_none() && (self.lib_view.tab == 1 || self.locals.is_empty())
+        self.lib_view.items.is_empty() && self.lib_view.console.is_none() && (self.lib_view.tab == 1 || self.shown_locals().is_empty())
     }
 
     /// A cover clicked: selected, or (already selected) opened. A tab clicked: that tab.
@@ -326,7 +337,7 @@ impl App {
 
     /// The consoles the installed games are on, in the console order.
     fn lib_consoles(&self) -> Vec<Platform> {
-        [Platform::Ps5, Platform::Ps4, Platform::Pc].into_iter().filter(|p| self.locals.iter().any(|lv| lv.l.platform == *p)).collect()
+        [Platform::Ps5, Platform::Ps4, Platform::Pc].into_iter().filter(|p| self.shown_locals().iter().any(|l| self.locals[*l].l.platform == *p)).collect()
     }
 
     fn open_lib_filters(&mut self) {
