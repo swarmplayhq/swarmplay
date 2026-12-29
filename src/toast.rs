@@ -474,7 +474,7 @@ impl App {
             let Ok(out) = cmd.output() else { return };
             if String::from_utf8_lossy(&out.stdout).trim() == "open" {
                 let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
-                    if app.hidden { app.show_window(false); } else { std::thread::spawn(|| { crate::overlay::focus_main(); }); }
+                    app.to_front();
                     app.run_note_action(&n.action);
                 }));
             }

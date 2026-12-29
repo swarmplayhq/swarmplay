@@ -14,6 +14,7 @@ use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::os::power::{Power, PowerAsk};
 use slint::ComponentHandle;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// Presses made while a layer goes.
@@ -71,6 +72,10 @@ fn drawn(open: &[Overlay], page: Overlay) -> bool {
     let Some(at) = open.iter().rposition(|o| *o == page) else { return false };
     !open[at + 1..].iter().any(|o| place(o).is_some_and(|p| Some(p) < place(&page)))
 }
+
+/// SwarmPlay's window lost the focus: with a game starting, to the game's window. On Wayland it's the
+/// only sign that one came up (no program sees another's windows there).
+pub static LEFT: AtomicBool = AtomicBool::new(false);
 
 impl App {
     fn motion_k(&self) -> f32 { self.ui().global::<crate::MotionPrefs>().get_k() }
@@ -193,8 +198,18 @@ impl App {
         if self.overlay != Overlay::Launch { return; }
         if !up || !self.in_game() { return self.hide_launch_splash(); }
         // Behind the game now: the art stays, Home on its tile under it.
-        self.cover_on(l_id, true);
+        self.splash_off(l_id, true);
         self.land_on(l_id);
+    }
+
+    /// The splash's layer goes, its art still up (`uncover` takes it back into its tile).
+    fn splash_off(&mut self, game: &str, left: bool) {
+        let (ov, z, i) = self.stack.pop().unwrap_or((Overlay::None, Z_ROW, 0));
+        self.overlay = ov;
+        self.cover_on(game, left);
+        self.push_layers();
+        self.set_focus(z, i);
+        self.music_update();
     }
 
     fn cover_on(&mut self, game: &str, left: bool) {
@@ -231,13 +246,8 @@ impl App {
     /// The splash goes back where it came from: Back, or the game ended before it was up.
     pub fn hide_launch_splash(&mut self) {
         if self.overlay != Overlay::Launch { return; }
-        let (ov, z, i) = self.stack.pop().unwrap_or((Overlay::None, Z_ROW, 0));
-        self.overlay = ov;
         let game = self.launch_local.and_then(|l| self.locals.get(l)).map(|v| v.l.id.clone()).unwrap_or_default();
-        self.cover_on(&game, false);
-        self.push_layers();
-        self.set_focus(z, i);
-        self.music_update();
+        self.splash_off(&game, false);
         self.uncover();
     }
 
@@ -299,6 +309,8 @@ impl App {
         let running = self.live.first().and_then(|s| self.local_of(s)).map(|l| self.locals[l].l.id.clone());
         match running {
             Some(id) => {
+                // Asked for while it still starts: the splash has nothing more to wait for.
+                if self.overlay == Overlay::Launch { self.splash_off(&id, true); }
                 self.land_on(&id);
                 if self.flow.cover.is_none() { return self.home_back(); }
                 // As the window comes to the front (`window_focus`), or soon, where nothing says so.
@@ -327,6 +339,7 @@ impl App {
 
     /// SwarmPlay's window came to the front, or left it.
     pub fn window_focus(&mut self, on: bool) {
+        LEFT.store(!on, Ordering::Relaxed);
         // (Under Gamescope the window always has it.)
         let always = self.sessions_in_gamescope();
         let Some(c) = self.flow.cover.as_mut() else { return };

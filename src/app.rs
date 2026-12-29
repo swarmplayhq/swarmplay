@@ -488,6 +488,12 @@ pub struct App {
     /// they regroup releases and the cards and count would jump under the player.
     pub art_pending: bool,
     pub pad_hints: bool,
+    /// Its window was minimized for the game's to be in front (src/background.rs `tuck_away`).
+    pub tucked: bool,
+    /// The screen's refresh rate as the last game started.
+    pub game_screen_hz: std::cell::Cell<u32>,
+    /// The running game's process and the frame limit its Gamescope was last told (0: none).
+    pub ov_limit: std::cell::Cell<Option<(u32, u32)>>,
     pub clock: String,
     /// Updates the trailer player's progress and controls while it is open.
     pub trailer_timer: Option<slint::Timer>,
@@ -986,6 +992,9 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         enriching: false,
         art_pending: false,
         pad_hints: false,
+        tucked: false,
+        game_screen_hz: Default::default(),
+        ov_limit: Default::default(),
         clock: String::new(),
         trailer_timer: None,
         trailer_controls_until: 0.0,
@@ -2482,6 +2491,7 @@ impl App {
                 self.push_hub();
             }
             // The last game ended: Home on its tile, if it was what was on screen (src/flow.rs).
+            if self.live.is_empty() { self.untuck(); }
             if let Some(id) = over.filter(|_| self.live.is_empty()) { self.game_over(&id); }
             self.stop_ask_check();
             if self.overlay == Overlay::ControlCenter { self.cc_push(); }
@@ -2563,6 +2573,15 @@ impl App {
         }
     }
 
+    /// A controller is what's being used: its buttons in the hints.
+    fn pad_in_hand(&mut self) {
+        if self.pad_hints { return; }
+        self.pad_hints = true;
+        self.ui().st().set_pad_hints(true);
+        // Settings names keyboard shortcuts only to keyboard players.
+        if self.overlay == Overlay::Settings { self.refresh_settings(); }
+    }
+
     pub fn on_pad(&mut self, p: Pad) {
         // Hidden in the background: only the PS button, which brings SwarmPlay up; a game it
         // started keeps its own (src/background.rs).
@@ -2573,6 +2592,9 @@ impl App {
                 crate::background::Hidden::AsInGame => {}
             }
         }
+        // PS and Share are SwarmPlay's wherever they're pressed, and the panel over a game takes them
+        // all: from then on the hints are a controller's.
+        if self.ov_open || matches!(p, Pad::Ps | Pad::PsHold | Pad::Share | Pad::ShareHold | Pad::ShareDouble) { self.pad_in_hand(); }
         // PS: in a game, the overlay over it (src/overlay_ui.rs); else the Control Center. Held:
         // Home. Share: in a game the Create menu, held a screenshot; else the Media gallery.
         match p {
@@ -2596,12 +2618,7 @@ impl App {
         if !self.window_focused() {
             return;
         }
-        if !self.pad_hints {
-            self.pad_hints = true;
-            self.ui().st().set_pad_hints(true);
-            // Settings names keyboard shortcuts only to keyboard players.
-            if self.overlay == Overlay::Settings { self.refresh_settings(); }
-        }
+        self.pad_in_hand();
         let act = match p {
             Pad::Up => Act::Up,
             Pad::Down => Act::Down,
@@ -4077,7 +4094,7 @@ impl App {
                 return self.cover_for_resume();
             }
         }
-        if self.sessions.resume() {
+        if self.sessions.resume() || self.tuck_away() {
             audio::play(Sound::Select);
             self.running_note.0.clear();
             return self.cover_for_resume();
@@ -4388,7 +4405,7 @@ impl App {
                 std::thread::sleep(Duration::from_millis(250));
                 let el = start.elapsed();
                 let gone = !std::path::Path::new(&format!("/proc/{pid}")).exists();
-                let shown = el > Duration::from_millis(1200) && !crate::sessions::windows_of_pid(pid).is_empty();
+                let shown = el > Duration::from_millis(1200) && ((crate::background::on_wayland() && crate::flow::LEFT.load(std::sync::atomic::Ordering::Relaxed)) || !crate::sessions::windows_of_pid(pid).is_empty());
                 if gone || shown || el > Duration::from_secs(90) {
                     // A moment more once the window exists, so the game's first frame is ready.
                     if shown {

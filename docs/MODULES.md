@@ -90,7 +90,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | media.rs | screenshots/recordings gallery: by date (`lay_out`, `step`), Options, deleting several, the viewer's layers | show in folder: D-Bus FileManager1 / the folder in Explorer; Pictures/Videos ✓ known folders (SHGetKnownFolderPath); capture: later (overlay); opening files ✓ |
 | battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`, `battery_of`) |
 | tray.rs | ksni tray over D-Bus | ✓ Shell_NotifyIcon (no crate): click = Open, menu Open/downloads/Quit, back after Explorer restarts; `tray::notify` for toasts |
-| background.rs | autostart (.desktop), hide on close | ✓ HKCU `…\CurrentVersion\Run` value `SwarmPlay` = `"<exe>" --background`; hide on close as on Linux, tray brings it back |
+| background.rs | autostart (.desktop), hide on close, the window to the front or out of the way of a game (made anew or minimized on Wayland, where nothing else can) | ✓ HKCU `…\CurrentVersion\Run` value `SwarmPlay` = `"<exe>" --background`; hide on close as on Linux, tray brings it back |
 | display.rs | monitors via xrandr | ✓ EnumDisplayMonitors (per-monitor DPI), names as winit's (`\\.\DISPLAY1`), shown without the prefix |
 | remote.rs | Sunshine (flatpak/AppImage, systemctl) | W: Sunshine Windows install/service, `GetComputerNameW` |
 | remote_wake.rs | Wake-on-LAN via nmcli | L for v1 (hide) |

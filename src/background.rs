@@ -173,6 +173,11 @@ pub fn hidden_pad(p: crate::gamepad::Pad, game_running: bool) -> Hidden {
     }
 }
 
+/// SwarmPlay's own window is a Wayland one.
+pub fn on_wayland() -> bool {
+    cfg!(unix) && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|d| !d.is_empty())
+}
+
 impl App {
     /// The window has focus, as far as anything can tell (hidden: never).
     pub fn window_focused(&self) -> bool {
@@ -255,8 +260,7 @@ impl App {
         if !self.hidden {
             // Already up: only to the front.
             crate::display::raise(&ui);
-            std::thread::spawn(|| { crate::overlay::focus_main(); });
-            return;
+            return self.to_front();
         }
         crate::log!("window shown (out of the background)");
         self.hidden = false;
@@ -276,6 +280,50 @@ impl App {
         if wake { self.wake_screen(); }
         self.music_update();
         self.tray_push();
+    }
+
+    /// SwarmPlay's window in front, over a game too. The desktop is asked first (its helper, KWin,
+    /// xdotool); where nothing can ask it (GNOME without the helper), the window is made anew:
+    /// a desktop puts a new window in front, but never an old one that asks for it by itself.
+    pub fn to_front(&mut self) {
+        if self.hidden { return self.show_window(false); }
+        self.tucked = false;
+        std::thread::spawn(|| {
+            if crate::overlay::focus_main() { return; }
+            let _ = slint::invoke_from_event_loop(|| with_app(|app| app.window_anew()));
+        });
+    }
+
+    fn window_anew(&mut self) {
+        if self.hidden || self.window_focused() { return; }
+        let ui = self.ui();
+        if !on_wayland() { return crate::display::raise(&ui); }
+        crate::log!("window made anew, to come to the front");
+        let _ = ui.hide();
+        // The old one gone first: shown in the same turn it would only be the same one still.
+        slint::Timer::single_shot(Duration::ZERO, || with_app(|app| {
+            if app.hidden { return; }
+            let ui = app.ui();
+            if let Err(e) = ui.show() { crate::log!("could not show the window: {e}"); }
+            let (target, windowed) = app.window_place.clone();
+            crate::display::place_window_again(&ui, target.as_ref(), windowed);
+        }));
+    }
+
+    /// Out of the game's way, where nothing can put the game's window in front: SwarmPlay's is
+    /// minimized, and the desktop goes to the one behind it. False: not here.
+    pub fn tuck_away(&mut self) -> bool {
+        if !on_wayland() || self.hidden { return false; }
+        use slint::winit_030::{winit, WinitWindowAccessor};
+        let done = self.ui().window().with_winit_window(|w: &winit::window::Window| w.set_minimized(true)).is_some();
+        self.tucked = done;
+        done
+    }
+
+    /// The game ended with SwarmPlay's window out of its way: back, if that's what the settings say.
+    pub fn untuck(&mut self) {
+        let back = self.cfg.lock().unwrap().return_on_exit;
+        if std::mem::take(&mut self.tucked) && back { self.to_front(); }
     }
 
     /// The console's wake: who's playing when more than one plays here, else Home coming in.

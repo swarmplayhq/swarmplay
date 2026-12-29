@@ -10,7 +10,7 @@
 //!
 //! Where the panel is drawn:
 //! - A game in its own Gamescope (src/gamescope.rs, the usual way on a desktop): by a helper on
-//!   Gamescope's display (src/overlay_host.rs), as Gamescope's own overlay, the game blurred behind
+//!   Gamescope's display (src/overlay_host.rs), as Gamescope's own overlay, the game dimmed behind
 //!   it. The desktop sees one window throughout: the focus never leaves the game.
 //! - Otherwise: a second window of SwarmPlay's, the size of the screen, raised over the game by the
 //!   desktop (src/overlay.rs). It isn't in the full-screen state: Mutter (43 and later) paints an
@@ -73,6 +73,8 @@ enum Open {
     Downloads,
     Sound,
     Pads,
+    /// Frame generation, the frame limit and the picture: everything that changes while the game runs.
+    Frames,
     Power,
     /// Turn off or restart the PC: asked first.
     Sure(Power),
@@ -259,7 +261,7 @@ impl App {
                         else { tr!("Log out and in once to finish setting up the in-game overlay") };
                     let _ = std::process::Command::new("notify-send").args(["SwarmPlay", body.as_str()]).spawn();
                 }
-                if self.hidden { self.show_window(false); } else { std::thread::spawn(|| { overlay::focus_main(); }); }
+                self.to_front();
                 if self.overlay != Overlay::ControlCenter { self.toggle_control_center(); }
             }
         }
@@ -273,9 +275,7 @@ impl App {
         }
         // Hidden in the background (`swarmplay --overlay` with no game): up as the PS button brings it.
         if self.hidden { return self.show_window(true); }
-        if !self.window_focused() {
-            std::thread::spawn(|| { overlay::focus_main(); });
-        }
+        if !self.window_focused() { self.to_front(); }
         self.toggle_control_center();
     }
 
@@ -288,10 +288,8 @@ impl App {
             // Out of the background: woken as the PS button wakes it when no game runs (the start
             // screen may still be waiting); with one, straight to Home.
             if self.live.is_empty() { return self.show_window(true); }
-            self.show_window(false);
-        } else {
-            std::thread::spawn(|| { overlay::focus_main(); });
         }
+        self.to_front();
         self.go_home();
         audio::play(Sound::Select);
     }
@@ -651,6 +649,7 @@ impl App {
                 rows.push(choice("gear", tr!("Controller settings")));
                 (tr!("Controllers"), String::new(), rows)
             }
+            Open::Frames => (tr!("Frames and picture"), self.frames_words(), self.frames_rows().into_iter().map(|(_, r)| r).collect()),
             Open::Power => (tr!("Power"), String::new(), self.ov_power().into_iter().map(|(id, label)| choice(if id == "power_restart" { "retry" } else { "power" }, label)).collect()),
             Open::Sure(what) => {
                 let (title, text, yes) = crate::os::power::pc_words(what, false, crate::os::system::on_os(), true).unwrap_or_default();
@@ -659,6 +658,118 @@ impl App {
             Open::Close => (tr!("Close {game}?", game = self.live.first().map(|s| s.name.clone()).unwrap_or_default()), tr!("Progress you haven't saved in the game is lost."),
                 vec![Row { danger: true, label: tr!("Close game"), ..Default::default() }, cancel()]),
         }
+    }
+
+    /// Under the Frames card's title: what the game draws, what shows, and the most this screen can.
+    fn frames_words(&self) -> String {
+        let hz = self.game_hz();
+        match crate::framegen::status() {
+            Some(s) if s.state == "failed" || s.state == "unsupported" => tr!("Frame generation doesn't work in this game"),
+            Some(s) if hz > 0 => tr!("The game draws {game} fps · {shown} show · this screen's most is {most}",
+                game = format!("{:.0}", s.game_fps), shown = format!("{:.0}", s.shown_fps.min(hz as f32)), most = hz),
+            _ => String::new(),
+        }
+    }
+
+    /// The refreshes a second of what the game is on: its Gamescope's, or the screen's (as it was
+    /// when the game started, while SwarmPlay's window is on none).
+    fn game_hz(&self) -> u32 {
+        self.live.first().and_then(|s| s.pace).map_or_else(|| match self.screen_hz() { 0 => self.game_screen_hz.get(), hz => hz }, |p| p.refresh)
+    }
+
+    /// Everything about the game's frames and picture that changes while it runs.
+    fn frames_rows(&self) -> Vec<(SId, Row)> {
+        let cfg = self.playing_cfg();
+        let row = |icon: &str, label: String, sub: String, value: String| Row { icon: icon.into(), label, sub, value, steps: true, ..Default::default() };
+        let mut rows = Vec::new();
+        if crate::framegen::available() {
+            rows.push((SId::FrameGen, row("film", tr!("Frame generation"), tr!("Frames made between the game's"), crate::framegen::label(&cfg.framegen))));
+            rows.push((SId::FrameGenQuality, row("sparkle", tr!("Quality of the frames made"), tr!("Quality takes more of the graphics card"), crate::framegen::quality_label(&cfg.framegen_quality))));
+            let even = cfg.framegen_pace == "Even";
+            rows.push((SId::FrameGenPace, row("gauge", tr!("Pace"), if even { tr!("Can slow the game down") } else { tr!("Only what fits the screen") },
+                crate::framegen::pace_label(&cfg.framegen_pace))));
+        }
+        // The rest is Gamescope's.
+        if let (Some(_), Some(p)) = (self.gs_pid(), self.picture_can(&cfg)) {
+            if p.caps.limit && crate::gamescope::can_set_limit() {
+                rows.push((SId::GameFps, row("play", tr!("Frame rate limit"), tr!("Fewer, but steady and cooler"), crate::picture::fps_label(cfg.game_fps))));
+            }
+            if p.caps.filters.len() > 1 {
+                rows.push((SId::GameFilter, row("tv", tr!("Upscaling"), tr!("For a game drawn smaller"), crate::picture::filter_label(&cfg.game_filter))));
+                if p.caps.sharp && matches!(cfg.game_filter.as_str(), "FSR" | "NIS") {
+                    let sharp = cfg.game_sharp.min(20);
+                    rows.push((SId::GameSharp, Row { bar: sharp as f32 / 20.0, ..row("sliders", tr!("Sharpness"), String::new(), (sharp / 2).to_string()) }));
+                }
+            }
+        }
+        if crate::framegen::available() {
+            rows.push((SId::FrameGenReset, Row { steps: false, ..row("retry", tr!("Restore frame generation defaults"), String::new(), String::new()) }));
+        }
+        rows
+    }
+
+    /// The limits that hold in the running Gamescope, `chosen` among them.
+    fn live_limits(&self, cfg: &crate::config::Config) -> Vec<u32> {
+        let hz = self.game_hz();
+        self.fps_choices(cfg).into_iter().filter(|f| *f == 0 || *f == cfg.game_fps || crate::gamescope::Pace::live(*f, hz).is_some()).collect()
+    }
+
+    /// ◂ ▸ (or ✕) on a row of the Frames card: the game takes it up at once.
+    fn frames_change(&mut self, sel: usize, dir: i32) {
+        let Some(id) = self.frames_rows().get(sel).map(|(id, _)| *id) else { return };
+        let cfg = self.playing_cfg();
+        let around = |at: Option<usize>, n: usize| (at.unwrap_or(0) as i32 + dir).rem_euclid(n.max(1) as i32) as usize;
+        match id {
+            SId::FrameGen => {
+                // In even steps the game is held to a share of the screen's rate: said before it's on.
+                let hz = self.game_hz();
+                if cfg.framegen_pace == "Even" && crate::framegen::index(&cfg.framegen) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
+                    // The answer to the player's own press: shown over the game, whatever else is kept quiet.
+                    self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("This game already runs at {} fps", hz),
+                        &tr!("This may put it in slow motion"), crate::toast::Action::None, "framegen", true);
+                }
+                let next = crate::framegen::step(&cfg.framegen, dir);
+                self.change_playing(|o| o.framegen.is_some(), |o| o.framegen = Some(next.into()), |c| c.framegen = next.into());
+            }
+            SId::FrameGenQuality => {
+                let next = crate::framegen::QUALITIES[(cfg.framegen_quality != "Quality") as usize];
+                self.framegen_change(|c| c.framegen_quality = next.into());
+            }
+            SId::FrameGenPace => {
+                let next = crate::framegen::PACES[(cfg.framegen_pace != "Even") as usize];
+                self.framegen_change(|c| c.framegen_pace = next.into());
+            }
+            SId::GameFps => {
+                let all = self.live_limits(&cfg);
+                let next = all[around(all.iter().position(|f| *f == cfg.game_fps), all.len())];
+                self.change_playing(|o| o.fps.is_some(), |o| o.fps = Some(next), |c| c.game_fps = next);
+            }
+            SId::GameFilter => {
+                let all = crate::gamescope::caps().map(|c| c.filters.clone()).unwrap_or_default();
+                let Some(next) = all.get(around(all.iter().position(|f| *f == cfg.game_filter), all.len())) else { return };
+                self.change_playing(|o| o.filter.is_some(), |o| o.filter = Some(next.to_string()), |c| c.game_filter = next.to_string());
+                self.live_filter();
+            }
+            // A level: it stops at its ends.
+            SId::GameSharp => {
+                let next = (cfg.game_sharp.min(20) as i32 / 2 * 2 + dir * 2).clamp(0, 20) as _;
+                if next == cfg.game_sharp { return audio::play(Sound::Boundary); }
+                self.save_cfg(|c| c.game_sharp = next);
+                self.live_filter();
+            }
+            _ if dir < 0 => return audio::play(Sound::Boundary),
+            _ => {
+                // The game's own choice goes too: it would hide the default.
+                self.change_playing(|o| o.framegen.is_some(), |o| o.framegen = None, |_| {});
+                self.framegen_change(crate::framegen::reset);
+            }
+        }
+        audio::play(Sound::Move);
+    }
+
+    fn live_filter(&self) {
+        let cfg = self.playing_cfg();
+        if let Some(info) = self.live.first().and_then(|s| s.gamescope.as_ref()) { crate::gamescope::set_filter(info, &cfg.game_filter, cfg.game_sharp as u32); }
     }
 
     /// The downloads the card lists: going on first, then paused.
@@ -682,13 +793,13 @@ impl App {
         let p = &mut self.ov_panel;
         p.sel = p.sel.min(n.saturating_sub(1));
         p.first = first_shown(p.first, p.sel, n);
-        let id = match open { Open::Notes => "notes", Open::Downloads => "downloads", Open::Sound => "sound", Open::Pads => "pad", Open::Close => "", _ => "power" };
+        let id = match open { Open::Notes => "notes", Open::Downloads => "downloads", Open::Sound => "sound", Open::Pads => "pad", Open::Frames => "frames", Open::Close => "", _ => "power" };
         p.last = Sheet {
             on: true, title, text,
             at: items.iter().position(|i| *i == id).map_or(-1, |i| i as i32 - top as i32),
             count: if n > ROWS { tr!("{0} of {1}", p.sel + 1, n) } else { String::new() },
             sel: (p.sel - p.first) as i32,
-            keys: match open { Open::Notes if n > 0 => 1, Open::Sound => 2, _ => 0 },
+            keys: match open { Open::Notes if n > 0 => 1, Open::Sound | Open::Frames => 2, _ => 0 },
             rows: rows.into_iter().skip(p.first).take(ROWS).collect(),
         };
         p.last.clone()
@@ -728,7 +839,6 @@ impl App {
             clock: self.clock.clone(),
             toast: self.ov_toast_now.clone(),
             toast_shown: self.ov_toast_shown,
-            blurred: self.ov_hosted(),
             accent: theme.get_accent().as_argb_encoded(),
             glow: theme.get_glow().as_argb_encoded(),
             reduce_motion,
@@ -751,7 +861,6 @@ impl App {
         // Opening and closing go through ov_present / ov_close (the slide follows the window).
         let (toast, shown, open) = (w.get_toast(), w.get_toast_shown(), w.get_open());
         overlay_host::apply(&w, &s);
-        w.set_blurred(false);
         w.set_toast(toast);
         w.set_toast_shown(shown);
         w.set_open(self.ov_open && open);
@@ -821,6 +930,7 @@ impl App {
             Act::Left | Act::Right if open == Open::Sound => {
                 self.sound_change(if sel == 0 { SId::SoundVolume } else { SId::SoundOut }, if a == Act::Left { -1 } else { 1 });
             }
+            Act::Left | Act::Right if open == Open::Frames => self.frames_change(sel, if a == Act::Left { -1 } else { 1 }),
             Act::Up | Act::Down | Act::Left | Act::Right => return audio::play(Sound::Boundary),
             // Turning off asked, then not: back to Power's choices.
             Act::Back if matches!(open, Open::Sure(_)) => { self.ov_open_sheet(Open::Power); return audio::play(Sound::Back); }
@@ -864,6 +974,7 @@ impl App {
             // ✕ on the volume is done with it; on the output, the next one.
             Open::Sound if sel == 0 => { self.ov_panel.open = None; audio::play(Sound::Back); self.ov_push(); }
             Open::Sound => { self.sound_change(SId::SoundOut, 1); self.ov_push(); }
+            Open::Frames => { self.frames_change(sel, 1); self.ov_push(); }
             Open::Pads if sel < crate::gamepad::connected().len() => audio::play(Sound::Boundary),
             Open::Pads => { self.ov_home(); self.run_note_action(&crate::toast::Action::Settings("CONTROLLERS".into())); }
             Open::Power => match self.ov_power().get(sel).map(|(id, _)| *id) {
@@ -882,7 +993,7 @@ impl App {
 
     /// The launcher in front: the game is closing.
     fn ov_front(&mut self) {
-        if self.hidden { self.show_window(false); } else { std::thread::spawn(|| { overlay::focus_main(); }); }
+        self.to_front();
     }
 
     /// Clicked: an item, 100 + one of the Create menu's, 200 + a row of the open card (as shown), or
@@ -950,21 +1061,7 @@ impl App {
                 audio::play(Sound::Select);
                 self.ov_push();
             }
-            // Frames: none made, then 2, 3, 4 shown for each of the game's; the game takes it up at once.
-            "frames" => {
-                let (now, even) = { let c = self.playing_cfg(); (c.framegen, c.framegen_pace == "Even") };
-                // In even steps the game is held to a share of the screen's rate: asked before it's on.
-                let hz = self.screen_hz();
-                if even && crate::framegen::index(&now) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
-                    // The answer to the player's own press: shown over the game, whatever else is kept quiet.
-                    self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("This game already runs at {} fps", hz),
-                        &tr!("This may put it in slow motion"), crate::toast::Action::None, "framegen", true);
-                }
-                let next = crate::framegen::step(&now, 1);
-                self.change_playing(|o| o.framegen.is_some(), |o| o.framegen = Some(next.into()), |c| c.framegen = next.into());
-                audio::play(Sound::Select);
-                self.ov_push();
-            }
+            "frames" => sheet(self, Open::Frames),
             "settings" => { self.ov_home(); self.open_settings(); }
             _ => sheet(self, Open::Power),
         }
@@ -1103,6 +1200,7 @@ impl App {
             let mon = win.current_monitor().or_else(|| win.primary_monitor())?;
             let s = mon.size();
             let hz = mon.refresh_rate_millihertz().map_or(0, |m| (m + 500) / 1000);
+            self.game_screen_hz.set(hz);
             (s.width >= 640 && s.height >= 360).then_some(crate::gamescope::Screen { w: s.width, h: s.height, hz, can })
         }).flatten()
     }
@@ -1214,14 +1312,24 @@ impl App {
         match self.live.first() {
             // A running game's screen was told when it started (its Gamescope may show fewer).
             None => crate::framegen::set_screen_hz(self.screen_hz()),
-            // Under a frame limit, more or fewer frames made means Gamescope showing more or fewer.
-            Some(s) => if let (Some(pace), Some(info)) = (s.pace, &s.gamescope) {
+            // The limit holds in the running Gamescope too. Under one, more or fewer frames made means
+            // Gamescope showing more or fewer.
+            Some(s) => if let Some(info) = &s.gamescope {
+                let hz = self.game_hz();
                 if crate::gamescope::can_set_limit() {
-                    let (told, shown) = pace.apply(&cfg);
-                    cfg = told;
-                    crate::framegen::set_screen_hz(shown);
-                    crate::gamescope::set_limit(info, shown);
-                } else {
+                    let held = crate::gamescope::Pace::live(cfg.game_fps, hz);
+                    let shown = match held {
+                        Some(p) => { let (told, shown) = p.apply(&cfg); cfg = told; shown }
+                        None => hz,
+                    };
+                    if hz > 0 { crate::framegen::set_screen_hz(shown); }
+                    let (limit, was) = (if held.is_some() { shown } else { 0 }, self.ov_limit.get());
+                    // One that never had a limit isn't told there's none.
+                    if (held.is_some() || cfg.game_fps == 0) && was != Some((s.pid, limit)) && (limit > 0 || s.pace.is_some() || was.is_some_and(|w| w.0 == s.pid)) {
+                        self.ov_limit.set(Some((s.pid, limit)));
+                        crate::gamescope::set_limit(info, limit);
+                    }
+                } else if s.pace.is_some() {
                     // It keeps showing what it started with: frames are made only where there's room.
                     cfg.framegen_pace = crate::framegen::PACES[0].into();
                 }
