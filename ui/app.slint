@@ -349,7 +349,7 @@ export component AppWindow inherits Window {
             animate transform-scale { duration: Motion.base; easing: Motion.standard; }
             animate opacity { duration: t.leaving ? Motion.base : Motion.medium; easing: Motion.standard; }
             border-radius: (18px * S.k);
-            background: ta-toast.has-hover ? #252a3a : #1a1e2b;
+            background: ta-toast.has-hover ? Theme.sheet.brighter(0.25) : Theme.sheet;
             border-width: 1px;
             border-color: #ffffff1f;
             drop-shadow-blur: (32px * S.k);

@@ -17,7 +17,7 @@ export component RemoteCard inherits Rectangle {
             Rectangle {
                 width: (680px * S.k);
                 border-radius: (26px * S.k);
-                background: @linear-gradient(180deg, #121c38 0%, #0a1024 100%);
+                background: Theme.sheet;
                 border-width: 1px;
                 border-color: Theme.line;
                 drop-shadow-blur: (60px * S.k);
@@ -85,7 +85,7 @@ export component RemoteCard inherits Rectangle {
                             border-width: f ? (3px * S.k) : 1px;
                             border-color: f ? #ffffff : (AppState.remote-error != "" ? Theme.danger.with-alpha(0.7) : #ffffff2e);
                             drop-shadow-blur: f ? (26px * S.k) : 0;
-                            drop-shadow-color: #8cb9ffaa;
+                            drop-shadow-color: Theme.glow;
                             transform-scale: f ? 1.06 : 1.0;
                             animate background, border-color { duration: Motion.short; easing: Motion.standard; }
                             animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
