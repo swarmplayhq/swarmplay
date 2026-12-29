@@ -95,6 +95,9 @@ impl App {
         self.build_row();
         crate::i18n::set_lang(crate::i18n::Lang::from_config(&lang));
         self.apply_theme();
+        // Their wishlist: the hearts, and the Store's tab when it's the one open.
+        self.wish_refresh();
+        if self.store_tab == crate::wishlist::TAB { self.apply_filter(); }
         self.relocalize();
         if self.boot.active {
             self.push_boot_profiles();

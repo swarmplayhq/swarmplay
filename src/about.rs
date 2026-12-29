@@ -73,6 +73,7 @@ fn as_it_came(old: &Config) -> Config {
         remote_pass: old.remote_pass.clone(),
         remote_away: old.remote_away,
         hidden_games: old.hidden_games.clone(),
+        wishlist: old.wishlist.clone(),
         recent_searches: old.recent_searches.clone(),
         last_digest_day: old.last_digest_day,
         language: old.language.clone(),
@@ -210,7 +211,7 @@ mod tests {
         let old = Config {
             emulator: "/opt/kyty".into(), game_dirs: vec!["/mnt/a".into(), "/mnt/b".into()], download_dir: "/mnt/dl".into(), install_dir: "/mnt/a".into(),
             storage: vec!["/mnt/b".into()], vpn_only: true, vpn_interface: "wg0".into(), remote_play: true, remote_pass: "secret".into(),
-            hidden_games: vec!["x".into()], setup_done: true, user_name: "Leo".into(), language: "pt_BR".into(), monitor: "HDMI-1".into(),
+            hidden_games: vec!["x".into()], wishlist: vec![crate::wishlist::Wish { topic: 7, ..Default::default() }], setup_done: true, user_name: "Leo".into(), language: "pt_BR".into(), monitor: "HDMI-1".into(),
             profiles: vec![Profile { id: "p0".into(), user_name: "Leo".into(), theme_accent: "Green".into(), ..Default::default() }, ana.clone()], profile: 0,
             // Preferences.
             theme_accent: "Green".into(), text_size: 130, high_contrast: true, bold_text: true, screen_awake: false, clock_format: "24".into(),
@@ -219,7 +220,7 @@ mod tests {
         let new = as_it_came(&old);
         assert_eq!((&new.emulator, &new.game_dirs, &new.download_dir, &new.install_dir, &new.storage), (&old.emulator, &old.game_dirs, &old.download_dir, &old.install_dir, &old.storage));
         assert!(new.vpn_only && new.vpn_interface == "wg0", "downloads never leave the VPN by themselves");
-        assert!(new.remote_play && new.remote_pass == "secret" && new.setup_done && new.monitor == "HDMI-1" && new.hidden_games == old.hidden_games);
+        assert!(new.remote_play && new.remote_pass == "secret" && new.setup_done && new.monitor == "HDMI-1" && new.hidden_games == old.hidden_games && new.wishlist == old.wishlist);
         assert_eq!((new.user_name.as_str(), new.language.as_str(), new.profiles.len()), ("Leo", "pt_BR", 2));
         assert_eq!(new.profiles[1], ana, "someone else's look stays theirs");
         let came = Config::default();

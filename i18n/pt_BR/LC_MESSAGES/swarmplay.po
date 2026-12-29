@@ -8318,6 +8318,42 @@ msgstr "Menos, mas estável e mais frio"
 msgid "For a game drawn smaller"
 msgstr "Para jogo em resolução menor"
 
+#: ui/screens/library.slint
+msgid "Wishlist"
+msgstr "Lista de desejos"
+
+#: ui/screens/library.slint
+msgid "Games to download later"
+msgstr "Jogos para baixar depois"
+
+#: src/present.rs
+msgid "Your wishlist is empty"
+msgstr "Sua lista de desejos está vazia"
+
+#: src/present.rs
+msgid "Found a game to download later? Press the heart on its page, or Options on its cover, and it waits for you here."
+msgstr "Achou um jogo para baixar depois? Aperte o coração na página dele, ou Opções na capa, e ele espera por você aqui."
+
+#: src/present.rs
+msgid "Discover games"
+msgstr "Descobrir jogos"
+
+#: src/wishlist.rs
+msgid "Add to wishlist"
+msgstr "Adicionar à lista de desejos"
+
+#: src/wishlist.rs
+msgid "Remove from wishlist"
+msgstr "Remover da lista de desejos"
+
+#: src/wishlist.rs
+msgid "Saved to your wishlist: it's in the Store, beside Browse."
+msgstr "Salvo na sua lista de desejos: ela fica na Loja, ao lado de Navegar."
+
+#: src/wishlist.rs
+msgid "Removed from your wishlist."
+msgstr "Removido da sua lista de desejos."
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

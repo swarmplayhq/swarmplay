@@ -158,7 +158,7 @@ impl App {
             return audio::play(Sound::Select);
         }
         // Searching is Browse's (src/store.rs).
-        if self.store_tab != 1 { self.store_tab = 1; self.ui().st().set_store_tab(1); }
+        self.show_store_tab(1);
         if self.view != 1 {
             self.switch_view(1, false);
         }
@@ -283,6 +283,8 @@ impl App {
     /// The button on Browse with nothing to show (src/present.rs `grid_nothing`): the filters go
     /// when they're what hides the games, else the search does, ready for another.
     pub(crate) fn grid_nothing_pressed(&mut self) {
+        // An empty wishlist's: to where there are games to want.
+        if self.store_tab == crate::wishlist::TAB { return self.store_switch(0); }
         let hidden = self.hits.scores.iter().any(Option::is_some);
         if self.searching() && !hidden {
             self.ui().st().set_query("".into());

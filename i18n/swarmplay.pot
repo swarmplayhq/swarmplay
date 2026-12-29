@@ -8495,3 +8495,39 @@ msgstr ""
 #: src/overlay_ui.rs
 msgid "For a game drawn smaller"
 msgstr ""
+
+#: ui/screens/library.slint
+msgid "Wishlist"
+msgstr ""
+
+#: ui/screens/library.slint
+msgid "Games to download later"
+msgstr ""
+
+#: src/present.rs
+msgid "Your wishlist is empty"
+msgstr ""
+
+#: src/present.rs
+msgid "Found a game to download later? Press the heart on its page, or Options on its cover, and it waits for you here."
+msgstr ""
+
+#: src/present.rs
+msgid "Discover games"
+msgstr ""
+
+#: src/wishlist.rs
+msgid "Add to wishlist"
+msgstr ""
+
+#: src/wishlist.rs
+msgid "Remove from wishlist"
+msgstr ""
+
+#: src/wishlist.rs
+msgid "Saved to your wishlist: it's in the Store, beside Browse."
+msgstr ""
+
+#: src/wishlist.rs
+msgid "Removed from your wishlist."
+msgstr ""

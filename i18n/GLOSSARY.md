@@ -12,6 +12,7 @@ jeito. Tom: curto, direto, tratando por "você" (implícito: "Instale", não "In
 | Game Library | Biblioteca de jogos (os seus jogos) |
 | Store (the catalog, once "Library") | Loja |
 | Discover / Browse (the Store's tabs) | Descobrir / Navegar |
+| Wishlist (the Store's third tab: games to download later) | Lista de desejos |
 | Game Hub | Hub do jogo |
 | Settings | Configurações |
 | Control Center | Central de controle |

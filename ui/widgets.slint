@@ -478,6 +478,15 @@ export component Badge inherits Rectangle {
     }
 }
 
+// A cover's heart: the game is on the wishlist.
+export component WishMark inherits Rectangle {
+    y: (10px * S.k);
+    width: (34px * S.k); height: self.width;
+    border-radius: self.width / 2;
+    background: #000000b8;
+    Image { source: Icons.heart; colorize: #ffffff; width: (18px * S.k); height: self.width; }
+}
+
 export component Switch inherits Rectangle {
     in property <bool> on;
     width: (58px * S.k);
