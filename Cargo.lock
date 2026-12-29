@@ -6090,7 +6090,7 @@ dependencies = [
 
 [[package]]
 name = "swarmplay"
-version = "1.61.0"
+version = "1.61.1"
 dependencies = [
  "anyhow",
  "cpal",
@@ -6125,6 +6125,7 @@ dependencies = [
  "ureq",
  "url",
  "windows-sys 0.61.2",
+ "x11rb",
  "zbus",
  "zip",
 ]

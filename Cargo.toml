@@ -1,6 +1,6 @@
 [package]
 name = "swarmplay"
-version = "1.61.0"
+version = "1.61.1"
 edition = "2021"
 description = "SwarmPlay: a fast, native console-style game launcher for Linux"
 license = "MIT"
@@ -41,6 +41,8 @@ qrcodegen = "1.8"
 tr = { version = "0.1.11", default-features = false, features = ["mo-translator"] }
 
 [target.'cfg(unix)'.dependencies]
+# The game's window inside Gamescope (src/gamescope.rs, `unminimize_game`): the one winit brings.
+x11rb = { version = "0.13", default-features = false }
 # The icon in the desktop's top bar (src/tray.rs), over the zbus Slint already brings, on the same
 # async-io runtime (zbus's tokio feature would switch Slint's own D-Bus calls to tokio).
 ksni = { version = "0.3.8", default-features = false, features = ["async-io", "blocking"] }

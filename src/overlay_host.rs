@@ -18,7 +18,11 @@ use serde::{Deserialize, Serialize};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::io::{BufRead, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::time::Duration;
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::{Duration, Instant};
+
+/// How long after the input changes hands the game may still minimize itself.
+const WATCH: Duration = Duration::from_millis(1500);
 
 /// Everything the panel shows (ui/overlay.slint's properties), the same for the window SwarmPlay
 /// shows itself (src/overlay_ui.rs) and the one in Gamescope.
@@ -366,7 +370,22 @@ pub fn run() {
         gamescope::set_prop(title, "_NET_WM_WINDOW_OPACITY", 0);
         gamescope::set_prop(title, "STEAM_INPUT_FOCUS", 0);
         if marked { say(&Event::Ready); } else { eprintln!("overlay helper: Gamescope didn't take the window"); }
-        for p in rx {
+        // The input changing hands (this window appearing too) can make the game minimize itself, a
+        // moment later: watched for a little while each time, and undone.
+        let mut watch = Some(Instant::now() + WATCH);
+        loop {
+            let p = match watch {
+                Some(until) => match rx.recv_timeout(Duration::from_millis(100)) {
+                    Ok(p) => p,
+                    Err(RecvTimeoutError::Timeout) => {
+                        if gamescope::unminimize_game() || Instant::now() >= until { watch = None; }
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Disconnected) => break,
+                },
+                None => match rx.recv() { Ok(p) => p, Err(_) => break },
+            };
+            if matches!(p, Prop::Input(_)) { watch = Some(Instant::now() + WATCH); }
             match p {
                 Prop::Shown(on) => { gamescope::set_prop(title, "_NET_WM_WINDOW_OPACITY", if on { OPAQUE } else { 0 }); }
                 Prop::Input(on) => { gamescope::set_prop(title, "STEAM_INPUT_FOCUS", on as u32); }

@@ -295,6 +295,40 @@ pub fn set_prop(title: Option<&str>, name: &str, value: u32) -> bool {
     c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
+/// A game in exclusive fullscreen may minimize itself when the panel takes the input (GLFW's do:
+/// Minecraft). Gamescope marks its window minimized, keeps showing it and doesn't mark it back, so
+/// the game goes on holding itself back (Minecraft: 10 frames a second). Marks it as a normal
+/// window again; true when it had to. On the X display in this process's environment, as `set_prop`
+/// (but not with xprop, which can't give the property its own type: GLFW ignores any other).
+#[cfg(unix)]
+pub fn unminimize_game() -> bool {
+    unminimize().unwrap_or(false)
+}
+
+#[cfg(windows)]
+pub fn unminimize_game() -> bool { false }
+
+#[cfg(unix)]
+fn unminimize() -> Result<bool, Box<dyn std::error::Error>> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, PropMode};
+    use x11rb::wrapper::ConnectionExt as _;
+    const NORMAL: u32 = 1;
+    const ICONIC: u32 = 3;
+    let (x, screen) = x11rb::connect(None)?;
+    let root = x.setup().roots[screen].root;
+    let atom = |name: &str| -> Result<u32, Box<dyn std::error::Error>> { Ok(x.intern_atom(false, name.as_bytes())?.reply()?.atom) };
+    let first = |window: u32, name: u32| -> Result<Option<u32>, Box<dyn std::error::Error>> {
+        let reply = x.get_property(false, window, name, AtomEnum::ANY, 0, 1)?.reply()?;
+        Ok(reply.value32().and_then(|mut v| v.next()))
+    };
+    let Some(game) = first(root, atom("GAMESCOPE_FOCUSED_WINDOW")?)?.filter(|id| *id != 0) else { return Ok(false) };
+    let state = atom("WM_STATE")?;
+    if first(game, state)? != Some(ICONIC) { return Ok(false); }
+    x.change_property32(PropMode::REPLACE, game, state, state, &[NORMAL, 0])?.check()?;
+    Ok(true)
+}
+
 /// What Gamescope's root window is told for a filter: its scaler (0: fill the screen, 1: whole
 /// multiples) and its filter (0 linear, 1 nearest, 2 FSR, 3 NIS, 4 pixel).
 fn filter_props(filter: &str) -> (u32, u32) {
