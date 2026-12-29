@@ -4286,6 +4286,7 @@ impl App {
         let next = members[(position + delta).rem_euclid(members.len() as i32) as usize];
         self.open_hub(Target { game: Some(next), local: self.games[next].local.or(t.local) });
         self.set_focus(Z_RELEASES, 0);
+        self.scroll_hub(); // the page stays where the choice is made: opening it went to the top
     }
 
     fn open_viewer(&mut self, i: usize) {

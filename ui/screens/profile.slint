@@ -352,7 +352,7 @@ export component ProfilePage inherits Rectangle {
         // Overview: a line of what you last played, earned and captured, each scrolling across.
         if AppState.prof-tab == 0: over := Rectangle {
             property <length> tw: (200px * S.k);
-            property <length> lw: (420px * S.k);
+            property <length> lw: (root.full - 3 * root.gap) / 4;
             property <length> lh: max((104px * S.k), Type.sub * 1.25 + Type.hint * 1.25 + (40px * S.k));
             property <length> cw: (320px * S.k);
             property <length> ch: self.cw * 9 / 16;
