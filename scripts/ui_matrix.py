@@ -21,6 +21,7 @@ Needs: Xvfb, xfwm4, xdotool, ImageMagick.
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -77,11 +78,23 @@ def settings_steps():
               ("09m4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"])]  # Up, closed: Storage again
     page("09n-downloads", "downloads", None, ["Down"])
     page("09o-sound", "sound", 0)
-    page("09o2-sound-effects", "sound", 1)
+    page("09o1-sound-test", "sound", 0, ["Down"] * 3 + ["Return", "sleep:0.2"])       # the test sound: left, then right
+    page("09o1b-microphone", "sound", 1, ["Down", "sleep:0.4"])
+    page("09o2-sound-effects", "sound", 2)
     page("09p-screen-output", "screen", 0, ["Down"])
     page("09p2-screen-ps5", "screen", 1)
     page("09p3-screen-frames", "screen", 2)
-    page("09q-controllers", "controllers")
+    page("09q-controllers", "controllers", 0)
+    # A controller turned on (a stand-in: `pad:` below): its battery, vibration in menus; then the
+    # screen that tries it, at rest, with some of it held, and leaving by holding ○.
+    steps += [("09q2-controller-on", ["pad:on", "sleep:12"]),
+              ("09q3-controller-rumble", ["Up", "Return", "sleep:0.6"]),   # Vibration in menus: on
+              ("09q4-pad-test", ["Up", "Return", "sleep:1.2"]),
+              ("09q5-pad-test-held", ["pad:down:0x130", "pad:up:0x130", "pad:down:0x136", "pad:down:0x133", "pad:abs:0:255", "pad:abs:1:60", "pad:abs:5:190", "pad:abs:17:-1", "sleep:0.3"]),
+              ("09q6-pad-test-vibrating", ["pad:abs:0:128", "pad:abs:1:128", "pad:abs:5:0", "pad:abs:17:0", "pad:up:0x136", "sleep:0.2"]),
+              ("09q7-pad-test-left", ["pad:up:0x133", "sleep:0.8", "pad:down:0x131", "sleep:1.4", "pad:up:0x131", "sleep:0.6"]),
+              # Along the list with the controller, to its end: felt (the stand-in writes it down).
+              ("09q8-pad-list", ["pad:abs:17:1", "sleep:1.8", "pad:abs:17:0", "sleep:0.4"])]
     page("09r-games", "games", 0)
     # Rescan twice: a notification, and the second takes the first one's place.
     steps.append(("09r2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]))
@@ -239,6 +252,18 @@ def run(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+def pad_step(pads: Path, step):
+    """One thing the stand-in controller does: struct input_event, then the report's end."""
+    if step == ["on"]:
+        (pads / "devices").write_text('I: Bus=0005 Vendor=054c Product=0ce6 Version=8100\nN: Name="DualSense Wireless Controller"\n'
+                                      "U: Uniq=aa:bb:cc:dd:ee:01\nH: Handlers=event0 js0\nB: KEY=7fdb000000000000 0 0 0 0\n")
+        return
+    what, code, value = step[0], int(step[1], 0), int(step[2]) if len(step) > 2 else int(step[0] == "down")
+    fd = os.open(pads / "event0", os.O_RDWR | os.O_NONBLOCK)
+    os.write(fd, struct.pack("qqHHi", 0, 0, 3 if what == "abs" else 1, code, value) + struct.pack("qqHHi", 0, 0, 0, 0, 0))
+    os.close(fd)
+
+
 def seed_trophies(home: Path):
     """Trophies as shadPS4 keeps them (src/trophies.rs): the first player's copy of each set's
     TROPCONF.XML, earned ones marked, and the set's icons. One set is the stand-in game's (by its
@@ -349,18 +374,30 @@ case "$*" in
   "get-sink-volume @DEFAULT_SINK@") echo "Volume: front-left: 40632 /  62% / -12.4 dB,   front-right: 40632 /  62% / -12.4 dB" ;;
   "get-sink-mute @DEFAULT_SINK@") echo "Mute: no" ;;
   "get-default-sink") echo "alsa_output.speakers" ;;
+  "get-default-source") echo "alsa_input.array" ;;
+  "get-source-volume @DEFAULT_SOURCE@") echo "Volume: front-left: 52429 /  80% / -5.8 dB" ;;
+  "get-source-mute @DEFAULT_SOURCE@") echo "Mute: no" ;;
+  "-f json list sources") echo '[{"name":"alsa_output.speakers.monitor","description":"Monitor of Built-in Audio","monitor_source":"alsa_output.speakers"},{"name":"alsa_input.array","description":"Built-in Audio Digital Microphone"},{"name":"alsa_input.usb","description":"Shure MV7 Mono"}]' ;;
   "-f json list sinks") echo '[{"name":"alsa_output.speakers","description":"Built-in Audio Analog Stereo","active_port":"analog-output-speaker"},{"name":"alsa_output.hdmi","description":"HDMI","active_port":"hdmi-output-0"}]' ;;
 esac
 exit 0
 """)
     (stubs / "pactl").chmod(0o755)
+    # A stand-in controller (src/gamepad.rs `stand_in`): nothing's connected until a step's "pad:on"
+    # writes its list. Never the PC's own.
+    pads = work / "pads"
+    (pads / "power/event0").mkdir(parents=True)
+    os.mkfifo(pads / "event0")
+    (pads / "rumble").touch()
+    (pads / "power/event0/capacity").write_text("80\n")
+    (pads / "power/event0/status").write_text("Discharging\n")
     # Its own runtime folder (the command socket: never the real SwarmPlay's), pictures folder and
     # desktop (an X11 one: no GNOME helper, no session bus).
     (work / "run").mkdir(mode=0o700)
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}",
            "SWARMPLAY_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
-           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_REMOTE_DEMO": "1"}
+           "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_PADS": str(pads), "SWARMPLAY_REMOTE_DEMO": "1"}
     if onboard:
         env["SWARMPLAY_ONBOARD"] = "all"
         # A settings file with nothing said about the setup counts as someone set up before it, who
@@ -420,6 +457,11 @@ exit 0
                 if k.startswith("sleep:"):
                     time.sleep(float(k[6:]))
                     continue
+                # The stand-in controller: on, a button (evdev code) down or up, an axis (code, value).
+                if k.startswith("pad:"):
+                    pad_step(pads, k[4:].split(":"))
+                    time.sleep(0.1)
+                    continue
                 # A command, as a desktop shortcut would run it ({bin}: this launcher).
                 # Keys to another window, by its title ("win:" alone: the launcher's again).
                 if k.startswith("win:"):
@@ -461,6 +503,8 @@ exit 0
             except subprocess.TimeoutExpired:
                 p.kill()
                 p.wait()
+        # What the stand-in controller felt, a line each.
+        shutil.copy(pads / "rumble", d / "rumble.txt")
         # The launcher's log beside the shots (the run's folder holds a copy of the cache: big).
         shutil.copy(work / "launcher.log", d / "launcher.log")
         if os.environ.get("UI_MATRIX_KEEP"):

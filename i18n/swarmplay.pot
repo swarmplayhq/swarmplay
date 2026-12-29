@@ -7246,3 +7246,119 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/mic_ui.rs
+msgid "Input device"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "The microphone games and voice chat listen to"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Microphone level"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "How loud others hear you · lower it if your voice breaks up"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Mute microphone"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Nobody hears you, in any game or app"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Couldn't change the microphone"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Play a test sound"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "First from the left, then from the right"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Left speaker"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Right speaker"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "{} s"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "{}% · Charging"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Press to make it vibrate, to know which one it is"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Press to try its buttons"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Test controller"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Its buttons, sticks and triggers light up as you try them"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Vibration in menus"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "A slight touch as you move, choose and reach the end of a list · games vibrate as they always do"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Hold the PS button for"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Held this long it goes Home · a short press opens the Control Center · F1 on a keyboard"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Every button works"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "buttons tried"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Press each button, move the sticks and pull the triggers: what works lights up"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Turn on a controller, or connect it with a cable"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Hold to go back"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Hold to vibrate"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Vibrate"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Vibrating…"
+msgstr ""

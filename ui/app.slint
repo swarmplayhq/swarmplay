@@ -23,9 +23,11 @@ import { OnboardScreen } from "screens/onboard-screen.slint";
 import { OsInstallScreen } from "screens/os-install.slint";
 import { SearchKeyboard, WifiJoinScreen } from "screens/keyboards.slint";
 import { RemoteCard } from "screens/remote.slint";
+import { PadTestScreen } from "screens/pad-test.slint";
 
 export { S, Theme, Zone, MotionPrefs, FocusPrefs }
 export { AppState } from "state.slint";
+export { PadTestState } from "screens/pad-test.slint";
 export { OverlayWindow } from "overlay.slint";
 
 export component AppWindow inherits Window {
@@ -184,7 +186,7 @@ export component AppWindow inherits Window {
         // then a section's page (the sections on the left, its rows on the right). Also behind
         // what opens over it (Join Wi-Fi, Restart now?, the Control Center, a menu), so it's clear
         // where they lead back.
-        if AppState.overlay == 2 || AppState.overlay == 12 || (AppState.settings-open && (AppState.overlay == 5 || AppState.overlay == 13 || AppState.overlay == 16)) || (AppState.overlay == 25 && AppState.remote-over-settings): SettingsScreen {}
+        if AppState.overlay == 2 || AppState.overlay == 12 || (AppState.settings-open && (AppState.overlay == 5 || AppState.overlay == 13 || AppState.overlay == 16 || AppState.overlay == 40)) || (AppState.overlay == 25 && AppState.remote-over-settings): SettingsScreen {}
 
         // ------------------------------------------------------------ BACKGROUND DOWNLOADS
         if AppState.overlay == 8: LibrarySortPicker {
@@ -397,6 +399,9 @@ export component AppWindow inherits Window {
         // Choosing where games go with a controller (src/folder_pick.rs): the drives, then the
         // folders on the one chosen, "Use this folder" first. A page of its own, as a console's.
         if AppState.overlay == 18: FolderPicker {}
+
+        // ------------------------------------------------------------ TRYING A CONTROLLER
+        if AppState.overlay == 40: PadTestScreen {}
 
         // ------------------------------------------------------------ KEYBOARD CONTROLS
         if AppState.overlay == 10: ControlsScreen {}

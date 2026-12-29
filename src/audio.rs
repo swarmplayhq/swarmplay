@@ -235,6 +235,7 @@ pub fn after_press<R>(f: impl FnOnce() -> R) -> R {
 fn send(s: Sound, take: Option<usize>, pan: f32, in_game: bool) {
     ASKED.fetch_add(1, Ordering::Relaxed);
     if s == Sound::Select && PRESSED.get() { return; }
+    crate::haptics::feel(s);
     let mut gain = f32::from_bits(LEVEL.load(Ordering::Relaxed));
     if gain <= 0.0 { return; }
     let over_game = in_game || OVER_GAME.load(Ordering::Relaxed);
@@ -253,6 +254,14 @@ pub fn play(s: Sound) {
 /// even while SwarmPlay's own window is hidden in the background.
 pub fn play_in_game(s: Sound) {
     send(s, None, 0.0, true);
+}
+
+/// Settings' test of the speakers: from the left (-1) or the right (1) alone. At a level that's
+/// heard even with the system sounds off: it was asked for.
+pub fn play_test(side: f32) {
+    ASKED.fetch_add(1, Ordering::Relaxed);
+    let gain = f32::from_bits(LEVEL.load(Ordering::Relaxed)).max(volume_gain(8));
+    if let Some(tx) = TX.get() { let _ = tx.send(Msg::Play(Sound::Complete, None, gain, side.clamp(-1.0, 1.0))); }
 }
 
 /// Let one that's ringing go, over `secs` (the start-up chime, skipped).

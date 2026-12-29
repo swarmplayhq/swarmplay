@@ -7069,6 +7069,122 @@ msgstr "Imagem do jogo"
 msgid "Microphone"
 msgstr "Microfone"
 
+#: src/mic_ui.rs
+msgid "Input device"
+msgstr "Dispositivo de entrada"
+
+#: src/mic_ui.rs
+msgid "The microphone games and voice chat listen to"
+msgstr "O microfone que os jogos e o chat de voz ouvem"
+
+#: src/mic_ui.rs
+msgid "Microphone level"
+msgstr "Nível do microfone"
+
+#: src/mic_ui.rs
+msgid "How loud others hear you · lower it if your voice breaks up"
+msgstr "O volume em que os outros ouvem você · diminua se a sua voz falhar"
+
+#: src/mic_ui.rs
+msgid "Mute microphone"
+msgstr "Silenciar o microfone"
+
+#: src/mic_ui.rs
+msgid "Nobody hears you, in any game or app"
+msgstr "Ninguém ouve você, em nenhum jogo ou app"
+
+#: src/mic_ui.rs
+msgid "Couldn't change the microphone"
+msgstr "Não foi possível mudar o microfone"
+
+#: src/mic_ui.rs
+msgid "Play a test sound"
+msgstr "Tocar um som de teste"
+
+#: src/mic_ui.rs
+msgid "First from the left, then from the right"
+msgstr "Primeiro na esquerda, depois na direita"
+
+#: src/mic_ui.rs
+msgid "Left speaker"
+msgstr "Alto-falante esquerdo"
+
+#: src/mic_ui.rs
+msgid "Right speaker"
+msgstr "Alto-falante direito"
+
+#: src/pad_ui.rs
+msgid "{} s"
+msgstr "{} s"
+
+#: src/pad_ui.rs
+msgid "{}% · Charging"
+msgstr "{}% · Carregando"
+
+#: src/pad_ui.rs
+msgid "Press to make it vibrate, to know which one it is"
+msgstr "Pressione para ele vibrar e você saber qual é"
+
+#: src/pad_ui.rs
+msgid "Press to try its buttons"
+msgstr "Pressione para testar os botões"
+
+#: src/pad_ui.rs
+msgid "Test controller"
+msgstr "Testar o controle"
+
+#: src/pad_ui.rs
+msgid "Its buttons, sticks and triggers light up as you try them"
+msgstr "Os botões, analógicos e gatilhos acendem conforme você os testa"
+
+#: src/pad_ui.rs
+msgid "Vibration in menus"
+msgstr "Vibração nos menus"
+
+#: src/pad_ui.rs
+msgid "A slight touch as you move, choose and reach the end of a list · games vibrate as they always do"
+msgstr "Um toque leve ao navegar, escolher e chegar ao fim de uma lista · os jogos vibram como sempre"
+
+#: src/pad_ui.rs
+msgid "Hold the PS button for"
+msgstr "Segurar o botão PS por"
+
+#: src/pad_ui.rs
+msgid "Held this long it goes Home · a short press opens the Control Center · F1 on a keyboard"
+msgstr "Segurado por esse tempo, vai para o Início · um toque curto abre a Central de controle · F1 no teclado"
+
+#: ui/screens/pad-test.slint
+msgid "Every button works"
+msgstr "Todos os botões funcionam"
+
+#: ui/screens/pad-test.slint
+msgid "buttons tried"
+msgstr "botões testados"
+
+#: ui/screens/pad-test.slint
+msgid "Press each button, move the sticks and pull the triggers: what works lights up"
+msgstr "Pressione cada botão, mova os analógicos e aperte os gatilhos: o que funciona acende"
+
+#: ui/screens/pad-test.slint
+msgid "Turn on a controller, or connect it with a cable"
+msgstr "Ligue um controle ou conecte-o com um cabo"
+
+#: ui/screens/pad-test.slint
+msgid "Hold to go back"
+msgstr "Segure para voltar"
+
+#: ui/screens/pad-test.slint
+msgid "Hold to vibrate"
+msgstr "Segure para vibrar"
+
+#: ui/screens/pad-test.slint
+msgid "Vibrate"
+msgstr "Vibrar"
+
+#: ui/screens/pad-test.slint
+msgid "Vibrating…"
+msgstr "Vibrando…"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

@@ -86,7 +86,39 @@ fn read_from(root: &Path) -> Option<Battery> {
 /// keyboards report the same way; the controller is the one whose name says so.
 #[cfg(unix)]
 pub fn controllers() -> Vec<Battery> {
+    // Stand-ins' (src/gamepad.rs `stand_in`), one by one: none of them is in /sys.
+    if crate::gamepad::stand_in().is_some() {
+        return crate::gamepad::controllers().iter().filter_map(|c| controller(&c.id)).collect();
+    }
     controllers_from(Path::new("/sys/class/power_supply"))
+}
+
+/// One controller's battery, by its event node: its driver hangs the battery on the same device
+/// as its buttons, so two of the same model aren't mixed up. None: on a cable without one, or it
+/// doesn't say.
+#[cfg(unix)]
+pub fn controller(id: &str) -> Option<Battery> {
+    let event = Path::new(id).file_name()?;
+    match crate::gamepad::stand_in() {
+        Some(dir) => supply_of(&dir.join("power").join(event)),
+        None => {
+            // event20 → input35 → the controller, with its power_supply/<name>/.
+            let dir = Path::new("/sys/class/input").join(event).join("device/device/power_supply");
+            std::fs::read_dir(dir).ok()?.flatten().find_map(|e| supply_of(&e.path()))
+        }
+    }
+}
+
+#[cfg(windows)]
+pub fn controller(id: &str) -> Option<Battery> {
+    crate::gamepad::battery_of(id).map(|(percent, plugged)| Battery { percent, plugged })
+}
+
+#[cfg_attr(not(unix), allow(dead_code))]
+fn supply_of(dir: &Path) -> Option<Battery> {
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).ok().map(|s| s.trim().to_string());
+    let percent = read("capacity").and_then(|c| c.parse::<u8>().ok())?.min(100);
+    Some(Battery { percent, plugged: matches!(read("status").as_deref(), Some("Charging") | Some("Full")) })
 }
 
 /// Windows: what the controller reader hears from each pad (gilrs; wired ones say nothing).
@@ -105,11 +137,7 @@ fn controllers_from(root: &Path) -> Vec<Battery> {
         let name = dir.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
         read(dir, "scope").as_deref() == Some("Device")
             && ["controller", "gamepad", "joy", "xpad", "nintendo", "sony", "dualsense", "xbox"].iter().any(|k| name.contains(k))
-    }).filter_map(|dir| {
-        let percent = read(dir, "capacity").and_then(|c| c.parse::<u8>().ok())?.min(100);
-        let plugged = matches!(read(dir, "status").as_deref(), Some("Charging") | Some("Full"));
-        Some(Battery { percent, plugged })
-    }).collect()
+    }).filter_map(|dir| supply_of(dir)).collect()
 }
 
 #[cfg(test)]
