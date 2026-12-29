@@ -1,4 +1,4 @@
-//! Joining a secured Wi-Fi network (Settings → Internet): a card with the network, its password
+//! Joining a secured Wi-Fi network (Settings → Network, or the setup): a card with the network, its password
 //! and an on-screen keyboard, so a controller is all it takes; a keyboard types straight in.
 //! Controller: ✕ presses the key, □ deletes, △ adds a space, L1 shift, R1 the next layer (symbols,
 //! then accented letters), R2 or Options
@@ -9,7 +9,7 @@
 
 use crate::app::*;
 use crate::audio::{self, Sound};
-use crate::os::system;
+use crate::os::net::{self, Refused, Wifi};
 use tr::tr;
 
 /// Character rows, ten keys each; the fifth row is ACTIONS, whose widths (in keys) add up to ten.
@@ -35,7 +35,12 @@ const ACTIONS: [(Action, f32); 6] = [
 #[derive(Default)]
 pub struct WifiJoin {
     pub ssid: String,
-    pub signal: String,
+    /// The line under its name.
+    pub sub: String,
+    /// It doesn't show its name in the list: it may have no password either (joined with none typed).
+    pub hidden: bool,
+    /// It's saved already, as this connection, with a password that no longer works.
+    pub saved: Option<String>,
     pub text: String,
     pub show: bool,
     pub shift: bool,
@@ -161,6 +166,8 @@ impl WifiJoin {
         let (n, min) = (self.text.chars().count(), if self.wep { 5 } else { 8 });
         if self.field.is_some() {
             None
+        } else if n == 0 && self.hidden {
+            None
         } else if n == 0 {
             Some(tr!("Type the password first"))
         } else if n < min {
@@ -172,10 +179,21 @@ impl WifiJoin {
 }
 
 impl App {
-    /// Settings → Internet: a secured network that isn't saved yet asks for its password here.
-    pub fn wifi_join_open(&mut self, ssid: &str, signal: &str, wep: bool) {
-        audio::play(Sound::Select);
-        self.wj = WifiJoin { ssid: ssid.into(), signal: signal.into(), wep, row: 1, ..Default::default() };
+    /// A secured network that isn't saved yet asks for its password here; `saved`: one that is, whose
+    /// password was turned down.
+    pub fn wifi_join_open(&mut self, w: &Wifi, saved: Option<String>) {
+        audio::play(if saved.is_some() { Sound::Error } else { Sound::Select });
+        let sub = if saved.is_some() { tr!("The saved password doesn't work: type it again") } else { tr!("Secured · {}", w.strength()) };
+        self.wj_open(WifiJoin { ssid: w.ssid.clone(), sub, wep: w.wep, saved, row: 1, ..Default::default() });
+    }
+
+    /// A hidden network, its name typed: now its password.
+    pub fn wifi_join_hidden(&mut self, ssid: &str) {
+        self.wj_open(WifiJoin { ssid: ssid.into(), sub: tr!("Hidden · leave the password empty if it has none"), hidden: true, row: 1, ..Default::default() });
+    }
+
+    fn wj_open(&mut self, card: WifiJoin) {
+        self.wj = card;
         self.push_overlay(Overlay::WifiJoin, Z_WIFI_JOIN, 0);
         self.wj_push();
     }
@@ -184,9 +202,7 @@ impl App {
     /// card with its text, so a controller is all it takes; Done saves it as the row would.
     pub fn text_card_open(&mut self, id: crate::settings::SId, title: &str, sub: &str, text: String) {
         audio::play(Sound::Select);
-        self.wj = WifiJoin { ssid: title.into(), signal: sub.into(), text, show: true, field: Some(id), row: 1, ..Default::default() };
-        self.push_overlay(Overlay::WifiJoin, Z_WIFI_JOIN, 0);
-        self.wj_push();
+        self.wj_open(WifiJoin { ssid: title.into(), sub: sub.into(), text, show: true, field: Some(id), row: 1, ..Default::default() });
     }
 
     fn wj_close(&mut self) {
@@ -299,21 +315,24 @@ impl App {
         self.wj.busy = true;
         self.wj.error.clear();
         self.wj_push();
-        let (ssid, password) = (self.wj.ssid.clone(), self.wj.text.clone());
+        let (ssid, password, hidden, saved) = (self.wj.ssid.clone(), self.wj.text.clone(), self.wj.hidden, self.wj.saved.clone());
         std::thread::spawn(move || {
-            let result = system::wifi_connect(&ssid, Some(&password));
+            let result = net::join(&ssid, &password, hidden, saved.as_deref());
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
                 app.wj.busy = false;
                 match result {
                     Ok(()) => {
+                        // Not kept in memory once it's served.
+                        app.wj.text.clear();
+                        audio::play(Sound::Complete);
                         if app.overlay == Overlay::WifiJoin { app.leave(true, move |app| app.wifi_joined(&ssid)); } else { app.wifi_joined(&ssid); }
                     }
-                    Err(e) => {
+                    Err(why) => {
                         audio::play(Sound::Error);
-                        app.wj.error = if e.contains("Secrets were required") || e.contains("password") || e.contains("802-11-wireless-security") {
-                            tr!("Wrong password. Check it and try again.")
-                        } else {
-                            e
+                        app.wj.error = match why {
+                            Refused::Password if app.wj.text.is_empty() => tr!("It has a password: type it"),
+                            Refused::Password => tr!("Wrong password. Check it and try again."),
+                            Refused::Other(e) => tr!("Couldn't connect: {e}", e),
                         };
                         app.wj_push();
                     }
@@ -328,7 +347,8 @@ impl App {
         let w = &self.wj;
         ui.st().set_wj_ssid(w.ssid.clone().into());
         ui.st().set_wj_text(w.field.is_some());
-        ui.st().set_wj_sub(if w.field.is_some() { w.signal.clone() } else { tr!("Secured · {}", w.signal) }.into());
+        ui.st().set_wj_network(w.field == Some(crate::settings::SId::WifiHidden));
+        ui.st().set_wj_sub(w.sub.clone().into());
         ui.st().set_wj_field(if w.show { w.text.clone() } else { "●".repeat(w.text.chars().count()) }.into());
         ui.st().set_wj_show(w.show);
         ui.st().set_wj_error(w.error.clone().into());
@@ -439,6 +459,9 @@ mod tests {
         assert_eq!(w.not_ready().as_deref(), Some("Wi-Fi passwords have at least 8 characters"));
         w.text.push('1');
         assert_eq!(w.not_ready(), None);
+        // A hidden network may have none, but half a password is still too short.
+        assert_eq!(WifiJoin { hidden: true, ..Default::default() }.not_ready(), None);
+        assert!(WifiJoin { hidden: true, text: "abc".into(), ..Default::default() }.not_ready().is_some());
         // WEP keys can be 5 characters.
         let w = WifiJoin { wep: true, text: "abcde".into(), ..Default::default() };
         assert_eq!(w.not_ready(), None);

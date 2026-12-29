@@ -55,6 +55,28 @@ def install_game(games: Path, game: Path | None) -> None:
         stand_in_game(games)
 
 
+def stand_in_network(tools: Path, stubs: Path, home: Path, new: bool = False) -> Path:
+    """nmcli, bluetoothctl and rfkill (`tools`: scripts/ui_stubs) for a run, first in its PATH: they answer
+    as the real ones do and remember what they're told in the throwaway home. A key that goes astray
+    onto the Wi-Fi or Bluetooth switch must never reach the PC's own. `new`: nothing joined or paired yet.
+    Returns the file that stands for the Bluetooth adapter (SWARMPLAY_BLUETOOTH)."""
+    for tool in ("nmcli", "bluetoothctl"):
+        shutil.copy2(tools / tool, stubs / tool)
+    (stubs / "rfkill").write_text("#!/bin/sh\nexit 0\n")
+    (stubs / "rfkill").chmod(0o755)
+    bt = home / ".bt"
+    bt.mkdir(parents=True)
+    (bt / "adapter").touch()
+    # A DualSense, connected, and headphones that are off.
+    (bt / "paired").write_text("" if new else "A0:5A:5C:00:00:01\n70:5A:6F:00:00:02\n")
+    (bt / "connected").write_text("" if new else "A0:5A:5C:00:00:01\n")
+    if new:  # (Else the stand-in nmcli starts with one joined and one more saved.)
+        (home / ".net").mkdir()
+        for f in ("joined", "saved"):
+            (home / ".net" / f).touch()
+    return bt / "adapter"
+
+
 def seed_downloads(home: Path, count: int = 3) -> None:
     """Paused downloads of real catalog games (from the seeded cache), so the Downloads page, the
     top bar's ring and Welcome's widget have something to show. Nothing starts: reopening never

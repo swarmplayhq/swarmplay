@@ -91,7 +91,10 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | remote.rs | Sunshine (flatpak/AppImage, systemctl) | W: Sunshine Windows install/service, `GetComputerNameW` |
 | remote_wake.rs | Wake-on-LAN via nmcli | L for v1 (hide) |
 | tailnet.rs | Tailscale tgz + systemd | W: detect `tailscale.exe` (installed service) |
-| os/ (mod, install, system, system_ui, wifi_join) | SwarmPlayOS only | L (keep wifi_join's text `field` component) |
+| os/net.rs, net_ui.rs, wifi_join.rs | Settings → Network → Internet, on any Linux with NetworkManager (`nmcli`): status, Wi-Fi, passwords, hidden networks, details, test | L (keep wifi_join's text `field` component) |
+| os/bluetooth.rs, bt_ui.rs | Settings → Controllers → Bluetooth, on any Linux with BlueZ (`bluetoothctl`): switch, paired devices, search, pair | L |
+| os/system_ui.rs | what those two pages share: reading the system while they're open, one task at a time, the menu of a row, the questions before a loss | L |
+| os/ (mod, install, system) | SwarmPlayOS only, but for running a tool with a time limit (system.rs) | L |
 | os/power_ui.rs | Settings → System → Power saving on any PC: screen on while playing, awake while downloading, the sleep timer (also in the Power menu), the performance profile (`powerprofilesctl`), the charge limit (UPower) and the brightness (/sys + logind), both through `busctl` | ✓ the first three; the rows of the tools are L (never read) |
 | os/inhibit.rs | holds the screen and the PC awake while something wants it (`want`): ScreenSaver / session manager / PowerManagement over D-Bus and logind inhibitors, gone with the process | ✓ SetThreadExecutionState |
 | about.rs | Settings → System: the clock's format, About's lines, Reset settings (a copy of the file first; `as_it_came` says what stays) | ✓ system name and build from the registry |

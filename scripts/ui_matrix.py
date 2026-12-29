@@ -29,7 +29,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from ui_fixture import NO_UPDATES, STAND_IN_ID, install_game, seed_cache, seed_downloads, stand_in_game
+from ui_fixture import NO_UPDATES, STAND_IN_ID, install_game, seed_cache, seed_downloads, stand_in_game, stand_in_network
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = ["1280x720", "1366x768", "1920x1080", "1920x1200", "2560x1440", "3440x1440", "3840x2160", "1280x800"]
@@ -68,7 +68,38 @@ def settings_steps():
               ("09b8c-contrast-store", HOME + ["Return", "sleep:2"]),
               ("09b8d-contrast-menu", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.8"])]
     page("09b9-contrast-back", "accessibility", None, ["Down", "Down", "Down", "Return", "Down", "Return"])
-    page("09c-network-vpn", "network")
+    # Internet, as the stand-in nmcli has it (scripts/ui_stubs): what it's connected to, its details
+    # unfolded, the test, the menus of the network in use and of a saved one.
+    page("09c-net", "network", 0, ["sleep:2"])
+    steps += [("09c1-net-details", ["Return", "sleep:1"]),
+              ("09c2-net-test", ["Return", "sleep:0.6", "Down", "Return", "sleep:2.5"]),
+              ("09c3-net-menu-in-use", ["Down", "Down", "Return", "sleep:0.8"]),
+              ("09c4-net-menu-saved", ["Escape", "sleep:0.6", "Down", "Return", "sleep:0.8"]),
+              # A company's network can't be joined here; the neighbour's asks for its password.
+              ("09c5-net-enterprise", ["Escape", "sleep:0.6", "Down", "Down", "Down", "Return", "sleep:0.8"]),
+              ("09c6-net-password", ["Up", "Return", "sleep:1", *"wrong1234", "sleep:0.3"]),
+              ("09c7-net-joining", ["Return", "sleep:0.2"]),
+              ("09c8-net-wrong", ["sleep:2.5"]),
+              ("09c9-net-joined", ["BackSpace"] * 9 + [*"letmein123", "Return", "sleep:4.5"]),
+              ("09ca-net-more", ["Down"] * 8 + ["Return", "sleep:0.8"]),
+              ("09cb-net-hidden-name", ["Down"] * 12 + ["Return", "sleep:0.8", *"Attic", "sleep:0.3"]),
+              ("09cc-net-hidden-password", ["Return", "sleep:0.8"]),
+              ("09cd-net-hidden-joined", [*"letmein123", "Return", "sleep:4.5"])]
+    # Forgotten; then Wi-Fi off, asked first while a device plays remotely.
+    page("09ce-net-forgotten", "network", 0, ["sleep:1", "Down", "Down", "Down", "Return", "sleep:0.6", "Down", "Return", "sleep:3"])
+    # A saved one, connected again.
+    page("09cf-net-back", "network", 0, ["sleep:1", "Down", "Down", "Down", "Return", "sleep:0.8", "Return", "sleep:3.5"])
+    page("09cg-net-off-asked", "network", 0, ["sleep:1", "Down", "Down", "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote", "sleep:1.5", "Return", "sleep:0.8"])
+    steps.append(("09ch-net-off", ["Left", "Return", "sleep:3", "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote-end", "sleep:0.5"]))
+    # How it looks elsewhere: nothing around, a cable and Wi-Fi, a cable and no Wi-Fi hardware, no internet.
+    def network(name, change, wait=6):
+        page(name, "network", 0, [f"run:cd $HOME/.net && {change}", f"sleep:{wait}"])
+    network("09ci-net-nothing", "rm -f wifi-off && : > nothing")
+    network("09cj-net-cable", "rm -f nothing && : > cable && echo 'Living Room' > joined && echo 'Living Room' >> saved")
+    network("09ck-net-no-wifi", ": > no-wifi")
+    network("09cl-net-no-internet", "rm -f no-wifi cable && : > no-internet")
+    steps.append(("09cm-settings-notes", ["run:rm -f $HOME/.net/no-internet"] + HOME + ["s", "Down", "sleep:1.5"]))   # the network's name on the first page
+    page("09c-network-vpn", "network", 1)
     page("09d-users-profile", "users", 0)
     page("09d2-users-players", "users", 1)
     page("09e-system-software", "system", 0, ["Down"])
@@ -124,6 +155,21 @@ def settings_steps():
               ("09q7-pad-test-left", ["pad:up:0x133", "sleep:0.8", "pad:down:0x131", "sleep:1.4", "pad:up:0x131", "sleep:0.6"]),
               # Along the list with the controller, to its end: felt (the stand-in writes it down).
               ("09q8-pad-list", ["pad:abs:17:1", "sleep:1.8", "pad:abs:17:0", "sleep:0.4"])]
+    # Bluetooth, as the stand-in bluetoothctl has it.
+    page("09qz1-bluetooth", "controllers", 1, ["sleep:1"])
+    steps += [("09qz2-bt-menu", ["Down", "Return", "sleep:0.8"]),
+              ("09qz3-bt-menu-off", ["Escape", "sleep:0.6", "Down", "Return", "sleep:0.8"]),
+              ("09qz4-bt-no-answer", ["Return", "sleep:3"]),                          # Connect: the headphones are off
+              ("09qz5-bt-searching", ["Down", "Return", "sleep:3.2"]),                # the first one found, while it goes on
+              ("09qz6-bt-found", ["sleep:7"]),
+              ("09qz7-bt-pairing", ["Down", "Return", "sleep:0.5"]),
+              ("09qz8-bt-paired", ["sleep:5"]),
+              ("09qz9-bt-off-asked", ["Up"] * 5 + ["Return", "sleep:0.8"]),
+              ("09qza-bt-off", ["Left", "Return", "sleep:3"])]
+    def bluetooth(name, change):
+        page(name, "controllers", 1, [f"run:cd $HOME/.bt && {change}", "sleep:6"])
+    bluetooth("09qzb-bt-silent", ": > silent")
+    bluetooth("09qzc-bt-no-adapter", "rm -f silent adapter")
     page("09r-games", "games", 0)
     # Rescan twice: a notification, and the second takes the first one's place.
     steps.append(("09r2-notification", ["Down", "Down", "Down", "Return", "sleep:0.4", "Return", "sleep:0.9"]))
@@ -306,9 +352,13 @@ STEPS = [
 # Enter answers a page with what's highlighted; "Next" (Page Down) goes on as it is, as R2 does.
 ONBOARD_STEPS = [
     ("o00-press", ["sleep:5"]),                            # after the start-up animation
-    ("o01-controller", ["Return", "sleep:1.4"]),           # SwarmPlayOS's: pairing
+    ("o01-controller", ["Return", "sleep:1.4"]),           # pairing over Bluetooth
+    ("o01b-found", ["Return", "sleep:22"]),                 # searched: what's near
+    ("o01c-paired", ["Down", "Return", "sleep:4"]),
     ("o02-language", ["Next", "sleep:1.4"]),
     ("o03-internet", ["Return", "sleep:1.4"]),             # the language in use, chosen: on
+    ("o03b-wifi-password", ["Return", "sleep:1.5", *"letmein123", "sleep:0.3"]),
+    ("o03c-wifi-joined", ["Return", "sleep:4.5"]),
     ("o04-text-size", ["Next", "sleep:1.4"]),
     ("o04b-text-largest", ["Down", "Down", "sleep:0.8"]),  # shown as it's highlighted, not kept
     ("o05-rest", ["Next", "sleep:1.4"]),
@@ -447,6 +497,7 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     for tool in ("xdg-open", "mpv", "vlc", "ffplay", "firefox", "systemctl", "notify-send"):
         (stubs / tool).write_text("#!/bin/sh\nexit 0\n")
         (stubs / tool).chmod(0o755)
+    bluetooth = stand_in_network(ROOT / "scripts/ui_stubs", stubs, home, new=onboard)
     # A stand-in sound server for Settings → Sound (the box has none): 62%, not muted, two outputs.
     (stubs / "pactl").write_text("""#!/bin/sh
 case "$*" in
@@ -491,6 +542,7 @@ exit 0
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}",
            "SWARMPLAY_PRETEND_VERSION": "1.3.0", "SWARMPLAY_BOOT_HOLD_MS": "6000",
            "XDG_RUNTIME_DIR": str(work / "run"), "XDG_PICTURES_DIR": str(work / "pictures"), "XDG_VIDEOS_DIR": str(work / "videos"), "XDG_CURRENT_DESKTOP": "XFCE",
+           "SWARMPLAY_BLUETOOTH": str(bluetooth),
            "SWARMPLAY_NO_PAD": "1", "SWARMPLAY_PADS": str(pads), "SWARMPLAY_REMOTE_DEMO": "1"}
     # UI_MATRIX_PADS=1: controllers are read after all (stand-ins made with /dev/uinput, none of the PC's own in use).
     if os.environ.get("UI_MATRIX_PADS"):

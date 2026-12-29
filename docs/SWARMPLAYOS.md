@@ -20,13 +20,26 @@ the OS can expect from the launcher. Change both sides together, and keep old ve
 
 | Feature (launcher) | The launcher runs | The OS provides (swarmplay-os) |
 |---|---|---|
-| Internet, Join Wi-Fi | `nmcli` | NetworkManager, and a polkit rule (`minimal/files/usr/share/polkit-1/rules.d/50-swarmplay-os.rules`) letting the logged-in `player` manage the network: joining a new network saves a system-wide connection, which polkit otherwise reserves for an administrator. |
-| Controllers and headsets | `bluetoothctl` | BlueZ |
+| Internet, Wi-Fi (on any Linux with NetworkManager; see below) | `nmcli` | NetworkManager, and a polkit rule (`minimal/files/usr/share/polkit-1/rules.d/50-swarmplay-os.rules`) letting the logged-in `player` manage the network: joining a new network saves a system-wide connection, which polkit otherwise reserves for an administrator. |
+| Controllers and headsets (on any Linux with BlueZ) | `bluetoothctl`; `rfkill unblock bluetooth` before turning it on | BlueZ |
 | Sound output | `pactl` | PipeWire with its PulseAudio server |
 | System updates | `rpm-ostree status --json` (a staged deployment means "Restart to update") | `swarmplay-os-update.timer` runs `/usr/libexec/swarmplay-os/update` daily: it stages the next version (and switches an NVIDIA PC to `:minimal-nvidia`), never restarts by itself |
 | Restart, shut down | `systemctl reboot` / `poweroff` | logind (the active local session may) |
 | This PC | `lspci` | pciutils |
 | The session | Logs `window shown` (on stdout, which the session appends to `~/.cache/swarmplay-os.log`) as soon as its window is up | greetd logs `player` in and runs `/usr/libexec/swarmplay-os/session`: it starts `~/.local/bin/azrak` (copied from `/usr/share/swarmplay-os/release` the first time, and again if the copy doesn't answer `--version`) in Gamescope, or in cage when Gamescope can't run. If no `window shown` (or, from older launchers, `welcome screen ready` / `home screen shown`) comes within 90 s, it starts the launcher again. |
+
+The Internet and Bluetooth pages aren't the OS's own: they show wherever the tool, its service and the
+hardware are there ([src/os/net.rs](../src/os/net.rs), [src/os/bluetooth.rs](../src/os/bluetooth.rs)). System
+updates and the installer stay SwarmPlayOS's. On a desktop:
+
+- A Wi-Fi password goes to `nmcli --ask` through its input, never in its arguments, which other programs can read.
+- An account that polkit doesn't let save a network for everyone (`settings.modify.system`) saves it for itself
+  (`private yes`); one that may not change the network at all is told so.
+- Turning Wi-Fi or Bluetooth off, or leaving the network in use, asks first when something would be lost:
+  remote play, a download, the wireless controller in use.
+
+`scripts/ui_matrix.py` shows every state of both pages with stand-ins for these tools
+([scripts/ui_stubs/](../scripts/ui_stubs/)); they never reach the PC's own network.
 
 ## The installer (USB stick only)
 

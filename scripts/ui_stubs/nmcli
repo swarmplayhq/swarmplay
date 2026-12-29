@@ -1,0 +1,84 @@
+#!/bin/sh
+# NetworkManager's nmcli, for scripts/ui_matrix.py: answers as the real one does (`-t`, in English),
+# from files in $HOME/.net that a step creates to change what the PC is like:
+#   wifi-off  no-wifi  cable  nothing (no networks around)  no-internet  not-running
+# `joined` holds the network in use and `saved` the ones remembered. Every password but
+# "letmein123" is wrong; it's read from stdin, as SwarmPlay gives it. Never reaches the real network.
+N="$HOME/.net"
+if [ ! -d "$N" ]; then
+    mkdir -p "$N"
+    echo "Living Room" > "$N/joined"
+    printf 'Living Room\nBeach House\n' > "$N/saved"
+fi
+[ -e "$N/not-running" ] && { echo "Error: NetworkManager is not running." >&2; exit 8; }
+has() { [ -e "$N/$1" ]; }
+joined=$(cat "$N/joined" 2>/dev/null)
+password=""
+while :; do
+    case "$1" in
+        --wait) shift 2 ;;
+        --ask) read -r password; asked=1; shift ;;
+        *) break ;;
+    esac
+done
+networks() {
+    has nothing && return
+    # A hidden one has its name in the list once it's joined.
+    [ "$joined" = Attic ] && echo "*:Attic:71:WPA2:5200 MHz"
+    while IFS='|' read -r ssid rest; do
+        [ "$ssid" = "$joined" ] && echo "*:$ssid:$rest" || echo " :$ssid:$rest"
+    done <<EOF
+Living Room|82:WPA2 WPA3:5180 MHz
+Cafe Central|64::2437 MHz
+Neighbour_2G|58:WPA1 WPA2:2412 MHz
+Office|47:WPA2 802.1X:5240 MHz
+Beach House|41:WPA2:2462 MHz
+|50:WPA2:2462 MHz
+TP-Link_A1C4|36:WPA2:2412 MHz
+Upstairs 5G|34:WPA2:5745 MHz
+Printer-Setup|31::2412 MHz
+A network with a name as long as they get|28:WPA2:2437 MHz
+Garage|22:WPA2:2412 MHz
+Old router|12:WEP:2412 MHz
+EOF
+}
+join() { sleep 1.2; echo "$1" > "$N/joined"; grep -qxF "$1" "$N/saved" || echo "$1" >> "$N/saved"; echo "Device 'wlan0' successfully activated."; }
+uuid() { printf '%s' "$1" | cksum | awk '{printf "00000000-0000-4000-8000-%012d", $1}'; }
+by_uuid() { while read -r s; do [ "$(uuid "$s")" = "$1" ] && echo "$s"; done < "$N/saved"; }
+case "$*" in
+    --version) echo "nmcli tool, version 1.56.1" ;;
+    *"general status")
+        reach=full; has no-internet && reach=limited; [ -z "$joined" ] && ! has cable && reach=none
+        on=enabled; has wifi-off && on=disabled
+        echo "running:$reach:enabled:$on" ;;
+    *"general permissions") echo "org.freedesktop.NetworkManager.network-control:yes"; echo "org.freedesktop.NetworkManager.settings.modify.system:yes" ;;
+    *"networking connectivity check") has no-internet && echo limited || echo full ;;
+    *" device wifi list"*) case "$*" in *yes) sleep 1.5 ;; esac; has no-wifi || has wifi-off || networks ;;
+    *"device show"*) printf 'GENERAL.HWADDR:02:00:00:4C:17:E8\nIP4.ADDRESS[1]:192.168.1.42/24\nIP4.GATEWAY:192.168.1.1\nIP4.DNS[1]:192.168.1.1\nIP4.DNS[2]:1.1.1.1\nIP6.ADDRESS[1]:fe80::1/64\nIP6.GATEWAY:\n' ;;
+    *" device")
+        has cable && echo "ethernet:connected:Wired connection 1:enp2s0" || echo "ethernet:unavailable::enp2s0"
+        if ! has no-wifi; then
+            if has wifi-off; then echo "wifi:unavailable::wlan0"
+            elif [ -n "$joined" ]; then echo "wifi:connected:wlan-profile:wlan0"
+            else echo "wifi:disconnected::wlan0"; fi
+        fi
+        echo "loopback:connected (externally):lo:lo" ;;
+    "radio wifi on") sleep 1; rm -f "$N/wifi-off" ;;
+    "radio wifi off") sleep 1; : > "$N/wifi-off"; : > "$N/joined" ;;
+    "device disconnect"*) sleep 1; : > "$N/joined" ;;
+    "device wifi connect"*)
+        ssid=$4
+        case "$ssid" in Cafe*|Printer*) join "$ssid"; exit ;; esac
+        sleep 1.5
+        # As the real one: it asks again, finds nothing more to read, and gives up.
+        if [ "$password" != letmein123 ]; then echo "Passwords or encryption keys are required to access the wireless network '$ssid'."; exit 1; fi
+        join "$ssid" ;;
+    "connection up uuid"*) join "$(by_uuid "$4")" ;;
+    "connection delete uuid"*)
+        s=$(by_uuid "$4"); sleep 1
+        grep -vxF "$s" "$N/saved" > "$N/saved.new"; mv "$N/saved.new" "$N/saved"
+        [ "$s" = "$joined" ] && : > "$N/joined" ;;
+    *"UUID,TYPE connection show") while read -r s; do echo "$(uuid "$s"):802-11-wireless"; done < "$N/saved" ;;
+    *"connection.uuid,802-11-wireless.ssid connection show"*) while read -r s; do printf 'connection.uuid:%s\n802-11-wireless.ssid:%s\n\n' "$(uuid "$s")" "$s"; done < "$N/saved" ;;
+esac
+exit 0

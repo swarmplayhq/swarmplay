@@ -1,177 +1,136 @@
-//! Settings → SYSTEM, on SwarmPlayOS only: internet, controllers and headsets, sound output,
-//! system updates, restart and shut down. Slow tools run off the UI thread; Settings shows what
-//! they last reported and refreshes every few seconds while it's open.
+//! What Settings knows of the system it runs on: the network (net_ui.rs), Bluetooth (bt_ui.rs) and, on
+//! SwarmPlayOS, its updates and its installer. The tools behind them are slow and run off the UI
+//! thread: Settings shows what they last said, read again every few seconds while it's open.
 
 use crate::app::*;
 use crate::settings::SId;
+use crate::os::bluetooth::{self, Bluetooth, Device};
+use crate::os::net::{self, Details, Net, Saved, Wifi};
 use crate::os::power::Power;
-use crate::os::system::{self, Device, Network, Output, Update, Wifi};
+use crate::os::system::{self, Update};
 use crate::SettingData;
 use tr::tr;
 
+/// How often what's on screen is read again, in seconds.
+const POLL: f64 = 4.0;
+
 #[derive(Default)]
 pub struct SysUi {
-    pub network: Network,
-    pub paired: Vec<(Device, bool)>,
-    pub outputs: Vec<Output>,
-    pub output: Option<usize>,
-    pub update: Option<Update>,
-    /// The Wi-Fi list is open, and what it found.
-    pub wifi_open: bool,
+    pub net: Net,
+    /// The Wi-Fi networks around, in the order they're listed.
     pub wifi: Vec<Wifi>,
-    /// "More networks…" was pressed: the list shows them all, not only the strongest.
+    pub saved: Vec<Saved>,
+    /// "More networks…" was pressed: the list shows them all, not only the first few.
     pub wifi_all: bool,
+    /// Looking around for networks, and when that last ended.
+    pub looking: bool,
+    pub looked: f64,
+    /// What the connection is, under its card (None: folded).
+    pub details: Option<Details>,
+    pub bt: Bluetooth,
     /// Devices in pairing mode found by the last search.
     pub found: Vec<Device>,
+    pub update: Option<Update>,
     /// Something in progress, shown on its row: (row, text).
     pub busy: Option<(SId, String)>,
-    /// A paired device pressed once: pressing it again within a few seconds forgets it.
-    pub forget: Option<(usize, f64)>,
+    /// What the small menu open is about, and what the card asks before doing.
+    pub chosen: Option<Chosen>,
+    pub ask: Option<NetAsk>,
     /// While searching for devices: when the search ends, and a timer counting down to it.
-    scan_until: f64,
-    scan_tick: slint::Timer,
+    pub scan_until: f64,
+    pub scan_tick: slint::Timer,
     polling: bool,
     pub polled: f64,
     /// Bumped when the launcher itself changes the system (joins a network, pairs): a reading
     /// started before that is out of date and is read again.
     epoch: u32,
+    /// Something changed while a menu or a card was over the rows: they're made again once it goes.
+    stale: bool,
 }
 
-fn row(kind: i32, label: &str) -> SettingData {
+#[derive(Clone, Debug, PartialEq)]
+pub enum Chosen {
+    /// A Wi-Fi network, by name.
+    Wifi(String),
+    /// A paired device, by address.
+    Device(String),
+}
+
+/// What's asked first, because it can cut someone off: from the internet, or from their controller.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NetAsk {
+    WifiOff,
+    Leave,
+    Forget(String),
+    BluetoothOff,
+}
+
+pub(super) fn row(kind: i32, label: &str) -> SettingData {
     SettingData { kind, label: label.into(), ..Default::default() }
 }
 
 impl App {
-    /// Read the system's state in the background (at most every 4 s), then refresh Settings.
+    /// Read the system's state in the background (at most every few seconds), then refresh Settings.
     pub fn sys_poll(&mut self) {
+        if cfg!(windows) { return; }
+        if !self.sys_covered() && std::mem::take(&mut self.sys.stale) { self.refresh_settings(); }
         let now = crate::util::now_secs();
-        if !system::on_os() || self.sys.polling || now - self.sys.polled < 4.0 {
-            return;
-        }
+        // Networks come and go: looked for again while their page is in front.
+        if self.on_net_page() && self.sys.busy.is_none() && now - self.sys.looked > crate::os::net_ui::LOOK_EVERY { self.wifi_look(); }
+        if self.sys.polling || now - self.sys.polled < POLL { return; }
         self.sys.polling = true;
-        let epoch = self.sys.epoch;
+        let (epoch, details) = (self.sys.epoch, self.sys.details.is_some());
         std::thread::spawn(move || {
-            let (network, paired, (outputs, output), update) = (system::network(), system::bt_paired(), system::outputs(), system::update_status());
+            let (net, wifi) = net::read();
+            let saved = if net.wifi_device.is_empty() { Ok(Vec::new()) } else { net::saved() };
+            let details = (details && !net.device.is_empty()).then(|| net::details(&net.device));
+            let bt = bluetooth::read();
+            // rpm-ostree is on other systems too (Bazzite), which update themselves their own way.
+            let update = if system::on_os() { system::update_status() } else { None };
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
-                if app.sys.epoch != epoch {
-                    (app.sys.polling, app.sys.polled) = (false, 0.0);
-                    return app.sys_poll();
-                }
-                let changed = app.sys.network != network || app.sys.paired != paired || app.sys.outputs != outputs
-                    || app.sys.output != output || app.sys.update != update;
-                (app.sys.network, app.sys.paired, app.sys.outputs, app.sys.output, app.sys.update) = (network, paired, outputs, output, update);
                 app.sys.polling = false;
-                app.sys.polled = crate::util::now_secs();
-                if changed && app.overlay == Overlay::Settings && app.edit_index < 0 {
-                    app.refresh_settings();
+                // Out of date already, or it would move the rows under a menu about one of them.
+                if app.sys.epoch != epoch || app.sys_covered() {
+                    app.sys.polled = 0.0;
+                    return if app.sys.epoch != epoch { app.sys_poll() };
                 }
+                app.sys.polled = crate::util::now_secs();
+                let mut changed = app.sys.net != net || app.sys.bt != bt || app.sys.update != update;
+                (app.sys.net, app.sys.bt, app.sys.update) = (net, bt, update);
+                if let Ok(saved) = saved { changed |= app.sys.saved != saved; app.sys.saved = saved; }
+                if app.sys.details.is_some() && app.sys.details != details { (app.sys.details, changed) = (details, true); }
+                changed |= app.wifi_listed(wifi);
+                if changed { app.sys_show(); }
             }));
         });
     }
 
-    /// SwarmPlayOS's rows (none off the OS): Settings puts Internet in Network, Bluetooth in
-    /// Controllers and the system's update in System.
+    /// A menu or a card is over Settings or the setup: their rows stay as they are under it.
+    pub(super) fn sys_covered(&self) -> bool {
+        let rows = |o: Overlay| matches!(o, Overlay::Settings | Overlay::Onboard);
+        !rows(self.overlay) && self.stack.iter().any(|s| rows(s.0))
+    }
+
+    /// Show what changed, where these rows are.
+    pub(super) fn sys_show(&mut self) {
+        if self.sys_covered() { self.sys.stale = true; }
+        else if matches!(self.overlay, Overlay::Settings | Overlay::Onboard) { self.refresh_settings(); }
+    }
+
+    /// The system's rows: Settings puts the network's in Network, Bluetooth's in Controllers and
+    /// SwarmPlayOS's update in System.
     pub fn system_rows(&self) -> Vec<(SId, SettingData)> {
-        if !system::on_os() {
-            return vec![];
-        }
-        let s = &self.sys;
-        let busy = |id: SId| s.busy.as_ref().filter(|(b, _)| *b == id).map(|(_, t)| t.clone());
         let mut rows = Vec::new();
+        if cfg!(windows) { return rows; }
         if system::on_usb() {
             let mut r = row(4, &tr!("Install SwarmPlayOS on this PC"));
             (r.value, r.value_kind) = (tr!("Start").into(), 3);
             r.help = tr!("You're running SwarmPlayOS from the USB stick · installing erases the disk you choose").into();
             rows.push((SId::InstallOs, r));
         }
-
-        let mut r = row(4, &tr!("Internet"));
-        (r.value, r.value_kind) = match (busy(SId::Internet), s.network.kind) {
-            (Some(text), _) => (text.into(), 0),
-            (None, "") => (tr!("Not connected · choose Wi-Fi").into(), 3),
-            (None, "Cable") => (tr!("Cable · Connected").into(), 1),
-            (None, kind) => (format!("{kind} · {}", s.network.name).into(), 1),
-        };
-        let cable = s.network.kind == "Cable";
-        r.help = match (s.wifi_open, cable) {
-            (true, true) => tr!("Press a network to join · the cable is used while it's plugged in"),
-            (true, false) => tr!("Press a network to join"),
-            (false, _) => tr!("Press to see Wi-Fi networks"),
-        }.into();
-        rows.push((SId::Internet, r));
-        if s.wifi_open {
-            // The strongest few, so the rest of SYSTEM (pairing a controller) stays in sight.
-            let shown = if s.wifi_all { s.wifi.len() } else { s.wifi.len().min(WIFI_SHOWN) };
-            for (i, w) in s.wifi.iter().enumerate().take(shown) {
-                let mut r = row(4, &w.ssid);
-                (r.signal, r.lock) = (bars(w.signal), w.secured);
-                if let Some(text) = busy(SId::WifiNet(i as u16)) {
-                    r.value = text.into();
-                } else if w.in_use {
-                    // With a cable in, Wi-Fi stays connected but isn't the one used.
-                    let text = if cable { tr!("Connected · backup") } else { tr!("Connected") };
-                    (r.value, r.value_kind, r.icon) = (text.into(), 1, "check".into());
-                } else if !w.secured {
-                    r.value = tr!("Open · no password").into();
-                }
-                rows.push((SId::WifiNet(i as u16), r));
-            }
-            if shown < s.wifi.len() {
-                let mut r = row(4, &tr!("More networks…"));
-                (r.value, r.value_kind) = (tr!("{} more", s.wifi.len() - shown).into(), 3);
-                rows.push((SId::WifiMore, r));
-            }
-        }
-
-        if !system::bt_available() {
-            let mut r = row(4, "Bluetooth");
-            r.value = tr!("Not on this PC").into();
-            r.help = tr!("Wired controllers work as they are · a USB Bluetooth adapter adds wireless ones").into();
-            rows.push((SId::BtPair, r));
-            return self.system_rows_rest(rows);
-        }
-        let mut r = row(4, &tr!("Pair a controller or headset"));
-        (r.value, r.value_kind) = match busy(SId::BtPair) {
-            // Counting down, so a long search never looks stuck.
-            Some(_) => (tr!("Searching · {} s", (s.scan_until - crate::util::now_secs()).ceil().max(1.0)).into(), 0),
-            None => (tr!("Search").into(), 3),
-        };
-        r.help = tr!("DualSense: hold PS and Create until the light flashes · Xbox: hold the pair button").into();
-        rows.push((SId::BtPair, r));
-        for (i, d) in s.found.iter().enumerate() {
-            let mut r = row(4, &d.name);
-            r.value = busy(SId::BtFound(i as u16)).unwrap_or_else(|| tr!("Pair")).into();
-            r.value_kind = 3;
-            rows.push((SId::BtFound(i as u16), r));
-        }
-        for (i, (d, on)) in s.paired.iter().enumerate() {
-            let mut r = row(4, &d.name);
-            let armed = s.forget.is_some_and(|(j, at)| j == i && crate::util::now_secs() - at < 5.0);
-            (r.value, r.value_kind) = match busy(SId::BtDevice(i as u16)) {
-                Some(text) => (text.into(), 0),
-                None if armed => (tr!("Press again to forget it").into(), 2),
-                None if *on => (tr!("Connected").into(), 1),
-                None => (tr!("Not connected").into(), 0),
-            };
-            r.help = if *on { tr!("Press twice to forget it") } else { tr!("Press to connect · press again to forget") }.into();
-            rows.push((SId::BtDevice(i as u16), r));
-        }
-
-        self.system_rows_rest(rows)
-    }
-
-    /// Sound output and system updates.
-    fn system_rows_rest(&self, mut rows: Vec<(SId, SettingData)>) -> Vec<(SId, SettingData)> {
-        // Whatever is in progress turns a spinner on its row.
-        if let Some((id, _)) = &self.sys.busy {
-            for (_, r) in rows.iter_mut().filter(|(row_id, _)| row_id == id) {
-                r.busy = true;
-            }
-        }
-        let s = &self.sys;
-        // (The sound output is in Settings → Sound, src/sound.rs.)
-
-        if let Some(u) = &s.update {
+        rows.extend(self.net_rows());
+        rows.extend(self.bluetooth_rows());
+        if let Some(u) = &self.sys.update {
             let mut r = row(4, "SwarmPlayOS");
             (r.value, r.value_kind, r.help) = match &u.staged {
                 Some(next) => (tr!("Restart to update to {next}", next).into(), 3, tr!("Press to restart and update · now running {}", u.version).into()),
@@ -179,199 +138,78 @@ impl App {
             };
             rows.push((SId::SystemUpdate, r));
         }
+        // Whatever is in progress turns a spinner on its row.
+        if let Some((id, _)) = &self.sys.busy {
+            for (_, r) in rows.iter_mut().filter(|(row_id, _)| row_id == id) { r.busy = true; }
+        }
         rows
     }
 
-    /// Activate a SYSTEM row. Returns false for rows that aren't SYSTEM rows.
-    pub fn system_activate(&mut self, id: SId, _index: usize) -> bool {
+    /// What row `id` is busy with.
+    pub(super) fn sys_busy(&self, id: SId) -> Option<String> {
+        self.sys.busy.as_ref().filter(|(b, _)| *b == id).map(|(_, t)| t.clone())
+    }
+
+    /// Press a system row. False: not one of these.
+    pub fn system_activate(&mut self, id: SId) -> bool {
         match id {
-            SId::Internet => {
-                self.sys.wifi_open = !self.sys.wifi_open;
-                self.sys.wifi_all = false;
-                if self.sys.wifi_open {
-                    self.sys_task(SId::Internet, &tr!("Looking for Wi-Fi…"), |app, list: Result<Vec<Wifi>, String>| match list {
-                        Ok(list) => app.sys.wifi = list,
-                        Err(e) => app.note_setting(SId::Internet, &tr!("Wi-Fi isn't available: {e}", e), 2),
-                    }, system::wifi_list);
-                }
-            }
-            SId::WifiMore => {
-                self.sys.wifi_all = true;
-                crate::audio::play(crate::audio::Sound::Select);
-                self.refresh_settings();
-                // The first of the networks just shown, where "More networks…" was.
-                self.select_setting(SId::WifiNet(WIFI_SHOWN as u16));
-                return true;
-            }
-            SId::WifiNet(i) => {
-                let Some(w) = self.sys.wifi.get(i as usize).cloned() else { return true };
-                if w.in_use || self.sys.busy.is_some() {
-                    return true;
-                }
-                // Saved networks and open ones connect straight away; others ask for the password.
-                if w.secured && !saved_wifi(&w.ssid) {
-                    self.wifi_join_open(&w.ssid, &strength(w.signal), w.wep);
-                    return true;
-                }
-                self.wifi_connect(i);
-            }
-            SId::BtPair => {
-                if self.sys.busy.is_some() || !system::bt_available() {
-                    return true;
-                }
-                self.sys.scan_until = crate::util::now_secs() + 15.0;
-                self.sys.scan_tick.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), || with_app(|app| {
-                    if app.overlay == Overlay::Settings {
-                        app.refresh_settings();
-                    }
-                }));
-                self.sys_task(SId::BtPair, &tr!("Searching…"), |app, found: Vec<Device>| {
-                    app.sys.scan_tick.stop();
-                    if found.is_empty() {
-                        app.note_setting(SId::BtPair, &tr!("Nothing found: put the controller in pairing mode, then search again"), 0);
-                    }
-                    app.sys.found = found;
-                }, || system::bt_scan(15));
-            }
-            SId::BtFound(i) => {
-                let Some(d) = self.sys.found.get(i as usize).cloned() else { return true };
-                if self.sys.busy.is_some() {
-                    return true;
-                }
-                let address = d.address.clone();
-                self.sys_task(SId::BtFound(i), &tr!("Pairing…"), move |app, r: Result<(), String>| {
-                    match r {
-                        Ok(()) => {
-                            app.sys.found.retain(|f| f != &d);
-                            // Listed (and selected) at once: its row in "Found" is gone.
-                            if !app.sys.paired.iter().any(|(p, _)| p.address == d.address) {
-                                app.sys.paired.push((d.clone(), true));
-                            }
-                            if app.overlay == Overlay::Settings {
-                                app.refresh_settings();
-                                if let Some(i) = app.sys.paired.iter().position(|(p, _)| p.address == d.address) {
-                                    app.select_setting(SId::BtDevice(i as u16));
-                                }
-                            }
-                        }
-                        Err(e) => app.note_setting_named(SId::BtFound(i), &d.name, &tr!("Couldn't pair: {e}", e), 2),
-                    }
-                    app.sys_changed();
-                }, move || system::bt_pair(&address));
-            }
-            SId::BtDevice(i) => {
-                let i = i as usize;
-                let Some((d, on)) = self.sys.paired.get(i).cloned() else { return true };
-                if self.sys.busy.is_some() {
-                    return true;
-                }
-                let now = crate::util::now_secs();
-                if self.sys.forget.is_some_and(|(j, at)| j == i && now - at < 5.0) {
-                    self.sys.forget = None;
-                    let address = d.address.clone();
-                    self.sys_task(SId::BtDevice(i as u16), &tr!("Forgetting…"), move |app, r: Result<(), String>| {
-                        if let Err(e) = r { app.note_setting_named(SId::BtDevice(i as u16), &d.name, &tr!("Couldn't forget it: {e}", e), 2) }
-                        app.sys_changed();
-                    }, move || system::bt_remove(&address));
-                } else if !on {
-                    // Not connected: connect it. If that fails (it's off, or gone for good), a
-                    // second press forgets it, as the hint says.
-                    let address = d.address.clone();
-                    self.sys_task(SId::BtDevice(i as u16), &tr!("Connecting…"), move |app, r: Result<(), String>| {
-                        // Its row says "Connected", or "Press again to forget it".
-                        if r.is_err() {
-                            app.sys_forget_soon(i);
-                        }
-                        app.sys_changed();
-                    }, move || system::bt_connect(&address));
-                } else {
-                    self.sys_forget_soon(i);
-                }
-            }
-
-            SId::SoundOutput => {
-                self.system_change(id, 1);
-                return true;
-            }
             SId::SystemUpdate => {
-                if self.sys.update.as_ref().is_some_and(|u| u.staged.is_some()) {
-                    self.power_ask(Power::Update);
-                }
-                return true;
+                if self.sys.update.as_ref().is_some_and(|u| u.staged.is_some()) { self.power_ask(Power::Update); }
+                true
             }
-            SId::InstallOs => self.os_install_open(),
-            SId::Restart => {
-                self.power_ask(Power::Restart);
-                return true;
-            }
-            SId::ShutDown => {
-                self.power_ask(Power::ShutDown);
-                return true;
-            }
-            _ => return false,
+            SId::InstallOs => { crate::audio::play(crate::audio::Sound::Select); self.os_install_open(); self.refresh_settings(); true }
+            SId::Restart => { self.power_ask(Power::Restart); true }
+            SId::ShutDown => { self.power_ask(Power::ShutDown); true }
+            _ => self.net_activate(id) || self.bluetooth_activate(id),
         }
-        crate::audio::play(crate::audio::Sound::Select);
-        self.refresh_settings();
-        true
     }
 
-    /// Left/right on a SYSTEM row. Returns false for rows that aren't SYSTEM rows.
-    pub fn system_change(&mut self, id: SId, dir: i32) -> bool {
-        if id != SId::SoundOutput || self.sys.outputs.is_empty() {
-            return false;
-        }
-        let n = self.sys.outputs.len() as i32;
-        let next = (self.sys.output.map_or(0, |i| i as i32 + dir)).rem_euclid(n) as usize;
-        if let Err(e) = system::set_output(&self.sys.outputs[next].name) {
-            self.note_setting(SId::SoundOutput, &tr!("Didn't change: {e}", e), 2);
-            return true;
-        }
-        // The row names where sound goes now.
-        self.sys.output = Some(next);
-        self.setting_notes.remove(&SId::SoundOutput);
-        crate::audio::play(crate::audio::Sound::Move);
-        self.refresh_settings();
-        true
+    /// The small menu over a network or a device: what can be done with it.
+    pub(super) fn sys_menu(&mut self, about: Chosen, title: &str, items: Vec<(&'static str, String, bool)>) {
+        self.sys.chosen = Some(about);
+        self.menu_target = None;
+        self.menu_download = None;
+        self.menu_actions = items.into_iter().map(|(id, label, danger)| ActionDef { id, label, icon: "", primary: false, danger, round: false }).collect();
+        crate::audio::play(crate::audio::Sound::Menu);
+        self.ui().st().set_menu_anchor(0);
+        self.push_overlay(Overlay::Menu, Z_MENU, 0);
+        self.push_menu(title);
     }
 
-    /// Arm forgetting paired device `i`: a press within 5 s forgets it.
-    fn sys_forget_soon(&mut self, i: usize) {
-        self.sys.forget = Some((i, crate::util::now_secs()));
-        slint::Timer::single_shot(std::time::Duration::from_secs(5), || with_app(|app| {
-            if app.overlay == Overlay::Settings { app.refresh_settings(); }
-        }));
+    /// A choice in that menu (its id starts with "sys_").
+    pub fn sys_menu_choice(&mut self, act: &str) {
+        match self.sys.chosen.take() {
+            Some(Chosen::Wifi(ssid)) => self.wifi_menu_choice(&ssid, act),
+            Some(Chosen::Device(address)) => self.device_menu_choice(&address, act),
+            None => {}
+        }
     }
 
-    /// A saved or open network: it connects without a password.
-    fn wifi_connect(&mut self, i: u16) {
-        let Some(w) = self.sys.wifi.get(i as usize).cloned() else { return };
-        let ssid = w.ssid.clone();
-        self.sys_task(SId::WifiNet(i), &tr!("Connecting…"), move |app, r: Result<(), String>| {
-            match r {
-                Ok(()) => app.wifi_joined(&w.ssid),
-                Err(e) => app.note_setting_named(SId::WifiNet(i), &w.ssid, &if e.contains("Secrets were required") || e.contains("password") {
-                    tr!("Couldn't connect: check the password and try again") } else { tr!("Couldn't connect: {e}", e) }, 2),
-            }
-            app.sys_changed();
-        }, move || system::wifi_connect(&ssid, None));
+    /// Ask before what could cut someone off (the Power card, on Cancel).
+    pub(super) fn sys_ask(&mut self, what: NetAsk) {
+        self.sys.ask = Some(what);
+        self.power_ask(Power::Net);
     }
 
-    /// A network was joined (from the list or the Join card): show it at once, without waiting
-    /// for the next reading, and select the Internet row, which now names it. The list closes,
-    /// so the selection must not stay where the network was.
-    pub fn wifi_joined(&mut self, ssid: &str) {
-        for w in &mut self.sys.wifi {
-            w.in_use = w.ssid == ssid;
+    /// The card's words, button and icon.
+    pub fn sys_ask_words(&self) -> (String, String, String) {
+        match &self.sys.ask {
+            Some(NetAsk::BluetoothOff) => (tr!("Turn Bluetooth off?"), self.bluetooth_off_words(), tr!("Turn off")),
+            Some(NetAsk::WifiOff) => (tr!("Turn Wi-Fi off?"), self.net_loss_words().unwrap_or_default(), tr!("Turn off")),
+            Some(NetAsk::Leave) => (tr!("Disconnect from {}?", self.sys.net.link.wifi), self.net_loss_words().unwrap_or_default(), tr!("Disconnect")),
+            Some(NetAsk::Forget(ssid)) => (tr!("Forget {}?", ssid), self.net_loss_words().unwrap_or_default(), tr!("Forget")),
+            None => Default::default(),
         }
-        self.sys.network.wifi = ssid.into();
-        if self.sys.network.kind != "Cable" {
-            self.sys.network = Network { kind: "Wi-Fi", name: ssid.into(), wifi: ssid.into() };
-        }
-        self.sys.wifi_open = false;
-        self.sys_changed();
-        if self.overlay == Overlay::Settings {
-            self.refresh_settings();
-            self.select_setting(SId::Internet);
+    }
+
+    /// Answered yes.
+    pub fn sys_ask_go(&mut self) {
+        match self.sys.ask.take() {
+            Some(NetAsk::BluetoothOff) => self.bluetooth_power(false),
+            Some(NetAsk::WifiOff) => self.wifi_power(false),
+            Some(NetAsk::Leave) => self.wifi_leave(),
+            Some(NetAsk::Forget(ssid)) => self.wifi_forget(&ssid),
+            None => {}
         }
     }
 
@@ -383,46 +221,17 @@ impl App {
     }
 
     /// Run `job` off the UI thread with `text` on row `id`, then `done` with its result.
-    fn sys_task<T: Send + 'static>(&mut self, id: SId, text: &str, done: impl FnOnce(&mut App, T) + Send + 'static,
+    pub(super) fn sys_task<T: Send + 'static>(&mut self, id: SId, text: &str, done: impl FnOnce(&mut App, T) + Send + 'static,
         job: impl FnOnce() -> T + Send + 'static) {
         self.sys.busy = Some((id, text.into()));
+        self.sys_show();
         std::thread::spawn(move || {
             let value = job();
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
                 app.sys.busy = None;
                 done(app, value);
-                if app.overlay == Overlay::Settings {
-                    app.refresh_settings();
-                }
+                app.sys_show();
             }));
         });
-    }
-}
-
-/// A saved Wi-Fi connection exists for this network (it connects without asking).
-fn saved_wifi(ssid: &str) -> bool {
-    std::process::Command::new("nmcli").args(["-t", "-f", "NAME,TYPE", "connection", "show"]).output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.replace("\\:", ":").strip_suffix(":802-11-wireless") == Some(ssid)))
-}
-
-
-/// Networks listed before "More networks…".
-const WIFI_SHOWN: usize = 6;
-
-/// Signal bars (1–4) for a signal strength in percent.
-fn bars(signal: u8) -> i32 {
-    match signal {
-        75.. => 4,
-        50..=74 => 3,
-        30..=49 => 2,
-        _ => 1,
-    }
-}
-
-fn strength(signal: u8) -> String {
-    match signal {
-        70.. => tr!("Strong"),
-        40..=69 => tr!("Good"),
-        _ => tr!("Weak"),
     }
 }

@@ -609,8 +609,7 @@ pub struct App {
     pub cc: crate::control_center::Cc,
     /// Something was downloading or installing as the Control Center opened: it has a card for it.
     pub cc_downloading: bool,
-    /// The network, as the Control Center last read it.
-    pub cc_net: Option<crate::os::system::Network>,
+    pub cc_net: Option<crate::os::net::Network>,
     /// F1 is down (which press): let go soon it's the Control Center, held it's Home.
     pub f1_held: Option<u64>,
     pub f1_seq: u64,
@@ -1188,7 +1187,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     // Clock + session timers: one cheap tick per second (only changed text is pushed).
     let tick = slint::Timer::default();
     tick.start(slint::TimerMode::Repeated, Duration::from_secs(1), || with_app(|app| app.tick()));
-    with_app(|app| app.tick());
+    // The network and Bluetooth too, so Settings has their pages from the first time it opens.
+    with_app(|app| { app.tick(); app.sys_poll(); });
     // Under Gamescope (SwarmPlayOS) the launcher's window is only shown once it's tagged.
     for ms in [300, 1000, 3000] {
         slint::Timer::single_shot(Duration::from_millis(ms), || { std::thread::spawn(crate::sessions::claim_screen); });
@@ -3534,6 +3534,8 @@ impl App {
                     match (download, t) {
                         // Downloads' More menu: on the download it was opened for (src/download_ui.rs).
                         (Some(key), _) => app.download_action(&key, act),
+                        // A network's or a device's (src/os/system_ui.rs).
+                        _ if act.starts_with("sys_") => app.sys_menu_choice(act),
                         (None, Some(t)) => app.library_press(t, act, |app| app.run_action(act, t)),
                         // The Power card's (it's about no game).
                         (None, None) => app.power_choice(act),

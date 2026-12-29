@@ -113,7 +113,7 @@ component OnboardRow inherits Rectangle {
             width: (24px * S.k); height: self.width;
         }
         if s.kind == 8 && s.on: Image { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.text; width: (28px * S.k); height: self.width; }
-        if s.kind == 4: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: #9ba6c0; width: (18px * S.k); height: self.width; }
+        if s.kind == 4 && !s.plain: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: #9ba6c0; width: (18px * S.k); height: self.width; }
     }
 }
 

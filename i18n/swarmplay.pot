@@ -2626,10 +2626,6 @@ msgstr ""
 msgid "{program} isn't installed"
 msgstr ""
 
-#: src/os/system_ui.rs
-msgid "Cable · Connected"
-msgstr ""
-
 #. With a cable in, Wi-Fi stays connected but isn't the one used.
 #: src/os/system_ui.rs
 msgid "Connected · backup"
@@ -2637,10 +2633,6 @@ msgstr ""
 
 #: src/os/system_ui.rs src/settings.rs
 msgid "Connecting…"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Couldn't connect: check the password and try again"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2678,15 +2670,7 @@ msgid "Install SwarmPlayOS on this PC"
 msgstr ""
 
 #: src/os/system_ui.rs
-msgid "Looking for Wi-Fi…"
-msgstr ""
-
-#: src/os/system_ui.rs
 msgid "More networks…"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Not connected · choose Wi-Fi"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2710,31 +2694,7 @@ msgid "Pairing…"
 msgstr ""
 
 #: src/os/system_ui.rs
-msgid "Press a network to join"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press a network to join · the cable is used while it's plugged in"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press again to forget it"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press to connect · press again to forget"
-msgstr ""
-
-#: src/os/system_ui.rs
 msgid "Press to restart and update · now running {}"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press to see Wi-Fi networks"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press twice to forget it"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2760,10 +2720,6 @@ msgstr ""
 
 #: src/os/system_ui.rs
 msgid "Weak"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Wi-Fi isn't available: {e}"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -7679,3 +7635,281 @@ msgstr ""
 #: src/os/power.rs
 msgid "Progress you haven't saved will be lost."
 msgstr ""
+
+#: src/onboard.rs
+msgid "With a USB cable, or press any key to pair it over Bluetooth"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "it didn't answer. Is it on, and near?"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "it turned this PC down. Put it in pairing mode and try again"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "a switch or key on the PC keeps Bluetooth off"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "this PC isn't ready for it. Try again in a moment"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Not running"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "The adapter is there, but the system's Bluetooth service (BlueZ) doesn't answer"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "For wireless controllers and headphones"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Turn it on for wireless controllers and headphones"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Connected · {n}%"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Your devices"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Add a device"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Still searching: pair it once the search ends"
+msgstr ""
+
+#: src/os/bt_ui.rs src/os/net_ui.rs
+msgid "Disconnect"
+msgstr ""
+
+#: src/os/bt_ui.rs src/os/net_ui.rs
+msgid "Connect"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Forget this device"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Couldn't disconnect: {e}"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Disconnects: {}."
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "To turn it on again you'll need a cable for the controller, or a keyboard or mouse."
+msgstr ""
+
+#: src/os/net.rs
+msgid "this account can't change the network. Ask whoever looks after this PC"
+msgstr ""
+
+#: src/os/net.rs
+msgid "it's out of reach"
+msgstr ""
+
+#: src/os/net.rs
+msgid "the router didn't give this PC an address"
+msgstr ""
+
+#: src/os/net.rs
+msgid "it took too long to answer"
+msgstr ""
+
+#: src/os/net.rs
+msgid "there's no Wi-Fi on this PC"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Wi-Fi is off · turn it on, or plug in a cable"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Plug in a network cable"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Choose a network below, or plug in a cable"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Signal: {}"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The internet works"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "This network wants you to sign in: open a web page in a browser"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "No internet"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Router"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Wi-Fi band"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "MAC address"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Test the connection"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Test"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Tries the router, then the internet, and says where it stops"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "A network cable works as it is · a USB Wi-Fi adapter adds it"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "A switch or key on the PC keeps it off"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Saved"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Needs a user name"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Looking for networks…"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "No networks found"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Look again"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Networks"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Join a hidden network"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "One that doesn't show its name in the list: you type it"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Forget this network"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "It asks for a user name and a certificate: join it once in your system's network settings"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Type its name exactly, capitals and all"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The saved password doesn't work"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Testing…"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Someone is playing remotely right now: they'd be cut off, and only someone at this PC could connect it again."
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Remote play is on: your devices won't reach this PC until it's connected again."
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Everything works: the router and the internet answer"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Not connected to any network"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The router answers, but the internet doesn't · restart the router, or ask your provider"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The router doesn't answer · move closer to it, or connect again"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The internet answers, but can't find sites by name (DNS) · restart the router"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Turn Bluetooth off?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Turn Wi-Fi off?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Disconnect from {}?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Forget {}?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Forget"
+msgstr ""
+
+#: src/os/wifi_join.rs
+msgid "The saved password doesn't work: type it again"
+msgstr ""
+
+#: src/os/wifi_join.rs
+msgid "Hidden · leave the password empty if it has none"
+msgstr ""
+
+#: src/os/wifi_join.rs
+msgid "It has a password: type it"
+msgstr ""
+
+#: src/settings.rs
+msgid "Controllers and Bluetooth"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "{n} download waits until it's connected again."
+msgid_plural "{n} downloads wait until it's connected again."
+msgstr[0] ""
+msgstr[1] ""
