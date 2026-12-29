@@ -134,7 +134,7 @@ STEPS = [
     ("03b-hub-up-to-home", ["Up", "sleep:0.5", "Up", "sleep:1"]),   # Up from the Hub's top: back to the cards
     ("04-hub-scrolled", ["Down", "sleep:1.2", "Down", "Down", "sleep:0.8"]),   # Compatibility
     ("04-hub-versions", ["Down", "sleep:0.8"]),
-    ("04a-gallery", ["Down", "sleep:0.8", "Right", "sleep:0.5", "Return", "sleep:1.2", "Right", "sleep:1"]),   # past the trailer: a screenshot, full screen
+    ("04a-gallery", ["Down", "Down", "sleep:0.8", "Right", "sleep:0.5", "Return", "sleep:1.2", "Right", "sleep:1"]),   # past the releases: a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
     ("04b-hub-details", ["Down", "Return", "sleep:0.8"]),
     ("04b2-hub-about", ["Down", "sleep:0.4", "Down", "sleep:0.8"]),

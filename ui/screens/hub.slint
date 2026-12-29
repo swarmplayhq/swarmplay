@@ -273,7 +273,7 @@ export component HubScreen inherits Rectangle {
                         Text { text: AppState.hub.verdict-detail; font-size: Type.sub; color: Theme.text2; wrap: word-wrap; overflow: elide; max-height: Type.sub * 3.8; }
                     }
                 }
-                for c[i] in [{ i: "user", k: @tr("Community reports"), v: AppState.hub.verdict-source }, { i: "gauge", k: @tr("This PC"), v: AppState.hub.verdict-pc }]: HubCard {
+                for c[i] in [{ i: "user", k: @tr("Community reports"), v: AppState.hub.verdict-source }, { i: "gear", k: @tr("This PC"), v: AppState.hub.verdict-pc }]: HubCard {
                     visible: root.has-compat && c.v != "";
                     x: (i + 2) * root.step; y: root.th;
                     width: root.cw; height: root.ch;
@@ -517,8 +517,8 @@ export component HubScreen inherits Rectangle {
     }
     // The hints: over the first row's title on the first view, then at the bottom on a shade.
     Rectangle {
-        y: AppState.win-h - self.height; height: (110px * S.k);
-        background: @linear-gradient(180deg, #05070f00 0%, #05070fe6 65%);
+        y: AppState.win-h - self.height; height: (170px * S.k);
+        background: @linear-gradient(180deg, #05070f00 0%, #05070ff5 50%);
         opacity: root.scrolled ? 1 : 0;
         animate opacity { duration: Motion.short; easing: Motion.standard; }
     }
