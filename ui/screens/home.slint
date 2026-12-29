@@ -22,7 +22,8 @@ export component HomeScreen inherits Rectangle {
     }
 
     // Tile row, as a console's: the selected game big and anchored left, the small ones straight
-    // after it, level with its top, and its name under them, beside its foot.
+    // after it, level with its top, and its name under them, beside its foot. The one before it stays
+    // half in sight at the screen's edge: the row slides past, nothing pops in or out.
     property <length> big: (196px * S.k);
     property <length> small: (112px * S.k);
     property <length> gap: (16px * S.k);
@@ -36,17 +37,14 @@ export component HomeScreen inherits Rectangle {
         opacity: AppState.home-lift > 0 ? 0 : 1;
         animate opacity { duration: Motion.base; easing: Motion.standard; }
         for t[i] in AppState.tiles: Rectangle {
-            x: i < AppState.sel ? root.x0 - (AppState.sel - i) * (root.small + root.gap) - root.gap
+            x: i < AppState.sel ? root.x0 - (AppState.sel - i) * (root.small + root.gap)
                 : i == AppState.sel ? root.x0 : root.after + (i - AppState.sel - 1) * (root.small + root.gap);
             y: 0;
             width: i == AppState.sel ? root.big : root.small;
             height: self.width;
-            opacity: i < AppState.sel ? 0 : 1;
-            visible: self.x < AppState.win-w + (40px * S.k) && i >= AppState.sel - 2;
-            animate x { duration: Motion.long; easing: Motion.glide; }
-            // The one chosen grows with a little spring.
-            animate width { duration: Motion.medium; easing: Motion.pop; }
-            animate opacity { duration: Motion.base; easing: Motion.standard; }
+            visible: self.x < AppState.win-w + (40px * S.k) && self.x > -(root.big + root.gap);
+            // Together, on one curve: the row moves as one piece while the chosen one grows.
+            animate x, width { duration: Motion.medium; easing: Motion.row; }
             // Home coming in: the chosen game slides in from the right, the rest after it
             // one by one, further.
             property <float> come: i == AppState.sel ? AppState.hin(360, 620) : AppState.hin(420 + max(0, i - AppState.sel - 1) * 55, 650);
@@ -183,13 +181,13 @@ export component HomeScreen inherits Rectangle {
         // Its name, under the small tiles, down to the big one's foot; the two slots crossfade.
         for slot in [0, 1]: Rectangle {
             property <bool> front: (slot == 1) == AppState.row-front-b;
-            x: root.after + (front ? 0 : (14px * S.k));
+            x: root.after;
             y: root.small + (14px * S.k);
             height: root.big - root.small - (14px * S.k);
             width: min((1000px * S.k), AppState.win-w - root.after - root.x0);
             opacity: front ? 1 : 0;
-            animate opacity { duration: front ? Motion.medium : Motion.micro; easing: Motion.standard; }
-            animate x { duration: front ? Motion.long : Motion.micro; easing: Motion.glide; }
+            // Gone at once, in once the row has nearly stopped.
+            animate opacity { duration: front ? Motion.base : Motion.micro; delay: front ? Motion.micro : 0ms; easing: Motion.standard; }
             Rectangle {
             x: -(1 - AppState.hin(520, 520)) * (24px * S.k);
             opacity: AppState.hin(520, 520);
@@ -256,7 +254,7 @@ export component HomeScreen inherits Rectangle {
     }
 
     // Hero: two layers crossfade when the selection changes (the new game's details
-    // rise in while the old ones fade), like the PS5 home screen.
+    // fade in while the old ones go), like the PS5 home screen.
     if AppState.home-has-game && !AppState.home-welcome: Rectangle {
     for slot in [0, 1]: HeroView {
         x: (96px * S.k);
@@ -267,8 +265,8 @@ export component HomeScreen inherits Rectangle {
         front: (slot == 1) == AppState.hero-front-b;
         focus-idx: AppState.zone == Zone.actions && AppState.overlay == 0 ? AppState.idx : -1;
         rise: AppState.hin(660, 620);
-        rise-btn: min(AppState.hin(800, 580), AppState.sw(340, 420));
-        swap: AppState.sw(220, 480);
+        rise-btn: min(AppState.hin(800, 580), AppState.sw(300, 360));
+        swap: AppState.sw(200, 420);
         action(i) => { AppState.click(Zone.actions, i); }
     }
     }
@@ -363,8 +361,8 @@ export component HomeScreen inherits Rectangle {
             // Home coming in: the cards rise one after another.
             // Another game chosen: they wait a beat and rise in, one after another.
             Rectangle {
-            property <float> come: min(AppState.hin(920 + i * 70, 640), AppState.sw(300 + i * 50, 480));
-            y: (1 - self.come) * (60px * S.k);
+            property <float> come: min(AppState.hin(920 + i * 70, 640), AppState.sw(300 + i * 40, 400));
+            y: (1 - self.come) * (AppState.home-in < 1600 ? (60px * S.k) : (20px * S.k));
             opacity: self.come;
             // Glass over the game's art: lighter when chosen, with the ring (no halo, which
             // would fill the card) around it.

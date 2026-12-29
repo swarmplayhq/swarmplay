@@ -444,7 +444,7 @@ impl App {
         ui.st().set_overlay(0);
         self.home_in_begin();
         self.set_focus(self.home_zone(), 0);
-        self.show_row_background(self.sel, true);
+        self.show_row_background(self.sel);
         self.prefetch_neighbors();
         ui.invoke_focus_root();
         // The Library's covers, in the background (first start too: the start screen no longer

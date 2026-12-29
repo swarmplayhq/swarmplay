@@ -24,6 +24,31 @@ export component FocusRing inherits Rectangle {
     animate opacity { duration: Motion.short; easing: Motion.standard; }
 }
 
+// One highlight for a whole row or grid, travelling from item to item as a console's does (each item
+// fading a ring of its own jumps). Give it where the chosen item is, in its parent's coordinates;
+// `on` false (the focus is elsewhere) fades it where it was, so keep the last place while it's off.
+// A border only: no shadow, so moving it stays cheap.
+export component GlideRing inherits Rectangle {
+    in property <bool> on;
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <length> w;
+    in property <length> h;
+    in property <length> radius: (16px * S.k);
+    property <length> out: Ring.ring + Ring.gap;
+    x: at-x - self.out;
+    y: at-y - self.out;
+    width: w + self.out * 2;
+    height: h + self.out * 2;
+    border-radius: self.radius + self.out;
+    border-width: Ring.ring;
+    border-color: Theme.ring;
+    opacity: self.on ? 1 : 0;
+    // It appears in place: only a highlight already showing travels.
+    animate x, y, width, height { duration: self.opacity > 0.05 ? Motion.medium : 0ms; easing: Motion.row; }
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
+}
+
 // The row chosen in a list, under its words: an outline and a light fill (red for what can't be
 // undone). Every list uses this one, so what's chosen looks the same everywhere.
 export component RowFocus inherits Rectangle {
@@ -429,27 +454,16 @@ export component Shimmer inherits Rectangle {
     }
 }
 
-// Cover art that never crops a logo: art with the frame's shape fills it; any other shape
-// (square icons, landscape art) is shown whole, centred over a dimmed, stretched copy.
+// Cover art filling its tile (cut to the tile's shape from its middle, as Home's), fading in once
+// it's there.
 export component Cover inherits Rectangle {
     in property <image> source;
     in property <bool> loaded;
-    property <float> aspect: source.height > 0 ? source.width / source.height : 0;
-    property <float> frame: root.height > 0 ? root.width / root.height : 1;
-    property <bool> fits: aspect > 0 && abs(aspect - frame) / frame < 0.08;
-    if loaded && !fits: Image {
-        source: root.source;
-        width: parent.width;
-        height: parent.height;
-        image-fit: cover;
-        opacity: 0.45;
-    }
-    if loaded && !fits: Rectangle { background: #05070f8c; }
     Image {
         source: root.source;
         width: parent.width;
         height: parent.height;
-        image-fit: root.fits ? cover : contain;
+        image-fit: cover;
         opacity: root.loaded ? 1 : 0;
         animate opacity { duration: Motion.base; easing: Motion.standard; }
     }

@@ -7057,6 +7057,18 @@ msgstr "O SwarmPlay está pronto para você"
 msgid "Getting your games ready…"
 msgstr "Preparando seus jogos…"
 
+#: src/settings.rs
+msgid "Power saving"
+msgstr "Economia de energia"
+
+#: src/settings.rs
+msgid "Game picture"
+msgstr "Imagem do jogo"
+
+#: src/settings.rs
+msgid "Microphone"
+msgstr "Microfone"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

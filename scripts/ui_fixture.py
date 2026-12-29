@@ -35,13 +35,13 @@ def seed_cache(home: Path) -> None:
             (home / ".cache/swarmplay/img").symlink_to(real / "img")
 
 
-def stand_in_game(games: Path, title_id: str = STAND_IN_ID) -> Path:
+def stand_in_game(games: Path, title_id: str = STAND_IN_ID, name: str = "ASTRO BOT") -> Path:
     """An inert installed game: real metadata and an eboot.bin that is not a program. Pair it
     with a stand-in emulator; nothing real is ever started."""
     game = games / f"{title_id}-app0"
     (game / "sce_sys").mkdir(parents=True, exist_ok=True)
     (game / "sce_sys/param.json").write_text(json.dumps(
-        {"titleId": title_id, "localizedParameters": {"en-US": {"titleName": "ASTRO BOT"}}}))
+        {"titleId": title_id, "localizedParameters": {"en-US": {"titleName": name}}}))
     (game / "eboot.bin").write_bytes(b"stand-in for UI scripts; not a program\n")
     return game
 

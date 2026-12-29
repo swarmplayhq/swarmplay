@@ -10,6 +10,7 @@ with a throwaway home folder seeded from your cache (no network wait, nothing pe
     scripts/ui_matrix.py --onboard 1920x1080      # the first-run setup, every page
     UI_MATRIX_VIDEO=1 scripts/ui_matrix.py 1920x1080   # also a video of the run (run.mp4) and the
                                                        # launcher's frame times in launcher.log
+    UI_MATRIX_GAMES=PPSA01325,PPSA02342 scripts/ui_matrix.py …   # more stand-in games on Home's row
     UI_MATRIX_STEPS=00-boot,01-home scripts/ui_matrix.py 1920x1080   # just these steps
 
 Writes dist/ui-matrix/<size>/<screen>.png and a contact sheet per size; another language's go to
@@ -26,7 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from ui_fixture import NO_UPDATES, STAND_IN_ID, install_game, seed_cache, seed_downloads
+from ui_fixture import NO_UPDATES, STAND_IN_ID, install_game, seed_cache, seed_downloads, stand_in_game
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = ["1280x720", "1366x768", "1920x1080", "1920x1200", "2560x1440", "3440x1440", "3840x2160", "1280x800"]
@@ -129,11 +130,21 @@ STEPS = [
     ("04c-game-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "sleep:0.6", "Return", "sleep:1.5"]),
     ("04d-game-library-filters", ["slash", "sleep:1"]),
     ("04e-game-library-collection", ["Escape", "sleep:0.6", "e", "sleep:1.2"]),
+    # From one game to the next on Home (UI_MATRIX_GAMES=PPSA01234,…: more games on the row): one
+    # step, then three quick ones, each caught on its way and once settled.
+    ("04f-switch-start", HOME + ["Right", "Right", "sleep:1.5"]),
+    ("04g-switch-next", ["Right", "sleep:1.5"]),
+    ("04h-switch-quick", ["Right", "Right", "Left", "sleep:1.5"]),
     # The Store: the row's first tile, as on a console.
     # (Waits after each Escape: the Hub ignores keys while it goes, and a key then could press Play.)
     ("05-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "Home", "sleep:0.8", "Return", "sleep:1.5"]),
     ("05b-discover-carousel", ["Right", "sleep:1.5"]),   # ▸ on the featured game's button: the next one
     ("06-library-down", ["Down", "Down", "Down", "sleep:1"]),
+    # Browse: every game, a grid of square tiles; the outline a row down and across, then further on.
+    ("06b-browse", ["Tab", "sleep:2.5"]),
+    ("06c-browse-chosen", ["Down", "Down", "Right", "Right", "sleep:1.2"]),
+    ("06d-browse-down", ["Down", "Down", "Down", "Left", "sleep:1.5"]),
+    ("06e-browse-top", ["Escape", "sleep:1"]),
     ("07-search", ["slash", "r", "e", "s", "i", "sleep:1"]),
     ("07b-search-keys", ["Escape", "Escape", "sleep:0.5"]),
     # The Options menu of the installed game: in the middle, then from the ··· button, beside it.
@@ -295,6 +306,8 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     (home / ".config/swarmplay").mkdir(parents=True)
     seed_cache(home)
     install_game(home / "Games", game)
+    for more in filter(None, os.environ.get("UI_MATRIX_GAMES", "").split(",")):
+        stand_in_game(home / "Games", more, more)
     # Silent, unless what it plays goes to a file (SWARMPLAY_SOUND_FILE, docs/DEVELOPMENT.md → Sound).
     recording = bool(os.environ.get("SWARMPLAY_SOUND_FILE"))
     # A stand-in emulator: screenshots must never start a real game. It exits at once, unless the

@@ -39,6 +39,8 @@ pub fn req_file(p: &std::path::Path, w: u32) -> ImgReq {
 const COVER_CROP: f32 = 0.0; // RuTracker artwork has no uniform banner to crop.
 /// `bg_key` while the backdrop is plain (the game has no artwork).
 const NO_BACKDROP: &str = "-";
+/// How long another game's art takes to fade in (ui/theme.slint Motion.page).
+const BG_FADE: std::time::Duration = std::time::Duration::from_millis(560);
 
 fn yt_art(id: &str) -> Option<ImgReq> {
     (!id.is_empty()).then(|| req_url(&format!("https://i.ytimg.com/vi/{id}/maxresdefault.jpg"), 1920, 0.0)).flatten()
@@ -269,11 +271,11 @@ impl App {
     }
 
     /// Show row item `i`'s background, with its cover standing in until it has downloaded.
-    pub fn show_row_background(&mut self, i: usize, force: bool) {
+    pub fn show_row_background(&mut self, i: usize) {
         // No installed games: the plain backdrop. One game's key art there reads as an ad,
         // or as a game you already own.
         let (bg, cover) = if self.row.is_empty() { (None, None) } else { (self.hero_bg_url(i), self.row_cover_req(i)) };
-        self.want_background_or(bg, force, cover);
+        self.want_background_or(bg, cover);
     }
 
     pub fn hero_bg_url(&self, i: usize) -> Option<ImgReq> {
@@ -311,6 +313,13 @@ impl App {
         self.card_sources(gi).iter().find_map(|(url, w, crop)| req_url(url, *w, *crop))
     }
 
+    /// The Store grid's square tile: a console game's square key art, else the cover (cut to the
+    /// square from its middle; Steam's `master` is a wide strip, see `tile_req`).
+    fn square_req(&self, gi: usize) -> Option<ImgReq> {
+        let info = self.games[gi].info.as_ref().filter(|i| i.source.as_deref() != Some("steam"));
+        info.and_then(|i| req_url(&i.master, 440, 0.0)).or_else(|| self.card_req(gi))
+    }
+
     /// Where a card's picture comes from, best first (url, width, crop): `card_req` takes the
     /// first there is, `has_card_art` says whether there's any.
     fn card_sources(&self, gi: usize) -> [(&str, u32, f32); 5] {
@@ -339,7 +348,7 @@ impl App {
             self.push_hub();
         }
         if self.view == 0 && self.overlay == Overlay::None {
-            self.show_row_background(self.sel, true);
+            self.show_row_background(self.sel);
         }
     }
 
@@ -779,7 +788,7 @@ impl App {
 
     /// Crossfade the backdrop to `req`, with a stand-in image (usually already on disk) to show
     /// while `req` downloads.
-    pub fn want_background_or(&mut self, req: Option<ImgReq>, force: bool, standin: Option<ImgReq>) {
+    pub fn want_background_or(&mut self, req: Option<ImgReq>, standin: Option<ImgReq>) {
         // No background art (or it can't be downloaded): its cover, else a plain backdrop, never
         // the previous game's art.
         let usable = |r: Option<ImgReq>| r.filter(|r| !self.images.has_failed(&r.key));
@@ -789,13 +798,14 @@ impl App {
                 self.images.cancel_unless(|j| j.prio != prio::HERO || j.max_w < 1000);
                 self.bg_standin = None;
                 self.apply_bg(NO_BACKDROP.into(), Image::default());
+            } else {
+                (self.bg_pending, self.bg_standin) = (None, None);
             }
             return;
         };
-        if r.key == self.bg_key && !force {
-            return;
-        }
+        // Back on the game whose art is there: whatever was on its way in isn't wanted any more.
         if r.key == self.bg_key {
+            (self.bg_pending, self.bg_standin) = (None, None);
             return;
         }
         self.bg_pending = Some(r.key.clone());
@@ -820,30 +830,40 @@ impl App {
         }
     }
 
-    /// Once the new art has settled (its 1.6 s zoom in), it drifts in slowly, as a console's
-    /// does, until the selection changes.
-    fn bg_drift(&mut self) {
-        self.ui().st().set_bg_drift(false);
-        self.bg_drift_gen += 1;
-        let generation = self.bg_drift_gen;
-        slint::Timer::single_shot(std::time::Duration::from_millis(1700), move || with_app(move |app| {
-            if app.bg_drift_gen == generation { app.ui().st().set_bg_drift(true); }
+    /// How long until the art on its way in is all there: another put in its slot before that would
+    /// jump on screen (moving quickly along the row). Nothing to wait for with Reduce motion.
+    fn bg_wait(&self) -> std::time::Duration {
+        if self.cfg.lock().unwrap().reduce_motion { return std::time::Duration::ZERO; }
+        self.bg_flipped.map_or(std::time::Duration::ZERO, |at| BG_FADE.saturating_sub(at.elapsed()))
+    }
+
+    /// Once the art coming in is there: what's wanted by then (only the last one asked for).
+    fn bg_later(&self, wait: std::time::Duration) {
+        self.bg_settle.start(slint::TimerMode::SingleShot, wait, || with_app(|app| {
+            let ready = |app: &mut App, key: &Option<String>| key.as_ref().and_then(|k| Some((k.clone(), if k == NO_BACKDROP { Image::default() } else { app.images.get(k)? })));
+            let (pending, standin) = (app.bg_pending.clone(), app.bg_standin.clone());
+            if let Some((key, img)) = ready(app, &pending) { app.apply_bg(key, img) }
+            else if let Some((_, img)) = ready(app, &standin) { app.apply_bg_standin(img) }
         }));
     }
 
+    /// Put `img` in the slot out of sight and fade it in.
+    fn bg_flip(&mut self, img: Image) {
+        self.bg_show_b = !self.bg_show_b;
+        self.bg_flipped = Some(std::time::Instant::now());
+        let ui = self.ui();
+        if self.bg_show_b { ui.st().set_bg_b(img) } else { ui.st().set_bg_a(img) }
+        ui.st().set_bg_show_b(self.bg_show_b);
+        self.bg_changed();
+    }
+
+    /// The cover, while the art itself downloads (`bg_standin` stays set until it's shown).
     fn apply_bg_standin(&mut self, img: Image) {
+        let wait = self.bg_wait();
+        if !wait.is_zero() { return self.bg_later(wait); }
         self.bg_standin = None;
         self.bg_key = String::new();
-        self.bg_show_b = !self.bg_show_b;
-        let ui = self.ui();
-        if self.bg_show_b {
-            ui.st().set_bg_b(img);
-        } else {
-            ui.st().set_bg_a(img);
-        }
-        ui.st().set_bg_show_b(self.bg_show_b);
-        self.bg_drift();
-        self.bg_changed();
+        self.bg_flip(img);
     }
 
     /// The glass over the art follows it: at once when its blur is made already, otherwise once
@@ -878,18 +898,14 @@ impl App {
     }
 
     fn apply_bg(&mut self, key: String, img: Image) {
-        self.bg_pending = None;
-        self.bg_key = key;
-        self.bg_show_b = !self.bg_show_b;
-        let ui = self.ui();
-        if self.bg_show_b {
-            ui.st().set_bg_b(img);
-        } else {
-            ui.st().set_bg_a(img);
+        let wait = self.bg_wait();
+        if !wait.is_zero() {
+            self.bg_pending = Some(key);
+            return self.bg_later(wait);
         }
-        ui.st().set_bg_show_b(self.bg_show_b);
-        self.bg_drift();
-        self.bg_changed();
+        (self.bg_pending, self.bg_standin) = (None, None);
+        self.bg_key = key;
+        self.bg_flip(img);
     }
 
     /// An image finished loading: update whatever shows it.
@@ -1092,11 +1108,10 @@ impl App {
         let rows = self.filtered.len().div_ceil(self.cols.max(1));
         let ui = self.ui();
         ui.st().set_grid_h((rows as f32 * self.row_h + 60.0) * self.scale);
-        let releases = tr!("{n} release" | "{n} releases" % self.games.len());
         ui.st().set_filter_summary(self.filter_summary().into());
         ui.st().set_count_label(if self.filtered.len() == self.library_total {
-            format!("{} · {releases}", tr!("{n} game" | "{n} games" % self.filtered.len()))
-        } else { format!("{} · {releases}", tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len())) }.into());
+            tr!("{n} game" | "{n} games" % self.filtered.len())
+        } else { tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len()) }.into());
         ui.st().set_grid_empty(if !self.filtered.is_empty() {
             "".into()
         } else if self.games.is_empty() {
@@ -1205,7 +1220,7 @@ impl App {
         // Look ahead so covers are ready before they scroll in.
         let ahead_to = ((last + 3) * self.cols).min(self.filtered.len());
         for k in (last * self.cols).min(ahead_to)..ahead_to {
-            if let Some(r) = self.card_req(self.filtered[k]) {
+            if let Some(r) = self.square_req(self.filtered[k]) {
                 self.images.want(&r.key, r.src, r.w, r.crop, prio::PREFETCH);
             }
         }
@@ -1219,7 +1234,7 @@ impl App {
         for c in 0..self.cols {
             let k = r * self.cols + c;
             let Some(&gi) = self.filtered.get(k) else { break };
-            let req = self.card_req(gi);
+            let req = self.square_req(gi);
             let img = self.get_img(&req, prio::CARD);
             if let Some(r) = &req {
                 // Several cards can show the same cover (releases sharing Steam's art).
@@ -1236,12 +1251,17 @@ impl App {
             // A one-console Library says how many releases (as the Game Hub numbers them); a mixed
             // one shows the platforms there instead.
             let releases = if self.mixed_consoles { 0 } else { self.release_count(gi) };
-            let meta = size_label(&g.g).unwrap_or_else(|| tr!("Size unknown"));
+            // Sorted by the newest, everything on screen would be marked New: the order says it.
+            let mark_new = g.is_new && self.sort != 0;
+            // One quiet line, as a console's store: the platforms (Hades on PS5, PS4 and PC is one
+            // card), then the size.
+            let mut meta: Vec<String> = if self.mixed_consoles { self.game_platforms(gi).into_iter().map(|p| p.label().to_string()).collect() } else { Vec::new() };
+            meta.push(size_label(&g.g).unwrap_or_else(|| tr!("Size unknown")));
+            if releases > 1 { meta.push(tr!("{n} release" | "{n} releases" % releases)); }
             cards.push(CardData {
                 index: k as i32,
                 title: self.game_title(gi).into(),
-                meta: meta.into(),
-                releases: if releases > 1 { tr!("{n} release" | "{n} releases" % releases) } else { String::new() }.into(),
+                meta: meta.join(" · ").into(),
                 availability: crate::words::Availability::of(g.g.seeders).label().into(),
                 availability_kind: crate::words::Availability::of(g.g.seeders).kind(),
                 rating: g.info.as_ref().and_then(|i| i.rating.as_ref()).map(|r| crate::i18n::num(r.score as f64, 1)).unwrap_or_default().into(),
@@ -1255,18 +1275,15 @@ impl App {
                                 crate::downloads::State::Complete => tr!("Ready to install"),
                                 crate::downloads::State::Downloading | crate::downloads::State::Checking => tr!("Downloading {}%", pct(j.progress())),
                                 crate::downloads::State::Paused => tr!("Paused {}%", pct(j.progress())),
-                                _ if g.is_new => tr!("New"),
+                                _ if mark_new => tr!("New"),
                                 _ => String::new(),
                             },
                         },
-                        None if g.is_new => tr!("New"),
+                        None if mark_new => tr!("New"),
                         None => String::new(),
                     }.into()
                 },
                 console: if self.mixed_consoles { g.g.platform.label().into() } else { "".into() },
-                // Every platform the game is on, in the usual order.
-                consoles: model(self.game_platforms(gi).into_iter().filter(|_| self.mixed_consoles)
-                    .map(|p| SharedString::from(p.label())).collect()),
                 compat: compat.into(),
                 compat_level,
                 loaded: img.is_some(),
@@ -1369,7 +1386,7 @@ impl App {
                 if let Some(&gi) = app.filtered.get(app.idx as usize) {
                     let t = Target { game: Some(gi), local: app.games[gi].local };
                     let (bg, cover) = (app.target_bg_url(t), app.cover_req(t));
-                    app.want_background_or(bg, false, cover);
+                    app.want_background_or(bg, cover);
                 }
             })
         });

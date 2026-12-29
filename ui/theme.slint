@@ -76,6 +76,11 @@ export global Motion {
     out property <easing> standard: cubic-bezier(0.22, 1, 0.36, 1);
     // Even softer landing, for a highlight or a row gliding to where it stops.
     out property <easing> glide: ease-out-expo;
+    // A picture fading over another: even all the way, or most of it is gone in a blink.
+    out property <easing> fade: ease-in-out-sine;
+    // Tiles moving along a row: quick off the mark, soft landing, no overshoot (their neighbours
+    // move with them, so a bounce would push into them).
+    out property <easing> row: cubic-bezier(0.25, 0.75, 0.3, 1);
     // A little past and back: something new arriving (a badge, a card).
     out property <easing> pop: ease-out-back;
     // A spring: tiles growing as they take focus.
@@ -338,15 +343,12 @@ export struct CardData {
     // count; kind: 1 good, 2 low, 4 none or unknown (the Fact colours).
     availability: string,
     availability-kind: int,
-    releases: string,
     rating: string,
     badge: string,
     compat: string,
     compat-level: int,
-    // "PS4" / "PS5" when the Library has more than one console; empty otherwise.
+    // "PS4" / "PS5" when the Library has more than one console; empty otherwise (a missing cover's colours).
     console: string,
-    // Every platform the game is on (PS5, PS4, PC), when the Library has more than one.
-    consoles: [string],
     image: image,
     loaded: bool,
     // Nothing to load (no artwork found, or its download failed): a placeholder with the name.

@@ -12,5 +12,6 @@
 pub mod install;
 pub mod power;
 pub mod system;
+pub mod power_ui;
 pub mod system_ui;
 pub mod wifi_join;

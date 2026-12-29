@@ -15,9 +15,47 @@ pub enum SId {
     Internet,
     WifiNet(u16),
     WifiMore,
+    /// Wi-Fi on or off, a network that hides its name, what this connection is (a line of it) and
+    /// whether it reaches the internet.
+    WifiRadio,
+    WifiHidden,
+    NetDetail(u8),
+    NetTest,
+    BtRadio,
     BtPair,
     BtFound(u16),
     BtDevice(u16),
+    // Power (src/os/power_ui.rs)
+    ScreenAwake,
+    AwakeDownload,
+    SleepTimer,
+    PowerProfile,
+    ChargeLimit,
+    Brightness,
+    // Clock, About, starting over (src/about.rs)
+    ClockFormat,
+    AboutLine(u8),
+    ResetSettings,
+    // Microphone and the output's test (src/mic_ui.rs)
+    MicInput,
+    MicLevel,
+    MicMute,
+    SoundTest,
+    // Controllers (src/pad_ui.rs): each one's battery, trying the buttons, vibration, the PS button's hold
+    PadBattery(u16),
+    PadTest,
+    PadRumble,
+    PsHold,
+    /// Which buttons the interface shows (src/pad_kind.rs).
+    PadIcons,
+    // The game's picture, through Gamescope (src/picture.rs)
+    GameVrr,
+    GameFps,
+    GameFilter,
+    GameSharp,
+    GameHdr,
+    /// Games hidden from Home and the Game Library (src/game_settings.rs).
+    HiddenGames,
     SoundOutput,
     SystemUpdate,
     InstallOs,
@@ -110,6 +148,8 @@ pub enum SId {
     ReduceMotion,
     TextSize,
     BigFocus,
+    HighContrast,
+    BoldText,
     // Launcher
     Display,
     Language,
@@ -181,7 +221,9 @@ pub fn linux_only(id: SId) -> bool {
     matches!(id, SId::GameGamescope | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::FrameGenReset | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
         | SId::ReplayLength | SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway
         | SId::RemoteTailnet | SId::RemoteWake | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart
-        | SId::VpnOnly | SId::Vpn | SId::VpnAdd)
+        | SId::VpnOnly | SId::Vpn | SId::VpnAdd
+        | SId::GameVrr | SId::GameFps | SId::GameFilter | SId::GameSharp | SId::GameHdr
+        | SId::PowerProfile | SId::ChargeLimit | SId::Brightness | SId::MicInput | SId::MicLevel | SId::MicMute)
 }
 
 /// Drop the Linux-only rows, then any named section left with no rows under its header.
@@ -218,6 +260,7 @@ impl App {
 
         header(&mut rows, "GAMES");
         rows.extend(self.game_folder_rows());
+        rows.extend(self.hidden_rows(&cfg));
         let mut r = row(2, &tr!("Return to SwarmPlay when a game closes"));
         r.on = cfg.return_on_exit;
         r.help = tr!("Off: SwarmPlay stays in the background after you play").into();
@@ -255,6 +298,7 @@ impl App {
         r.help = tr!("PS5 and PS4 games · off: they open in a window").into();
         rows.push((SId::Fullscreen, r));
         rows.extend(self.gamescope_row(&cfg));
+        rows.extend(self.picture_rows(&cfg));
         rows.extend(self.framegen_rows(&cfg));
         let mut r = row(3, &tr!("Resolution (PS5 games)"));
         r.value = format!("{} × {}", cfg.width, cfg.height).into();
@@ -267,6 +311,7 @@ impl App {
 
         header(&mut rows, "SOUND");
         rows.extend(self.sound_rows());
+        rows.extend(self.mic_rows(&cfg));
 
         header(&mut rows, "CONTROLLERS");
         rows.extend(bluetooth);
@@ -284,6 +329,8 @@ impl App {
         r.on = cfg.wine_xinput_pads;
         r.help = tr!("Only for Windows games that don't see your controller").into();
         rows.push((SId::WineSdlPads, r));
+
+        rows.extend(self.pad_rows(&cfg));
 
         header(&mut rows, "OVERLAY");
         rows.extend(self.overlay_rows(&cfg));
@@ -340,6 +387,8 @@ impl App {
         rows.push((SId::Language, r));
         rows.extend(self.update_rows(&cfg));
         rows.extend(os_update);
+        rows.extend(self.energy_rows(&cfg));
+        rows.extend(self.about_rows(&cfg));
         rows.push((SId::ThisPc, self.this_pc_row()));
         // On a desktop only: SwarmPlayOS's session starts the launcher, and its window never closes.
         if !crate::os::system::on_os() {
@@ -1011,7 +1060,8 @@ impl App {
         if self.sound_change(id, dir) {
             return;
         }
-        if self.remote_change(id, dir) {
+        if self.remote_change(id, dir) || self.energy_change(id, dir) || self.about_change(id, dir) || self.mic_change(id, dir) || self.pad_change(id, dir)
+            || self.picture_change(id, dir) {
             return;
         }
         // A switch clicks on or off; a choice ticks.
@@ -1175,7 +1225,8 @@ impl App {
         if self.system_activate(id, i) {
             return;
         }
-        if self.remote_activate(id, i) {
+        if self.remote_activate(id, i) || self.energy_activate(id) || self.about_activate(id) || self.mic_activate(id) || self.pad_activate(id)
+            || self.picture_activate(id) || self.hidden_activate(id) {
             return;
         }
         match id {
@@ -1536,12 +1587,12 @@ const SECTIONS: [&str; 13] = ["ACCESSIBILITY", "NETWORK", "USERS", "SYSTEM", "ST
     "GAMES", "NOTIFICATIONS", "OVERLAY", "THEME"];
 
 /// The pages of the sections that have more than one, in order. A section's only page has no name.
-const PAGES: [(&str, &str); 23] = [
+const PAGES: [(&str, &str); 26] = [
     ("NETWORK", "INTERNET"), ("NETWORK", "VPN"),
     ("USERS", "PROFILE"), ("USERS", "PLAYERS"),
-    ("SYSTEM", "SOFTWARE"), ("SYSTEM", "LANGUAGE"), ("SYSTEM", "STARTUP"), ("SYSTEM", crate::remote_ui::SECTION), ("SYSTEM", "PC"),
-    ("SOUND", "VOLUME"), ("SOUND", "EFFECTS"),
-    ("SCREEN", "OUTPUT"), ("SCREEN", "PS5 GAMES"), ("SCREEN", "FRAMES"),
+    ("SYSTEM", "SOFTWARE"), ("SYSTEM", "LANGUAGE"), ("SYSTEM", "STARTUP"), ("SYSTEM", "POWER"), ("SYSTEM", crate::remote_ui::SECTION), ("SYSTEM", "PC"),
+    ("SOUND", "VOLUME"), ("SOUND", "MICROPHONE"), ("SOUND", "EFFECTS"),
+    ("SCREEN", "OUTPUT"), ("SCREEN", "PICTURE"), ("SCREEN", "PS5 GAMES"), ("SCREEN", "FRAMES"),
     ("CONTROLLERS", "GENERAL"), ("CONTROLLERS", "BLUETOOTH"),
     ("GAMES", "FOLDERS"), ("GAMES", "PLAYING"), ("GAMES", "EMULATOR"),
     ("NOTIFICATIONS", "POP-UPS"), ("NOTIFICATIONS", "KINDS"),
@@ -1552,24 +1603,27 @@ const PAGES: [(&str, &str); 23] = [
 /// section it was built under, on the page of the row before it.
 fn place(id: SId) -> Option<(&'static str, &'static str)> {
     Some(match id {
-        SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore => ("NETWORK", "INTERNET"),
+        SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore | SId::WifiRadio | SId::WifiHidden | SId::NetDetail(_) | SId::NetTest => ("NETWORK", "INTERNET"),
         SId::VpnOnly | SId::Vpn | SId::VpnAdd => ("NETWORK", "VPN"),
         SId::Name | SId::Avatar | SId::AvatarColor => ("USERS", "PROFILE"),
         SId::SwitchUser | SId::RemoveUser => ("USERS", "PLAYERS"),
         SId::AppUpdate | SId::KytyUpdate | SId::ShadUpdate | SId::AutoUpdate | SId::KytyRollback | SId::ShadRollback | SId::SystemUpdate => ("SYSTEM", "SOFTWARE"),
-        SId::Language => ("SYSTEM", "LANGUAGE"),
-        SId::StartWithPc | SId::KeepRunning | SId::RunSetup => ("SYSTEM", "STARTUP"),
+        SId::Language | SId::ClockFormat => ("SYSTEM", "LANGUAGE"),
+        SId::ScreenAwake | SId::AwakeDownload | SId::SleepTimer | SId::PowerProfile | SId::ChargeLimit => ("SYSTEM", "POWER"),
+        SId::StartWithPc | SId::KeepRunning | SId::RunSetup | SId::ResetSettings => ("SYSTEM", "STARTUP"),
         SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway | SId::RemoteTailnet | SId::RemoteWake
             | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart => ("SYSTEM", crate::remote_ui::SECTION),
-        SId::ThisPc => ("SYSTEM", "PC"),
-        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundOutput => ("SOUND", "VOLUME"),
+        SId::ThisPc | SId::AboutLine(_) => ("SYSTEM", "PC"),
+        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundOutput | SId::SoundTest => ("SOUND", "VOLUME"),
+        SId::MicInput | SId::MicLevel | SId::MicMute => ("SOUND", "MICROPHONE"),
         SId::Sounds | SId::HomeMusic => ("SOUND", "EFFECTS"),
-        SId::Display | SId::Fullscreen | SId::GameGamescope => ("SCREEN", "OUTPUT"),
+        SId::Display | SId::Fullscreen | SId::Brightness => ("SCREEN", "OUTPUT"),
+        SId::GameGamescope | SId::GameVrr | SId::GameFps | SId::GameFilter | SId::GameSharp | SId::GameHdr => ("SCREEN", "PICTURE"),
         SId::Resolution | SId::Present => ("SCREEN", "PS5 GAMES"),
         SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::FrameGenReset => ("SCREEN", "FRAMES"),
-        SId::Controls | SId::PcPad | SId::WineSdlPads => ("CONTROLLERS", "GENERAL"),
-        SId::BtPair | SId::BtFound(_) | SId::BtDevice(_) => ("CONTROLLERS", "BLUETOOTH"),
-        SId::InstalledGames | SId::GameDir(_) | SId::GameDirAdd | SId::Rescan => ("GAMES", "FOLDERS"),
+        SId::Controls | SId::PcPad | SId::WineSdlPads | SId::PadBattery(_) | SId::PadTest | SId::PadRumble | SId::PsHold | SId::PadIcons => ("CONTROLLERS", "GENERAL"),
+        SId::BtRadio | SId::BtPair | SId::BtFound(_) | SId::BtDevice(_) => ("CONTROLLERS", "BLUETOOTH"),
+        SId::InstalledGames | SId::GameDir(_) | SId::GameDirAdd | SId::Rescan | SId::HiddenGames => ("GAMES", "FOLDERS"),
         SId::ReturnOnExit | SId::Share => ("GAMES", "PLAYING"),
         SId::Emulator | SId::Amd | SId::Extra => ("GAMES", "EMULATOR"),
         SId::NotifCat(_) => ("NOTIFICATIONS", "KINDS"),
@@ -1638,6 +1692,9 @@ fn page_title((section, page): (&str, &str)) -> String {
         "STARTUP" => tr!("Start-up"),
         crate::remote_ui::SECTION => tr!("Remote play"),
         "PC" => tr!("About"),
+        "POWER" => tr!("Power saving"),
+        "MICROPHONE" => tr!("Microphone"),
+        "PICTURE" => tr!("Game picture"),
         "VOLUME" => tr!("Volume and output"),
         "EFFECTS" => tr!("SwarmPlay's sounds"),
         "OUTPUT" => tr!("Video output"),

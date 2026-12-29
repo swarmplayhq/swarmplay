@@ -424,7 +424,6 @@ pub struct App {
     /// Home: the screenshot on the Hub's Trailers & screenshots card, and which settling of the
     /// background art may start its slow drift (present.rs).
     pub peek_shot_key: String,
-    pub bg_drift_gen: u64,
     pub viewer_i: usize,
     pub menu_target: Option<Target>,
     pub menu_actions: Vec<ActionDef>,
@@ -497,6 +496,9 @@ pub struct App {
     pub bg_pending: Option<String>,
     pub bg_standin: Option<String>,
     pub bg_timer: slint::Timer,
+    /// When the art last changed, and the wait before the next may (src/present.rs bg_wait).
+    pub bg_flipped: Option<std::time::Instant>,
+    pub bg_settle: slint::Timer,
     pub rest_timer: slint::Timer,
     pub hero_flip: bool,
     pub row_flip: bool,
@@ -942,7 +944,6 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         viewer_shots: Vec::new(),
         viewer_strip_keys: Vec::new(),
         peek_shot_key: String::new(),
-        bg_drift_gen: 0,
         viewer_i: 0,
         menu_target: None,
         menu_actions: Vec::new(),
@@ -982,6 +983,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         bg_pending: None,
         bg_standin: None,
         bg_timer: slint::Timer::default(),
+        bg_flipped: None,
+        bg_settle: slint::Timer::default(),
         rest_timer: slint::Timer::default(),
         hero_flip: false,
         row_flip: false,
@@ -1654,7 +1657,7 @@ impl App {
             self.hero_flip = true;
             self.push_row();
             self.push_hero();
-            self.show_row_background(self.sel, true);
+            self.show_row_background(self.sel);
             self.prefetch_neighbors();
         }
         if focus {
@@ -3574,7 +3577,7 @@ impl App {
                 self.push_hero();
                 self.push_row();
                 if self.view == 0 {
-                    self.show_row_background(self.sel, true);
+                    self.show_row_background(self.sel);
                 } else {
                     self.focus_card_changed();
                 }
@@ -3657,7 +3660,7 @@ impl App {
             if self.art_pending {
                 self.apply_art();
             }
-            self.show_row_background(self.sel, true);
+            self.show_row_background(self.sel);
             if focus {
                 self.set_focus(self.home_zone(), 0);
             }
@@ -3680,7 +3683,10 @@ impl App {
         self.push_row_text();
         self.hero_flip = true;
         self.push_hero();
-        self.show_row_background(i, false);
+        // Its art a beat later: running along the row doesn't light up every game on the way.
+        self.bg_timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(110), || with_app(|app| {
+            if app.view == 0 { app.show_row_background(app.sel); }
+        }));
         self.prefetch_neighbors();
         self.schedule_rest_prefetch();
     }
@@ -4199,7 +4205,7 @@ impl App {
         }
         // The hub uses the game's hub art as its background.
         let (bg, cover) = (self.target_bg_url(t), self.cover_req(t));
-        self.want_background_or(bg, true, cover);
+        self.want_background_or(bg, cover);
         self.push_hub();
     }
 

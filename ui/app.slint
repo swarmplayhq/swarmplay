@@ -65,16 +65,16 @@ export component AppWindow inherits Window {
         Rectangle {
             background: @radial-gradient(circle, #13204a 0%, Theme.bg 70%);
         }
+        // Another game's art fades in over the one there, as a console's: still, and never darker on
+        // the way. Only the upper slot fades; the lower one is whole under it (unless the upper one is
+        // the plain backdrop, which hides nothing).
         Image {
             source: AppState.bg-a;
             width: root.width;
             height: root.height;
             image-fit: cover;
-            opacity: AppState.bg-show-b ? 0 : 1;
-            // The incoming backdrop settles from a slight zoom while it fades in.
-            transform-scale: AppState.bg-show-b ? 1.06 : AppState.bg-drift ? 1.05 : 1.0;
-            animate opacity { duration: Motion.page; easing: Motion.standard; }
-            animate transform-scale { duration: AppState.bg-show-b ? 0ms : AppState.bg-drift ? Motion.slow : Motion.slow; easing: Motion.standard; }
+            opacity: AppState.bg-show-b && AppState.bg-b.width == 0 ? 0 : 1;
+            animate opacity { duration: Motion.page; easing: Motion.fade; }
         }
         Image {
             source: AppState.bg-b;
@@ -82,9 +82,7 @@ export component AppWindow inherits Window {
             height: root.height;
             image-fit: cover;
             opacity: AppState.bg-show-b ? 1 : 0;
-            transform-scale: AppState.bg-show-b ? (AppState.bg-drift ? 1.05 : 1.0) : 1.06;
-            animate opacity { duration: Motion.page; easing: Motion.standard; }
-            animate transform-scale { duration: AppState.bg-show-b ? (AppState.bg-drift ? Motion.slow : Motion.slow) : 0ms; easing: Motion.standard; }
+            animate opacity { duration: Motion.page; easing: Motion.fade; }
         }
         // The theme's wallpaper on Welcome (a game's tile always shows the game's art).
         Wallpaper {

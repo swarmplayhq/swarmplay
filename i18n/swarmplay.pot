@@ -7234,3 +7234,15 @@ msgstr ""
 #: ui/screens/boot.slint
 msgid "Getting your games ready…"
 msgstr ""
+
+#: src/settings.rs
+msgid "Power saving"
+msgstr ""
+
+#: src/settings.rs
+msgid "Game picture"
+msgstr ""
+
+#: src/settings.rs
+msgid "Microphone"
+msgstr ""
