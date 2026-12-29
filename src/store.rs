@@ -169,7 +169,7 @@ impl App {
                 keys.push(r.as_ref().map(|r| r.key.clone()).unwrap_or_default());
                 let img = self.get_img(&r, crate::images::prio::TILE);
                 let t = Target { game: Some(g), local: self.games[g].local };
-                let (badge, kind) = if t.local.is_some() { (tr!("Installed"), 1) } else {
+                let (badge, kind) = if let Some(l) = t.local { (if self.is_hidden(l) { tr!("Hidden") } else { tr!("Installed") }, 1) } else {
                     match self.download_for_target(t) {
                         Some(j) if j.state == crate::downloads::State::Complete => (tr!("Install"), 1),
                         Some(j) if j.total > 0 => (format!("{}%", (j.progress() * 100.0).floor() as u32), 2),

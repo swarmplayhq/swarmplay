@@ -15,7 +15,7 @@ use crate::settings::SId;
 const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJoin, Overlay::Power, Overlay::Setup, Overlay::SearchKeys, Overlay::Remote];
 
 /// The screens it opens over, as they are: Back returns to them. Anything else closes first.
-const SCREENS: [Overlay; 6] = [Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile];
+const SCREENS: [Overlay; 7] = [Overlay::GameSettings, Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile];
 
 /// How long F1 is held to mean Home, as the controller's Guide (src/gamepad.rs).
 const F1_HOLD_MS: u64 = 600;

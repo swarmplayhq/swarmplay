@@ -186,6 +186,7 @@ export global Icons {
     out property <image> cast: @image-url("../assets/icons/cast.svg");
     out property <image> mic: @image-url("../assets/icons/mic.svg");
     out property <image> mic-off: @image-url("../assets/icons/mic-off.svg");
+    out property <image> sliders: @image-url("../assets/icons/sliders.svg");
     out property <image> none;
 
     public pure function get(name: string) -> image {
@@ -197,7 +198,7 @@ export global Icons {
             : name == "lock" ? lock : name == "shift" ? shift : name == "eye" ? eye : name == "eye-off" ? eye-off
             : name == "pause" ? pause : name == "close" ? close : name == "trash" ? trash : name == "retry" ? retry
             : name == "unshare" ? unshare : name == "share" ? share : name == "more" ? more
-            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : none;
+            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : name == "sliders" ? sliders : none;
     }
 }
 
@@ -249,6 +250,8 @@ export global Zone {
     out property <int> hub-activity: 43;
     out property <int> lib-sort: 50;
     out property <int> lib-filters: 51;
+    out property <int> game-settings: 60;
+    out property <int> hidden-games: 61;
 }
 
 // dot: KytyPS5 compatibility level (0 none, 1 in-game, 2 menus, 3 boots, 4 doesn't boot, 5 untested)
@@ -453,6 +456,8 @@ export struct SettingData {
 // folder", 2 a folder to go into. warn: low on room, or can't write there.
 // A line of the installed games' list (src/games.rs): its art, name, platform · drive (or a move's
 // progress, `busy`, with `bar`), size, and whether it's picked (△) to delete with others.
+// A line of one game's settings (src/game_settings.rs): `own`, not as in Settings; `clear`, the line that forgets them.
+export struct GameSetRow { label: string, value: string, own: bool, clear: bool, help: string }
 export struct GameRowData { image: image, loaded: bool, label: string, sub: string, size: string, picked: bool, busy: bool, bar: float }
 
 // A cover of the Game Library (src/game_library.rs): badge over it (kind 0 the platform, 1 a call

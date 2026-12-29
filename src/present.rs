@@ -415,7 +415,7 @@ impl App {
     pub fn push_row_text(&mut self) {
         let (name, sub) = match self.row.get(self.sel).copied() {
             None => (String::new(), String::new()),
-            Some(RowItem::All) => (tr!("Game Library"), tr!("{n} game installed" | "{n} games installed" % self.locals.len())),
+            Some(RowItem::All) => (tr!("Game Library"), tr!("{n} game installed" | "{n} games installed" % self.shown_locals().len())),
             Some(RowItem::Welcome) => (tr!("Welcome"), tr!("Your SwarmPlay at a glance")),
             Some(RowItem::Store) => (tr!("Store"), tr!("{n} game" | "{n} games" % self.groups.members.len())),
             Some(RowItem::Gallery) => (tr!("Media Gallery"), tr!("{n} capture" | "{n} captures" % crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()]).len())),
@@ -601,7 +601,7 @@ impl App {
                 } else {
                     h.kicker = tr!("COLLECTION").into();
                     h.title = tr!("Game Library").into();
-                    h.chips = model(vec![chip("grid", tr!("{n} game installed" | "{n} games installed" % self.locals.len()), false)]);
+                    h.chips = model(vec![chip("grid", tr!("{n} game installed" | "{n} games installed" % self.shown_locals().len()), false)]);
                     h.desc = tr!("Your games, apart from the catalog: what's installed and what's on its way. Play them, move them to another drive or delete them.").into();
                     self.hero_actions = vec![mk("game_library", &tr!("Open Game Library"), "grid", true)];
                 }
@@ -911,6 +911,7 @@ impl App {
     /// An image finished loading: update whatever shows it.
     pub fn refresh_images(&mut self, key: &str) {
         self.games_image(key);
+        self.game_page_image(key);
         if !self.peek_shot_key.is_empty() && key == self.peek_shot_key {
             if let Some(img) = self.images.get(key) { self.ui().st().set_home_peek_shot(img); }
         }
@@ -1266,7 +1267,7 @@ impl App {
                 availability_kind: crate::words::Availability::of(g.g.seeders).kind(),
                 rating: g.info.as_ref().and_then(|i| i.rating.as_ref()).map(|r| crate::i18n::num(r.score as f64, 1)).unwrap_or_default().into(),
                 // As a console's store: installed, or where its download stands, else new.
-                badge: if g.local.is_some() { tr!("Installed").into() } else {
+                badge: if let Some(l) = g.local { if self.is_hidden(l) { tr!("Hidden") } else { tr!("Installed") }.into() } else {
                     let pct = |f: f32| (f * 100.0).floor() as u32;
                     match jobs.iter().find(|j| j.topic == g.g.id) {
                         Some(j) => match installs.iter().find(|i| i.key == j.key && i.state.active()) {

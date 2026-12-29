@@ -15,6 +15,7 @@ import { MediaScreen, ViewerScreen } from "screens/media.slint";
 import { GameLibraryScreen } from "screens/game-library.slint";
 import { ProfilePage, ProfileCard, AvatarPicker } from "screens/profile.slint";
 import { GamesScreen } from "screens/games.slint";
+import { GameSettingsScreen, HiddenGamesScreen } from "screens/game-settings.slint";
 import { FiltersPanel, OptionsMenu, PowerCard, FolderPicker } from "screens/menus.slint";
 import { ControlCenter, NotificationsList } from "screens/control-center.slint";
 import { LaunchSplash, TrailerPlayer, ControlsScreen } from "screens/launch.slint";
@@ -270,6 +271,11 @@ export component AppWindow inherits Window {
         // ------------------------------------------------------------ INSTALLED GAMES
         // Before the Options menu and the Power card, which open over it.
         if AppState.games-open: GamesScreen {}
+
+        // ------------------------------------------------------------ ONE GAME'S SETTINGS, HIDDEN GAMES
+        // From a game's Options, over whatever it was opened from; from Settings → Games.
+        if AppState.gset-open: GameSettingsScreen {}
+        if AppState.overlay == 34: HiddenGamesScreen {}
 
         // ------------------------------------------------------------ SORT AND FILTER
         if AppState.overlay == 23: fp := FiltersPanel {}

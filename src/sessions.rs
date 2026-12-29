@@ -417,6 +417,8 @@ pub struct Session {
     /// Plays in a Gamescope of its own (src/gamescope.rs), the session's process: where it writes
     /// the X display it gave the game.
     pub gamescope: Option<PathBuf>,
+    /// Its frame limit, for what frame generation is told when it changes during the game.
+    pub pace: Option<crate::gamescope::Pace>,
 }
 
 #[derive(Clone, Debug)]
@@ -510,7 +512,11 @@ impl Sessions {
 
     /// Start `game`; with `screen`, inside a Gamescope that size (src/gamescope.rs).
     pub fn launch(&self, game: &LocalGame, screen: Option<crate::gamescope::Screen>) -> Result<(), String> {
-        let cfg = self.config.lock().unwrap().clone();
+        // The game's own settings over everyone's (src/game_settings.rs).
+        let cfg = self.config.lock().unwrap().for_game(&game.id);
+        let look = match (screen, crate::gamescope::caps()) { (Some(s), Some(caps)) => crate::gamescope::Look::new(&cfg, caps, s), _ => Default::default() };
+        // Under a frame limit, frame generation is told what the limit leaves it.
+        let (frames, frames_hz) = match look.pace { Some(p) => { let (c, hz) = p.apply(&cfg); (c, Some(hz)) } None => (cfg.clone(), screen.map(|s| s.hz)) };
         let mut inner = self.inner.lock().unwrap();
         if let Some(s) = inner.live.first() {
             return Err(tr!("{} is already running. Stop it first.", s.name));
@@ -534,8 +540,8 @@ impl Sessions {
             }
             crate::pc_pads::prepare(&game.path, &cfg.pc_pad);
             crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
-            crate::framegen::prepare(&mut command, &cfg, screen.map(|s| s.hz));
-            return self.spawn(&mut inner, game, command, true, screen);
+            crate::framegen::prepare(&mut command, &frames, frames_hz);
+            return self.spawn(&mut inner, game, command, true, screen.map(|s| (s, look)));
         }
         let ps4 = game.platform == crate::platform::Platform::Ps4;
         if ps4 && !crate::shad::emulator().is_file() {
@@ -571,19 +577,20 @@ impl Sessions {
         let mut command = Command::new(&emu);
         command.args(&args).current_dir(emu.parent().unwrap_or(Path::new("/")));
         crate::perf_hud::prepare(&mut command, &cfg.perf_hud);
-        crate::framegen::prepare(&mut command, &cfg, screen.map(|s| s.hz));
+        crate::framegen::prepare(&mut command, &frames, frames_hz);
         // In Gamescope the emulator is one of its group: the whole group is the session.
-        self.spawn(&mut inner, game, command, screen.is_some(), screen)
+        self.spawn(&mut inner, game, command, screen.is_some(), screen.map(|s| (s, look)))
     }
 
     /// Start a game's process in its own process group, logging to the game's log file.
-    fn spawn(&self, inner: &mut Inner, game: &LocalGame, command: Command, group: bool, screen: Option<crate::gamescope::Screen>) -> Result<(), String> {
+    fn spawn(&self, inner: &mut Inner, game: &LocalGame, mut command: Command, group: bool, screen: Option<(crate::gamescope::Screen, crate::gamescope::Look)>) -> Result<(), String> {
         // In Gamescope: Gamescope is the session's process, the game its child.
-        let info = screen.map(|_| crate::gamescope::info_path());
-        let mut command = match (screen, &info) {
-            (Some(s), Some(info)) => crate::gamescope::wrap(&command, s, info),
-            _ => command,
-        };
+        let info = screen.as_ref().map(|_| crate::gamescope::info_path());
+        if let (Some((s, look)), Some(info)) = (&screen, &info) {
+            // Asked of Proton and DXVK: they only offer the game HDR when told to.
+            if look.hdr { command.env("DXVK_HDR", "1").env("PROTON_ENABLE_HDR", "1"); }
+            command = crate::gamescope::wrap(&command, *s, look, info);
+        }
         let log_dir = cache_dir().join("logs");
         let _ = std::fs::create_dir_all(&log_dir);
         let log = log_dir.join(format!("{}.log", if game.title_id.is_empty() { &game.id } else { &game.title_id }));
@@ -625,6 +632,7 @@ impl Sessions {
             group,
             profile,
             gamescope: info,
+            pace: screen.and_then(|(_, look)| look.pace),
         });
         Ok(())
     }
@@ -719,7 +727,7 @@ impl Sessions {
                 };
                 crate::log!("detected running game: {name} (pid {pid})");
                 let profile = inner.profile.clone();
-                inner.live.push(Session { pid: *pid, game_id, title_id, name, path: path.clone(), since: *started, own: false, log: PathBuf::new(), stopping: false, group: false, profile, gamescope: None });
+                inner.live.push(Session { pid: *pid, game_id, title_id, name, path: path.clone(), since: *started, own: false, log: PathBuf::new(), stopping: false, group: false, profile, gamescope: None, pace: None });
                 changed = true;
             }
             // Finished sessions.

@@ -7246,3 +7246,173 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/picture.rs
+msgid "No limit"
+msgstr ""
+
+#: src/picture.rs
+msgid "{} fps"
+msgstr ""
+
+#: src/picture.rs
+msgid "Sharp (FSR)"
+msgstr ""
+
+#: src/picture.rs
+msgid "Sharp (NIS)"
+msgstr ""
+
+#: src/picture.rs
+msgid "Whole pixels"
+msgstr ""
+
+#: src/picture.rs
+msgid "Pixel art"
+msgstr ""
+
+#: src/picture.rs
+msgid "Smooth"
+msgstr ""
+
+#: src/picture.rs
+msgid "The game's own frames: frame generation adds its frames on top"
+msgstr ""
+
+#: src/picture.rs
+msgid "Steadier, cooler and quieter · from the next game"
+msgstr ""
+
+#: src/picture.rs
+msgid "Every pixel as a whole square, with a border when it doesn't fit"
+msgstr ""
+
+#: src/picture.rs
+msgid "Clean edges for old 2D games, at any size"
+msgstr ""
+
+#: src/picture.rs
+msgid "For a game drawing smaller than the screen: how it's made to fill it · from the next game"
+msgstr ""
+
+#: src/picture.rs
+msgid "The screen waits for each frame: smoother, no tearing · your desktop's own VRR setting must be on too"
+msgstr ""
+
+#: src/picture.rs
+msgid "Brighter lights and richer colors, in games that have it · your desktop's own HDR setting must be on too"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "Frame rate limit"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "Upscaling"
+msgstr ""
+
+#: src/picture.rs
+msgid "Sharpness"
+msgstr ""
+
+#: src/picture.rs
+msgid "Higher brings out edges, and noise with them · from the next game"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "Variable refresh rate (VRR)"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "HDR"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Play in Gamescope"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Use Settings for everything"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Game settings · {} changed"
+msgstr ""
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Game settings"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Show on Home and in Game Library"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Hide from Home and Game Library"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "{} is hidden"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Bring it back in Settings → Games → Hidden games"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "{} shows again"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "On Home and in Game Library"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Plays as Settings has it"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "{n} setting of its own"
+msgid_plural "{n} settings of its own"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/game_settings.rs
+msgid "Playing now: most changes count from the next time it starts"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Off if this game has trouble starting in it"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Makes frames between the game's, up to this many for each"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Forgets what this game has of its own"
+msgstr ""
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Hidden games"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Still installed, only out of Home and Game Library · bring them back here"
+msgstr ""
+
+#: ui/screens/game-settings.slint
+msgid "As in Settings"
+msgstr ""
+
+#: ui/screens/game-settings.slint
+msgid "Installed, but not on Home or in Game Library. Search still finds them."
+msgstr ""
+
+#: src/present.rs src/store.rs
+msgid "Hidden"
+msgstr ""

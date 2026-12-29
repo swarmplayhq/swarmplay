@@ -46,6 +46,24 @@ Presenting with V-Sync, every frame made takes a turn on the screen, and the gam
 
 `hz=` is the screen's rate, the Gamescope's when the game has one.
 
+### With a frame limit
+
+Settings → Game picture → Frame rate limit is the game's own frames. The layer sits in the game,
+before Gamescope, and Gamescope's `--framerate-limit` counts what it is handed, generated frames
+too: 30 with 2x on would leave the game 15. So (src/gamescope.rs `Pace`):
+
+- Gamescope's limit is the game's times what's made from each (30 with 2x: 60), as many as fall
+  evenly on the screen's refreshes (30 with 4x at 60 Hz is 2x).
+- That limit only works as a whole share of Gamescope's refresh rate (it rounds up), so Gamescope
+  runs at a multiple of it: 60 with 2x on a 144 Hz screen is `-r 120 --framerate-limit 120`.
+- The layer is told that rate as `hz=`, in even steps.
+- Changed during the game (PS → Frames), the limit changes too: `gamescopectl debug_set_fps_limit`.
+  Its `GAMESCOPE_FPS_LIMIT` property on the root window doesn't limit anything there.
+
+Measured with vkcube in a headless Gamescope 3.17: 30 with 2x showed 60 from the game's 30; 4x
+turned on live at 120 Hz, 119 from 30. A game the layer can't work on (OpenGL) gets the whole shown
+limit: with 2x on, 60 instead of 30.
+
 ## Limits
 
 - It adds up to one of the game's frames of delay (33 ms at 30 fps), as any interpolation does.

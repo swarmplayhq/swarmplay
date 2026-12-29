@@ -7069,6 +7069,176 @@ msgstr "Imagem do jogo"
 msgid "Microphone"
 msgstr "Microfone"
 
+#: src/picture.rs
+msgid "No limit"
+msgstr "Sem limite"
+
+#: src/picture.rs
+msgid "{} fps"
+msgstr "{} fps"
+
+#: src/picture.rs
+msgid "Sharp (FSR)"
+msgstr "Nítido (FSR)"
+
+#: src/picture.rs
+msgid "Sharp (NIS)"
+msgstr "Nítido (NIS)"
+
+#: src/picture.rs
+msgid "Whole pixels"
+msgstr "Pixels inteiros"
+
+#: src/picture.rs
+msgid "Pixel art"
+msgstr "Pixel art"
+
+#: src/picture.rs
+msgid "Smooth"
+msgstr "Suave"
+
+#: src/picture.rs
+msgid "The game's own frames: frame generation adds its frames on top"
+msgstr "Os quadros do próprio jogo: a geração de quadros soma os dela por cima"
+
+#: src/picture.rs
+msgid "Steadier, cooler and quieter · from the next game"
+msgstr "Mais estável, menos calor e ruído · a partir do próximo jogo"
+
+#: src/picture.rs
+msgid "Every pixel as a whole square, with a border when it doesn't fit"
+msgstr "Cada pixel como um quadrado inteiro, com borda quando não cabe"
+
+#: src/picture.rs
+msgid "Clean edges for old 2D games, at any size"
+msgstr "Bordas limpas em jogos 2D antigos, em qualquer tamanho"
+
+#: src/picture.rs
+msgid "For a game drawing smaller than the screen: how it's made to fill it · from the next game"
+msgstr "Para um jogo em resolução menor que a da tela: como ele a preenche · a partir do próximo jogo"
+
+#: src/picture.rs
+msgid "The screen waits for each frame: smoother, no tearing · your desktop's own VRR setting must be on too"
+msgstr "A tela espera cada quadro: mais fluido, sem cortes na imagem · o VRR do sistema também precisa estar ativado"
+
+#: src/picture.rs
+msgid "Brighter lights and richer colors, in games that have it · your desktop's own HDR setting must be on too"
+msgstr "Luzes mais fortes e cores mais ricas, em jogos com HDR · o HDR do sistema também precisa estar ativado"
+
+#: src/picture.rs src/game_settings.rs
+msgid "Frame rate limit"
+msgstr "Limite de quadros"
+
+#: src/picture.rs src/game_settings.rs
+msgid "Upscaling"
+msgstr "Ampliação da imagem"
+
+#: src/picture.rs
+msgid "Sharpness"
+msgstr "Nitidez"
+
+#: src/picture.rs
+msgid "Higher brings out edges, and noise with them · from the next game"
+msgstr "Mais alto realça os contornos, e o ruído junto · a partir do próximo jogo"
+
+#: src/picture.rs src/game_settings.rs
+msgid "Variable refresh rate (VRR)"
+msgstr "Taxa de atualização variável (VRR)"
+
+#: src/picture.rs src/game_settings.rs
+msgid "HDR"
+msgstr "HDR"
+
+#: src/game_settings.rs
+msgid "Play in Gamescope"
+msgstr "Jogar no Gamescope"
+
+#: src/game_settings.rs
+msgid "Use Settings for everything"
+msgstr "Usar as Configurações em tudo"
+
+#: src/game_settings.rs
+msgid "Game settings · {} changed"
+msgstr "Configurações do jogo · {} alteradas"
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Game settings"
+msgstr "Configurações do jogo"
+
+#: src/game_settings.rs
+msgid "Show on Home and in Game Library"
+msgstr "Mostrar no Início e na Biblioteca"
+
+#: src/game_settings.rs
+msgid "Hide from Home and Game Library"
+msgstr "Ocultar do Início e da Biblioteca"
+
+#: src/game_settings.rs
+msgid "{} is hidden"
+msgstr "{} foi ocultado"
+
+#: src/game_settings.rs
+msgid "Bring it back in Settings → Games → Hidden games"
+msgstr "Traga de volta em Configurações → Jogos → Jogos ocultos"
+
+#: src/game_settings.rs
+msgid "{} shows again"
+msgstr "{} voltou a aparecer"
+
+#: src/game_settings.rs
+msgid "On Home and in Game Library"
+msgstr "No Início e na Biblioteca de jogos"
+
+#: src/game_settings.rs
+msgid "Plays as Settings has it"
+msgstr "Segue as Configurações"
+
+#: src/game_settings.rs
+msgid "{n} setting of its own"
+msgid_plural "{n} settings of its own"
+msgstr[0] "{n} configuração própria"
+msgstr[1] "{n} configurações próprias"
+
+#: src/game_settings.rs
+msgid "Playing now: most changes count from the next time it starts"
+msgstr "Em execução: a maioria das mudanças vale na próxima vez que ele iniciar"
+
+#: src/game_settings.rs
+msgid "Off if this game has trouble starting in it"
+msgstr "Desative se este jogo tiver problemas para iniciar nele"
+
+#: src/game_settings.rs
+msgid "Makes frames between the game's, up to this many for each"
+msgstr "Cria quadros entre os do jogo, até esta quantidade para cada um"
+
+#: src/game_settings.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory"
+msgstr "Simples: a taxa de quadros · Detalhado: CPU, GPU e memória"
+
+#: src/game_settings.rs
+msgid "Forgets what this game has of its own"
+msgstr "Esquece o que este jogo tem de próprio"
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Hidden games"
+msgstr "Jogos ocultos"
+
+#: src/game_settings.rs
+msgid "Still installed, only out of Home and Game Library · bring them back here"
+msgstr "Continuam instalados, só fora do Início e da Biblioteca · traga-os de volta aqui"
+
+#: ui/screens/game-settings.slint
+msgid "As in Settings"
+msgstr "Como nas Configurações"
+
+#: ui/screens/game-settings.slint
+msgid "Installed, but not on Home or in Game Library. Search still finds them."
+msgstr "Instalados, mas fora do Início e da Biblioteca de jogos. A pesquisa ainda os encontra."
+
+#: src/present.rs src/store.rs
+msgid "Hidden"
+msgstr "Oculto"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

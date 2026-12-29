@@ -1,4 +1,4 @@
-import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, GameSetRow, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
 import { Motion } from "intro.slint";
 import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
 
@@ -440,6 +440,16 @@ export global AppState {
     // Nothing shows only because of a filter (the empty page says so).
     in property <bool> lib-filtered;
     in property <[GameRowData]> games-rows;
+    // One game's settings, open perhaps under the Control Center, and the hidden games (src/game_settings.rs).
+    in property <bool> gset-open;
+    in property <string> gset-name;
+    in property <string> gset-platform;
+    in property <string> gset-sub;
+    in property <string> gset-note;
+    in property <bool> gset-has-art;
+    in property <image> gset-art;
+    in property <[GameSetRow]> gset-rows;
+    in property <[GameRowData]> hidden-rows;
     callback toast-click(int);
 
     in property <bool> boot-first;
