@@ -56,7 +56,6 @@ pub enum SId {
     GameHdr,
     /// Games hidden from Home and the Game Library (src/game_settings.rs).
     HiddenGames,
-    SoundOutput,
     SystemUpdate,
     InstallOs,
     Restart,
@@ -1629,7 +1628,7 @@ fn place(id: SId) -> Option<(&'static str, &'static str)> {
         SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway | SId::RemoteTailnet | SId::RemoteWake
             | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart => ("SYSTEM", crate::remote_ui::SECTION),
         SId::ThisPc | SId::AboutLine(_) => ("SYSTEM", "PC"),
-        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundOutput | SId::SoundTest => ("SOUND", "VOLUME"),
+        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundTest => ("SOUND", "VOLUME"),
         SId::MicInput | SId::MicLevel | SId::MicMute => ("SOUND", "MICROPHONE"),
         SId::Sounds | SId::HomeMusic => ("SOUND", "EFFECTS"),
         SId::Display | SId::Fullscreen | SId::Brightness => ("SCREEN", "OUTPUT"),

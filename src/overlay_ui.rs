@@ -705,7 +705,6 @@ impl App {
         // The settings read once: a guard taken inside the struct below lives to its end, so a
         // second lock there (text_k() takes one too) would wait for itself, freezing the launcher.
         let (reduce_motion, big_focus, high_contrast, bold_text) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
-        let (hud, frames) = { let c = self.playing_cfg(); (c.perf_hud, c.framegen) };
         let text_k = self.text_k();
         let ui = self.ui();
         let theme = ui.global::<crate::Theme>();
