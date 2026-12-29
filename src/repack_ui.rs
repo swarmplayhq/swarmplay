@@ -411,7 +411,6 @@ impl App {
     /// screen. Said now, while its download is still there to install it from again.
     fn repack_warn(&mut self, job: &RepackJob, bad: usize) {
         if bad == 0 { return; }
-        audio::play(Sound::Warning);
         self.notify(crate::toast::Cat::Installs, crate::toast::FAILED, "alert", &tr!("{} may not run well", job.name),
             &tr!("{n} damaged file: install it again" | "{n} damaged files: install it again" % bad),
             crate::toast::Action::None, &format!("repack-damaged:{}", job.dir.display()), true);
