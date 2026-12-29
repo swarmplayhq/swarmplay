@@ -589,7 +589,7 @@ msgstr "Não conectado"
 msgid "Quit SwarmPlay"
 msgstr "Sair do SwarmPlay"
 
-#: src/control_center.rs src/settings.rs
+#: ui/screens/control-center.slint src/control_center.rs src/settings.rs
 msgid "Remote play"
 msgstr "Jogo remoto"
 
@@ -1229,12 +1229,12 @@ msgid "Unlimited"
 msgstr "Ilimitado"
 
 #: src/downloads.rs
-msgid "Waiting for your VPN: downloads only run through it (Settings → Downloads)"
-msgstr "Aguardando sua VPN: os downloads só acontecem por ela (Configurações → Downloads)"
-
-#: src/downloads.rs
 msgid "{} isn't this download's own folder, so it's left alone"
 msgstr "{} não é a pasta deste download, então não foi mexida"
+
+#: src/downloads.rs
+msgid "Waiting for your VPN: downloads only run through it (Settings → Network)"
+msgstr "Aguardando sua VPN: os downloads só acontecem por ela (Configurações → Rede)"
 
 #: src/exfat.rs
 msgid "Not an exFAT image"
@@ -2222,7 +2222,7 @@ msgstr "Conectado"
 msgid "Games, their pictures and updates come from the internet"
 msgstr "Os jogos, as imagens e as atualizações vêm da internet"
 
-#: src/onboard.rs src/os/system_ui.rs
+#: src/onboard.rs src/os/system_ui.rs src/settings.rs
 msgid "Internet"
 msgstr "Internet"
 
@@ -2230,7 +2230,7 @@ msgstr "Internet"
 msgid "Language"
 msgstr "Idioma"
 
-#: src/onboard.rs src/present.rs
+#: src/present.rs src/settings.rs
 msgid "Playing"
 msgstr "Jogando"
 
@@ -2238,7 +2238,7 @@ msgstr "Jogando"
 msgid "Skip"
 msgstr "Pular"
 
-#: src/onboard.rs src/overlay_ui.rs src/settings.rs
+#: ui/overlay.slint ui/screens/control-center.slint src/overlay_ui.rs src/settings.rs
 msgid "Sound"
 msgstr "Som"
 
@@ -2847,7 +2847,7 @@ msgstr "Qualidade da geração de quadros"
 msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"
 msgstr "Cria quadros entre os do jogo, até esse tanto para cada um: 30 por segundo parecem 60 · adiciona um pequeno atraso · no jogo, PS → Quadros muda"
 
-#: src/overlay_ui.rs
+#: src/overlay_ui.rs src/settings.rs
 msgid "Frame generation"
 msgstr "Geração de quadros"
 
@@ -2868,10 +2868,6 @@ msgid "Couldn't install it: {e}"
 msgstr "Não foi possível instalar: {e}"
 
 #: src/overlay_ui.rs
-msgid "For the in-game overlay, install the GNOME helper: Settings → Overlay and captures → In-game overlay"
-msgstr "Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → Sobreposição e capturas → Sobreposição no jogo"
-
-#: src/overlay_ui.rs
 msgid "GNOME loads it at the next login: log out and in once"
 msgstr "O GNOME carrega no próximo login: saia e entre na sessão uma vez"
 
@@ -2879,7 +2875,7 @@ msgstr "O GNOME carrega no próximo login: saia e entre na sessão uma vez"
 msgid "In Steam's Game Mode, the PS button opens Steam's overlay"
 msgstr "No Modo Jogo do Steam, o botão PS abre a sobreposição do Steam"
 
-#: src/overlay_ui.rs
+#: src/overlay_ui.rs src/settings.rs
 msgid "In-game overlay"
 msgstr "Sobreposição no jogo"
 
@@ -2934,10 +2930,6 @@ msgstr "Não no {}"
 #: src/overlay_ui.rs src/perf_hud.rs src/sound.rs src/toast.rs
 msgid "Off"
 msgstr "Desativado"
-
-#: src/overlay_ui.rs
-msgid "Off · Settings → Overlay and captures"
-msgstr "Desativado · Configurações → Sobreposição e capturas"
 
 #: src/overlay_ui.rs
 msgid "PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip"
@@ -3018,6 +3010,14 @@ msgstr "O {} não consegue mostrá-la por cima dos jogos: o PS traz o SwarmPlay 
 #: src/overlay_ui.rs
 msgid "{} played"
 msgstr "{} jogados"
+
+#: src/overlay_ui.rs
+msgid "For the in-game overlay, install the GNOME helper: Settings → Captures and overlay → In-game overlay"
+msgstr "Para a sobreposição no jogo, instale o auxiliar do GNOME: Configurações → Capturas e sobreposição → Sobreposição no jogo"
+
+#: src/overlay_ui.rs
+msgid "Off · Settings → Captures and overlay"
+msgstr "Desativado · Configurações → Capturas e sobreposição"
 
 #: src/package.rs
 msgid "a CrossOver bottle (.cxarchive)"
@@ -3917,7 +3917,7 @@ msgstr "A senha não foi digitada"
 msgid "Address for Moonlight"
 msgstr "Endereço para o Moonlight"
 
-#: src/remote_ui.rs src/settings.rs
+#: src/remote_ui.rs
 msgid "Advanced"
 msgstr "Avançado"
 
@@ -4622,7 +4622,7 @@ msgstr "Controle e teclado"
 msgid "Controller in PC games"
 msgstr "Controle em jogos de PC"
 
-#: src/settings.rs
+#: ui/screens/control-center.slint src/settings.rs
 msgid "Controllers"
 msgstr "Controles"
 
@@ -4654,7 +4654,7 @@ msgstr "Fazer download só pela VPN"
 msgid "Download the file from your VPN provider's website"
 msgstr "Baixe o arquivo no site do seu provedor de VPN"
 
-#: src/settings.rs src/storage.rs src/toast.rs src/welcome.rs
+#: ui/overlay.slint ui/screens/control-center.slint src/settings.rs src/storage.rs src/toast.rs src/welcome.rs
 msgid "Downloads"
 msgstr "Downloads"
 
@@ -4736,16 +4736,8 @@ msgid "Higher looks sharper · lower runs faster"
 msgstr "Maior fica mais nítido · menor roda mais rápido"
 
 #: src/settings.rs
-msgid "How games download and share, and your VPN"
-msgstr "Como os jogos são baixados e compartilhados, e sua VPN"
-
-#: src/settings.rs
 msgid "Important ones: failures, a game ready to play, a low battery"
 msgstr "As importantes: falhas, um jogo pronto para jogar, bateria fraca"
-
-#: src/settings.rs
-msgid "Internet and Wi-Fi"
-msgstr "Internet e Wi-Fi"
 
 #: src/settings.rs
 msgid "Keep running when closed"
@@ -4760,18 +4752,6 @@ msgid "KytyPS5 location"
 msgstr "Local do KytyPS5"
 
 #: src/settings.rs
-msgid "KytyPS5's own options, for PS5 games that need a hand"
-msgstr "Opções do próprio KytyPS5, para jogos de PS5 que precisam de uma ajuda"
-
-#: src/settings.rs
-msgid "Language, updates and this PC"
-msgstr "Idioma, atualizações e este PC"
-
-#: src/settings.rs
-msgid "Motion, text size and the focus highlight"
-msgstr "Movimento, tamanho do texto e destaque de seleção"
-
-#: src/settings.rs
 msgid "Moves to {label} after your game: the launcher can't restart while one is running"
 msgstr "Vai para {label} depois do seu jogo: o SwarmPlay não pode reiniciar com um jogo aberto"
 
@@ -4779,7 +4759,7 @@ msgstr "Vai para {label} depois do seu jogo: o SwarmPlay não pode reiniciar com
 msgid "Moving to {label}: the launcher restarts there"
 msgstr "Indo para {label}: o SwarmPlay reinicia lá"
 
-#: src/settings.rs
+#: ui/screens/control-center.slint src/settings.rs
 msgid "Network"
 msgstr "Rede"
 
@@ -4824,10 +4804,6 @@ msgid "Open · Ctrl+D"
 msgstr "Abrir · Ctrl+D"
 
 #: src/settings.rs
-msgid "Overlay and captures"
-msgstr "Sobreposição e capturas"
-
-#: src/settings.rs
 msgid "PS5 and PS4 games {}"
 msgstr "Jogos de PS5 e PS4: {}"
 
@@ -4846,10 +4822,6 @@ msgstr "Tocar um som"
 #: src/settings.rs
 msgid "Play games in fullscreen"
 msgstr "Jogar em tela cheia"
-
-#: src/settings.rs
-msgid "Play on your phone, TV or another PC, at home or away"
-msgstr "Jogue no celular, TV ou outro PC, em casa ou fora"
 
 #: src/settings.rs
 msgid "Pop-up notifications"
@@ -5004,10 +4976,6 @@ msgid "Text size"
 msgstr "Tamanho do texto"
 
 #: src/settings.rs
-msgid "The panel over your game, recent gameplay and the frame rate"
-msgstr "O painel por cima do jogo, a jogabilidade recente e a taxa de quadros"
-
-#: src/settings.rs
 msgid "Theme"
 msgstr "Tema"
 
@@ -5068,18 +5036,6 @@ msgid "Users"
 msgstr "Usuários"
 
 #: src/settings.rs
-msgid "Volume and where sound goes"
-msgstr "Volume e para onde vai o som"
-
-#: src/settings.rs
-msgid "Wallpaper and accent colour"
-msgstr "Papel de parede e cor de destaque"
-
-#: src/settings.rs
-msgid "What lets you know, and when"
-msgstr "O que avisa você, e quando"
-
-#: src/settings.rs
 msgid "When SwarmPlay is in the background"
 msgstr "Com o SwarmPlay em segundo plano"
 
@@ -5088,32 +5044,12 @@ msgid "Where SwarmPlay and your games show · SwarmPlay restarts there"
 msgstr "Onde o SwarmPlay e seus jogos aparecem · o SwarmPlay reinicia lá"
 
 #: src/settings.rs
-msgid "Where games download and install, and the room left"
-msgstr "Onde os jogos são baixados e instalados, e o espaço que sobra"
-
-#: src/settings.rs
-msgid "Which display, fullscreen and the picture of PS5 games"
-msgstr "Qual tela, tela cheia e a imagem dos jogos de PS5"
-
-#: src/settings.rs
 msgid "Works in games with no setup · open to see its buttons"
 msgstr "Funciona nos jogos sem configurar nada · abra para ver os botões"
 
 #: src/settings.rs
 msgid "Your VPN"
 msgstr "Sua VPN"
-
-#: src/settings.rs
-msgid "Your controller, its buttons and controllers in PC games"
-msgstr "Seu controle, os botões e os controles em jogos de PC"
-
-#: src/settings.rs
-msgid "Your games, game folders and ratings"
-msgstr "Seus jogos, pastas de jogos e avaliações"
-
-#: src/settings.rs
-msgid "Your name, avatar and who's playing"
-msgstr "Seu nome, avatar e quem está jogando"
 
 #: src/settings.rs
 msgid "date unknown"
@@ -5525,7 +5461,7 @@ msgstr "Jogos de PC"
 msgid "PS4 games"
 msgstr "Jogos de PS4"
 
-#: src/store.rs
+#: src/settings.rs src/store.rs
 msgid "PS5 games"
 msgstr "Jogos de PS5"
 
@@ -5995,7 +5931,7 @@ msgstr "Atualizado"
 msgid "Update ready"
 msgstr "Atualização pronta"
 
-#: src/welcome.rs
+#: src/settings.rs src/welcome.rs
 msgid "Your games"
 msgstr "Seus jogos"
 
@@ -6097,11 +6033,7 @@ msgid_plural "{n} sharing"
 msgstr[0] "{n} compartilhando"
 msgstr[1] "{n} compartilhando"
 
-#: ui/app.slint:170 ui/app.slint:173 ui/app.slint:174 ui/app.slint:177
-#: ui/app.slint:180 ui/app.slint:181 ui/downloads.slint:402
-#: ui/onboard.slint:260 ui/screens/boot.slint:184 ui/screens/profile.slint:558
-#: ui/screens/profile.slint:561 ui/screens/profile.slint:703
-#: ui/screens/settings.slint:570
+#: ui/app.slint ui/downloads.slint ui/onboard.slint ui/overlay.slint ui/screens/boot.slint ui/screens/control-center.slint ui/screens/profile.slint ui/screens/settings.slint
 msgid "Select"
 msgstr "Selecionar"
 
@@ -6178,14 +6110,6 @@ msgstr "Cancelar nunca apaga o que você já baixou"
 msgid "More"
 msgstr "Mais"
 
-#: ui/downloads.slint:405
-msgid "Enter Select · Esc Back"
-msgstr "Enter Selecionar · Esc Voltar"
-
-#: ui/downloads.slint:405
-msgid "Enter {} · O More · Esc Back"
-msgstr "Enter {} · O Mais · Esc Voltar"
-
 #: ui/downloads.slint:439
 msgid "Install game"
 msgstr "Instalar jogo"
@@ -6227,9 +6151,7 @@ msgid "Look up metadata"
 msgstr "Buscar metadados"
 
 #. A drive at a time (Settings → Storage's); no folder to type.
-#: ui/downloads.slint:520 ui/screens/control-center.slint:311
-#: ui/screens/keyboards.slint:146 ui/screens/keyboards.slint:215
-#: ui/screens/menus.slint:59
+#: ui/downloads.slint ui/overlay.slint ui/screens/control-center.slint ui/screens/keyboards.slint ui/screens/menus.slint src/onboard.rs src/os/wifi_join.rs src/search_keys.rs
 msgid "Done"
 msgstr "OK"
 
@@ -6300,7 +6222,7 @@ msgstr "Avançar"
 msgid "Frames"
 msgstr "Quadros"
 
-#: ui/overlay.slint:119
+#: src/present.rs
 msgid "PLAYING"
 msgstr "JOGANDO"
 
@@ -6315,18 +6237,6 @@ msgstr "Fechar jogo"
 #: ui/overlay.slint:127
 msgid "Press again to close"
 msgstr "Pressione de novo para fechar"
-
-#: ui/overlay.slint:144
-msgid "ACTIVITY"
-msgstr "ATIVIDADE"
-
-#: ui/overlay.slint:145 ui/screens/control-center.slint:213
-msgid "DOWNLOADS"
-msgstr "DOWNLOADS"
-
-#: ui/overlay.slint:146
-msgid "CREATE"
-msgstr "CRIAR"
 
 #: ui/overlay.slint:146
 msgid "Capture and record"
@@ -6360,22 +6270,6 @@ msgstr "Configurações"
 msgid "Power"
 msgstr "Energia"
 
-#: ui/overlay.slint:288
-msgid "← → Volume   Enter Done   Esc Done"
-msgstr "← → Volume   Enter OK   Esc OK"
-
-#: ui/overlay.slint:288
-msgid "◂ ▸ Volume   ✕ Done   ○ Done"
-msgstr "◂ ▸ Volume   ✕ OK   ○ OK"
-
-#: ui/overlay.slint:289 ui/overlay.slint:360
-msgid "Enter Select   Esc Back to game"
-msgstr "Enter Selecionar   Esc Voltar ao jogo"
-
-#: ui/overlay.slint:289
-msgid "✕ Select   ○ Back to game   PS Back to game"
-msgstr "✕ Selecionar   ○ Voltar ao jogo   PS Voltar ao jogo"
-
 #: ui/overlay.slint:312
 msgid "Create"
 msgstr "Criar"
@@ -6403,10 +6297,6 @@ msgstr "Salvar jogabilidade recente"
 #: ui/overlay.slint:330
 msgid "Media gallery"
 msgstr "Galeria de mídia"
-
-#: ui/overlay.slint:360
-msgid "✕ Select   ○ Back to game   Hold Create: screenshot"
-msgstr "✕ Selecionar   ○ Voltar ao jogo   Segure Criar: captura de tela"
 
 #: ui/screens/boot.slint:61
 msgid "Press the button on your controller"
@@ -6456,53 +6346,13 @@ msgstr "Pular e continuar"
 msgid "Start"
 msgstr "Iniciar"
 
-#: ui/screens/control-center.slint:153
-msgid "NOW PLAYING · {}"
-msgstr "JOGANDO AGORA · {}"
-
-#: ui/screens/control-center.slint:199
-msgid "REMOTE PLAY"
-msgstr "JOGO REMOTO"
-
 #: ui/screens/control-center.slint:200
 msgid "End remote play"
 msgstr "Encerrar jogo remoto"
 
-#: ui/screens/control-center.slint:206
-msgid "NOTIFICATIONS"
-msgstr "NOTIFICAÇÕES"
-
-#: ui/screens/control-center.slint:207
-msgid "Open notifications"
-msgstr "Abrir notificações"
-
-#: ui/screens/control-center.slint:221
-msgid "SOUND"
-msgstr "SOM"
-
-#: ui/screens/control-center.slint:223
-msgid "Turn it up or down"
-msgstr "Aumente ou diminua"
-
-#: ui/screens/control-center.slint:223 ui/screens/control-center.slint:311
+#: ui/overlay.slint ui/screens/control-center.slint src/sound.rs
 msgid "Volume"
 msgstr "Volume"
-
-#: ui/screens/control-center.slint:230
-msgid "CONTROLLER"
-msgstr "CONTROLE"
-
-#: ui/screens/control-center.slint:231
-msgid "Battery"
-msgstr "Bateria"
-
-#: ui/screens/control-center.slint:231
-msgid "Charging"
-msgstr "Carregando"
-
-#: ui/screens/control-center.slint:239
-msgid "NETWORK"
-msgstr "REDE"
 
 #: ui/screens/control-center.slint:263
 msgid "Store"
@@ -6511,14 +6361,6 @@ msgstr "Loja"
 #: ui/screens/control-center.slint:264 ui/screens/topbar.slint:15
 msgid "Media"
 msgstr "Mídia"
-
-#: ui/screens/control-center.slint:266
-msgid "Controls"
-msgstr "Controles"
-
-#: ui/screens/control-center.slint:267
-msgid "Quit"
-msgstr "Sair"
 
 #: ui/screens/control-center.slint:312
 msgid "Hold for Home"
@@ -6613,9 +6455,13 @@ msgstr "Já tem jogos neste PC? Adicione a pasta onde eles estão."
 msgid "Release: {}"
 msgstr "Versão: {}"
 
-#: ui/screens/hub.slint:108
+#: ui/overlay.slint ui/screens/hub.slint
 msgid "Activity"
 msgstr "Atividade"
+
+#: ui/overlay.slint
+msgid "Now playing"
+msgstr "Jogando agora"
 
 #: ui/screens/hub.slint:151
 msgid "Compatibility"
@@ -6657,7 +6503,7 @@ msgstr "+  Detalhes técnicos e jogo instalado"
 msgid "−  Hide technical details"
 msgstr "−  Ocultar detalhes técnicos"
 
-#: ui/screens/hub.slint:386
+#: ui/screens/hub.slint src/settings.rs
 msgid "About"
 msgstr "Sobre"
 
@@ -6971,9 +6817,17 @@ msgstr "Troféus"
 msgid "Edit profile"
 msgstr "Editar perfil"
 
-#: ui/screens/profile.slint:213
+#: ui/screens/control-center.slint ui/screens/profile.slint src/profile_card.rs src/settings.rs
 msgid "Profile"
 msgstr "Perfil"
+
+#: ui/screens/control-center.slint
+msgid "Now playing · {}"
+msgstr "Jogando agora · {}"
+
+#: ui/screens/control-center.slint
+msgid "{} · Charging"
+msgstr "{} · Carregando"
 
 #: ui/screens/profile.slint:312
 msgid "Recently played"
@@ -6983,7 +6837,7 @@ msgstr "Jogados recentemente"
 msgid "Nothing played yet · the games you play show here, with your hours"
 msgstr "Nada jogado ainda · os jogos que você jogar aparecem aqui, com as suas horas"
 
-#: ui/screens/profile.slint:374
+#: ui/screens/profile.slint src/profile_page.rs src/settings.rs
 msgid "Captures"
 msgstr "Capturas"
 
@@ -7146,6 +7000,58 @@ msgstr "Você já está on-line"
 #: src/settings.rs
 msgid "The first-run setup: language, text size, where games go, your name and avatar"
 msgstr "A configuração inicial: idioma, tamanho do texto, onde ficam os jogos, seu nome e avatar"
+
+#: src/settings.rs
+msgid "Captures and overlay"
+msgstr "Capturas e sobreposição"
+
+#: src/settings.rs
+msgid "VPN"
+msgstr "VPN"
+
+#: src/settings.rs
+msgid "Who plays here"
+msgstr "Quem joga aqui"
+
+#: src/settings.rs
+msgid "Software and updates"
+msgstr "Software e atualizações"
+
+#: src/settings.rs
+msgid "Start-up"
+msgstr "Inicialização"
+
+#: src/settings.rs
+msgid "Volume and output"
+msgstr "Volume e saída"
+
+#: src/settings.rs
+msgid "SwarmPlay's sounds"
+msgstr "Sons do SwarmPlay"
+
+#: src/settings.rs
+msgid "Video output"
+msgstr "Saída de vídeo"
+
+#: src/settings.rs
+msgid "General"
+msgstr "Geral"
+
+#: src/settings.rs
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: src/settings.rs
+msgid "PS5 emulator"
+msgstr "Emulador de PS5"
+
+#: src/settings.rs
+msgid "Pop-ups"
+msgstr "Pop-ups"
+
+#: src/settings.rs
+msgid "What lets you know"
+msgstr "O que avisa você"
 
 #: ui/screens/boot.slint
 msgid "Welcome, {}"
