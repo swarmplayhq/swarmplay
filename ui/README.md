@@ -9,6 +9,7 @@ Everything is laid out on a 1920×1080 canvas and scaled by `S.k` (set from Rust
 | `theme.slint` | Tokens: `Theme` (colours), `Type` (text sizes), `Shape` (margins, corners), `Ring` (the focus ring), `Motion` (durations and curves), `S` (scale), `Icons`, `Zone` (focus zones, mirrored in `src/app.rs`) and the shared structs. |
 | `parts.slint` | Pieces several screens draw: the Home hero's layer, a theme's wallpaper. |
 | `widgets.slint` | What every screen shares: `ScreenHeader`, `Tabs`, `HintBar`, `RowFocus` and `FocusRing`; and small controls (buttons, chips, switches, key caps, covers). |
+| `trophy-parts.slint` | A trophy's cup, the count by grade, a progress line (the profile page and the Game Hub). |
 | `screens/*.slint` | One file per screen or panel (Home, Library/Store, Game Hub, Settings, Control Center…). |
 | `overlay.slint` | The in-game overlay, a window of its own (its globals are a copy: Rust syncs `S`, `Theme`, `Motion`). |
 | `intro.slint`, `onboard.slint`, `downloads.slint`, `library.slint` | The start-up logo, the first-run pages, Downloads, the Library's pickers. |
@@ -23,6 +24,8 @@ where the hints are never change from one screen to the next:
 - **Tabs**: `Tabs`, words with a line under the chosen one, L1 and R1 at the sides.
 - **Focus**: a tile, card or button has a `FocusRing` (thin, white, a gap round the item); a row in a
   list has a `RowFocus` (an outline and a light fill). Bigger focus highlight reaches both through `Ring`.
+  A row or a grid of cards has one `GlideRing` that travels instead (the Game Hub, the profile page): keep
+  where it was in a property while the focus is elsewhere, so it fades in place.
 - **Surfaces**: menus, cards and dialogs over a screen are `Theme.sheet` with a `Theme.sheet-line` round them.
 - **Hints**: `HintBar`, bottom right, no box. Only keys that do something there.
 

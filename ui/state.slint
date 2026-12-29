@@ -1,6 +1,6 @@
 import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
 import { Motion } from "intro.slint";
-import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
+import { ProfStat, TrophySetRow, TrophyRow, LatestTrophy } from "profile-types.slint";
 
 // Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
 // screens (ui/screens/) read it from here, so each can live in its own file.
@@ -170,6 +170,8 @@ export global AppState {
     in-out property <length> hub-content-h;
     out property <length> hub-text-w: min((1560px * S.k), AppState.win-w - (192px * S.k));
     // Where the Hub's sections start in its page (they report it; Rust scrolls to them).
+    in-out property <length> hub-at-activity;
+    in-out property <length> hub-at-compat;
     in-out property <length> hub-at-versions;
     in-out property <length> hub-at-shots;
     in-out property <length> hub-at-details;
@@ -420,6 +422,20 @@ export global AppState {
     in property <bool> prof-trophy-open;
     in property <TrophySetRow> prof-trophy-head;
     in property <[TrophyRow]> prof-trophies;
+    // Its sections (0 overview, 1 games, 2 trophies, 3 captures), the latest trophies of all games,
+    // every game's trophies together, how the open list is sorted, a line over the captures. `direct`:
+    // opened on a game's trophies from its Hub, with no page behind.
+    in property <int> prof-tab;
+    in property <[LatestTrophy]> prof-latest;
+    in property <TrophySetRow> prof-total;
+    in property <string> prof-sort;
+    in property <string> prof-captures-note;
+    in property <bool> prof-direct;
+    // How many covers, captures and avatars fit across: the grids are laid out from these and Rust
+    // reads them to move through them, so both always agree.
+    out property <int> prof-cols: max(1, floor((AppState.win-w - 192px * S.k + 24px * S.k) / (224px * S.k) + 0.001));
+    out property <int> prof-cap-cols: max(1, floor((AppState.win-w - 192px * S.k + 16px * S.k) / (436px * S.k) + 0.001));
+    out property <int> avatar-cols: max(1, floor((AppState.win-w - 192px * S.k) / (190px * S.k) + 0.001));
     // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured games (the carousel,
     // the one showing) and rows.
     in property <int> store-tab;

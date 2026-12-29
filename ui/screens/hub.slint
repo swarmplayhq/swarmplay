@@ -1,7 +1,66 @@
-import { Motion, S, Theme, Icons, Zone, Shape, ActivityCard } from "../theme.slint";
-import { FocusRing, RowFocus, Chip, Btn, Kicker, Shimmer } from "../widgets.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, Type, FactGroup } from "../theme.slint";
+import { GlideRing, Chip, Btn, Kicker, Shimmer, HintBar, ScreenHeader } from "../widgets.slint";
+import { GradeCounts, ProgressLine } from "../trophy-parts.slint";
 import { AppState } from "../state.slint";
 
+// A card of the Hub: every row is made of these, one size and one surface, so the page's one
+// highlight has a single shape to travel between. No ring of its own.
+component HubCard inherits Rectangle {
+    in property <bool> on;
+    // Cut to its corners: only cards with a picture need it (it's drawn apart, which costs).
+    in property <bool> cut;
+    callback clicked;
+    border-radius: (18px * S.k);
+    clip: root.cut;
+    background: root.on ? #1d2436f5 : ta.has-hover ? #182034f0 : #0e1423e8;
+    border-width: 1px;
+    border-color: #ffffff1c;
+    animate background { duration: Motion.short; easing: Motion.standard; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    @children
+}
+
+// The line at the top of a card: an icon and what it's about.
+component CardHead inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> text;
+    spacing: (10px * S.k);
+    if root.icon != "": VerticalLayout {
+        alignment: center;
+        Image { source: Icons.get(root.icon); colorize: Theme.text2; width: 20px * S.t; height: self.width; }
+    }
+    Text { text: root.text; font-size: Type.hint; font-weight: 600; color: Theme.text2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+}
+
+// A section's name, as tall as every other's.
+component SectionTitle inherits Text {
+    font-size: Type.head;
+    font-weight: 600;
+    color: Theme.text;
+    vertical-alignment: top;
+}
+
+// A group of the technical details: its heading, then what and how much, in two columns.
+component DetailGroup inherits VerticalLayout {
+    in property <FactGroup> group;
+    in property <length> w;
+    // Room for the longest name in either language, at any text size.
+    property <length> key-w: min(self.w * 0.42, 270px * S.t);
+    spacing: (12px * S.k);
+    padding-bottom: (30px * S.k);
+    Text { text: root.group.title; font-size: Type.label; font-weight: 600; color: Theme.text; }
+    for f in root.group.items: HorizontalLayout {
+        spacing: (20px * S.k);
+        alignment: start;
+        Text { text: f.key; width: root.key-w; font-size: Type.sub; color: Theme.hint; wrap: word-wrap; }
+        // Explicit width: wrapped text in a nested block is otherwise measured as one line.
+        Text { text: f.value; width: root.w - root.key-w - (20px * S.k); font-size: Type.sub; color: Theme.text; wrap: word-wrap; }
+    }
+}
+
+// A game's page, as a console's: its art whole on the first view, with the logo and the buttons low
+// on it and the first row of cards looking in from below. Scrolled, the art dims, the top becomes a
+// band with the game's name, and rows of cards of one size go by under one travelling highlight.
 export component HubScreen inherits Rectangle {
     background: Theme.bg;
     property <bool> entered: false;
@@ -13,7 +72,35 @@ export component HubScreen inherits Rectangle {
     y: shown || !AppState.hub-scrolled ? 0 : AppState.win-h * 0.4;
     animate opacity { duration: AppState.hub-leaving ? Motion.short : Motion.medium; easing: Motion.standard; }
     animate y { duration: AppState.hub-leaving ? Motion.base : Motion.page; easing: Motion.glide; }
-    // The game's art pushes in a little as the page comes, as a console's game page does.
+
+    // ---------------------------------------------------------------- the page's measures
+    property <length> m: Shape.margin;
+    property <length> full: AppState.win-w - 2 * root.m;
+    property <length> gap: (16px * S.k);
+    // Four cards across a 16:9 screen, 16:9 themselves (screenshots fit whole).
+    property <length> cw: (420px * S.k);
+    property <length> ch: (236px * S.k);
+    property <length> step: root.cw + root.gap;
+    // A section: its title, its row, the room before the next.
+    property <length> th: Type.head * 1.25 + (16px * S.k);
+    property <length> sg: (46px * S.k);
+    // The band at the top once scrolled, and how much of the first row shows on the first view.
+    property <length> band: (112px * S.k);
+    property <length> peek: root.th + (150px * S.k);
+    property <bool> scrolled: AppState.hub-y < -(30px * S.k);
+
+    property <int> act-n: AppState.hub.activity.length;
+    property <bool> has-compat: AppState.hub.verdict != "";
+    property <bool> has-versions: AppState.hub.versions.length > 0;
+    property <bool> has-releases: AppState.hub.release-count > 1;
+    property <bool> has-facts: AppState.hub.facts.length > 0;
+    property <length> note-h: root.has-versions ? Type.hint * 1.3 + (24px * S.k) : 0px;
+    property <length> release-h: max((84px * S.k), Type.label * 1.25 + Type.hint * 1.25 + (28px * S.k));
+    property <length> fact-h: max((112px * S.k), Type.hint * 1.25 + Type.body * 1.25 + (40px * S.k));
+    property <length> more-h: max((64px * S.k), Type.label * 1.25 + (28px * S.k));
+
+    // ---------------------------------------------------------------- the art
+    // It pushes in a little as the page comes, as a console's game page does.
     Image {
         source: AppState.bg-show-b ? AppState.bg-b : AppState.bg-a;
         width: AppState.win-w;
@@ -22,385 +109,425 @@ export component HubScreen inherits Rectangle {
         transform-scale: root.shown ? 1.0 : 1.06;
         animate transform-scale { duration: AppState.hub-leaving ? Motion.base : Motion.slow; easing: Motion.glide; }
     }
-    // The game's page, as a console's: its art behind, dimmed enough for text across the width.
-    Rectangle { background: @linear-gradient(90deg, #04060ef2 0%, #04060ed9 45%, #04060ea6 75%, #04060e73 100%); }
-    Rectangle { background: @linear-gradient(0deg, #04060ef0 0%, #04060e00 60%); }
+    // Shade only where words are: the left, and up from the bottom.
+    Rectangle { background: @linear-gradient(90deg, #04060ee0 0%, #04060e99 32%, #04060e00 68%); }
+    Rectangle { background: @linear-gradient(0deg, #04060ef5 0%, #04060e8c 28%, #04060e00 58%); }
+    Rectangle { height: (170px * S.k); y: 0; background: @linear-gradient(180deg, #04060ea6 0%, #04060e00 100%); }
+    // Among the cards the art is only a tint behind them.
+    Rectangle {
+        background: #05070f;
+        opacity: root.scrolled ? 0.86 : 0;
+        animate opacity { duration: Motion.long; easing: Motion.standard; }
+    }
 
-    // Scroll areas crop their content, so they start `gutter` before the content: a selected
-    // button's grow + glow must never be cut off at the edge.
-    // The page scrolls from Rust (keys, wheel, touchpad) and glides there, as Home does.
-    hub-flick := Rectangle {
+    // ---------------------------------------------------------------- the page
+    // It scrolls from Rust (keys, wheel, touchpad) and glides there, as Home does.
+    TouchArea {
+        scroll-event(e) => {
+            AppState.hub-wheel(e.delta-y / 1px);
+            return EventResult.accept;
+        }
+    }
+    page := Rectangle {
         property <length> col-h: hub-col.height;
-        property <length> content-height: hub-col.preferred-height + (200px * S.k);
+        property <length> content-height: hub-col.preferred-height + (110px * S.k);
         init => { AppState.hub-content-h = self.content-height; AppState.hub-col-h = self.col-h; }
         changed content-height => { AppState.hub-content-h = self.content-height; }
         changed col-h => { AppState.hub-col-h = self.col-h; }
-        property <length> gutter: (40px * S.k);
-        x: (96px * S.k) - self.gutter;
-        width: AppState.win-w - (96px * S.k) - (60px * S.k) + self.gutter;
-        height: AppState.win-h;
-        TouchArea {
-            scroll-event(e) => {
-                AppState.hub-wheel(e.delta-y / 1px);
-                return EventResult.accept;
-            }
-        }
+        x: root.m;
+        y: AppState.hub-y;
+        width: root.full;
+        height: hub-col.preferred-height;
+        animate y { duration: AppState.hub-glide; easing: Motion.standard; }
+
         hub-col := VerticalLayout {
-            x: parent.gutter;
-            y: AppState.hub-y;
-            animate y { duration: AppState.hub-glide; easing: Motion.standard; }
-            width: AppState.hub-text-w;
+            x: 0; y: 0;
+            width: root.full;
             height: self.preferred-height;
-            padding-top: (130px * S.k);
-            spacing: 0;
-            if AppState.hub.kicker != "" || AppState.hub.kicker-accent != "": Kicker { text: AppState.hub.kicker; accent: AppState.hub.kicker-accent; live: AppState.hub.kicker-live; }
-            if AppState.hub.kicker != "" || AppState.hub.kicker-accent != "": Rectangle { height: (16px * S.k); }
-            if AppState.hub.has-logo: Image {
-                source: AppState.hub.logo;
-                width: AppState.hub.logo-w;
-                height: AppState.hub.logo-h;
-                image-fit: contain;
-            }
-            if !AppState.hub.has-logo: Text {
-                text: AppState.hub.title;
-                font-size: (72px * S.k);
-                font-weight: 700;
-                color: Theme.text;
-                width: AppState.hub-text-w;
-                wrap: word-wrap;
-            }
-            Rectangle { height: (22px * S.k); }
-            if AppState.hub.subtitle != "": Text { text: AppState.hub.subtitle; font-size: (20px * S.k); color: Theme.text2; wrap: word-wrap; }
-            if AppState.hub.subtitle != "" && AppState.hub.release-name != "": Rectangle { height: (8px * S.k); }
-            // What Download gets, when the title (a store's name) doesn't say it all.
-            if AppState.hub.release-name != "": Text { text: @tr("Release: {}", AppState.hub.release-name); font-size: (18px * S.k); color: Theme.text3; wrap: word-wrap; }
-            if AppState.hub.subtitle != "" || AppState.hub.release-name != "": Rectangle { height: (16px * S.k); }
-            HorizontalLayout {
-                spacing: (10px * S.k);
-                alignment: start;
-                for c in AppState.hub.chips: Chip { data: c; }
-            }
-            Rectangle { height: (26px * S.k); }
-            HorizontalLayout {
-                spacing: (16px * S.k);
-                alignment: start;
-                for a[i] in AppState.hub.actions: Btn {
-                    data: a;
-                    focused: AppState.zone == Zone.hub && AppState.idx == i && AppState.overlay == 1;
-                    dim: AppState.zone == Zone.hub && AppState.idx != i && AppState.overlay == 1;
-                    clicked => { AppState.click(Zone.hub, i); }
-                }
-            }
-            // What Download means: its size, where it goes and the next step.
-            if AppState.hub.download-note != "": HorizontalLayout {
-                padding-top: (14px * S.k);
-                padding-left: (8px * S.k);
-                spacing: (10px * S.k);
-                alignment: start;
-                if AppState.hub.download-note-warn: Image { source: Icons.alert; colorize: Theme.warn; width: (20px * S.k); height: (20px * S.k); y: (2px * S.k); }
-                // Wraps (two lines at most): what to do next is often at its end.
-                Text { text: AppState.hub.download-note; width: min((980px * S.k), AppState.hub-text-w - (40px * S.k)); wrap: word-wrap; max-height: (52px * S.k); overflow: elide; font-size: (19px * S.k); color: AppState.hub.download-note-warn ? Theme.warn : Theme.text2; }
-            }
-            // Activity, as a console's: cards across, each one a step into its part.
-            if AppState.hub.activity.length > 0: VerticalLayout {
-                padding-top: (48px * S.k);
-                spacing: (18px * S.k);
-                Text { text: @tr("Activity"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
-                HorizontalLayout {
-                    spacing: (18px * S.k);
-                    alignment: start;
-                    for c[i] in AppState.hub.activity: Rectangle {
-                        property <bool> f: AppState.zone == Zone.hub-activity && AppState.idx == i && AppState.overlay == 1;
-                        width: (420px * S.k);
-                        height: (196px * S.k);
-                        // The chosen card lifts a little and takes the ring, as a console's do.
-                        y: f ? -(4px * S.k) : 0;
-                        animate y { duration: Motion.base; easing: Motion.spring; }
-                        FocusRing { w: parent.width; h: parent.height; on: f; radius: (20px * S.k); glow: false; }
-                        Rectangle {
-                        border-radius: (20px * S.k);
-                        background: #0a0f1db3;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        clip: true;
-                        if c.has-image: Image { source: c.image; width: parent.width; height: parent.height; image-fit: cover; opacity: 0.45; }
-                        if c.has-image: Rectangle { background: @linear-gradient(0deg, #05070ff0 0%, #05070f80 55%, #05070f33 100%); }
-                        VerticalLayout {
-                            padding: (22px * S.k);
-                            spacing: (6px * S.k);
-                            HorizontalLayout {
-                                spacing: (10px * S.k);
-                                alignment: start;
-                                Image { source: Icons.get(c.icon); colorize: Theme.text2; width: (20px * S.k); height: self.width; y: (2px * S.k); }
-                                Text { text: c.kicker; font-size: (16px * S.k); font-weight: 600; letter-spacing: (1px * S.k); color: Theme.text2; }
-                            }
-                            Rectangle { vertical-stretch: 1; }
-                            Text { text: c.value; font-size: (28px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                            // Room for two lines, used or not: the values stay level across the cards.
-                            Text { text: c.sub; font-size: (17px * S.k); color: Theme.text2; wrap: word-wrap; overflow: elide; height: (44px * S.k); }
+
+            // The first view: the game and what you can do, low on the art.
+            Rectangle {
+                height: max(AppState.win-h - root.peek - root.sg, hero.preferred-height + (120px * S.k));
+                hero := VerticalLayout {
+                    x: 0;
+                    y: parent.height - self.height;
+                    width: AppState.hub-text-w;
+                    height: self.preferred-height;
+                    if AppState.hub.kicker != "" || AppState.hub.kicker-accent != "": Kicker { size: Type.hint; text: AppState.hub.kicker; accent: AppState.hub.kicker-accent; live: AppState.hub.kicker-live; }
+                    if AppState.hub.kicker != "" || AppState.hub.kicker-accent != "": Rectangle { height: (16px * S.k); }
+                    if AppState.hub.has-logo: Image {
+                        source: AppState.hub.logo;
+                        width: AppState.hub.logo-w;
+                        height: AppState.hub.logo-h;
+                        image-fit: contain;
+                    }
+                    if !AppState.hub.has-logo: Text {
+                        text: AppState.hub.title;
+                        font-size: (68px * S.k);
+                        font-weight: 700;
+                        color: Theme.text;
+                        width: min(AppState.hub-text-w, (1240px * S.k));
+                        wrap: word-wrap;
+                    }
+                    Rectangle { height: (22px * S.k); }
+                    if AppState.hub.subtitle != "": Text { text: AppState.hub.subtitle; font-size: Type.sub; color: Theme.text2; width: AppState.hub-text-w; wrap: word-wrap; }
+                    if AppState.hub.subtitle != "" && AppState.hub.release-name != "": Rectangle { height: (6px * S.k); }
+                    // What Download gets, when the title (a store's name) doesn't say it all.
+                    if AppState.hub.release-name != "": Text { text: @tr("Release: {}", AppState.hub.release-name); font-size: Type.hint; color: Theme.hint; width: AppState.hub-text-w; wrap: word-wrap; }
+                    if AppState.hub.subtitle != "" || AppState.hub.release-name != "": Rectangle { height: (16px * S.k); }
+                    HorizontalLayout {
+                        spacing: (10px * S.k);
+                        alignment: start;
+                        for c in AppState.hub.chips: Chip { data: c; size: Type.hint; }
+                    }
+                    Rectangle { height: (26px * S.k); }
+                    HorizontalLayout {
+                        spacing: (16px * S.k);
+                        alignment: start;
+                        for a[i] in AppState.hub.actions: Btn {
+                            data: a;
+                            size: Type.label;
+                            h: max((68px * S.k), Type.label * 2.2);
+                            focused: AppState.zone == Zone.hub && AppState.idx == i && AppState.overlay == 1;
+                            dim: AppState.zone == Zone.hub && AppState.idx != i && AppState.overlay == 1;
+                            clicked => { AppState.click(Zone.hub, i); }
                         }
-                        }
-                        TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.hub-activity, i); } }
+                    }
+                    // What Download means: its size, where it goes and the next step.
+                    if AppState.hub.download-note != "": HorizontalLayout {
+                        padding-top: (16px * S.k);
+                        spacing: (10px * S.k);
+                        alignment: start;
+                        if AppState.hub.download-note-warn: VerticalLayout { alignment: start; padding-top: (2px * S.k); Image { source: Icons.alert; colorize: Theme.warn; width: 20px * S.t; height: self.width; } }
+                        // Wraps (two lines at most): what to do next is often at its end.
+                        Text { text: AppState.hub.download-note; width: min((1080px * S.k), AppState.hub-text-w - (40px * S.k)); wrap: word-wrap; max-height: Type.sub * 2.6; overflow: elide; font-size: Type.sub; color: AppState.hub.download-note-warn ? Theme.warn : Theme.text2; }
                     }
                 }
             }
-            Rectangle { height: (22px * S.k); }
-            // Compatibility
-            sec-compat := VerticalLayout {
-                padding-top: AppState.hub.verdict != "" ? (56px * S.k) : 0;
-                spacing: (18px * S.k);
-                if AppState.hub.verdict != "": Text { text: @tr("Compatibility"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
-                if AppState.hub.verdict != "": Rectangle {
-                    border-radius: (20px * S.k);
-                    background: #0a0f1d8c;
-                    border-width: 1px;
-                    border-color: #ffffff1f;
+            Rectangle { height: root.sg; }
+
+            // Activity: your trophies, time, captures and files, each card a way into its part.
+            sec-activity := Rectangle {
+                init => { AppState.hub-at-activity = self.y; }
+                changed y => { AppState.hub-at-activity = self.y; }
+                height: root.act-n > 0 ? root.th + root.ch + root.sg : 0;
+                if root.act-n > 0: SectionTitle { x: 0; y: 0; text: @tr("Activity"); }
+                for c[i] in AppState.hub.activity: HubCard {
+                    x: i * root.step; y: root.th;
+                    width: root.cw; height: root.ch;
+                    on: AppState.zone == Zone.hub-activity && AppState.idx == i;
+                    cut: c.has-image && !c.trophies;
+                    clicked => { AppState.click(Zone.hub-activity, i); }
+                    if c.has-image && !c.trophies: Image { source: c.image; width: parent.width; height: parent.height; image-fit: cover; opacity: 0.5; }
+                    if c.has-image && !c.trophies: Rectangle { background: @linear-gradient(0deg, #05070ff5 0%, #05070f99 55%, #05070f59 100%); }
                     VerticalLayout {
-                        padding: (24px * S.k);
-                        // Will it play here? One headline in the player's words, coloured honestly,
-                        // with the results behind it in smaller text.
+                        padding: (22px * S.k);
+                        spacing: (6px * S.k);
+                        CardHead { icon: c.icon; text: c.kicker; }
+                        Rectangle { vertical-stretch: 1; }
+                        HorizontalLayout {
+                            Text { text: c.value; font-size: Type.head; font-weight: 600; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                            if c.trophies: VerticalLayout {
+                                alignment: center;
+                                GradeCounts { cup: 17px * S.t; platinum: c.platinum; gold: c.gold; silver: c.silver; bronze: c.bronze; }
+                            }
+                        }
+                        if c.trophies: ProgressLine { value: c.progress; }
+                        // Room for two lines, used or not: the figures stay level across the cards.
+                        HorizontalLayout {
+                            height: Type.hint * 2.5;
+                            spacing: (12px * S.k);
+                            if c.trophies && c.has-image: Rectangle {
+                                width: self.height;
+                                border-radius: (8px * S.k);
+                                clip: true;
+                                Image { source: c.image; width: parent.width; height: parent.height; image-fit: cover; }
+                            }
+                            Text { text: c.sub; font-size: Type.hint; color: Theme.text2; wrap: word-wrap; overflow: elide; horizontal-stretch: 1; vertical-alignment: c.trophies ? center : top; }
+                        }
+                    }
+                }
+            }
+
+            // Will it play here? The answer first, coloured honestly; who says so and this PC beside it.
+            sec-compat := Rectangle {
+                init => { AppState.hub-at-compat = self.y; }
+                changed y => { AppState.hub-at-compat = self.y; }
+                property <color> tone: AppState.hub.verdict-kind == 1 ? Theme.ok : AppState.hub.verdict-kind == 2 ? Theme.warn : AppState.hub.verdict-kind == 3 ? Theme.danger : Theme.text2;
+                height: root.has-compat ? root.th + root.ch + root.sg : 0;
+                if root.has-compat: SectionTitle { x: 0; y: 0; text: @tr("Compatibility"); }
+                if root.has-compat: HubCard {
+                    x: 0; y: root.th;
+                    width: root.cw + root.step; height: root.ch;
+                    on: AppState.zone == Zone.hub-compat;
+                    clicked => { AppState.click(Zone.hub-compat, 0); }
+                    VerticalLayout {
+                        padding: (28px * S.k);
+                        spacing: (10px * S.k);
+                        alignment: center;
                         HorizontalLayout {
                             spacing: (14px * S.k);
-                            alignment: start;
-                            VerticalLayout {
-                                alignment: start;
-                                padding-top: (11px * S.k);
-                                Rectangle {
-                                    width: (14px * S.k); height: (14px * S.k); border-radius: (7px * S.k);
-                                    background: AppState.hub.verdict-kind == 1 ? Theme.ok : AppState.hub.verdict-kind == 2 ? Theme.warn : AppState.hub.verdict-kind == 3 ? Theme.danger : Theme.text3;
-                                }
-                            }
-                            VerticalLayout {
-                                spacing: (4px * S.k);
-                                Text {
-                                    text: AppState.hub.verdict; font-size: (28px * S.k); font-weight: 600;
-                                    color: AppState.hub.verdict-kind == 1 ? Theme.ok : AppState.hub.verdict-kind == 2 ? Theme.warn : AppState.hub.verdict-kind == 3 ? Theme.danger : Theme.text;
-                                }
-                                if AppState.hub.verdict-detail != "": Text {
-                                    width: AppState.hub-text-w - (110px * S.k);
-                                    text: AppState.hub.verdict-detail; font-size: (17px * S.k); color: Theme.text3; wrap: word-wrap;
-                                }
-                            }
+                            VerticalLayout { alignment: center; Rectangle { width: 14px * S.t; height: self.width; border-radius: self.width / 2; background: sec-compat.tone; } }
+                            Text { text: AppState.hub.verdict; font-size: Type.head; font-weight: 600; color: sec-compat.tone; overflow: elide; horizontal-stretch: 1; }
                         }
+                        Text { text: AppState.hub.verdict-detail; font-size: Type.sub; color: Theme.text2; wrap: word-wrap; overflow: elide; max-height: Type.sub * 3.8; }
+                    }
+                }
+                for c[i] in [{ i: "user", k: @tr("Community reports"), v: AppState.hub.verdict-source }, { i: "gauge", k: @tr("This PC"), v: AppState.hub.verdict-pc }]: HubCard {
+                    visible: root.has-compat && c.v != "";
+                    x: (i + 2) * root.step; y: root.th;
+                    width: root.cw; height: root.ch;
+                    clicked => { AppState.click(Zone.hub-compat, 0); }
+                    VerticalLayout {
+                        padding: (22px * S.k);
+                        spacing: (12px * S.k);
+                        alignment: start;
+                        CardHead { icon: c.i; text: c.k; }
+                        Text { text: c.v; font-size: Type.sub; color: Theme.text; wrap: word-wrap; overflow: elide; max-height: (150px * S.k); }
                     }
                 }
             }
-            // Versions
-            sec-versions := VerticalLayout {
+
+            // The game on each platform: how it should play here, how easy it is to get, and which
+            // to pick. Choosing one shows the game there. Under them, that platform's releases.
+            sec-versions := Rectangle {
                 init => { AppState.hub-at-versions = self.y; }
                 changed y => { AppState.hub-at-versions = self.y; }
-                padding-top: (AppState.hub.versions.length > 0 || AppState.hub.release-count > 1) ? (56px * S.k) : 0;
-                spacing: (18px * S.k);
-                if (AppState.hub.versions.length > 0 || AppState.hub.release-count > 1): Text { text: @tr("Versions"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
-                // The game on each platform: how it should play here, how easy it is to get,
-                // and which to pick. Choosing one shows the game there.
-                if AppState.hub.versions.length > 0: VerticalLayout {
-                    spacing: (12px * S.k);
-                    padding-bottom: (18px * S.k);
-                    HorizontalLayout {
-                        spacing: (14px * S.k);
-                        for v[i] in AppState.hub.versions: Rectangle {
-                            property <bool> f: AppState.zone == Zone.versions && AppState.idx == i && AppState.overlay == 1;
-                            horizontal-stretch: 1;
-                            height: (116px * S.k);
-                            border-radius: (16px * S.k);
-                            background: v.current ? #ffffff1c : #ffffff0d;
-                            border-width: v.current ? (2px * S.k) : 1px;
-                            border-color: v.current ? Theme.accent : Theme.line;
-                            FocusRing { w: parent.width; h: parent.height; on: f; radius: (16px * S.k); glow: false; }
-                            animate background, border-color { duration: Motion.micro; easing: Motion.standard; }
-                            VerticalLayout {
-                                padding: (16px * S.k);
-                                spacing: (5px * S.k);
-                                HorizontalLayout {
-                                    spacing: (10px * S.k);
-                                    Text {
-                                        text: v.platform;
-                                        font-size: (22px * S.k);
-                                        font-weight: 800;
-                                        letter-spacing: (0.5px * S.k);
-                                        color: v.platform == "PS4" ? #b8d8ff : v.platform == "PC" ? #a8f0cc : #ffffff;
-                                        vertical-alignment: center;
-                                    }
-                                    if v.best: Rectangle {
-                                        width: best-text.preferred-width + (18px * S.k);
-                                        height: (26px * S.k);
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: (13px * S.k);
-                                        background: Theme.ok.with-alpha(0.18);
-                                        border-width: 1px;
-                                        border-color: Theme.ok.with-alpha(0.45);
-                                        best-text := Text { text: @tr("Best for this PC"); font-size: (14px * S.k); font-weight: 700; color: Theme.ok; }
-                                    }
-                                    Rectangle { horizontal-stretch: 1; }
-                                    if v.current: Text { text: @tr("Showing"); font-size: (14px * S.k); font-weight: 600; color: Theme.text3; vertical-alignment: center; }
-                                }
-                                Text {
-                                    text: v.verdict;
-                                    font-size: (18px * S.k);
-                                    font-weight: 600;
-                                    color: v.verdict-kind == 1 ? Theme.ok : v.verdict-kind == 2 ? Theme.warn : v.verdict-kind == 3 ? Theme.danger : Theme.text2;
-                                    overflow: elide;
-                                }
-                                Text { text: v.detail; font-size: (16px * S.k); color: Theme.text3; overflow: elide; }
+                height: root.has-versions || root.has-releases ? root.th + (root.has-versions ? root.ch + root.note-h : 0px) + (root.has-releases ? root.release-h : 0px) + root.sg : 0;
+                if root.has-versions || root.has-releases: SectionTitle { x: 0; y: 0; text: @tr("Versions"); }
+                for v[i] in AppState.hub.versions: HubCard {
+                    x: i * root.step; y: root.th;
+                    width: root.cw; height: root.ch;
+                    on: AppState.zone == Zone.versions && AppState.idx == i;
+                    clicked => { AppState.click(Zone.versions, i); }
+                    VerticalLayout {
+                        padding: (22px * S.k);
+                        spacing: (4px * S.k);
+                        HorizontalLayout {
+                            Text {
+                                text: v.platform; font-size: Type.body; font-weight: 700; vertical-alignment: center;
+                                color: v.platform == "PS4" ? #b8d8ff : v.platform == "PC" ? #a8f0cc : #ffffff;
                             }
-                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.versions, i); } }
+                            Rectangle { horizontal-stretch: 1; }
+                            if v.current: HorizontalLayout {
+                                spacing: (6px * S.k);
+                                VerticalLayout { alignment: center; Image { source: Icons.check; colorize: Theme.text2; width: 16px * S.t; height: self.width; } }
+                                Text { text: @tr("Showing"); font-size: Type.hint; color: Theme.text2; vertical-alignment: center; }
+                            }
                         }
+                        if v.best: Text { text: @tr("Best for this PC"); font-size: Type.hint; font-weight: 600; color: Theme.ok; overflow: elide; }
+                        Rectangle { vertical-stretch: 1; }
+                        Text {
+                            text: v.verdict; font-size: Type.label; font-weight: 600; overflow: elide;
+                            color: v.verdict-kind == 1 ? Theme.ok : v.verdict-kind == 2 ? Theme.warn : v.verdict-kind == 3 ? Theme.danger : Theme.text;
+                        }
+                        Text { text: v.detail; font-size: Type.hint; color: Theme.text2; wrap: word-wrap; overflow: elide; height: Type.hint * 2.5; }
                     }
-                    Text { text: @tr("Each version has its own saves and updates."); font-size: (15px * S.k); color: Theme.text3; }
                 }
-                // Other releases of this version (editions, regions, updates): big arrows, plain words.
-                if AppState.hub.release-count > 1: Rectangle {
-                    height: (72px * S.k); border-radius: Shape.row; background: #ffffff0d;
-                    border-width: 1px;
-                    border-color: Theme.line;
-                    RowFocus { on: AppState.zone == Zone.releases; }
+                if root.has-versions: Text { x: 0; y: root.th + root.ch + (12px * S.k); text: @tr("Each version has its own saves and updates."); font-size: Type.hint; color: Theme.hint; }
+                // Other releases of this version (editions, regions, updates): ◂ ▸ steps through them.
+                if root.has-releases: HubCard {
+                    x: 0; y: root.th + (root.has-versions ? root.ch + root.note-h : 0px);
+                    width: 4 * root.step - root.gap; height: root.release-h;
+                    on: AppState.zone == Zone.releases;
+                    clicked => { AppState.click(Zone.releases, 0); }
                     HorizontalLayout {
-                        spacing: (16px * S.k); padding-left: (10px * S.k); padding-right: (10px * S.k);
-                        Rectangle {
-                            width: (52px * S.k);
-                            Rectangle {
-                                width: (52px * S.k); height: (52px * S.k); border-radius: (26px * S.k);
-                                background: AppState.zone == Zone.releases ? #ffffff2e : #ffffff14;
-                                Image { source: Icons.chevl; colorize: Theme.text; width: (30px * S.k); height: (30px * S.k); }
+                        spacing: (16px * S.k); padding-left: (16px * S.k); padding-right: (16px * S.k);
+                        for d in [-1, 0, 1]: Rectangle {
+                            horizontal-stretch: d == 0 ? 1 : 0;
+                            width: d == 0 ? parent.width - (168px * S.k) : (52px * S.k);
+                            if d != 0: Rectangle {
+                                width: (52px * S.k); height: self.width; border-radius: self.width / 2;
+                                background: ta-rel.has-hover || AppState.zone == Zone.releases ? #ffffff2e : #ffffff14;
+                                Image { source: d < 0 ? Icons.chevl : Icons.chevr; colorize: Theme.text; width: (28px * S.k); height: self.width; }
+                                ta-rel := TouchArea { mouse-cursor: pointer; clicked => { AppState.hub-release(d); } }
                             }
-                            TouchArea { mouse-cursor: pointer; clicked => { AppState.hub-release(-1); } }
-                        }
-                        VerticalLayout {
-                            alignment: center; spacing: (2px * S.k); horizontal-stretch: 1;
-                            Text { text: AppState.hub.release-label; font-size: (20px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                            if AppState.hub.release-detail != "": Text { text: AppState.hub.release-detail; font-size: (16px * S.k); color: Theme.text3; overflow: elide; }
-                        }
-                        Text { text: @tr("Choose another release"); font-size: (17px * S.k); color: AppState.zone == Zone.releases ? Theme.text : Theme.text2; vertical-alignment: center; }
-                        Rectangle {
-                            width: (52px * S.k);
-                            Rectangle {
-                                width: (52px * S.k); height: (52px * S.k); border-radius: (26px * S.k);
-                                background: AppState.zone == Zone.releases ? #ffffff2e : #ffffff14;
-                                Image { source: Icons.chevr; colorize: Theme.text; width: (30px * S.k); height: (30px * S.k); }
+                            if d == 0: HorizontalLayout {
+                                spacing: (24px * S.k);
+                                VerticalLayout {
+                                    alignment: center; spacing: (2px * S.k); horizontal-stretch: 1;
+                                    Text { text: AppState.hub.release-label; font-size: Type.label; font-weight: 600; color: Theme.text; overflow: elide; }
+                                    if AppState.hub.release-detail != "": Text { text: AppState.hub.release-detail; font-size: Type.hint; color: Theme.text2; overflow: elide; }
+                                }
+                                Text { text: @tr("Choose another release"); font-size: Type.hint; color: Theme.text2; vertical-alignment: center; }
                             }
-                            TouchArea { mouse-cursor: pointer; clicked => { AppState.hub-release(1); } }
                         }
                     }
                 }
             }
-            // Trailers & screenshots
-            sec-shots := VerticalLayout {
+
+            // The trailer, then the screenshots, on past the screen's right edge.
+            sec-shots := Rectangle {
                 init => { AppState.hub-at-shots = self.y; }
                 changed y => { AppState.hub-at-shots = self.y; }
-                padding-top: AppState.hub.shots.length > 0 ? (56px * S.k) : 0;
-                spacing: (18px * S.k);
-                if AppState.hub.shots.length > 0: Text { text: @tr("Trailers & screenshots"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
-                if AppState.hub.shots.length > 0: VerticalLayout {
-                    padding-top: 0;
-                    spacing: (14px * S.k);
-                    Rectangle {
-                    height: (262px * S.k);
-                    Flickable {
-                        // To the screen's edge, as a console's media rows (from a gutter
-                        // before the column, so rings/glows aren't cut).
-                        x: -(30px * S.k);
-                        width: AppState.win-w - (96px * S.k) + (30px * S.k);
-                        height: parent.height;
-                        interactive: false;
-                        content-x: AppState.shots-x;
-                        animate content-x { duration: Motion.long; easing: Motion.standard; }
-                        content-width: AppState.hub.shots.length * (424px * S.k) + (72px * S.k);
-                        for s[i] in AppState.hub.shots: Rectangle {
-                            x: (30px * S.k) + i * (424px * S.k);
-                            y: (12px * S.k);
-                            width: (400px * S.k);
-                            height: (225px * S.k);
-                            FocusRing { w: parent.width; h: parent.height; on: AppState.zone == Zone.shots && AppState.idx == i && AppState.overlay == 1; radius: (16px * S.k); }
-                            Rectangle {
-                                border-radius: (16px * S.k);
-                                clip: true;
-                                background: Theme.panel;
-                                Shimmer { active: !s.loaded; }
-                                Image {
-                                    source: s.image;
-                                    width: parent.width;
-                                    height: parent.height;
-                                    image-fit: cover;
-                                    opacity: s.loaded ? 1 : 0;
-                                    animate opacity { duration: Motion.base; easing: Motion.standard; }
-                                }
-                            }
-                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.shots, i); } }
+                property <bool> some: AppState.hub.shots.length > 0;
+                height: self.some ? root.th + root.ch + root.sg : 0;
+                if sec-shots.some: SectionTitle { x: 0; y: 0; text: @tr("Trailers & screenshots"); }
+                Rectangle {
+                    // The highlight moves on the same clock, so the two arrive together.
+                    x: AppState.shots-x; y: root.th; width: 0; height: root.ch;
+                    animate x { duration: Motion.medium; easing: Motion.row; }
+                    for s[i] in AppState.hub.shots: HubCard {
+                        x: i * root.step; y: 0;
+                        width: root.cw; height: root.ch;
+                        cut: true;
+                        on: AppState.zone == Zone.shots && AppState.idx == i;
+                        clicked => { AppState.click(Zone.shots, i); }
+                        Shimmer { active: !s.loaded && !s.video; }
+                        Image {
+                            source: s.image;
+                            width: parent.width;
+                            height: parent.height;
+                            image-fit: cover;
+                            opacity: s.loaded ? 1 : 0;
+                            animate opacity { duration: Motion.base; easing: Motion.standard; }
                         }
-                    }
+                        if s.video: Rectangle { background: @linear-gradient(0deg, #05070fd9 0%, #05070f33 60%); }
+                        if s.video: Rectangle {
+                            width: (72px * S.k); height: self.width; border-radius: self.width / 2;
+                            background: #05070fb3;
+                            border-width: (2px * S.k); border-color: #ffffffd9;
+                            Image { x: (24px * S.k); source: Icons.play; colorize: #ffffff; width: (28px * S.k); height: self.width; }
+                        }
+                        if s.video: Text { x: (22px * S.k); y: parent.height - self.height - (18px * S.k); text: @tr("Trailer"); font-size: Type.label; font-weight: 600; color: Theme.text; }
                     }
                 }
             }
-            // Details
+
+            // Details: the few that matter as cards; the rest a press away, in groups.
             sec-details := VerticalLayout {
                 init => { AppState.hub-at-details = self.y; }
                 changed y => { AppState.hub-at-details = self.y; }
-                padding-top: true ? (56px * S.k) : 0;
-                spacing: (18px * S.k);
-                if true: Text { text: @tr("Details"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
-                for fr in AppState.hub.facts: HorizontalLayout {
-                    spacing: (14px * S.k);
-                    padding-bottom: (14px * S.k);
-                    for f in fr.items: Rectangle {
-                        width: (AppState.hub-text-w - (28px * S.k)) / 3;
-                        height: (92px * S.k);
-                        border-radius: (16px * S.k);
-                        background: #0b1020b8;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        VerticalLayout {
-                            padding-left: (22px * S.k);
-                            padding-right: (16px * S.k);
-                            alignment: center;
-                            spacing: (6px * S.k);
-                            Text { text: f.key; font-size: (15px * S.k); font-weight: 600; letter-spacing: (1.5px * S.k); color: Theme.text3; }
-                            Text { text: f.value; font-size: (21px * S.k); font-weight: 500; overflow: elide;
-                                color: f.kind == 1 ? Theme.ok : f.kind == 2 ? Theme.warn : f.kind == 3 ? Theme.danger : f.kind == 4 ? Theme.text3 : Theme.text; }
+                padding-bottom: root.sg;
+                SectionTitle { height: root.th; text: @tr("Details"); }
+                if root.has-facts: Rectangle {
+                    height: root.fact-h + root.gap;
+                    for fr in AppState.hub.facts: Rectangle {
+                        for f[i] in fr.items: HubCard {
+                            x: i * root.step; y: 0;
+                            width: root.cw; height: root.fact-h;
+                            clicked => { AppState.click(Zone.hub-details, 0); }
+                            VerticalLayout {
+                                padding-left: (22px * S.k);
+                                padding-right: (16px * S.k);
+                                alignment: center;
+                                spacing: (4px * S.k);
+                                Text { text: f.key; font-size: Type.hint; color: Theme.hint; overflow: elide; }
+                                Text { text: f.value; font-size: Type.body; font-weight: 600; overflow: elide;
+                                    color: f.kind == 1 ? Theme.ok : f.kind == 2 ? Theme.warn : f.kind == 3 ? Theme.danger : f.kind == 4 ? Theme.hint : Theme.text; }
+                            }
                         }
                     }
                 }
-                Rectangle {
-                    height: (50px * S.k); border-radius: Shape.row;
-                    background: #ffffff08;
-                    border-width: 1px;
-                    border-color: Theme.line;
-                    RowFocus { on: AppState.zone == Zone.hub-details; }
-                    Text { text: AppState.hub-details-open ? @tr("−  Hide technical details") : @tr("+  Technical details & installed game"); font-size: (18px * S.k); color: Theme.text2; }
-                    TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.hub-details, 0); } }
-                }
-                if AppState.hub-details-open: VerticalLayout {
-                    padding-top: (16px * S.k); spacing: (10px * S.k);
-                    for fr in AppState.hub.details: VerticalLayout {
-                        spacing: (10px * S.k);
-                        for f in fr.items: HorizontalLayout {
-                            spacing: (18px * S.k);
-                            Text { text: f.key; width: (280px * S.k); font-size: (17px * S.k); color: Theme.text3; }
-                            Text { text: f.value; font-size: (19px * S.k); color: Theme.text2; wrap: word-wrap; horizontal-stretch: 1; }
+                HorizontalLayout {
+                    alignment: start;
+                    HubCard {
+                        width: 4 * root.step - root.gap; height: root.more-h;
+                        on: AppState.zone == Zone.hub-details;
+                        clicked => { AppState.click(Zone.hub-details, 0); }
+                        Text { x: (22px * S.k); text: @tr("Technical details"); font-size: Type.label; font-weight: 500; color: Theme.text; }
+                        Image {
+                            x: parent.width - self.width - (22px * S.k);
+                            source: Icons.chevd; colorize: Theme.text2; width: (26px * S.k); height: self.width;
+                            transform-rotation: AppState.hub-details-open ? 180deg : 0deg;
+                            animate transform-rotation { duration: Motion.base; easing: Motion.standard; }
                         }
+                    }
+                }
+                if AppState.hub-details-open: HorizontalLayout {
+                    padding-top: (30px * S.k);
+                    spacing: (64px * S.k);
+                    alignment: start;
+                    for side in [AppState.hub.details-a, AppState.hub.details-b]: VerticalLayout {
+                        alignment: start;
+                        width: (4 * root.step - root.gap - (64px * S.k)) / 2;
+                        for g in side: DetailGroup { group: g; w: (4 * root.step - root.gap - (64px * S.k)) / 2; }
                     }
                 }
             }
+
             // About
             sec-about := VerticalLayout {
                 init => { AppState.hub-at-about = self.y; }
                 changed y => { AppState.hub-at-about = self.y; }
-                padding-top: AppState.hub.about.length > 0 ? (56px * S.k) : 0;
-                spacing: (18px * S.k);
-                if AppState.hub.about.length > 0: Text { text: @tr("About"); font-size: (30px * S.k); font-weight: 600; color: Theme.text; }
+                if AppState.hub.about.length > 0: SectionTitle { height: root.th; text: @tr("About"); }
                 if AppState.hub.about.length > 0: VerticalLayout {
                     spacing: (16px * S.k);
                     for p in AppState.hub.about: Text {
                         // Explicit width: wrapped text inside a nested block is otherwise measured
                         // unwrapped (one line), which made the page too short to scroll to the end.
-                        width: min(AppState.hub-text-w, (1120px * S.k));
+                        width: min(AppState.hub-text-w, 1120px * S.t);
                         text: p;
-                        font-size: (21px * S.k);
+                        font-size: Type.label;
                         color: Theme.text2;
                         wrap: word-wrap;
                     }
                 }
             }
         }
+
+        // The one highlight of the cards (the buttons have their own shape and light up whole). Where
+        // it was is kept while the focus is elsewhere, so it fades in place instead of running off.
+        ring := GlideRing {
+            property <int> zn: -1;
+            property <int> i;
+            property <int> at: AppState.overlay == 1 && AppState.zone != Zone.hub ? AppState.zone * 1000 + AppState.idx : -1;
+            function place() {
+                if (self.at >= 0 && AppState.zone != Zone.desc) { self.zn = AppState.zone; self.i = AppState.idx; self.on = true; } else { self.on = false; }
+            }
+            init => { self.place(); }
+            changed at => { self.place(); }
+            on: false;
+            radius: (18px * S.k);
+            at-x: self.zn == Zone.shots ? self.i * root.step + AppState.shots-x
+                : self.zn == Zone.hub-activity || self.zn == Zone.versions ? self.i * root.step : 0px;
+            at-y: root.th + (self.zn == Zone.hub-activity ? sec-activity.y : self.zn == Zone.hub-compat ? sec-compat.y
+                : self.zn == Zone.versions ? sec-versions.y
+                : self.zn == Zone.releases ? sec-versions.y + (root.has-versions ? root.ch + root.note-h : 0px)
+                : self.zn == Zone.shots ? sec-shots.y
+                : sec-details.y + (root.has-facts ? root.fact-h + root.gap : 0px));
+            w: self.zn == Zone.releases || self.zn == Zone.hub-details ? 4 * root.step - root.gap : self.zn == Zone.hub-compat ? root.cw + root.step : root.cw;
+            h: self.zn == Zone.releases ? root.release-h : self.zn == Zone.hub-details ? root.more-h : root.ch;
+        }
+    }
+
+    // ---------------------------------------------------------------- over the page
+    // Scrolled, the top is a solid band with the game's name: nothing reads through Back.
+    Rectangle {
+        y: 0; height: root.band;
+        opacity: root.scrolled ? 1 : 0;
+        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        Rectangle { y: 0; height: parent.height - (20px * S.k); background: #070a13; }
+        Rectangle { y: parent.height - (20px * S.k); height: (20px * S.k); background: @linear-gradient(180deg, #070a13 0%, #070a1300 100%); }
+    }
+    ScreenHeader {
+        y: (24px * S.k);
+        back: true;
+        clicked => { AppState.click(Zone.hub, -1); }
+        Text {
+            x: (72px * S.k);
+            y: (parent.height - self.height) / 2 + (root.scrolled ? 0px : (14px * S.k));
+            width: parent.width - self.x;
+            text: AppState.hub.title;
+            font-size: Type.head; font-weight: 600; color: Theme.text; overflow: elide;
+            opacity: root.scrolled ? 1 : 0;
+            animate opacity { duration: Motion.base; easing: Motion.standard; }
+            animate y { duration: Motion.medium; easing: Motion.glide; }
+        }
+    }
+    // The hints: over the first row's title on the first view, then at the bottom on a shade.
+    Rectangle {
+        y: AppState.win-h - self.height; height: (110px * S.k);
+        background: @linear-gradient(180deg, #05070f00 0%, #05070fe6 65%);
+        opacity: root.scrolled ? 1 : 0;
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+    }
+    HintBar {
+        pad: AppState.pad-hints;
+        y: root.scrolled ? AppState.win-h - self.height - (38px * S.k) : AppState.win-h - root.peek;
+        animate y { duration: Motion.long; easing: Motion.glide; }
+        hints: AppState.pad-hints
+            ? [{ k: "✕", l: @tr("Select") }, { k: "□", l: @tr("Trailer") }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Back") }]
+            : [{ k: "Enter", l: @tr("Select") }, { k: "T", l: @tr("Trailer") }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }];
     }
 }

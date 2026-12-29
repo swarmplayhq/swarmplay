@@ -1,6 +1,6 @@
 import { Motion, MotionPrefs, FocusPrefs, S, Theme, Icons, Zone } from "theme.slint";
 import { Intro } from "intro.slint";
-import { HintBar, BackButton } from "widgets.slint";
+import { HintBar } from "widgets.slint";
 import { DownloadsPage, DownloadConsent, DownloadPanel } from "downloads.slint";
 import { LibrarySortPicker } from "library.slint";
 import { Palette } from "std-widgets.slint";
@@ -163,21 +163,6 @@ export component AppWindow inherits Window {
 
         // ------------------------------------------------------------ GAME HUB
         if AppState.overlay == 1 || AppState.hub-open: HubScreen {}
-
-        // The page scrolls under a dark band, so Back always reads.
-        if AppState.overlay == 1: Rectangle {
-            y: 0;
-            height: (124px * S.k);
-            background: @linear-gradient(180deg, #04060ef7 0%, #04060ed9 55%, #04060e00 100%);
-            opacity: AppState.hub-y < -1px ? 1 : 0;
-            animate opacity { duration: Motion.short; easing: Motion.standard; }
-        }
-        if AppState.overlay == 1: BackButton {
-            x: (96px * S.k);
-            y: (44px * S.k);
-            pad: AppState.pad-hints;
-            clicked => { AppState.click(Zone.hub, -1); }
-        }
 
         // ------------------------------------------------------------ SETTINGS
         // The whole screen, as a console's: first the sections as one list (Quit under them),

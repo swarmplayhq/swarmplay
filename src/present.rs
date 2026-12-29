@@ -58,47 +58,6 @@ fn compat_chip(e: Option<&crate::compat::Entry>, platform: crate::platform::Plat
     }
 }
 
-/// A Game Hub fact's heading in the interface's language. The code keeps the English one (some
-/// are filtered by it); this is only what's shown.
-fn fact_label(key: &str) -> String {
-    match key {
-        "YOUR RESULT" => tr!("YOUR RESULT"),
-        "ON LINUX" => tr!("ON LINUX"),
-        "ON WINDOWS" => tr!("ON WINDOWS"),
-        "LAST TESTED" => tr!("LAST TESTED"),
-        "TESTED ON" => tr!("TESTED ON"),
-        "PUBLISHER" => tr!("PUBLISHER"),
-        "RELEASE" => tr!("RELEASE"),
-        "SIZE" => tr!("SIZE"),
-        "MODE" => tr!("MODE"),
-        "TITLE ID" => tr!("TITLE ID"),
-        "REGION" => tr!("REGION"),
-        "UPDATE" => tr!("UPDATE"),
-        "SHARING IT (SEEDERS)" => tr!("SHARING IT (SEEDERS)"),
-        "GETTING IT (LEECHERS)" => tr!("GETTING IT (LEECHERS)"),
-        "COUNTED" => tr!("COUNTED"),
-        "RELEASE VERSION" => tr!("RELEASE VERSION"),
-        "DEVELOPER" => tr!("DEVELOPER"),
-        "FORMAT" => tr!("FORMAT"),
-        "CONSOLE FIRMWARE NOTE" => tr!("CONSOLE FIRMWARE NOTE"),
-        "INTERFACE LANGUAGES" => tr!("INTERFACE LANGUAGES"),
-        "AUDIO LANGUAGES" => tr!("AUDIO LANGUAGES"),
-        "SOURCE" => tr!("SOURCE"),
-        "PLAY TIME" => tr!("PLAY TIME"),
-        "LAST PLAYED" => tr!("LAST PLAYED"),
-        "INSTALLED VERSION" => tr!("INSTALLED VERSION"),
-        "LOCATION" => tr!("LOCATION"),
-        "AVAILABILITY" => tr!("AVAILABILITY"),
-        "VERSION" => tr!("VERSION"),
-        "PLAYERS" => tr!("PLAYERS"),
-        "DOWNLOAD SIZE" => tr!("DOWNLOAD SIZE"),
-        "METACRITIC" => tr!("METACRITIC"),
-        "STEAM" => tr!("STEAM"),
-        "STARTS WITH" => tr!("STARTS WITH"),
-        key => key.to_string(),
-    }
-}
-
 /// "3 players" / "1 player".
 fn players(p: i64) -> String {
     tr!("{n} player" | "{n} players" % p.max(0) as u64)
@@ -1556,7 +1515,10 @@ impl App {
         if let Some(outlook) = self.outlook(t) {
             h.verdict = outlook.headline().into();
             h.verdict_kind = outlook.kind();
-            h.verdict_detail = self.verdict_detail(t).into();
+            let (seen, source) = self.verdict_detail(t);
+            h.verdict_detail = seen.into();
+            h.verdict_source = source.into();
+            h.verdict_pc = self.hub_pc_line(t).unwrap_or_default().into();
         }
         // Something about this game (it crashed, it couldn't start) comes before what Download means.
         let key = self.game_key(t);
@@ -1581,11 +1543,11 @@ impl App {
             .unwrap_or_default();
         let summary: Vec<Fact> = [
             pc_runs,
-            availability.map(|(a, text)| (fact_label("AVAILABILITY"), text, a.kind())),
-            Some(if let Some(local) = t.local { (fact_label("INSTALLED VERSION"), self.locals[local].l.version.clone(), 0) }
-                else { (fact_label("VERSION"), g.map(|g| g.version.clone()).unwrap_or_default(), 0) }),
-            Some((fact_label("PLAYERS"), mode, 0)),
-            Some((fact_label("DOWNLOAD SIZE"), g.and_then(size_label).unwrap_or_default(), 0)),
+            availability.map(|(a, text)| (crate::hub_page::detail_label("AVAILABILITY"), text, a.kind())),
+            Some(if let Some(local) = t.local { (crate::hub_page::detail_label("INSTALLED VERSION"), self.locals[local].l.version.clone(), 0) }
+                else { (crate::hub_page::detail_label("VERSION"), g.map(|g| g.version.clone()).unwrap_or_default(), 0) }),
+            Some((crate::hub_page::detail_label("PLAYERS"), mode, 0)),
+            Some((crate::hub_page::detail_label("DOWNLOAD SIZE"), g.and_then(size_label).unwrap_or_default(), 0)),
         ].into_iter().flatten().filter(|(_, v, _)| !v.is_empty()).take(3)
             .map(|(k, v, kind)| Fact { key: k.into(), value: v.into(), kind }).collect();
         h.facts = model(summary.chunks(3).map(|c| FactRow { items: model(c.to_vec()) }).collect());
@@ -1603,22 +1565,21 @@ impl App {
                 facts.push(("STARTS WITH", m.launch.clone()));
             }
         }
-        let details: Vec<Fact> = facts.into_iter().filter(|(k, v)| !v.is_empty()
-            && !matches!(*k, "SIZE" | "PUBLISHER" | "RELEASE" | "REGION"))
-            .map(|(k, v)| Fact { key: fact_label(k).into(), value: v.into(), kind: 0 }).collect();
-        h.details = model(vec![FactRow { items: model(details) }]);
+        let (left, right) = crate::hub_page::detail_columns(facts);
+        h.details_a = model(left);
+        h.details_b = model(right);
 
         h.activity = model(self.hub_activity_cards(t, &mut keys));
 
         let shots_urls = self.hub_shots.clone();
         let mut shots = Vec::new();
-        for u in &shots_urls {
-            let r = req_url(u, 480, 0.0);
+        let trailer = (self.hub_trailer_cards() > 0).then(|| (self.hub_trailer_art(t), true));
+        for (r, video) in trailer.into_iter().chain(shots_urls.iter().map(|u| (req_url(u, 480, 0.0), false))) {
             if let Some(r) = &r {
                 keys.insert(r.key.clone());
             }
             let img = self.get_img(&r, prio::DETAIL - 1);
-            shots.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video: false });
+            shots.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video });
         }
         h.shots = model(shots);
 
@@ -1635,12 +1596,11 @@ impl App {
         self.ui().st().set_hub(h);
     }
 
-    /// The results behind the Hub's verdict, in smaller text under it: what was seen on Linux
-    /// and elsewhere, where that comes from, and this PC.
-    fn verdict_detail(&self, t: Target) -> String {
+    /// The results behind the Hub's verdict: what was seen on Linux and elsewhere, and where that
+    /// comes from.
+    fn verdict_detail(&self, t: Target) -> (String, String) {
         let platform = self.target_platform(t);
         let low = |s: &str| -> String { let mut c = s.chars(); c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default() };
-        let mut lines = Vec::new();
         match self.target_compat(t) {
             Some(e) => {
                 let mut seen = Vec::new();
@@ -1664,91 +1624,30 @@ impl App {
                 } else if !e.on_linux && !e.mine {
                     seen.push(tr!("On {0}: {1}", e.source(), low(e.status.meaning())));
                 }
-                lines.push(seen.join(" · "));
                 let date = util::fmt_date(util::parse_iso_date(&e.tested_date()));
                 let reports = match e.reports { 0 => String::new(), n => format!(" ({})", tr!("{n} report" | "{n} reports" % n)) };
-                if e.reports > 0 || !date.is_empty() {
+                let source = if e.reports > 0 || !date.is_empty() {
                     let from = if date.is_empty() { tr!("From the {} community list", platform.emulator()) }
                         else { tr!("From the {0} community list, last tested {1}", platform.emulator(), date) };
-                    lines.push(format!("{from}{reports}"));
-                }
+                    format!("{from}{reports}")
+                } else { String::new() };
+                (seen.join("\n"), source)
             }
-            None => lines.push(tr!("Nobody has reported how far it gets on {} yet", platform.emulator())),
-        }
-        lines.extend(self.pc_line(t));
-        lines.join("\n")
-    }
-
-    /// The Game Hub's Activity row, for an installed game: how long it's been played, your captures
-    /// of it (the latest behind), and its files (size and where).
-    fn hub_activity_cards(&mut self, t: Target, keys: &mut HashSet<String>) -> Vec<crate::ActivityCard> {
-        self.hub_activity.clear();
-        self.hub_capture = None;
-        let Some(l) = t.local else { return Vec::new() };
-        let (name, path) = (self.locals[l].name.clone(), self.locals[l].l.path.clone());
-        let mut cards = Vec::new();
-        let pt = self.playtime(&self.locals[l].l);
-        let (value, sub) = if pt.total >= 60.0 {
-            let last = util::fmt_last_played(pt.last);
-            let times = tr!("Played {n} time" | "Played {n} times" % pt.count.max(1));
-            (util::fmt_duration_words(pt.total), if last.is_empty() { times } else { format!("{times} · {}", tr!("Last played {}", last.to_lowercase())) })
-        } else {
-            (tr!("Not played yet"), tr!("Your play time shows here"))
-        };
-        cards.push(crate::ActivityCard { icon: "gamepad".into(), kicker: tr!("PLAY TIME").into(), value: value.into(), sub: sub.into(), ..Default::default() });
-        self.hub_activity.push("playtime");
-
-        let folder = crate::media::folder_for(&name);
-        let mine: Vec<std::path::PathBuf> = crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()])
-            .into_iter().filter(|p| crate::media::game_of(p).as_deref() == Some(folder.as_str())).collect();
-        let mut card = crate::ActivityCard { icon: "camera".into(), kicker: tr!("YOUR CAPTURES").into(), ..Default::default() };
-        if let Some(latest) = mine.first() {
-            card.value = tr!("{n} capture" | "{n} captures" % mine.len()).into();
-            card.sub = crate::media::caption(latest).into();
-            let r = shot_req(&latest.to_string_lossy(), 480);
-            if let Some(r) = &r { keys.insert(r.key.clone()); }
-            if let Some(img) = self.get_img(&r, prio::DETAIL) { card.image = img; card.has_image = true; }
-            self.hub_capture = Some(latest.to_string_lossy().into_owned());
-        } else {
-            card.value = tr!("No captures yet").into();
-            card.sub = tr!("In the game, Create takes a screenshot or a clip").into();
-        }
-        cards.push(card);
-        self.hub_activity.push("captures");
-
-        let size = t.game.and_then(|g| size_label(&self.games[g].g)).unwrap_or_else(|| tr!("Installed"));
-        let place = path.parent().map(|p| util::display_path(&p.to_string_lossy())).unwrap_or_default();
-        cards.push(crate::ActivityCard { icon: "disk".into(), kicker: tr!("GAME FILES").into(), value: size.into(),
-            sub: tr!("In {} · move or delete", place).into(), ..Default::default() });
-        self.hub_activity.push("files");
-        cards
-    }
-
-    /// ✕ on an Activity card: its part (your play history, the capture, the installed games).
-    pub fn hub_activity_pressed(&mut self) {
-        match self.hub_activity.get(self.idx.max(0) as usize).copied() {
-            Some("playtime") => self.open_profile_page(),
-            Some("captures") => match self.hub_capture.clone() {
-                Some(at) => { self.open_gallery_at(Some(&at)); }
-                None => self.open_media(),
-            },
-            Some("files") => {
-                let path = self.hub.and_then(|t| t.local).map(|l| self.locals[l].l.path.clone());
-                self.open_games(None, path.as_deref());
-            }
-            _ => {}
+            None => (tr!("Nobody has reported how far it gets on {} yet", platform.emulator()), String::new()),
         }
     }
 
     pub fn scroll_hub(&mut self) {
         // The Hub's sections report where they start (ui/app.slint): the chosen one comes to
-        // just under the top, as a page scrolls on a console.
+        // just under the top's band, as a page scrolls on a console.
         let ui = self.ui();
-        let at = |l: f32| l / self.scale - 110.0;
+        let at = |l: f32| l / self.scale - 124.0;
         // Never scroll past the real end of the page (measured by the UI, not estimated).
         let max = ((ui.st().get_hub_content_h() - ui.st().get_hub_view_h()) / self.scale).max(0.0);
         let about = at(ui.st().get_hub_at_about());
         let y = match self.zone {
+            Z_HUB_ACTIVITY => at(ui.st().get_hub_at_activity()),
+            Z_HUB_COMPAT => at(ui.st().get_hub_at_compat()),
             Z_VERSIONS | Z_RELEASES => at(ui.st().get_hub_at_versions()),
             Z_SHOTS => at(ui.st().get_hub_at_shots()),
             Z_HUB_DETAILS => at(ui.st().get_hub_at_details()),
@@ -1777,8 +1676,9 @@ impl App {
 
     /// The viewer's full-size copies of the selected screenshot and the next one.
     pub fn prefetch_viewer(&mut self) {
+        let first = (self.idx - self.hub_trailer_cards()).max(0) as usize;
         for d in 0..2 {
-            if let Some(u) = self.hub_shots.get(self.idx.max(0) as usize + d).cloned() {
+            if let Some(u) = self.hub_shots.get(first + d).cloned() {
                 if let Some(r) = req_url(&u, 1920, 0.0) {
                     self.images.want(&r.key, r.src, r.w, r.crop, prio::PREFETCH + 2);
                 }
@@ -1789,9 +1689,10 @@ impl App {
     pub fn scroll_shots(&mut self) {
         self.prefetch_viewer();
         let (w, _) = self.logical_size();
-        let view = w - 96.0 + 30.0;
-        let x = self.idx as f32 * 424.0;
-        let total = self.hub_shots.len() as f32 * 424.0 + 72.0;
+        // The cards' step and the page's margins (ui/screens/hub.slint).
+        let view = w - 2.0 * 96.0;
+        let x = self.idx as f32 * 436.0;
+        let total = self.hub_shot_count() as f32 * 436.0 - 16.0;
         self.ui().st().set_shots_x(-(x - view * 0.4).clamp(0.0, (total - view).max(0.0)) * self.scale);
     }
 

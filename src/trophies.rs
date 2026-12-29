@@ -57,6 +57,12 @@ impl TrophySet {
     /// The last time one was earned (0 none).
     pub fn last(&self) -> u64 { self.trophies.iter().filter(|t| t.earned).map(|t| t.when).max().unwrap_or(0) }
 
+    /// The one earned last.
+    pub fn latest(&self) -> Option<&Trophy> { self.trophies.iter().filter(|t| t.earned).max_by_key(|t| t.when) }
+
+    /// How many are earned of each grade: platinum, gold, silver, bronze.
+    pub fn grades(&self) -> [i32; 4] { ['P', 'G', 'S', 'B'].map(|g| self.grade(g).0 as i32) }
+
     pub fn icon(&self, id: i32) -> PathBuf { self.dir.join("Icons").join(format!("TROP{id:03}.PNG")) }
     pub fn game_icon(&self) -> PathBuf { self.dir.join("Icons").join("ICON0.PNG") }
 }
@@ -269,6 +275,7 @@ mod tests {
         assert_eq!(s.grade('B'), (1, 1));
         assert_eq!(s.grade('G'), (0, 1));
         assert_eq!(s.last(), 1764000000);
+        assert_eq!((s.latest().map(|t| t.id), s.grades()), (Some(1), [0, 0, 0, 1]));
         assert!(s.trophies[2].hidden && !s.trophies[3].earned, "hidden=yes and unlockstate=false read right");
         assert_eq!(s.trophies[1].name, "First steps");
     }

@@ -11,6 +11,7 @@ with a throwaway home folder seeded from your cache (no network wait, nothing pe
     UI_MATRIX_VIDEO=1 scripts/ui_matrix.py 1920x1080   # also a video of the run (run.mp4) and the
                                                        # launcher's frame times in launcher.log
     UI_MATRIX_GAMES=PPSA01325,PPSA02342 scripts/ui_matrix.py …   # more stand-in games on Home's row
+    UI_MATRIX_TEXT=130 scripts/ui_matrix.py …                        # with the largest text
     UI_MATRIX_STEPS=00-boot,01-home scripts/ui_matrix.py 1920x1080   # just these steps
 
 Writes dist/ui-matrix/<size>/<screen>.png and a contact sheet per size; another language's go to
@@ -110,22 +111,33 @@ STEPS = [
     ("01c-top-buttons", ["Right", "sleep:0.8"]),
     ("01d-avatar", ["Right", "Right", "sleep:0.5"]),        # past Settings: you (the avatar)
     ("01e-profile-card", ["Return", "sleep:0.6"]),
-    ("01f-profile-page", ["Return", "sleep:1.2"]),           # the card's Profile: your page, your games
-    ("01f2-profile-games", ["Down", "sleep:0.8"]),             # a game you've played, focused
-    ("01f3-profile-trophies", ["Down", "Down", "sleep:1"]),    # down past the captures: your trophies
-    ("01f4-trophy-list", ["Return", "sleep:1.2", "Down", "sleep:0.5"]),  # a game's trophy list
-    ("01g-profile-edit", ["Escape", "sleep:0.8", "Up", "Up", "Up", "sleep:0.6", "Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
+    ("01f-profile-page", ["Return", "sleep:1.2"]),           # the card's Profile: your page, on Overview
+    ("01f2-profile-latest", ["Down", "sleep:0.4", "Down", "sleep:0.8"]),  # past your games: the latest trophies
+    ("01f3-profile-captures", ["Down", "Right", "sleep:0.8"]),  # the latest captures: the header folds away
+    ("01f4-profile-games", ["e", "sleep:1"]),                # R1: every game you've played
+    ("01f5-profile-trophies", ["e", "sleep:1", "Down", "sleep:0.5"]),   # R1: a game a row
+    ("01f6-trophy-list", ["Up", "Return", "sleep:1.2", "Down", "Down", "Down", "sleep:0.5"]),  # a game's trophy list
+    ("01f7-trophy-hidden-shown", ["Down", "Return", "sleep:0.6"]),   # a hidden one, asked for
+    ("01f8-trophies-by-grade", ["slash", "sleep:0.8"]),
+    ("01f9-profile-captures-tab", ["Escape", "sleep:0.6", "e", "sleep:1"]),
+    ("01g-profile-edit", ["Up", "sleep:0.6", "Return", "sleep:1", "Down", "Down", "sleep:0.5"]),   # Edit profile: its rows
+    ("01h-avatars", ["Up", "Up", "Return", "sleep:1.5", "Down", "Right", "Right", "sleep:0.8"]),   # the grid of avatars
+    ("01h2-back-in-edit", ["Escape", "sleep:0.8"]),
     # The installed game: the last before the Game Library tile (never pressed), however many
     # downloads come before it on the row.
     ("02-home-new-game", ["Escape", "sleep:0.4", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "Left", "sleep:0.4"]),
     ("02b-home-peek", ["Down", "Down", "sleep:0.8"]),  # Home scrolled to the Hub's cards
     ("03-hub", ["Return", "sleep:1.5"]),   # the Compatibility card opens the Hub (never Play)
-    ("03a-hub-activity", ["Down", "sleep:0.8"]),            # under the buttons: Activity (play time, captures, files)
+    ("03a-hub-activity", ["Down", "sleep:0.8"]),            # under the buttons: Activity (trophies, play time, captures, files)
+    ("03a2-hub-trophies", ["Return", "sleep:1.2"]),         # the trophies' card: that game's list
+    ("03a3-back-in-hub", ["Escape", "sleep:0.8", "Right", "sleep:0.5"]),
     ("03b-hub-up-to-home", ["Up", "sleep:0.5", "Up", "sleep:1"]),   # Up from the Hub's top: back to the cards
-    ("04-hub-scrolled", ["Down", "sleep:1.2", "Down", "Down", "sleep:0.8"]),
-    ("04a-gallery", ["Down", "Down", "sleep:0.8", "Return", "sleep:1.2", "Right", "sleep:1"]),                 # a screenshot, full screen
+    ("04-hub-scrolled", ["Down", "sleep:1.2", "Down", "Down", "sleep:0.8"]),   # Compatibility
+    ("04-hub-versions", ["Down", "sleep:0.8"]),
+    ("04a-gallery", ["Down", "sleep:0.8", "Right", "sleep:0.5", "Return", "sleep:1.2", "Right", "sleep:1"]),   # past the trailer: a screenshot, full screen
     ("04a2-back-in-hub", ["Escape", "sleep:0.6"]),
     ("04b-hub-details", ["Down", "Return", "sleep:0.8"]),
+    ("04b2-hub-about", ["Down", "sleep:0.4", "Down", "sleep:0.8"]),
     # The Game Library (Home's last tile): its covers, Sort and filter from the right, the other tab.
     ("04c-game-library", ["Escape", "sleep:0.6", "Escape", "sleep:0.8", "Up", "Up", "Up", "Up", "Down", "End", "sleep:0.6", "Return", "sleep:1.5"]),
     ("04d-game-library-filters", ["slash", "sleep:1"]),
@@ -328,6 +340,8 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
          # Downloads only through a VPN that isn't there: a key that goes astray onto Download must
          # never reach other players from the real PC (src/downloads.rs: no session without it).
          "vpn_only": True, "vpn_interface": "no-such-vpn",
+         # UI_MATRIX_TEXT=130: Settings → Accessibility → Text size (100, 115, 130).
+         "text_size": int(os.environ.get("UI_MATRIX_TEXT", 100)),
          "language": lang or "en"}))
     seed_downloads(home)
     seed_media(work, home)
@@ -335,7 +349,9 @@ def shoot(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
     # The stand-in game played a few times by the one playing (their page's games and hours).
     if not game:
         (home / ".config/swarmplay/playtime-profiles.json").write_text(json.dumps(
-            {"p0": {STAND_IN_ID: {"total": 5 * 3600 + 1200, "count": 7, "last": time.time() - 86400}}}))
+            {"p0": {STAND_IN_ID: {"total": 5 * 3600 + 1200, "count": 7, "last": time.time() - 86400},
+                    **{more: {"total": 3600 * 3.4 * (i + 1), "count": 3 + i, "last": time.time() - 86400 * (i + 2)}
+                       for i, more in enumerate(filter(None, os.environ.get("UI_MATRIX_GAMES", "").split(",")))}}}))
     # No browsers or players may pop up; pretend to be an old version so the update notification shows.
     stubs = work / "stubs"
     stubs.mkdir()

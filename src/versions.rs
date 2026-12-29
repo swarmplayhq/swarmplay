@@ -61,12 +61,12 @@ impl Plays<'_> {
     pub fn hub_fact(&self) -> Option<(String, String, i32)> {
         let (label, value) = match self {
             Plays::Console(_) => return None,
-            Plays::Native => (tr!("ON LINUX"), tr!("Native game")),
-            Plays::Wine(_, false, None) => (tr!("WINDOWS GAME"), tr!("Needs Proton or Wine")),
-            Plays::Wine(Some("borked"), ..) => (tr!("PROTONDB · WINE"), tr!("Doesn't run yet")),
-            Plays::Wine(Some(tier), ..) => (tr!("PROTONDB · RUNS WITH WINE"), title_case(tier)),
-            Plays::Wine(None, true, _) => (tr!("RUNS WITH"), tr!("Wine, included")),
-            Plays::Wine(None, false, Some(runner)) => (tr!("WINDOWS GAME · RUNS WITH"), (*runner).into()),
+            Plays::Native => (tr!("On Linux"), tr!("Native game")),
+            Plays::Wine(_, false, None) => (tr!("Windows game"), tr!("Needs Proton or Wine")),
+            Plays::Wine(Some("borked"), ..) => (tr!("ProtonDB · Wine"), tr!("Doesn't run yet")),
+            Plays::Wine(Some(tier), ..) => (tr!("ProtonDB · runs with Wine"), title_case(tier)),
+            Plays::Wine(None, true, _) => (tr!("Runs with"), tr!("Wine, included")),
+            Plays::Wine(None, false, Some(runner)) => (tr!("Windows game · runs with"), (*runner).into()),
         };
         Some((label, value, self.kind()))
     }
@@ -275,10 +275,11 @@ impl App {
     pub fn hub_step(&mut self, d: i32) {
         let current = self.hub.and_then(|t| t.game);
         let releases = current.is_some_and(|i| self.release_count(i) > 1);
-        // In the page's order: the buttons, Compatibility (no stop), Versions, the trailers and
+        // In the page's order: the buttons, Activity, Compatibility, Versions, the trailers and
         // screenshots, Details.
-        let shots = !self.hub_shots.is_empty();
-        let rows: Vec<i32> = [Some(Z_HUB), (!self.hub_activity.is_empty()).then_some(Z_HUB_ACTIVITY), (self.hub_version_count() > 0).then_some(Z_VERSIONS), releases.then_some(Z_RELEASES), shots.then_some(Z_SHOTS), Some(Z_HUB_DETAILS)]
+        let shots = self.hub_shot_count() > 0;
+        let compat = self.hub.is_some_and(|t| self.outlook(t).is_some());
+        let rows: Vec<i32> = [Some(Z_HUB), (!self.hub_activity.is_empty()).then_some(Z_HUB_ACTIVITY), compat.then_some(Z_HUB_COMPAT), (self.hub_version_count() > 0).then_some(Z_VERSIONS), releases.then_some(Z_RELEASES), shots.then_some(Z_SHOTS), Some(Z_HUB_DETAILS)]
             .into_iter().flatten().collect();
         let Some(at) = rows.iter().position(|z| *z == self.zone) else { return };
         let Some(&to) = usize::try_from(at as i32 + d).ok().and_then(|n| rows.get(n)) else { return };
@@ -290,8 +291,7 @@ impl App {
         };
         self.move_focus(to, idx);
         if to == Z_SHOTS {
-            self.ui().st().set_shots_x(0.0);
-            self.prefetch_viewer();
+            self.scroll_shots();
         }
     }
 
@@ -350,7 +350,7 @@ mod tests {
         for plays in &all {
             let fact = plays.hub_fact().unwrap();
             assert_eq!(plays.kind(), fact.2);
-            // The same words for Windows games (the box's label says "ON LINUX" for a native one).
+            // The same words for Windows games (the box's label says "On Linux" for a native one).
             let line = plays.headline();
             if matches!(plays, Plays::Wine(..)) {
                 assert!(line.contains(&fact.1) || fact.1.contains("Doesn't run") && line.contains("Doesn't run"), "{line} / {}", fact.1);

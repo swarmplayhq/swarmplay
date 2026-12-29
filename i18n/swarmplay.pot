@@ -7246,3 +7246,225 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/profile_card.rs src/profile_page.rs
+msgid "{n} trophy"
+msgid_plural "{n} trophies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Most recent"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Grade"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Name"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Progress"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "In {n} game"
+msgid_plural "In {n} games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Your latest {0} of {1} · the Media gallery has them all"
+msgstr ""
+
+#: src/hub_page.rs src/versions.rs
+msgid "On Linux"
+msgstr ""
+
+#: src/versions.rs
+msgid "Windows game"
+msgstr ""
+
+#: src/versions.rs
+msgid "ProtonDB · Wine"
+msgstr ""
+
+#: src/versions.rs
+msgid "ProtonDB · runs with Wine"
+msgstr ""
+
+#: src/versions.rs
+msgid "Runs with"
+msgstr ""
+
+#: src/versions.rs
+msgid "Windows game · runs with"
+msgstr ""
+
+#: ui/screens/hub.slint
+msgid "Community reports"
+msgstr ""
+
+#: ui/screens/hub.slint
+msgid "Technical details"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Sort: {}"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Overview"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Latest trophies"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Latest captures"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "No trophies yet"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "PS4 games keep them when shadPS4 has the trophy key"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Your result"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "On Windows"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Last tested"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Tested on"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Publisher"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Players"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Title ID"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Region"
+msgstr ""
+
+#: src/hub_page.rs src/installer.rs
+msgid "Update"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Sharing it (seeders)"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Getting it (leechers)"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Counted"
+msgstr ""
+
+#: src/hub_page.rs src/overlay.rs
+msgid "Version"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Developer"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Format"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Console firmware"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Screen languages"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Voice languages"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Source"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Installed version"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Location"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Download size"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Metacritic"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Steam"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Starts with"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "The game"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Test results"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "This release"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "On this PC"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Latest: {}"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "{n} trophy to earn"
+msgid_plural "{n} trophies to earn"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/hub_page.rs
+msgid "Your captures"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Game files"
+msgstr ""
