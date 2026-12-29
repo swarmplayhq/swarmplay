@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile } from "theme.slint";
+import { Pads, Motion, S, Theme, Icons, DownloadData, DlTab, DlChoice, SetupFile } from "theme.slint";
 import { BackButton, Btn, HintBar, RowFocus } from "widgets.slint";
 
 component TransferButton inherits Rectangle {
@@ -52,7 +52,7 @@ component PadGlyph inherits Rectangle {
     in property <string> glyph;
     width: (26px * S.k); height: self.width; border-radius: self.width / 2;
     border-width: 1.5px; border-color: #ffffff59;
-    Text { text: root.glyph; font-size: (13px * S.k); color: #dfe4ef; }
+    Text { text: Pads.key(root.glyph); font-size: (13px * S.k); color: #dfe4ef; }
 }
 
 // The Downloads page: the chosen download over its key art, filters, and a shelf of every download.
@@ -159,7 +159,7 @@ export component DownloadsPage inherits Rectangle {
         Rectangle { height: (10px * S.k); }
         Text { text: root.has-any ? root.empty-title : @tr("No downloads"); font-size: (34px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; }
         Text {
-            text: root.has-any ? (root.pad ? @tr("Switch filters with L1 and R1.") : @tr("Switch filters with Q and E.")) : @tr("Pick a game in the Library and press Download. It installs by itself when it's done.");
+            text: root.has-any ? (root.pad && Pads.xbox ? @tr("Switch filters with LB and RB.") : root.pad ? @tr("Switch filters with L1 and R1.") : @tr("Switch filters with Q and E.")) : @tr("Pick a game in the Library and press Download. It installs by itself when it's done.");
             font-size: (20px * S.k); color: Theme.text2; wrap: word-wrap; horizontal-alignment: center;
         }
     }
@@ -299,7 +299,7 @@ export component DownloadsPage inherits Rectangle {
             Rectangle {
                 width: (34px * S.k); height: (24px * S.k); y: (8px * S.k); border-radius: (6px * S.k);
                 border-width: 1.5px; border-color: #ffffff40;
-                Text { text: root.pad ? "L1" : "Q"; font-size: (13px * S.k); font-weight: 700; color: Theme.hint; }
+                Text { text: root.pad ? Pads.key("L1") : "Q"; font-size: (13px * S.k); font-weight: 700; color: Theme.hint; }
             }
             for t[i] in root.tabs: Rectangle {
                 width: trow.preferred-width;
@@ -314,7 +314,7 @@ export component DownloadsPage inherits Rectangle {
             Rectangle {
                 width: (34px * S.k); height: (24px * S.k); y: (8px * S.k); border-radius: (6px * S.k);
                 border-width: 1.5px; border-color: #ffffff40;
-                Text { text: root.pad ? "R1" : "E"; font-size: (13px * S.k); font-weight: 700; color: Theme.hint; }
+                Text { text: root.pad ? Pads.key("R1") : "E"; font-size: (13px * S.k); font-weight: 700; color: Theme.hint; }
             }
         }
         if root.any: Flickable {

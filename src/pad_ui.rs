@@ -192,15 +192,17 @@ impl App {
             r.help = tr!("A slight touch as you move, choose and reach the end of a list · games vibrate as they always do").into();
             rows.push((SId::PadRumble, r));
         }
-        let mut r = row(3, &tr!("Hold the PS button for"));
+        let mut r = row(3, &crate::pad_kind::pick(tr!("Hold the PS button for"), tr!("Hold the Xbox button for")));
         r.value = hold_label(cfg.ps_hold_ms).into();
         r.help = tr!("Held this long it goes Home · a short press opens the Control Center · F1 on a keyboard").into();
         rows.push((SId::PsHold, r));
+        rows.push(self.pad_icons_row(cfg));
         rows
     }
 
     /// A row pressed. False: not one of these.
     pub fn pad_activate(&mut self, id: SId) -> bool {
+        if self.pad_icons_change(id, 1) { return true; }
         match id {
             SId::PadBattery(i) => {
                 let Some(pad) = gamepad::controllers().into_iter().nth(i as usize) else { return true };
@@ -219,6 +221,7 @@ impl App {
 
     /// ◂ ▸ on a row. False: not one of these.
     pub fn pad_change(&mut self, id: SId, dir: i32) -> bool {
+        if self.pad_icons_change(id, dir) { return true; }
         match id {
             SId::PadRumble => {
                 let on = dir > 0;

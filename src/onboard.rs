@@ -360,12 +360,12 @@ impl App {
         let on_os = crate::os::system::on_os();
         match ob.step() {
             Step::Press => match ob.pads.first() {
-                Some(pad) => (tr!("Press the button on your controller"), pad.clone()),
+                Some(pad) => (crate::pad_kind::press_the_button(), pad.clone()),
                 None if on_os => (tr!("Connect your controller"), tr!("Plug it in with a USB cable")),
                 None => (tr!("Connect your controller"), tr!("With a USB cable, or over Bluetooth in your system's settings")),
             },
             Step::Controller => (tr!("Play without the cable"),
-                tr!("Hold the controller's PS and Share buttons until its light flashes, then pair it here")),
+                crate::pad_kind::pick(tr!("Hold the controller's PS and Share buttons until its light flashes, then pair it here"), tr!("Hold the pair button on top of the controller until the Xbox button flashes fast, then pair it here"))),
             Step::Language => (tr!("Choose your language"), String::new()),
             Step::Internet if ob.online && !on_os => (tr!("You're connected"), tr!("Games, their pictures and updates come from the internet")),
             Step::Internet if on_os => (tr!("Connect to the internet"), tr!("Games, their pictures and updates come from the internet")),

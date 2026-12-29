@@ -504,6 +504,8 @@ export global AppState {
     // The start-up animation (src/intro.rs, ui/intro.slint): on from the first frame (black), its
     // clock started once the window is up; `intro-t` is 100 (long done) whenever it's off.
     in property <bool> intro-on;
+    // Whose opening it is, set before the first dot shows and kept: as Pads.family.
+    in property <int> intro-kind;
     in-out property <bool> intro-running;
     in-out property <duration> intro-t0;
     out property <float> intro-t: !AppState.intro-on ? 100 : !AppState.intro-running ? 0 : (animation-tick() - AppState.intro-t0) / 1s;

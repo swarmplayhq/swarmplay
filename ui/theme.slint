@@ -60,6 +60,29 @@ export global Shape {
     out property <length> row: 12px * S.k;     // rows in a list
 }
 
+// Whose buttons are shown (src/pad_kind.rs sets it from the controller in hand). The screens name
+// every button the PlayStation way ("✕", "L1", "☰", "Guide", "Create"); KeyCap and HintBar show `key`
+// of it. The places are the same (✕ and A are both at the bottom), only the names change.
+export global Pads {
+    in property <bool> xbox;
+    // The controller's family, for the opening and the start screen: 0 none or another, 1 PlayStation, 2 Xbox.
+    in property <int> family;
+    // Its light: white when it isn't known, blue-white, green.
+    out property <color> tone: family == 2 ? #86e06c : family == 1 ? #a9caff : #f5f7fb;
+    // One ring of light as a controller comes or another family's takes over: seconds since, 100 when over.
+    in-out property <bool> pulse-on;
+    in-out property <duration> pulse-t0;
+    out property <float> pulse: !pulse-on ? 100 : (animation-tick() - pulse-t0) / 1s;
+    public function start-pulse() { Pads.pulse-t0 = animation-tick(); Pads.pulse-on = true; }
+    public function end-pulse() { if animation-tick() - Pads.pulse-t0 >= 1400ms { Pads.pulse-on = false; } }
+    public pure function key(k: string) -> string {
+        return k == "Guide" ? (xbox ? "Xbox" : "PS") : !xbox ? k
+            : k == "✕" ? "A" : k == "○" ? "B" : k == "□" ? "X" : k == "△" ? "Y"
+            : k == "L1" ? "LB" : k == "R1" ? "RB" : k == "L2" ? "LT" : k == "R2" ? "RT" : k == "L3" ? "LS" : k == "R3" ? "RS"
+            : k == "L1 R1" ? "LB RB" : k == "L2 R2" ? "LT RT" : k == "L3 R3" ? "LS RS" : k;
+    }
+}
+
 // A key and what it does, for HintBar.
 export struct HintData { k: string, l: string }
 

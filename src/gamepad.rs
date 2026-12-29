@@ -297,16 +297,15 @@ const EV_ABS: u16 = 3;
 const BTN_SOUTH: u16 = 0x130;
 const BTN_MODE: u16 = 0x13c;
 
-/// An evdev key code as a button. The two side face buttons go by place on Sony's and Nintendo's
-/// drivers (0x133 is the top one), but by letter on an Xbox one's and those that follow it (0x133 is
-/// BTN_X, which is on the left there).
+/// An evdev key code as a button, the two side face buttons by place (0x133 is the top one). Drivers
+/// that go by letter instead are evened out before (src/pad_kind.rs `Who::code`), and only there.
 #[cfg_attr(not(unix), allow(dead_code))]
-fn button_of(code: u16, by_place: bool) -> Option<Button> {
+fn button_of(code: u16) -> Option<Button> {
     Some(match code {
         0x130 => Button::Cross,
         0x131 => Button::Circle,
-        0x133 => if by_place { Button::Triangle } else { Button::Square },
-        0x134 => if by_place { Button::Square } else { Button::Triangle },
+        0x133 => Button::Triangle,
+        0x134 => Button::Square,
         0x136 => Button::L1,
         0x137 => Button::R1,
         0x138 => Button::L2,
@@ -322,11 +321,6 @@ fn button_of(code: u16, by_place: bool) -> Option<Button> {
         0x223 => Button::Right,
         _ => return None,
     })
-}
-
-#[cfg_attr(not(unix), allow(dead_code))]
-fn by_place(vendor: &str) -> bool {
-    matches!(vendor, "054c" | "057e")
 }
 
 /// What pressing it is, for those that are one thing however long they're held. (The PS button and
@@ -365,9 +359,11 @@ fn abs_info(fd: RawFd, axis: u16) -> Option<AbsInfo> {
     (r >= 0 && info.maximum > info.minimum).then_some(info)
 }
 
-/// Sticks further than this are a direction; triggers further than this are pressed.
+/// Sticks further than this are a direction; triggers further than this are pressed, until they come
+/// back under `LET_GO` (so a finger resting on one doesn't chatter).
 const STICK: f32 = 0.55;
-const TRIGGER: f32 = 0.4;
+const TRIGGER: f32 = 0.35;
+const LET_GO: f32 = 0.2;
 
 /// The axes read: the left stick, then the four that are the right stick and the triggers one way
 /// or the other (`Axes`), and the d-pad where it's a hat.
@@ -380,29 +376,35 @@ const AXES: [u16; 10] = [0, 1, 2, 3, 4, 5, 9, 10, 16, 17];
 struct Axes {
     ranges: HashMap<u16, (i32, i32)>,
     at: HashMap<u16, f32>,
+    /// The triggers pressed (left, right), as `TRIGGER` and `LET_GO` say.
+    pulled: [bool; 2],
 }
 
 #[cfg_attr(not(unix), allow(dead_code))]
 impl Axes {
+    fn new(ranges: HashMap<u16, (i32, i32)>) -> Axes { Axes { ranges, ..Default::default() } }
+
     fn set(&mut self, code: u16, value: i32) {
         // A hat is -1, 0 or 1 whatever it says of its range.
         let v = if code >= 16 { value.signum() as f32 / 2.0 + 0.5 }
             else { match self.ranges.get(&code) { Some(&(lo, hi)) => ((value - lo) as f32 / (hi - lo) as f32).clamp(0.0, 1.0), None => return } };
         self.at.insert(code, v);
+        let (l, r) = self.triggers();
+        for (on, v) in self.pulled.iter_mut().zip([l, r]) { *on = v > if *on { LET_GO } else { TRIGGER }; }
     }
 
     /// From -1 to 1, 0 until it says otherwise.
     fn stick(&self, code: u16) -> f32 { self.at.get(&code).map_or(0.0, |v| v * 2.0 - 1.0) }
     fn trigger(&self, code: u16) -> f32 { self.at.get(&code).copied().unwrap_or(0.0) }
 
-    /// The right stick is RX and RY, and the triggers Z and RZ, on most; pads without RX have the
-    /// stick on Z and RZ, and the triggers (if they tell how far) on Brake and Gas.
+    /// The right stick is RX and RY, and the triggers Z and RZ, on most; pads without RX (Xbox ones
+    /// over Bluetooth) have the stick on Z and RZ. Triggers on Brake and Gas are always those.
     fn right(&self) -> (f32, f32) {
         if self.ranges.contains_key(&3) { (self.stick(3), self.stick(4)) } else { (self.stick(2), self.stick(5)) }
     }
 
     fn triggers(&self) -> (f32, f32) {
-        if self.ranges.contains_key(&3) { (self.trigger(2), self.trigger(5)) } else { (self.trigger(10), self.trigger(9)) }
+        if self.ranges.contains_key(&3) && !self.ranges.contains_key(&10) { (self.trigger(2), self.trigger(5)) } else { (self.trigger(10), self.trigger(9)) }
     }
 }
 
@@ -411,7 +413,7 @@ impl Axes {
 fn stands(id: &str, keys: u32, axes: &Axes) -> Live {
     let mut l = Live { id: id.to_string(), down: keys, left: (axes.stick(0), axes.stick(1)), right: axes.right(), ..Default::default() };
     (l.l2, l.r2) = axes.triggers();
-    for (b, on) in [(Button::L2, l.l2 > TRIGGER), (Button::R2, l.r2 > TRIGGER), (Button::Up, axes.stick(17) < -0.5), (Button::Down, axes.stick(17) > 0.5),
+    for (b, on) in [(Button::L2, axes.pulled[0]), (Button::R2, axes.pulled[1]), (Button::Up, axes.stick(17) < -0.5), (Button::Down, axes.stick(17) > 0.5),
         (Button::Left, axes.stick(16) < -0.5), (Button::Right, axes.stick(16) > 0.5)] {
         if on { l.put(b, true); }
     }
@@ -438,10 +440,11 @@ fn holding(pads: &[Live]) -> [(Pad, bool); 6] {
 struct Device {
     fd: RawFd,
     path: String,
-    by_place: bool,
     axes: Axes,
     /// The keys that are down (`Button` bits).
     keys: u32,
+    /// Its family, and what its driver does its own way.
+    who: crate::pad_kind::Who,
     grabbed: bool,
     /// Something came from it since the last look.
     fresh: bool,
@@ -546,8 +549,9 @@ fn open_device(pad: &Connected) -> Option<Device> {
             crate::haptics::add_stand_in(path, dir.join("rumble"));
         }
     }
-    crate::log!("controller connected: {path}");
-    Some(Device { fd, path: path.to_string(), by_place: by_place(&pad.vendor), axes: Axes { ranges, at: HashMap::new() }, keys: 0, grabbed: false, fresh: false })
+    let who = crate::pad_kind::Who::of_pad(pad);
+    crate::log!("controller connected: {path} · {:?}", who.kind);
+    Some(Device { fd, path: path.to_string(), who, axes: Axes::new(ranges), keys: 0, grabbed: false, fresh: false })
 }
 
 /// Spawns the input thread. `emit` receives presses (directions and L2, R2 repeat while held);
@@ -605,6 +609,10 @@ fn run(emit: impl Fn(Pad, bool), tell: impl Fn()) {
                     }
                 }
             }
+            if first || devices.len() > had {
+                let kinds: Vec<_> = devices.iter().map(|d| d.who.kind).collect();
+                crate::pad_kind::connected(&kinds, if first { None } else { kinds.last().copied() });
+            }
             if !first && devices.len() > had { crate::audio::play(crate::audio::Sound::PadOn); }
         }
         if devices.is_empty() {
@@ -642,9 +650,9 @@ fn run(emit: impl Fn(Pad, bool), tell: impl Fn()) {
                 let value = i32::from_ne_bytes([ev[20], ev[21], ev[22], ev[23]]);
                 match typ {
                     EV_KEY => {
-                        let Some(b) = button_of(code, dev.by_place).filter(|_| value < 2) else { continue };
+                        let Some(b) = button_of(dev.who.code(code)).filter(|_| value < 2) else { continue };
                         let down = value == 1;
-                        if down { dev.keys |= 1 << b as u8 } else { dev.keys &= !(1 << b as u8) }
+                        if down { crate::pad_kind::in_hand(dev.who.kind); dev.keys |= 1 << b as u8 } else { dev.keys &= !(1 << b as u8) }
                         // PS: a tap is told apart from a hold when it's let go. Share too: a tap is
                         // the Create menu, a hold a screenshot.
                         let told = match b {
@@ -671,11 +679,13 @@ fn run(emit: impl Fn(Pad, bool), tell: impl Fn()) {
             crate::haptics::gone(&devices[i].path);
             unsafe { libc::close(devices[i].fd) };
             devices.remove(i);
+            crate::pad_kind::connected(&devices.iter().map(|d| d.who.kind).collect::<Vec<_>>(), None);
         }
 
         let stand: Vec<Live> = devices.iter().map(|d| stands(&d.path, d.keys, &d.axes)).collect();
         for (d, l) in devices.iter_mut().zip(&stand) {
             if std::mem::take(&mut d.fresh) && l.in_use() && touched != l.id { touched = l.id.clone(); }
+            d.who.moved(holding(std::slice::from_ref(l)).iter().any(|(_, down)| *down));
         }
         // The d-pad (hat or buttons) and the left stick as directions, and the triggers, repeating.
         for (p, down) in holding(&stand) {
@@ -716,6 +726,7 @@ use win::run;
 mod win {
     use super::{holding, show_live, wait, Connected, Live, Pad, Repeats, Special, PADS, TRIGGER, WATCH};
     use gilrs::{Axis, Button, EventType, Gamepad, Gilrs};
+    use std::collections::HashMap;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
@@ -772,6 +783,18 @@ mod win {
             }
             down
         }
+    }
+
+    /// A controller's family. XInput ones that don't say (no vendor, a plain name) count as Xbox ones:
+    /// that's what they are to Windows.
+    fn kind_of(pad: &gilrs::Gamepad) -> Option<crate::pad_kind::Kind> {
+        crate::pad_kind::of(pad.vendor_id().unwrap_or(0), pad.product_id().unwrap_or(0), "", pad.name())
+    }
+
+    /// Who's connected, told to src/pad_kind.rs; `came`: the one just turned on.
+    fn tell_kinds(gilrs: &Gilrs, came: Option<gilrs::GamepadId>) {
+        let kinds: Vec<_> = gilrs.gamepads().map(|(_, p)| kind_of(&p)).collect();
+        crate::pad_kind::connected(&kinds, came.map(|id| kind_of(&gilrs.gamepad(id))));
     }
 
     fn remember_pads(gilrs: &Gilrs) {
@@ -831,6 +854,8 @@ mod win {
         let mut guide = Guide::load();
         if guide.is_none() { crate::log!("xinput1_4.dll not found: the Guide button of Xbox controllers isn't read"); }
         remember_pads(&gilrs);
+        tell_kinds(&gilrs, None);
+        let mut moving: HashMap<gilrs::GamepadId, bool> = HashMap::new();
         let started = Instant::now();
         // Batteries drain slowly: looked at again every half minute.
         let mut batteries_read = Instant::now();
@@ -846,17 +871,21 @@ mod win {
                 match event.event {
                     EventType::Connected => {
                         remember_pads(&gilrs);
+                        tell_kinds(&gilrs, (started.elapsed() > Duration::from_secs(2)).then_some(event.id));
                         crate::log!("controller connected: {}", gilrs.gamepad(event.id).name());
                         // The ones there at start are found quietly; one turned on later is heard.
                         if started.elapsed() > Duration::from_secs(2) { crate::audio::play(crate::audio::Sound::PadOn); }
                     }
                     EventType::Disconnected => {
                         remember_pads(&gilrs);
+                        tell_kinds(&gilrs, None);
+                        moving.remove(&event.id);
                         crate::log!("controller disconnected: {}", gilrs.gamepad(event.id).name());
                         crate::audio::play(crate::audio::Sound::PadOff);
                     }
                     EventType::ButtonPressed(b, _) => {
                         touched = format!("{:?}", event.id);
+                        crate::pad_kind::in_hand(kind_of(&gilrs.gamepad(event.id)));
                         if let Some(p) = map_button(b) { emit(p, false) }
                     }
                     _ => {}
@@ -868,7 +897,14 @@ mod win {
                 remember_pads(&gilrs);
             }
             let guided = guide.as_mut().is_some_and(Guide::down);
-            let stand: Vec<Live> = gilrs.gamepads().map(|(id, p)| stands(format!("{id:?}"), &p)).collect();
+            if guided && !ps_was { crate::pad_kind::in_hand(Some(crate::pad_kind::Kind::Xbox)); }
+            let stand: Vec<Live> = gilrs.gamepads().map(|(id, p)| {
+                let l = stands(format!("{id:?}"), &p);
+                let any = holding(std::slice::from_ref(&l)).iter().any(|(_, down)| *down);
+                if any && moving.insert(id, any) != Some(true) { crate::pad_kind::in_hand(kind_of(&p)); }
+                if !any { moving.remove(&id); }
+                l
+            }).collect();
             let now = Instant::now();
             special.due(now).into_iter().flatten().for_each(|p| emit(p, false));
 
@@ -938,20 +974,23 @@ mod tests {
         assert_eq!((list[0].name.as_str(), list[0].vendor.as_str()), ("DualSense Wireless Controller", "054c"));
     }
 
+    /// Where both were once evened out, X and Y were swapped twice: here through both.
+    #[cfg(unix)]
     #[test]
     fn the_left_face_button_is_the_left_one_on_every_controller() {
         // BTN_X is what an Xbox controller's X (on the left) sends, and a DualSense's triangle.
-        assert_eq!(button_of(0x133, by_place("045e")).and_then(plain), Some(Pad::Square));
-        assert_eq!(button_of(0x134, by_place("045e")).and_then(plain), Some(Pad::Triangle));
-        assert_eq!(button_of(0x133, by_place("054c")).and_then(plain), Some(Pad::Triangle));
-        assert_eq!(button_of(0x134, by_place("054c")).and_then(plain), Some(Pad::Square));
-        for vendor in ["045e", "054c"] { assert_eq!(button_of(0x130, by_place(vendor)).and_then(plain), Some(Pad::Confirm)); }
+        let pad = |vendor: &str, name: &str| crate::pad_kind::Who::of_listed(&Connected { name: name.into(), vendor: vendor.into(), id: String::new() });
+        let press = |who: &crate::pad_kind::Who, code| button_of(who.code(code)).and_then(plain);
+        let (xbox, sony) = (pad("045e", "Xbox Wireless Controller"), pad("054c", "DualSense Wireless Controller"));
+        assert_eq!([press(&xbox, 0x133), press(&xbox, 0x134)], [Some(Pad::Square), Some(Pad::Triangle)]);
+        assert_eq!([press(&sony, 0x133), press(&sony, 0x134)], [Some(Pad::Triangle), Some(Pad::Square)]);
+        for who in [&xbox, &sony] { assert_eq!(press(who, 0x130), Some(Pad::Confirm)); }
     }
 
     #[test]
     fn triggers_and_the_right_stick_are_found_on_either_layout() {
         let axes = |codes: &[u16], set: &[(u16, i32)]| {
-            let mut a = Axes { ranges: codes.iter().map(|c| (*c, (0, 255))).collect(), at: HashMap::new() };
+            let mut a = Axes::new(codes.iter().map(|c| (*c, (0, 255))).collect());
             for (c, v) in set { a.set(*c, *v); }
             stands("x", 0, &a)
         };
@@ -962,6 +1001,9 @@ mod tests {
         let l = axes(&[0, 1, 2, 5, 9, 10], &[(2, 128), (5, 128), (9, 255)]);
         assert!(!l.is(Button::L2) && l.is(Button::R2) && l.right.0.abs() < 0.01);
         assert!(!axes(&[0, 1, 2, 3, 4, 5], &[]).in_use(), "nothing said yet is nothing pressed");
+        // A finger resting on one: pressed past a third, let go only under a fifth.
+        let all = [0, 1, 2, 3, 4, 5];
+        assert!(!axes(&all, &[(2, 70)]).is(Button::L2) && axes(&all, &[(2, 100), (2, 70)]).is(Button::L2) && !axes(&all, &[(2, 100), (2, 40)]).is(Button::L2));
     }
 
     #[test]
@@ -1012,5 +1054,89 @@ mod tests {
         assert_eq!(r.set(Pad::Down, false, at(t0, 410)), None);
         assert_eq!(r.next(), None);
         assert_eq!(r.set(Pad::Down, true, at(t0, 420)), Some(false), "a press again");
+    }
+}
+
+#[cfg(all(test, unix))]
+mod linux_tests {
+    use super::*;
+
+    /// A stand-in controller (/dev/uinput), gone when dropped.
+    struct FakePad(RawFd);
+
+    impl FakePad {
+        fn new(vendor: u16, product: u16, name: &str, keys: &[u16], axes: &[(u16, i32, i32)]) -> Option<FakePad> {
+            let fd = unsafe { libc::open(c"/dev/uinput".as_ptr(), libc::O_WRONLY | libc::O_NONBLOCK | libc::O_CLOEXEC) };
+            if fd < 0 { return None; }
+            let pad = FakePad(fd);
+            let set = |req: u64, v: u16| unsafe { libc::ioctl(fd, req as _, v as libc::c_int) };
+            for typ in [EV_KEY, EV_ABS] { set(0x4004_5564, typ); }
+            for k in keys { set(0x4004_5565, *k); }
+            for (a, ..) in axes { set(0x4004_5567, *a); }
+            // struct uinput_user_dev: the name, the ids, then each axis's highest and lowest values.
+            let mut dev = vec![0u8; 80 + 8 + 4 + 4 * 64 * 4];
+            dev[..name.len()].copy_from_slice(name.as_bytes());
+            for (i, v) in [3u16, vendor, product, 0x0110].into_iter().enumerate() { dev[80 + i * 2..82 + i * 2].copy_from_slice(&v.to_ne_bytes()); }
+            for (a, lo, hi) in axes {
+                let at = |table: usize| 92 + table * 256 + *a as usize * 4;
+                dev[at(0)..at(0) + 4].copy_from_slice(&hi.to_ne_bytes());
+                dev[at(1)..at(1) + 4].copy_from_slice(&lo.to_ne_bytes());
+            }
+            let wrote = unsafe { libc::write(fd, dev.as_ptr() as *const _, dev.len()) };
+            (wrote == dev.len() as isize && unsafe { libc::ioctl(fd, 0x5501 as _) } == 0).then_some(pad)
+        }
+
+        fn send(&self, typ: u16, code: u16, value: i32) {
+            for (t, c, v) in [(typ, code, value), (0, 0, 0)] {
+                let mut ev = [0u8; 24];
+                ev[16..18].copy_from_slice(&t.to_ne_bytes());
+                ev[18..20].copy_from_slice(&c.to_ne_bytes());
+                ev[20..24].copy_from_slice(&v.to_ne_bytes());
+                unsafe { libc::write(self.0, ev.as_ptr() as *const _, 24) };
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+
+        fn tap(&self, code: u16) { self.send(EV_KEY, code, 1); self.send(EV_KEY, code, 0); }
+    }
+
+    impl Drop for FakePad {
+        fn drop(&mut self) { unsafe { libc::ioctl(self.0, 0x5502 as _); libc::close(self.0); } }
+    }
+
+    /// By hand (`--ignored`): it plugs a stand-in Xbox pad into this PC. Grabbed before anything is
+    /// pressed, so nothing else running here hears it.
+    #[test]
+    #[ignore = "adds a controller to this PC for a few seconds (/dev/uinput)"]
+    fn an_xbox_pad_is_read_whole() {
+        // As xpad reports a Series pad.
+        let keys = [0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c, 0x13d, 0x13e, 0xa7];
+        let stick = |a| (a, -32768, 32767);
+        let axes = [stick(0), stick(1), (2, 0, 1023), stick(3), stick(4), (5, 0, 1023), (16, -1, 1), (17, -1, 1)];
+        let pad = FakePad::new(0x045e, 0x0b12, "SwarmPlay test pad (Xbox)", &keys, &axes).expect("/dev/uinput can't be written");
+        std::thread::sleep(Duration::from_millis(1500));
+        GRAB.store(true, std::sync::atomic::Ordering::Relaxed);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || run(move |p, _| { let _ = tx.send(p); }, || {}));
+        std::thread::sleep(Duration::from_millis(700));
+        let heard = || { std::thread::sleep(Duration::from_millis(60)); rx.try_iter().collect::<Vec<_>>() };
+        for (code, what) in [(0x130, Pad::Confirm), (0x131, Pad::Back), (0x133, Pad::Square), (0x134, Pad::Triangle), (0x136, Pad::L1),
+            (0x137, Pad::R1), (0x13a, Pad::Share), (0xa7, Pad::Share), (0x13b, Pad::Options), (0x13c, Pad::Ps)] {
+            pad.tap(code);
+            assert_eq!(heard(), [what], "{code:#x}");
+        }
+        for (axis, what) in [(2, Pad::L2), (5, Pad::R2)] {
+            for v in [100, 500, 1023, 600, 0] { pad.send(EV_ABS, axis, v); }
+            assert_eq!(heard(), [what], "one pull, one press");
+        }
+        for (axis, value, what) in [(17, -1, Pad::Up), (17, 1, Pad::Down), (16, -1, Pad::Left), (16, 1, Pad::Right), (1, -32768, Pad::Up), (0, 32767, Pad::Right)] {
+            pad.send(EV_ABS, axis, value);
+            pad.send(EV_ABS, axis, 0);
+            assert_eq!(heard(), [what], "axis {axis} at {value}");
+        }
+        pad.send(EV_KEY, 0x13c, 1);
+        std::thread::sleep(HOLD + Duration::from_millis(250));
+        pad.send(EV_KEY, 0x13c, 0);
+        assert_eq!(heard(), [Pad::PsHold], "the Xbox button held");
     }
 }

@@ -66,6 +66,7 @@ mod perf_hud;
 mod ipc;
 mod wine_pads;
 mod pc_pads;
+mod pad_kind;
 mod pfs;
 mod rar;
 mod package;

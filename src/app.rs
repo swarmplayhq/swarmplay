@@ -1143,6 +1143,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     let background = background && !app.needs_setup && !crate::os::system::on_os() && !crate::os::system::on_usb();
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(move |app| {
+        app.pad_kind_begin();
         if background { app.start_hidden(); } else { app.intro_begin(); }
         // From the SwarmPlayOS USB stick: first the choice to try SwarmPlayOS or install it. The launcher
         // sets itself up (catalog, artwork, emulators) only when it's tried.
@@ -2597,7 +2598,7 @@ impl App {
         // Hidden in the background: keys are the desktop's.
         if self.hidden { return false; }
         self.held_on(repeat);
-        if self.pad_hints {
+        if self.pad_hints && crate::pad_kind::forced().is_none() {
             self.pad_hints = false;
             self.ui().st().set_pad_hints(false);
             if self.overlay == Overlay::Settings { self.refresh_settings(); }

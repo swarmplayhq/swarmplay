@@ -439,6 +439,7 @@ impl App {
             create: self.ov_create_menu,
             idx: self.ov_idx,
             pad_hints: self.pad_hints,
+            pad_xbox: crate::pad_kind::xbox(),
             game_name: game.map(|s| s.name.clone()).unwrap_or_default(),
             game_time: game.map(|s| crate::util::fmt_duration_words(crate::util::now_secs() - s.since)).unwrap_or_default(),
             confirm_close: self.ov_confirm,
@@ -556,7 +557,7 @@ impl App {
         let a = if k(Key::UpArrow) { Act::Up } else if k(Key::DownArrow) { Act::Down } else if k(Key::LeftArrow) { Act::Left }
             else if k(Key::RightArrow) { Act::Right } else if k(Key::Return) || text == " " { Act::Confirm }
             else if k(Key::Escape) || k(Key::Backspace) { Act::Back } else { return };
-        if self.pad_hints { self.pad_hints = false; }
+        if crate::pad_kind::forced().is_none() { self.pad_hints = false; }
         self.ov_act(a);
     }
 
@@ -765,7 +766,7 @@ impl App {
             Helper::Steam => (tr!("Steam's overlay is used").into(), 0),
             Helper::Unsupported => (tr!("Not on {}", desk.label()).into(), 0),
         };
-        r.help = tr!("PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip").into();
+        r.help = crate::pad_kind::pick(tr!("PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip"), tr!("The Xbox button in a game: the panel over it · hold it: Home · View: a screenshot or a clip")).into();
         rows.push((SId::OverlayHelper, r));
         let mut r = row(2, &tr!("Pause the game while the overlay is open"));
         r.on = cfg.overlay_pause;
@@ -782,7 +783,7 @@ impl App {
         let mut r = row(3, &tr!("Performance overlay"));
         if crate::perf_hud::available() {
             r.value = crate::perf_hud::label(&cfg.perf_hud).into();
-            r.help = tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS changes it").into();
+            r.help = crate::pad_kind::pick(tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS changes it"), tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, Xbox button → FPS changes it")).into();
         } else {
             (r.value, r.value_kind) = (tr!("Install MangoHud").into(), 3);
             r.help = tr!("SwarmPlay shows the frame rate with MangoHud: install it from your system's software store").into();
@@ -810,7 +811,7 @@ impl App {
         if !crate::framegen::available() { return Vec::new(); }
         let mut r = SettingData { kind: 3, label: tr!("Frame generation").into(), ..Default::default() };
         r.value = crate::framegen::label(&cfg.framegen).into();
-        r.help = tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it").into();
+        r.help = crate::pad_kind::pick(tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"), tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, Xbox button → Frames changes it")).into();
         let mut rows = vec![(SId::FrameGen, r)];
         let mut r = SettingData { kind: 3, label: tr!("Frame generation quality").into(), ..Default::default() };
         r.value = crate::framegen::quality_label(&cfg.framegen_quality).into();
@@ -844,7 +845,7 @@ impl App {
                 Ok(()) => {
                     audio::play(Sound::Select);
                     self.ov_helper = Helper::NeedsLogin;
-                    self.note_setting(SId::OverlayHelper, &tr!("Installed · log out and in once, then press PS in a game"), 1);
+                    self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("Installed · log out and in once, then press PS in a game"), tr!("Installed · log out and in once, then press the Xbox button in a game")), 1);
                     self.refresh_settings();
                 }
                 Err(e) => self.note_setting(SId::OverlayHelper, &tr!("Couldn't install it: {e}", e), 2),
@@ -853,9 +854,9 @@ impl App {
                 Ok(()) => self.note_setting(SId::OverlayHelper, &tr!("GNOME loads it at the next login: log out and in once"), 0),
                 Err(e) => self.note_setting(SId::OverlayHelper, &tr!("Couldn't install it: {e}", e), 2),
             },
-            Helper::Ready => self.note_setting(SId::OverlayHelper, &tr!("Ready: press PS while a game runs"), 1),
-            Helper::Steam => self.note_setting(SId::OverlayHelper, &tr!("In Steam's Game Mode, the PS button opens Steam's overlay"), 0),
-            Helper::Unsupported => self.note_setting(SId::OverlayHelper, &tr!("{} has no way to show it over games: PS brings SwarmPlay up instead", overlay::desktop().label()), 0),
+            Helper::Ready => self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("Ready: press PS while a game runs"), tr!("Ready: press the Xbox button while a game runs")), 1),
+            Helper::Steam => self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("In Steam's Game Mode, the PS button opens Steam's overlay"), tr!("In Steam's Game Mode, the Xbox button opens Steam's overlay")), 0),
+            Helper::Unsupported => self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("{} has no way to show it over games: PS brings SwarmPlay up instead", overlay::desktop().label()), tr!("{} has no way to show it over games: the Xbox button brings SwarmPlay up instead", overlay::desktop().label())), 0),
         }
     }
 }

@@ -25,6 +25,9 @@ where the hints are never change from one screen to the next:
   list has a `RowFocus` (an outline and a light fill). Bigger focus highlight reaches both through `Ring`.
 - **Surfaces**: menus, cards and dialogs over a screen are `Theme.sheet` with a `Theme.sheet-line` round them.
 - **Hints**: `HintBar`, bottom right, no box. Only keys that do something there.
+- **Controller buttons**: named the PlayStation way everywhere (`"✕"`, `"L1"`, `"☰"`, `"Guide"`, `"Create"`): `KeyCap` and
+  `HintBar` show the ones of the controller in hand (`Pads.key`). A sentence that names one has two texts,
+  chosen with `Pads.xbox` (Slint) or `pad_kind::pick` (Rust).
 
 Settings is a table in `src/settings.rs`: `SECTIONS` (the first page, in order), `PAGES` (a section's pages,
 its left column when it has more than one) and `place(id)`, which page a row is on. A row that `place`

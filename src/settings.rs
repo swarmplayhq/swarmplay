@@ -393,7 +393,7 @@ impl App {
         if !crate::os::system::on_os() {
             let mut r = row(2, &tr!("Start with the computer"));
             r.on = crate::background::autostart();
-            r.help = tr!("SwarmPlay starts in the background when you log in · the PS button brings it up").into();
+            r.help = crate::pad_kind::pick(tr!("SwarmPlay starts in the background when you log in · the PS button brings it up"), tr!("SwarmPlay starts in the background when you log in · the Xbox button brings it up")).into();
             rows.push((SId::StartWithPc, r));
             let mut r = row(2, &tr!("Keep running when closed"));
             r.on = cfg.keep_running;

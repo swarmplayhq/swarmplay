@@ -1,6 +1,6 @@
-import { S, Theme, Icons, Zone } from "../theme.slint";
+import { S, Pads, Theme, Icons, Zone } from "../theme.slint";
 import { Motion } from "../intro.slint";
-import { KeyCap, Particles, AvatarCircle } from "../widgets.slint";
+import { KeyCap, PadPulse, Particles, AvatarCircle } from "../widgets.slint";
 import { AppState } from "../state.slint";
 
 export component BootScreen inherits Rectangle {
@@ -19,7 +19,7 @@ export component BootScreen inherits Rectangle {
     // the start-up animation the light comes up first, then the words, then everyone.
     property <float> it: AppState.intro-t;
     Rectangle { background: @linear-gradient(160deg, #46444a 0%, #23232a 45%, #0b0b0f 100%); opacity: Motion.ramp(root.it, 2.8, 3.9); }
-    Particles { running: root.shown; opacity: Motion.ramp(root.it, 3.0, 4.2); }
+    Particles { running: root.shown; cool: Pads.family == 0 ? Theme.accent.brighter(0.6) : Pads.tone; opacity: Motion.ramp(root.it, 3.0, 4.2); }
     Rectangle { background: @radial-gradient(circle, #00000000 40%, #00000073 100%); }
 
     // Every start after the first, as a console's: "Welcome back", who's using this
@@ -45,20 +45,22 @@ export component BootScreen inherits Rectangle {
                         width: parent.width * (1.25 + root.pulse * 0.2); height: self.width;
                         border-radius: self.width / 2;
                         border-width: (2px * S.k);
-                        border-color: #ffffff;
+                        border-color: Pads.tone;
                         opacity: 0.28 - root.pulse * 0.2;
                     }
+                    if Pads.pulse < 1.4: PadPulse { size: parent.width; }
                     Rectangle {
                         border-radius: self.width / 2;
                         background: #ffffff14;
                         border-width: (3px * S.k);
-                        border-color: #f5f7fbd9;
+                        border-color: Pads.tone.with-alpha(0.85);
+                        animate border-color { duration: Motion.medium; easing: Motion.standard; }
                         Image { source: Icons.gamepad; colorize: Theme.text; width: parent.width * 0.46; height: self.width; }
                     }
                 }
             }
             Text {
-                text: @tr("Press the button on your controller");
+                text: Pads.family == 2 ? @tr("Press the Xbox button on your controller") : Pads.family == 1 ? @tr("Press the PS button on your controller") : @tr("Press the button on your controller");
                 font-size: (40px * S.t); font-weight: 300; color: Theme.text;
                 horizontal-alignment: center;
             }

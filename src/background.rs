@@ -217,7 +217,7 @@ impl App {
         if !self.told_hidden {
             self.told_hidden = true;
             // Once a run: closing the window didn't close SwarmPlay, and how to get it back.
-            let (title, body) = (tr!("SwarmPlay is still running"), tr!("Downloads and sharing go on. Press the PS button, or open SwarmPlay again, to bring it back."));
+            let (title, body) = (tr!("SwarmPlay is still running"), crate::pad_kind::pick(tr!("Downloads and sharing go on. Press the PS button, or open SwarmPlay again, to bring it back."), tr!("Downloads and sharing go on. Press the Xbox button, or open SwarmPlay again, to bring it back.")));
             // Windows: the tray icon's own notification (Windows shows it as a toast).
             #[cfg(windows)]
             crate::tray::notify(&title, &body, None);

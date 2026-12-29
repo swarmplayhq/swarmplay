@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
+import { Pads, Motion, S, Theme, Icons, Zone } from "../theme.slint";
 import { KeyCap, BackButton } from "../widgets.slint";
 import { AppState } from "../state.slint";
 
@@ -236,16 +236,18 @@ export component ControlsScreen inherits Rectangle {
             if AppState.controls-ps4: HorizontalLayout {
                 spacing: (56px * S.k);
                 for column in [
-                    [{ what: @tr("✕  Cross"), keys: @tr("N  (or keypad 2)") }, { what: @tr("○  Circle"), keys: @tr("B  (or keypad 6)") }, { what: @tr("□  Square"), keys: @tr("V  (or keypad 4)") },
-                     { what: @tr("△  Triangle"), keys: @tr("C  (or keypad 8)") }, { what: @tr("D-pad"), keys: @tr("Arrow keys") }, { what: @tr("Options"), keys: "Enter" }],
-                    [{ what: @tr("Left stick"), keys: "W  A  S  D" }, { what: @tr("Right stick"), keys: "I  J  K  L" }, { what: "L1  /  R1", keys: "Q  /  U" },
-                     { what: "L2  /  R2", keys: "E  /  O" }, { what: "L3  /  R3", keys: "X  /  M" }, { what: @tr("Touchpad"), keys: @tr("Space") }],
+                    [{ what: @tr("✕  Cross"), b: "✕", keys: @tr("N  (or keypad 2)") }, { what: @tr("○  Circle"), b: "○", keys: @tr("B  (or keypad 6)") }, { what: @tr("□  Square"), b: "□", keys: @tr("V  (or keypad 4)") },
+                     { what: @tr("△  Triangle"), b: "△", keys: @tr("C  (or keypad 8)") }, { what: @tr("D-pad"), b: "", keys: @tr("Arrow keys") }, { what: @tr("Options"), b: "☰", keys: "Enter" }],
+                    [{ what: @tr("Left stick"), b: "", keys: "W  A  S  D" }, { what: @tr("Right stick"), b: "", keys: "I  J  K  L" }, { what: "L1  /  R1", b: "L1 R1", keys: "Q  /  U" },
+                     { what: "L2  /  R2", b: "L2 R2", keys: "E  /  O" }, { what: "L3  /  R3", b: "L3 R3", keys: "X  /  M" }, { what: @tr("Touchpad"), b: "", keys: @tr("Space") }],
                 ]: VerticalLayout {
                     spacing: (12px * S.k);
                     for row in column: HorizontalLayout {
                         height: (30px * S.k);
                         spacing: (16px * S.k);
-                        Text { text: row.what; width: (150px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        Text { text: row.what; width: (196px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        // An Xbox controller's own name for it: the game shows the PlayStation one.
+                        if Pads.xbox: Rectangle { width: (74px * S.k); if row.b != "": KeyCap { x: 0; text: row.b; round: row.b.character-count == 1; bg: Pads.tone.with-alpha(0.22); } }
                         KeyCap { text: row.keys; }
                     }
                 }
@@ -253,16 +255,18 @@ export component ControlsScreen inherits Rectangle {
             if !AppState.controls-ps4: HorizontalLayout {
                 spacing: (56px * S.k);
                 for column in [
-                    [{ what: @tr("✕  Cross"), keys: "J" }, { what: @tr("○  Circle"), keys: "L" }, { what: @tr("□  Square"), keys: "K" }, { what: @tr("△  Triangle"), keys: "I" },
-                     { what: @tr("D-pad"), keys: @tr("Arrow keys") }, { what: @tr("Options"), keys: "Enter" }],
-                    [{ what: @tr("Left stick"), keys: "W  A  S  D" }, { what: @tr("Right stick"), keys: "T  F  G  H" }, { what: "L1  /  R1", keys: "Q  /  E" },
-                     { what: "L2  /  R2", keys: "Z  /  C" }, { what: "L3  /  R3", keys: @tr("Left Shift  /  Left Ctrl") }, { what: @tr("Touchpad"), keys: "Backspace  /  Tab" }],
+                    [{ what: @tr("✕  Cross"), b: "✕", keys: "J" }, { what: @tr("○  Circle"), b: "○", keys: "L" }, { what: @tr("□  Square"), b: "□", keys: "K" }, { what: @tr("△  Triangle"), b: "△", keys: "I" },
+                     { what: @tr("D-pad"), b: "", keys: @tr("Arrow keys") }, { what: @tr("Options"), b: "☰", keys: "Enter" }],
+                    [{ what: @tr("Left stick"), b: "", keys: "W  A  S  D" }, { what: @tr("Right stick"), b: "", keys: "T  F  G  H" }, { what: "L1  /  R1", b: "L1 R1", keys: "Q  /  E" },
+                     { what: "L2  /  R2", b: "L2 R2", keys: "Z  /  C" }, { what: "L3  /  R3", b: "L3 R3", keys: @tr("Left Shift  /  Left Ctrl") }, { what: @tr("Touchpad"), b: "", keys: "Backspace  /  Tab" }],
                 ]: VerticalLayout {
                     spacing: (12px * S.k);
                     for row in column: HorizontalLayout {
                         height: (30px * S.k);
                         spacing: (16px * S.k);
-                        Text { text: row.what; width: (150px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        Text { text: row.what; width: (196px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        // An Xbox controller's own name for it: the game shows the PlayStation one.
+                        if Pads.xbox: Rectangle { width: (74px * S.k); if row.b != "": KeyCap { x: 0; text: row.b; round: row.b.character-count == 1; bg: Pads.tone.with-alpha(0.22); } }
                         KeyCap { text: row.keys; }
                     }
                 }
@@ -273,6 +277,18 @@ export component ControlsScreen inherits Rectangle {
                 text: @tr("Games play best with a controller: DualSense, DualShock 4, Xbox and most others work\nover USB or Bluetooth with no setup. Connect it before starting a game.");
                 font-size: (16px * S.k);
                 color: Theme.text3;
+            }
+            // What the controller does in SwarmPlay, over a game too.
+            HorizontalLayout {
+                alignment: start;
+                height: (34px * S.k);
+                spacing: (10px * S.k);
+                for h in [{ k: "Guide", l: @tr("Control Center · hold for Home") }, { k: "Create", l: @tr("Captures · hold for a screenshot") }, { k: "☰", l: @tr("Options") }]: HorizontalLayout {
+                    spacing: (10px * S.k);
+                    padding-right: (16px * S.k);
+                    VerticalLayout { alignment: center; KeyCap { text: h.k; round: h.k == "☰" || (Pads.xbox && h.k == "Create"); } }
+                    Text { text: h.l; font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
+                }
             }
             Rectangle { height: (6px * S.k); }
             HorizontalLayout {

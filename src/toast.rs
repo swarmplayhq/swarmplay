@@ -461,7 +461,7 @@ impl App {
         if !first {
             let came: Vec<String> = pads.iter().filter(|p| !self.pads_seen.contains(p)).cloned().collect();
             for p in &came {
-                self.notify(Cat::System, DONE, "gamepad", &tr!("Controller connected"), p, Action::None, &format!("pad:{p}"), false);
+                self.notify(Cat::System, DONE, "gamepad", &tr!("Controller connected"), &crate::pad_kind::with_battery(p, pads.len(), &crate::battery::controllers()), Action::None, &format!("pad:{p}"), false);
             }
             for p in self.pads_seen.clone().iter().filter(|p| !pads.contains(p)) {
                 self.notify(Cat::System, INFO, "gamepad", &tr!("Controller disconnected"), p, Action::None, &format!("pad:{p}"), false);
