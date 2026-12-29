@@ -2546,6 +2546,8 @@ impl App {
         self.notify_watch();
         self.cc_tick();
         // The panel over the game: its clock, play time and downloads as they go.
+        // (The game over with the panel open: it goes too, there's nothing under it.)
+        if self.ov_open && self.ov_game.is_some() && self.live.is_empty() { self.ov_close(false); }
         if self.ov_open { self.ov_push(); }
         let running = match self.live.first() {
             Some(s) => crate::RunningData { active: true, name: self.session_name(s).into(), time: util::fmt_clock(util::now_secs() - s.since).into(), note: if util::now_secs() - self.running_note.1 < 8.0 { self.running_note.0.clone().into() } else { Default::default() } },

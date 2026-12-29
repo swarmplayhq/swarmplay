@@ -24,7 +24,7 @@ const BUSY: [Overlay; 7] = [Overlay::Launch, Overlay::OsInstall, Overlay::WifiJo
 const SCREENS: [Overlay; 9] = [Overlay::GameSettings, Overlay::Hub, Overlay::Settings, Overlay::Games, Overlay::GameLibrary, Overlay::Media, Overlay::Profile, Overlay::Downloads, Overlay::Notifications];
 
 /// The icons, in the order they come in.
-const ICONS: [&str; 12] = ["home", "store", "notifications", "downloads", "media", "sound", "mic", "pad", "network", "settings", "profile", "power"];
+pub(crate) const ICONS: [&str; 12] = ["home", "store", "notifications", "downloads", "media", "sound", "mic", "pad", "network", "settings", "profile", "power"];
 
 /// What's open over an icon.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,7 +93,7 @@ fn pads_with_battery(names: Vec<String>, batteries: Vec<Battery>) -> Vec<(String
 }
 
 /// The cards, then the round icons; the count returned is how many are cards.
-fn items(running: bool, remote: bool, downloading: bool, icons: &[&'static str]) -> (Vec<&'static str>, usize) {
+pub(crate) fn items(running: bool, remote: bool, downloading: bool, icons: &[&'static str]) -> (Vec<&'static str>, usize) {
     let mut items = Vec::new();
     if running { items.extend(["resume", "stop"]); }
     if remote { items.push("remote"); }
@@ -316,7 +316,7 @@ impl App {
                 let mut rows: Vec<_> = (0..self.cc.pads.len()).map(Row::Pad).collect();
                 rows.push(Row::Settings("CONTROLLERS"));
                 #[cfg(unix)]
-                if crate::os::system::bt_available() { rows.push(Row::Settings("BLUETOOTH")); }
+                if crate::os::bluetooth::adapter() { rows.push(Row::Settings("BLUETOOTH")); }
                 rows
             }
             Some(Card::Icon(id)) => {

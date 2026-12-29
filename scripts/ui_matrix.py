@@ -369,7 +369,7 @@ STEPS = [
     ("13d2-create-captures", ["Up", "Right", "Right", "sleep:0.8"]),
     ("13d3-create-back", ["Escape", "sleep:0.8"]),          # opened from the panel: back to it, on Create
     # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
-    ("13e-media-gallery", ["Right", "Right", "Right", "Return", "sleep:1.6", "win:"]),
+    ("13e-media-gallery", ["Return", "sleep:0.6", "Right", "Right", "Right", "Return", "sleep:1.6", "win:", "raise:", "sleep:0.8"]),
     # The moves between screens, one after another: for a video (UI_MATRIX_VIDEO=1) more than for stills.
     ("20a-to-store", HOME + ["Return", "sleep:1.2"]),
     ("20b-store-back", ["Escape", "sleep:1"]),
@@ -710,13 +710,21 @@ HELP
                 # A command, as a desktop shortcut would run it ({bin}: this launcher).
                 # Keys to another window, by its title ("win:" alone: the launcher's again).
                 if k.startswith("win:"):
-                    found = run(["xdotool", "search", "--name", k[4:]], env=env, capture_output=True, text=True).stdout.split() if k[4:] else []
+                    # (A busy PC takes seconds to show it: keys sent before that would go to the launcher.)
+                    found, until = [], time.time() + 20
+                    while k[4:] and not found and time.time() < until:
+                        found = run(["xdotool", "search", "--onlyvisible", "--name", k[4:]], env=env, capture_output=True, text=True).stdout.split()
+                        if not found:
+                            time.sleep(0.5)
                     win = found[-1] if found else ids[-1]
                     continue
                 # Several keys at once, faster than a layer closes ("keys:Escape Escape").
                 if k.startswith("keys:"):
                     run(["xdotool", "windowfocus", win], env=env)
                     run(["xdotool", "key", "--delay", "40", "--window", win, *k[5:].split()], env=env)
+                    continue
+                if k == "raise:":   # over the stand-in game: there's no window manager here to do it
+                    run(["xdotool", "windowraise", win], env=env)
                     continue
                 if k.startswith("run:"):
                     run(["sh", "-c", k[4:].replace("{bin}", str(binary))], env=env, cwd=work)

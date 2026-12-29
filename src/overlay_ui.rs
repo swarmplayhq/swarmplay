@@ -1284,7 +1284,7 @@ mod tests {
         assert_eq!(items[..top], ["resume", "stop", "activity", "recording", "downloading"], "PS, then ✕, goes back to the game");
         assert_eq!(items[top..], ["home", "notes", "downloads", "sound", "mic", "pad", "create", "fps", "frames", "settings", "power"]);
         // The icons both have come in the same order.
-        let (cc, cc_top) = crate::control_center::items(true, false, true);
+        let (cc, cc_top) = crate::control_center::items(true, false, true, &crate::control_center::ICONS);
         let cc: Vec<&str> = cc[cc_top..].iter().map(|i| if *i == "notifications" { "notes" } else { *i }).collect();
         let mine: Vec<&str> = items[top..].iter().copied().filter(|i| cc.contains(i)).collect();
         assert_eq!(mine, cc.into_iter().filter(|i| items[top..].contains(i)).collect::<Vec<_>>());
