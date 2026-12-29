@@ -84,11 +84,19 @@ export component OverlayWindow inherits Window {
         animate opacity { duration: Motion.base; easing: Motion.standard; }
         TouchArea { enabled: root.open; clicked => { root.click(-1); } }
     }
-    // Darker towards the bottom, under the panel.
-    Rectangle {
-        y: root.height - (760px * S.k);
-        height: (760px * S.k);
-        background: @linear-gradient(180deg, #03050c00 0%, #03050ccc 50%, #03050cf5 100%);
+    // Darker towards the bottom, under the panel. Two halves: the software renderer draws a
+    // gradient of three colours as two that share a line, a dark one across the game.
+    upper := Rectangle {
+        y: root.height - lower.height - self.height;
+        height: (380px * S.k);
+        background: @linear-gradient(180deg, #03050c00 0%, #03050ccc 100%);
+        opacity: root.open ? 1 : 0;
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    }
+    lower := Rectangle {
+        y: root.height - self.height;
+        height: (380px * S.k);
+        background: @linear-gradient(180deg, #03050ccc 0%, #03050cf5 100%);
         opacity: root.open ? 1 : 0;
         animate opacity { duration: Motion.medium; easing: Motion.standard; }
     }
