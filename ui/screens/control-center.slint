@@ -338,7 +338,7 @@ export component NotificationsList inherits Rectangle {
                     padding-left: (22px * S.k);
                     spacing: (12px * S.k);
                     Text {
-                        text: n.group == "TODAY" ? @tr("Today") : @tr("Earlier");
+                        text: n.group;
                         vertical-alignment: center;
                         font-size: (18px * S.k); font-weight: 600; color: Theme.text2;
                     }

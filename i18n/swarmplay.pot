@@ -5741,10 +5741,6 @@ msgid "Downloads paused"
 msgstr ""
 
 #: src/toast.rs
-msgid "EARLIER"
-msgstr ""
-
-#: src/toast.rs
 msgid "For 1 hour"
 msgstr ""
 
@@ -5763,10 +5759,6 @@ msgstr ""
 #: src/toast.rs
 msgctxt "Notifications"
 msgid "None"
-msgstr ""
-
-#: src/toast.rs
-msgid "TODAY"
 msgstr ""
 
 #: src/toast.rs
@@ -6545,11 +6537,11 @@ msgstr ""
 msgid "Downloads, games ready to play and updates show up here."
 msgstr ""
 
-#: ui/screens/control-center.slint:397
+#: src/toast.rs
 msgid "Earlier"
 msgstr ""
 
-#: ui/screens/control-center.slint:397
+#: src/toast.rs
 msgid "Today"
 msgstr ""
 

@@ -626,7 +626,7 @@ impl App {
                 h.kicker = if video { tr!("VIDEO CLIP") } else { tr!("SCREENSHOT") }.into();
                 h.title = crate::media::game_of(std::path::Path::new(&path)).unwrap_or_else(|| tr!("Desktop")).into();
                 h.desc = crate::media::caption(std::path::Path::new(&path)).into();
-                self.hero_actions = vec![mk("capture", &if video { tr!("Play") } else { tr!("View") }, if video { "play" } else { "eye" }, true),
+                self.hero_actions = vec![mk("capture", &if video { tr!("Trailer" => "Play") } else { tr!("View") }, if video { "play" } else { "eye" }, true),
                     mk("gallery", &tr!("Media Gallery"), "gallery", false)];
             }
             Some(RowItem::Repack(r)) => {

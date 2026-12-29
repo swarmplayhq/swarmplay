@@ -312,12 +312,14 @@ impl App {
 
     fn push_note_rows(&mut self) {
         let now = crate::util::now_secs();
-        let today = now - (now % 86400.0);
+        // Since midnight here, not UTC's: in the evening in Brazil it's already tomorrow there.
+        let tm = crate::util::local_time();
+        let today = now - (tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec) as f64;
         let mut last_group = 0;
         let mut y = 0.0;
         let rows: Vec<NoteRow> = self.notes.notes.iter().map(|n| {
             let group = if n.time >= today { 1 } else { 2 };
-            let header = if group != last_group { last_group = group; if group == 1 { tr!("TODAY") } else { tr!("EARLIER") } } else { String::new() };
+            let header = if group != last_group { last_group = group; if group == 1 { tr!("Today") } else { tr!("Earlier") } } else { String::new() };
             // The list's heights (ui/screens/control-center.slint): a heading, then the row.
             if !header.is_empty() { y += NOTE_HEAD; }
             let row = NoteRow { group: header.into(), title: n.title.clone().into(), body: n.body.clone().into(), age: age(now, n.time).into(),

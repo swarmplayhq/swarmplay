@@ -111,7 +111,7 @@ export component HubScreen inherits Rectangle {
                     alignment: start;
                     for c[i] in AppState.hub.activity: Rectangle {
                         property <bool> f: AppState.zone == Zone.hub-activity && AppState.idx == i && AppState.overlay == 1;
-                        width: (380px * S.k);
+                        width: (420px * S.k);
                         height: (196px * S.k);
                         // The chosen card lifts a little and takes the ring, as a console's do.
                         y: f ? -(4px * S.k) : 0;
@@ -135,8 +135,9 @@ export component HubScreen inherits Rectangle {
                                 Text { text: c.kicker; font-size: (16px * S.k); font-weight: 600; letter-spacing: (1px * S.k); color: Theme.text2; }
                             }
                             Rectangle { vertical-stretch: 1; }
-                            Text { text: c.value; font-size: (30px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                            Text { text: c.sub; font-size: (17px * S.k); color: Theme.text2; overflow: elide; }
+                            Text { text: c.value; font-size: (28px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                            // Room for two lines, used or not: the values stay level across the cards.
+                            Text { text: c.sub; font-size: (17px * S.k); color: Theme.text2; wrap: word-wrap; overflow: elide; height: (44px * S.k); }
                         }
                         }
                         TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.hub-activity, i); } }

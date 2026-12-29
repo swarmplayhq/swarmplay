@@ -158,8 +158,8 @@ export component ViewerScreen inherits Rectangle {
         width: self.preferred-width; height: (26px * S.k);
         spacing: (22px * S.k);
         for h in AppState.pad-hints
-            ? [{ k: "✕", l: AppState.viewer-video ? @tr("Play") : "" }, { k: "□", l: AppState.viewer-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "○", l: @tr("Back") }]
-            : [{ k: "Enter", l: AppState.viewer-video ? @tr("Play") : "" }, { k: "T", l: AppState.viewer-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "Esc", l: @tr("Back") }]: HorizontalLayout {
+            ? [{ k: "✕", l: AppState.viewer-video ? @tr("Trailer" => "Play") : "" }, { k: "□", l: AppState.viewer-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "○", l: @tr("Back") }]
+            : [{ k: "Enter", l: AppState.viewer-video ? @tr("Trailer" => "Play") : "" }, { k: "T", l: AppState.viewer-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "Esc", l: @tr("Back") }]: HorizontalLayout {
             visible: h.l != "";
             spacing: (8px * S.k);
             KeyCap { text: h.k; round: AppState.pad-hints && h.k.character-count == 1; }
