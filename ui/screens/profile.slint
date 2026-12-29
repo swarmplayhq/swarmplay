@@ -652,7 +652,8 @@ export component AvatarPicker inherits Rectangle {
                 background: #ffffff10;
             }
             Text {
-                y: (148px * S.k); width: parent.width;
+                // Clear of the ring around a chosen circle.
+                y: (157px * S.k); width: parent.width;
                 text: c.label;
                 font-size: (15px * S.t); color: f ? Theme.text : Theme.text2;
                 horizontal-alignment: center; overflow: elide;
