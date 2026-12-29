@@ -45,7 +45,6 @@ export global AppState {
     in property <int> download-focus-btn: -1;
     in property <[DlTab]> download-tabs;
     in property <int> download-filter;
-    in property <length> download-shelf-x;
     in property <string> download-down;
     in property <string> download-up;
     in property <string> download-vpn;
@@ -53,12 +52,10 @@ export global AppState {
     in property <bool> download-has-any;
     in property <string> download-empty-title;
     in property <string> download-page-note;
-    in property <image> download-glass;
     in property <bool> download-delete-open;
     in property <string> download-delete-title;
     in property <[DlChoice]> download-delete-choices;
     in property <int> download-delete-sel;
-    in property <bool> download-has-glass;
     in property <image> setup-glass;
     in property <bool> setup-has-glass;
     // The Download & install panel.
@@ -135,7 +132,12 @@ export global AppState {
     in property <length> card-w;
     in property <length> row-h;
     in property <length> grid-gap;
+    // Nothing in the grid: what happened, what to try, and the button that does it (Zone.search 2).
     in property <string> grid-empty;
+    in property <string> grid-empty-tip;
+    in property <string> grid-empty-button;
+    in property <bool> catalog-busy;                 // the catalog is loading for the first time
+    in property <[string]> recent-searches;          // under the field while it's empty (Zone.search 10+)
 
     in property <HubData> hub;
     in property <bool> hub-open;
@@ -426,6 +428,7 @@ export global AppState {
     in property <[DiscoverHero]> discover-heroes;
     in property <int> discover-slide;
     in property <[DiscoverRow]> discover-rows;
+    in property <[length]> discover-shifts;          // how far each shelf is scrolled
     // Browse's Sort and filter (src/store.rs): its lines, what's chosen in words, the count.
     in property <[FilterRow]> filter-rows;
     in property <string> filter-summary;

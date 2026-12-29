@@ -7246,3 +7246,47 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/present.rs
+msgid "The first time takes a moment. After that it opens at once."
+msgstr ""
+
+#: src/present.rs
+msgid "SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."
+msgstr ""
+
+#: src/present.rs
+msgid "Clear them to see every game, or choose others in Sort and filter."
+msgstr ""
+
+#: src/present.rs
+msgid "Clear filters"
+msgstr ""
+
+#: src/present.rs
+msgid "Your filters hide what you're looking for"
+msgstr ""
+
+#: src/present.rs
+msgid "There are games that match “{}”, just not with these filters."
+msgstr ""
+
+#: src/present.rs
+msgid "Check the spelling, or type less of the name. Initials work too (gow finds God of War), and so does a genre, like racing."
+msgstr ""
+
+#: src/present.rs
+msgid "Clear search"
+msgstr ""
+
+#: ui/downloads.slint
+msgid "Pick a game in the Store and press Download. It installs by itself when it's done."
+msgstr ""
+
+#: ui/screens/games.slint
+msgid "The games you install show up here, with the space each one takes: move them to another drive, or delete them."
+msgstr ""
+
+#: ui/screens/library.slint
+msgid "Nothing in the Store yet"
+msgstr ""

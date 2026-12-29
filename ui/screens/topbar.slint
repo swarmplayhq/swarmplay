@@ -1,11 +1,26 @@
 import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { FocusRing, AvatarCircle } from "../widgets.slint";
+import { GlideRing, AvatarCircle } from "../widgets.slint";
 import { AppState } from "../state.slint";
 
 export component TopBar inherits Rectangle {
     y: -(1 - AppState.hin(320, 500)) * (14px * S.k);
     opacity: AppState.hin(320, 500);
     height: (104px * S.k);
+    // One highlight on each side, travelling from item to item. The tabs and what's inside an `if`
+    // say where they end up (their widths once any animation is over, so the highlight goes
+    // straight there); the round buttons never move.
+    property <length> tab-x;
+    property <length> tab-w;
+    property <length> upd-w;
+    property <length> dl-w;
+    property <length> resume-w;
+    property <length> stop-w;
+    property <length> srch-x: srch.absolute-position.x - root.absolute-position.x;
+    property <length> dl-x: srch-x - (16px * S.k) - dl-w;
+    property <length> upd-x: srch-x - (16px * S.k) - (AppState.ring-kind > 0 ? dl-w + (8px * S.k) : 0px) - upd-w;
+    property <length> bar-x: AppState.upd-kind > 0 ? upd-x : AppState.ring-kind > 0 ? dl-x : srch-x;
+    property <length> stop-x: bar-x - (30px * S.k) - stop-w;
+    property <int> at: AppState.idx;
     HorizontalLayout {
         x: (96px * S.k);
         y: 0;
@@ -32,18 +47,18 @@ export component TopBar inherits Rectangle {
                 background: #ffffff;
                 animate width { duration: Motion.base; easing: Motion.standard; }
             }
-            Rectangle {
-                visible: f;
-                x: -(14px * S.k);
-                width: parent.width + (28px * S.k);
-                y: parent.height / 2 - (26px * S.k);
-                height: (52px * S.k);
-                border-radius: (26px * S.k);
-                border-width: (3px * S.k);
-                border-color: #ffffff;
-            }
+            function place() { if self.f { root.tab-x = self.x + (96px * S.k) - (14px * S.k); root.tab-w = self.width + (28px * S.k); } }
+            property <length> end: self.x + self.width;
+            init => { self.place(); }
+            changed f => { self.place(); }
+            changed end => { self.place(); }
             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.tabs, i); } }
         }
+    }
+    GlideRing {
+        on: AppState.zone == Zone.tabs && AppState.overlay == 0;
+        at-x: root.tab-x; at-y: root.height / 2 - (24px * S.k);
+        w: root.tab-w; h: (48px * S.k); radius: self.h / 2;
     }
     // The same distance from the right edge as the tabs from the left.
     HorizontalLayout {
@@ -74,8 +89,12 @@ export component TopBar inherits Rectangle {
                     width: bt.preferred-width + (28px * S.k);
                     border-radius: (19px * S.k);
                     property <bool> f: AppState.zone == Zone.top && AppState.idx == i && AppState.overlay == 0;
-                    background: f ? (i == 1 ? Theme.danger : #ffffff) : #ffffff1f;
-                    bt := Text { text: b; font-size: (16px * S.k); font-weight: 600; color: f && i == 0 ? #0a0d18 : #ffffff; }
+                    background: f ? (i == 1 ? Theme.danger : #ffffff47) : #ffffff1f;
+                    animate background { duration: Motion.short; easing: Motion.standard; }
+                    function place() { if i == 0 { root.resume-w = self.width; } else { root.stop-w = self.width; } }
+                    init => { self.place(); }
+                    changed width => { self.place(); }
+                    bt := Text { text: b; font-size: (16px * S.k); font-weight: 600; color: #ffffff; }
                     TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.top, i); } }
                 }
             }
@@ -104,12 +123,16 @@ export component TopBar inherits Rectangle {
                         property <color> tone: AppState.upd-kind == 3 ? Theme.ok : #8dbaff;
                         height: (56px * S.k);
                         y: (4px * S.k);
-                        width: self.wide ? upd-words.preferred-width + self.icon + (26px * S.k) : self.icon;
-                        animate width { duration: Motion.page; easing: Motion.spring; }
+                        property <length> full: self.wide ? upd-words.preferred-width + self.icon + (26px * S.k) : self.icon;
+                        init => { root.upd-w = self.full; }
+                        changed full => { root.upd-w = self.full; }
+                        width: self.full;
+                        // News springs it open; chosen, it opens with the highlight round it.
+                        animate width { duration: AppState.upd-open ? Motion.page : Motion.medium; easing: AppState.upd-open ? Motion.spring : Motion.row; }
                         border-radius: self.height / 2;
                         // The Downloads ring's own look, so the bar's live things read as one family.
-                        background: self.f ? #f5f7fb : ta-upd.has-hover ? #ffffff2e : #0a0f1d80;
-                        border-width: self.f ? 0 : 1px;
+                        background: self.f ? #ffffff33 : ta-upd.has-hover ? #ffffff2e : #0a0f1d80;
+                        border-width: 1px;
                         border-color: #ffffff1f;
                         animate background { duration: Motion.micro; easing: Motion.standard; }
                         clip: true;
@@ -118,7 +141,7 @@ export component TopBar inherits Rectangle {
                             height: parent.height;
                             text: AppState.upd-text;
                             font-size: (20px * S.k); font-weight: 600;
-                            color: upd.f ? #05070f : #f5f7fb;
+                            color: #f5f7fb;
                             vertical-alignment: center;
                             // In once the island has room, out at once as it closes.
                             opacity: upd.wide ? 1 : 0;
@@ -135,21 +158,21 @@ export component TopBar inherits Rectangle {
                                     width: parent.width; height: parent.height;
                                     viewbox-width: 36; viewbox-height: 36;
                                     commands: "M 18 3 A 15 15 0 0 1 18 33 A 15 15 0 0 1 18 3";
-                                    stroke: upd.f ? #05070f24 : #ffffff2e;
+                                    stroke: #ffffff2e;
                                     stroke-width: (3.2px * S.k);
                                 }
                                 Path {
                                     width: parent.width; height: parent.height;
                                     viewbox-width: 36; viewbox-height: 36;
                                     commands: AppState.upd-ring;
-                                    stroke: upd.f ? Theme.accent : upd.tone;
+                                    stroke: upd.tone;
                                     stroke-width: (3.2px * S.k);
                                     stroke-line-cap: round;
                                 }
                             }
                             Image {
                                 source: AppState.upd-kind == 3 ? Icons.check : Icons.download;
-                                colorize: upd.f ? #0a0d18 : upd.tone;
+                                colorize: upd.tone;
                                 width: AppState.upd-kind == 2 ? (16px * S.k) : (28px * S.k); height: self.width;
                             }
                             // A dot while it waits for you (out, or ready), as a badge would.
@@ -167,13 +190,16 @@ export component TopBar inherits Rectangle {
                     if AppState.ring-kind > 0: dl := Rectangle {
                         property <bool> f: AppState.zone == Zone.top && AppState.idx == 4 && AppState.overlay == 0;
                         property <bool> wide: AppState.ring-open || self.f || ta-dl.has-hover;
-                        width: self.wide ? dl-row.preferred-width : self.height;
-                        animate width { duration: Motion.page; easing: Motion.spring; }
+                        property <length> full: self.wide ? dl-row.preferred-width : (56px * S.k);
+                        init => { root.dl-w = self.full; }
+                        changed full => { root.dl-w = self.full; }
+                        width: self.full;
+                        animate width { duration: AppState.ring-open ? Motion.page : Motion.medium; easing: AppState.ring-open ? Motion.spring : Motion.row; }
                         border-radius: self.height / 2;
                         height: (56px * S.k);
                         y: (4px * S.k);
-                        background: self.f ? #f5f7fb : ta-dl.has-hover ? #ffffff2e : #0a0f1d80;
-                        border-width: self.f ? 0 : 1px;
+                        background: self.f ? #ffffff33 : ta-dl.has-hover ? #ffffff2e : #0a0f1d80;
+                        border-width: 1px;
                         border-color: #ffffff1f;
                         animate background { duration: Motion.micro; easing: Motion.standard; }
                         clip: true;
@@ -191,14 +217,14 @@ export component TopBar inherits Rectangle {
                                     width: parent.width; height: parent.height;
                                     viewbox-width: 36; viewbox-height: 36;
                                     commands: "M 18 3 A 15 15 0 0 1 18 33 A 15 15 0 0 1 18 3";
-                                    stroke: dl.f ? #05070f24 : #ffffff2e;
+                                    stroke: #ffffff2e;
                                     stroke-width: (3.2px * S.k);
                                 }
                                 Path {
                                     width: parent.width; height: parent.height;
                                     viewbox-width: 36; viewbox-height: 36;
                                     commands: AppState.ring-path;
-                                    stroke: dl.f ? (AppState.ring-kind == 2 ? #7c5cff : AppState.ring-kind == 3 ? #d98a00 : AppState.ring-kind == 4 ? #0f9e8e : AppState.ring-kind == 5 ? #12a366 : Theme.accent) : bar.ring-tint;
+                                    stroke: bar.ring-tint;
                                     stroke-width: (3.2px * S.k);
                                     stroke-line-cap: round;
                                 }
@@ -206,14 +232,14 @@ export component TopBar inherits Rectangle {
                                 if AppState.ring-pct != "": Text {
                                     text: AppState.ring-pct;
                                     font-size: (11px * S.k); font-weight: 700;
-                                    color: dl.f ? #05070f : #f5f7fb;
+                                    color: #f5f7fb;
                                     horizontal-alignment: center; vertical-alignment: center;
                                     opacity: dl.wide ? 0 : 1;
                                     animate opacity { duration: Motion.short; easing: Motion.standard; }
                                 }
                                 if AppState.ring-pct == "": Image {
                                     source: AppState.ring-kind == 3 ? Icons.alert : AppState.ring-kind == 5 ? Icons.check : Icons.download;
-                                    colorize: dl.f ? #0a0d18 : bar.ring-tint;
+                                    colorize: bar.ring-tint;
                                     width: (16px * S.k); height: self.width;
                                 }
                             }
@@ -226,7 +252,7 @@ export component TopBar inherits Rectangle {
                                     text: AppState.ring-label;
                                     max-width: (300px * S.k); overflow: elide;
                                     font-size: (22px * S.k); font-weight: 600;
-                                    color: dl.f ? #05070f : #f5f7fb;
+                                    color: #f5f7fb;
                                     vertical-alignment: center;
                                     opacity: dl.wide ? 1 : 0;
                                     animate opacity { duration: dl.wide ? Motion.base : Motion.micro; delay: dl.wide ? 180ms : 0ms; easing: Motion.standard; }
@@ -236,7 +262,7 @@ export component TopBar inherits Rectangle {
                                     ring-text := Text {
                                         x: 0; text: AppState.ring-suffix;
                                         font-size: (22px * S.k); font-weight: 600;
-                                        color: dl.f ? #05070f : #f5f7fb;
+                                        color: #f5f7fb;
                                         vertical-alignment: center;
                                         opacity: dl.wide ? 1 : 0;
                                         animate opacity { duration: dl.wide ? Motion.base : Motion.micro; delay: dl.wide ? 180ms : 0ms; easing: Motion.standard; }
@@ -255,10 +281,10 @@ export component TopBar inherits Rectangle {
                     y: (4px * S.k);
                     width: self.height;
                     border-radius: self.height / 2;
-                    // A plain icon; the one chosen sits in a white circle.
-                    background: self.f ? #f5f7fb : ta-srch.has-hover ? #ffffff1f : transparent;
+                    // A plain icon; the one chosen sits in a light circle, the highlight round it.
+                    background: self.f ? #ffffff33 : ta-srch.has-hover ? #ffffff1f : transparent;
                     animate background { duration: Motion.micro; easing: Motion.standard; }
-                    Image { source: Icons.search; colorize: srch.f ? #0a0d18 : Theme.text; width: (30px * S.k); height: self.width; }
+                    Image { source: Icons.search; colorize: Theme.text; width: (30px * S.k); height: self.width; }
                     ta-srch := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.top, 5); } }
                 }
                 gear := Rectangle {
@@ -267,9 +293,9 @@ export component TopBar inherits Rectangle {
                     border-radius: self.height / 2;
                     height: (56px * S.k);
                     y: (4px * S.k);
-                    background: self.f ? #f5f7fb : ta-gear.has-hover ? #ffffff1f : transparent;
+                    background: self.f ? #ffffff33 : ta-gear.has-hover ? #ffffff1f : transparent;
                     animate background { duration: Motion.micro; easing: Motion.standard; }
-                    Image { source: Icons.gear; colorize: gear.f ? #0a0d18 : Theme.text; width: (30px * S.k); height: self.width; }
+                    Image { source: Icons.gear; colorize: Theme.text; width: (30px * S.k); height: self.width; }
                     // On the gear's top right, ringed in the bar's colour so it stands off the teeth.
                     if AppState.settings-dot: Rectangle {
                         x: parent.width / 2 + (7px * S.k); y: parent.height / 2 - (17px * S.k);
@@ -277,7 +303,7 @@ export component TopBar inherits Rectangle {
                         border-radius: self.width / 2;
                         background: Theme.warn;
                         border-width: (2.5px * S.k);
-                        border-color: gear.f ? #f5f7fb : #00000066;
+                        border-color: #00000066;
                     }
                     ta-gear := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.top, 3); } }
                 }
@@ -287,7 +313,6 @@ export component TopBar inherits Rectangle {
                     width: (56px * S.k);
                     height: self.width;
                     y: (4px * S.k);
-                    FocusRing { w: parent.width; h: parent.height; on: av.f; radius: parent.width / 2; glow: false; }
                     AvatarCircle {
                         size: parent.width;
                         initial: AppState.user-initial;
@@ -361,5 +386,18 @@ export component TopBar inherits Rectangle {
                     }
                 }
         }
+    }
+    // Round what's chosen on the right: the game's Resume and Stop, a new SwarmPlay, the downloads,
+    // Search, Settings, you.
+    GlideRing {
+        property <bool> small: root.at <= 1;
+        on: AppState.zone == Zone.top && AppState.overlay == 0;
+        at-x: root.at == 0 ? root.stop-x - (12px * S.k) - root.resume-w : root.at == 1 ? root.stop-x
+            : root.at == 7 ? root.upd-x : root.at == 4 ? root.dl-x : root.at == 5 ? root.srch-x
+            : (root.at == 3 ? gear.absolute-position.x : av.absolute-position.x) - root.absolute-position.x;
+        at-y: self.small ? (33px * S.k) : (24px * S.k);
+        w: root.at == 0 ? root.resume-w : root.at == 1 ? root.stop-w : root.at == 7 ? root.upd-w : root.at == 4 ? root.dl-w : (56px * S.k);
+        h: self.small ? (38px * S.k) : (56px * S.k);
+        radius: self.h / 2;
     }
 }

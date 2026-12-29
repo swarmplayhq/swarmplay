@@ -260,8 +260,7 @@ export struct ActionData { id: string, label: string, icon: string, primary: boo
 export struct DlStat { value: string, label: string }
 export struct DownloadData {
     key: string, title: string,
-    art: image, has-art: bool, tile-art: image, has-tile-art: bool,
-    logo: image, has-logo: bool, logo-w: length, logo-h: length,
+    tile-art: image, has-tile-art: bool,
     status: string, kind: int, when: string,
     // The big number ("61" "%"), or nothing when there's no progress to show.
     big: string, big-unit: string,
@@ -280,8 +279,9 @@ export struct DownloadData {
     // The note is a problem with something just pressed (amber, whatever the download's colour).
     note-bad: bool,
     group: int, group-first: bool, group-label: string,
-    // Where the row sits in the list (design px from its top, group headings counted).
-    row-y: float,
+    // Where the row sits in the list and how tall it is (design px, group headings counted); a
+    // card with its numbers when it's under way right now.
+    row-y: float, row-h: float, lead: bool,
 }
 export struct DlTab { label: string, count: string, warn: bool }
 // A choice on the Delete dialog; danger: it deletes files.
@@ -461,9 +461,9 @@ export struct LibTile { image: image, loaded: bool, label: string, sub: string, 
 
 // The Store's Discover (src/store.rs): a cover in a row (badge kind 1 Installed/Install, 2 a
 // download's %), a row, and the featured game.
-export struct DiscoverTile { image: image, loaded: bool, label: string, badge: string, kind: int }
+export struct DiscoverTile { image: image, loaded: bool, label: string, badge: string, kind: int, no-art: bool, meta: string }
 export struct DiscoverRow { title: string, tiles: [DiscoverTile] }
-export struct DiscoverHero { image: image, loaded: bool, kicker: string, title: string, sub: string }
+export struct DiscoverHero { image: image, loaded: bool, kicker: string, title: string, sub: string, text: string, tint: color }
 
 // A line of Browse's Sort and filter panel (src/store.rs).
 export struct FilterRow { label: string, value: string }

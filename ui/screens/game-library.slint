@@ -1,5 +1,5 @@
 import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { FocusRing, HintBar, ScreenHeader, Tabs, Shimmer } from "../widgets.slint";
+import { GlideRing, HintBar, ScreenHeader, Tabs, Shimmer, Cover, Badge, EmptyState } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
@@ -10,7 +10,7 @@ export component GameLibraryScreen inherits Rectangle {
     property <bool> entered: false;
     init => {
         entered = true;
-        if root.lib-idx >= 0 { ring.at = root.lib-idx; }
+        if root.lib-idx >= 0 { root.at = root.lib-idx; }
     }
     property <bool> on: entered && AppState.closing != 22;
     opacity: on ? 1 : 0;
@@ -31,86 +31,49 @@ export component GameLibraryScreen inherits Rectangle {
         x: AppState.win-w - (96px * S.k) - self.width; y: (122px * S.k);
         width: srow.preferred-width + (44px * S.k); height: (52px * S.k);
         border-radius: self.height / 2;
-        background: f ? #ffffff : ta-sb.has-hover ? #ffffff24 : #ffffff12;
+        background: f ? #ffffff1f : ta-sb.has-hover ? #ffffff17 : #ffffff0f;
         animate background { duration: Motion.short; easing: Motion.standard; }
-        FocusRing { w: parent.width; h: parent.height; on: sortb.f; radius: parent.height / 2; glow: false; }
         srow := HorizontalLayout {
             alignment: center; spacing: (10px * S.k);
-            Image { y: (parent.height - self.height) / 2; source: Icons.grid; colorize: sortb.f ? #0a0f22 : Theme.text2; width: (20px * S.k); height: self.width; }
-            Text { text: @tr("Sort and filter"); font-size: (18px * S.k); font-weight: 600; color: sortb.f ? #0a0f22 : Theme.text; vertical-alignment: center; }
-            Text { text: AppState.lib-filter-summary; font-size: (16px * S.k); color: sortb.f ? #0a0f22aa : Theme.hint; vertical-alignment: center; }
+            Image { y: (parent.height - self.height) / 2; source: Icons.grid; colorize: Theme.text2; width: (20px * S.k); height: self.width; }
+            Text { text: @tr("Sort and filter"); font-size: (18px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+            Text { text: AppState.lib-filter-summary; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
         }
         ta-sb := TouchArea { enabled: !root.empty; mouse-cursor: pointer; clicked => { AppState.click(Zone.lib-sort, 0); } }
     }
     property <length> gw: AppState.win-w - (192px * S.k);
-    property <length> gap: (24px * S.k);
-    property <length> tw: (gw - 5 * gap) / 6;
-    property <length> th: tw + (66px * S.k);
+    // The Store's own grid: as many a row, as big, as far apart (Sort and filter there sets the size).
+    property <length> gap: AppState.grid-gap;
+    property <length> tw: AppState.card-w;
+    property <length> th: AppState.row-h;
+    property <int> cols: max(1, round((gw + gap) / (tw + gap)));
+    property <int> at: 0;
     // Nothing to show: what to do about it, and one button to do it.
-    if root.empty: Rectangle {
-        property <bool> shown: false;
-        init => { self.shown = true; }
-        y: (200px * S.k) + (self.shown ? 0 : (24px * S.k));
-        height: AppState.win-h - (280px * S.k);
-        opacity: self.shown ? 1 : 0;
-        animate opacity { duration: Motion.medium; easing: Motion.standard; }
-        animate y { duration: Motion.page; easing: Motion.glide; }
-        VerticalLayout {
-            alignment: center; spacing: (14px * S.k);
-            HorizontalLayout {
-                alignment: center;
-                Rectangle {
-                    width: (120px * S.k); height: self.width;
-                    border-radius: self.width / 2;
-                    background: #ffffff10;
-                    border-width: 1px; border-color: #ffffff1f;
-                    Image { source: Icons.gamepad; colorize: Theme.text2; width: (54px * S.k); height: self.width; }
-                }
-            }
-            Rectangle { height: (10px * S.k); }
-            Text {
-                text: AppState.lib-filtered ? @tr("No games match these filters") : AppState.lib-tab == 0 ? @tr("No games installed yet") : @tr("Nothing in your collection yet");
-                font-size: (30px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center;
-            }
-            Text {
-                text: AppState.lib-filtered ? @tr("Change Sort and filter to see the rest of your games.") : @tr("Games you download from the Store show up here, ready to play.");
-                font-size: (19px * S.k); color: Theme.text2; horizontal-alignment: center;
-            }
-            Rectangle { height: (18px * S.k); }
-            HorizontalLayout {
-                alignment: center;
-                eb := Rectangle {
-                    property <bool> f: AppState.zone == Zone.lib-sort && AppState.overlay == 22;
-                    width: ebt.preferred-width + (56px * S.k); height: (58px * S.k);
-                    border-radius: self.height / 2;
-                    background: f ? #ffffff : ta-eb.has-hover ? #ffffff2e : #ffffff1c;
-                    FocusRing { w: parent.width; h: parent.height; on: eb.f; radius: parent.height / 2; glow: false; }
-                    transform-scale: f ? 1.04 : 1;
-                    animate background { duration: Motion.short; easing: Motion.standard; }
-                    animate transform-scale { duration: Motion.medium; easing: Motion.spring; }
-                    ebt := Text { text: AppState.lib-filtered ? @tr("Sort and filter") : @tr("Go to the Store"); font-size: (19px * S.k); font-weight: 700; color: eb.f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
-                    ta-eb := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.lib-sort, 0); } }
-                }
-            }
-        }
+    if root.empty: EmptyState {
+        y: (200px * S.k); height: AppState.win-h - (280px * S.k);
+        icon: Icons.gamepad;
+        title: AppState.lib-filtered ? @tr("No games match these filters") : AppState.lib-tab == 0 ? @tr("No games installed yet") : @tr("Nothing in your collection yet");
+        text: AppState.lib-filtered ? @tr("Change Sort and filter to see the rest of your games.") : @tr("Games you download from the Store show up here, ready to play.");
+        button: AppState.lib-filtered ? @tr("Sort and filter") : @tr("Go to the Store");
+        button-on: AppState.zone == Zone.lib-sort && AppState.overlay == 22;
+        clicked => { AppState.click(Zone.lib-sort, 0); }
     }
-    Flickable {
-        x: (96px * S.k) - (20px * S.k);
-        y: (196px * S.k);
-        width: root.gw + (40px * S.k);
-        height: AppState.win-h - self.y - (80px * S.k);
+    grid := Flickable {
+        x: 0;
+        y: (190px * S.k);
+        width: AppState.win-w;
+        height: AppState.win-h - self.y;
         interactive: false;
-        content-height: (floor((AppState.lib-tiles.length + 5) / 6) * (root.th + root.gap)) + (40px * S.k);
-        // Only as far as needed to show the selected row whole.
-        property <int> frow: floor(ring.at / 6);
-        content-y: -max(0px, min(self.frow * (root.th + root.gap) - (self.height - root.th - 2 * root.gap), self.content-height - self.height));
-        animate content-y { duration: Motion.long; easing: Motion.glide; }
+        content-height: ceil(AppState.lib-tiles.length / root.cols) * root.th + (120px * S.k);
+        // Only as far as needed to show the selected row whole, clear of the hints at the foot.
+        content-y: -max(0px, min((floor(root.at / root.cols) + 1) * root.th + (100px * S.k) - self.height, self.content-height - self.height));
+        animate content-y { duration: Motion.long; easing: Motion.row; }
         for t[i] in AppState.lib-tiles: Rectangle {
             property <bool> f: AppState.zone == Zone.library && AppState.idx == i;
             property <bool> shown: false;
             init => { self.shown = true; }
-            x: (20px * S.k) + mod(i, 6) * (root.tw + root.gap);
-            y: (20px * S.k) + floor(i / 6) * (root.th + root.gap) + (self.shown ? 0 : (28px * S.k));
+            x: (96px * S.k) + mod(i, root.cols) * (root.tw + root.gap);
+            y: (26px * S.k) + floor(i / root.cols) * root.th + (self.shown ? 0 : (28px * S.k));
             width: root.tw;
             height: root.th;
             opacity: self.shown ? 1 : 0;
@@ -123,60 +86,56 @@ export component GameLibraryScreen inherits Rectangle {
                 border-radius: (16px * S.k);
                 clip: true;
                 background: #ffffff12;
-                transform-scale: f ? 1.06 : 1.0;
+                transform-scale: ta-l.pressed ? 1.02 : f ? 1.06 : 1.0;
                 animate transform-scale { duration: Motion.page; easing: Motion.spring; }
                 // Art not in yet: the tile shimmers, its size already final (nothing moves when it comes).
                 Shimmer { active: !t.loaded; }
-                Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-                if t.badge != "": Rectangle {
-                    x: (10px * S.k); y: (10px * S.k);
-                    width: lbt.preferred-width + (16px * S.k); height: (26px * S.k);
-                    border-radius: (7px * S.k);
-                    background: t.kind == 1 ? #0e6b4bd9 : t.kind == 2 ? #1e4fc8e6 : t.kind == 3 ? #5b4512e6 : #000000a8;
-                    lbt := Text { text: t.badge; font-size: (13px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
-                }
+                Cover { source: t.image; loaded: t.loaded; }
+                Badge { x: (10px * S.k); y: (10px * S.k); text: t.badge; size: (13px * S.k); }
                 if t.bar >= 0: Rectangle {
-                    x: (10px * S.k); y: parent.height - (16px * S.k);
-                    width: parent.width - (20px * S.k); height: (5px * S.k);
+                    x: (14px * S.k); y: parent.height - (20px * S.k);
+                    width: parent.width - (28px * S.k); height: (6px * S.k);
                     border-radius: (3px * S.k);
-                    background: #ffffff40;
+                    background: #00000099;
                     Rectangle { x: 0; width: parent.width * clamp(t.bar, 0, 1); height: parent.height; border-radius: parent.border-radius; background: #ffffff; animate width { duration: Motion.slow; easing: Motion.standard; } }
                 }
             }
             Text {
-                x: 0; y: root.tw + (f ? (22px * S.k) : (14px * S.k)); width: parent.width; height: (24px * S.k);
-                vertical-alignment: top; text: t.label; font-size: (18px * S.k); font-weight: 600;
-                color: f ? Theme.text : Theme.text2; overflow: elide;
+                y: root.tw + (f ? (22px * S.k) : (14px * S.k));
+                width: parent.width; height: (26px * AppState.library-type-scale);
+                text: t.label; font-size: (19px * AppState.library-type-scale); font-weight: 600;
+                color: f ? Theme.text : Theme.text2; overflow: elide; vertical-alignment: center;
                 animate y { duration: Motion.page; easing: Motion.spring; }
                 animate color { duration: Motion.short; easing: Motion.standard; }
             }
             Text {
-                x: 0; y: root.tw + (f ? (48px * S.k) : (40px * S.k)); width: parent.width; height: (20px * S.k);
-                vertical-alignment: top; text: t.sub; font-size: (14px * S.k); color: Theme.hint; overflow: elide;
+                y: root.tw + (f ? (24px * S.k) : (16px * S.k)) + (26px * AppState.library-type-scale);
+                width: parent.width; height: (22px * AppState.library-type-scale);
+                text: t.sub; font-size: (15px * AppState.library-type-scale); color: Theme.text3; overflow: elide; vertical-alignment: center;
                 animate y { duration: Motion.page; easing: Motion.spring; }
             }
-            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.library, i); } }
+            ta-l := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.library, i); } }
         }
         // The focus ring: one, gliding from cover to cover (as big as the grown one).
-        ring := Rectangle {
-            property <int> at: 0;
-            property <bool> lit: AppState.zone == Zone.library && AppState.overlay == 22 && AppState.lib-tiles.length > 0;
+        GlideRing {
             property <length> grow: root.tw * 0.03;
-            x: (20px * S.k) + mod(self.at, 6) * (root.tw + root.gap) - self.grow - (7px * S.k);
-            y: (20px * S.k) + floor(self.at / 6) * (root.th + root.gap) - self.grow - (7px * S.k);
-            width: root.tw + 2 * self.grow + (14px * S.k);
-            height: self.width;
-            border-radius: (22px * S.k);
-            border-width: (3px * S.k);
-            border-color: #f5f7fb;
-            opacity: self.lit ? 1 : 0;
-            animate x, y { duration: Motion.long; easing: Motion.glide; }
-            animate opacity { duration: Motion.short; easing: Motion.standard; }
+            on: AppState.zone == Zone.library && AppState.overlay == 22 && AppState.lib-tiles.length > 0;
+            at-x: (96px * S.k) + mod(root.at, root.cols) * (root.tw + root.gap) - self.grow;
+            at-y: (26px * S.k) + floor(root.at / root.cols) * root.th - self.grow;
+            w: root.tw + 2 * self.grow; h: self.w;
+            radius: (17px * S.k);
         }
     }
+    // The covers go under the tabs and the hints, not over them.
+    Rectangle {
+        y: AppState.win-h - self.height; height: (110px * S.k);
+        visible: !root.empty;
+        background: @linear-gradient(0deg, #04060ef2 0%, #04060ec0 45%, #04060e00 100%);
+    }
+    GlideRing { on: sortb.f; at-x: sortb.x; at-y: sortb.y; w: sortb.width; h: sortb.height; radius: self.h / 2; }
     // The ring follows the focus in the grid; out of it (the button, a panel) it fades where it was.
     property <int> lib-idx: AppState.zone == Zone.library ? AppState.idx : -1;
-    changed lib-idx => { if root.lib-idx >= 0 { ring.at = root.lib-idx; } }
+    changed lib-idx => { if root.lib-idx >= 0 { root.at = root.lib-idx; } }
     HintBar {
         pad: AppState.pad-hints;
         hints: AppState.pad-hints

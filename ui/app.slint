@@ -195,17 +195,10 @@ export component AppWindow inherits Window {
         }
         // Open, perhaps under its More menu (which shows over it).
         if (AppState.overlay == 7 || AppState.dl-open) && !AppState.download-consent: DownloadsPage {
-            property <bool> entered: false;
-            init => { self.entered = true; }
-            opacity: self.entered && AppState.closing != 7 ? 1 : 0;
-            y: self.entered && AppState.closing != 7 ? 0 : (28px * S.k);
-            animate opacity { duration: Motion.base; easing: Motion.standard; }
-            animate y { duration: Motion.long; easing: Motion.glide; }
             data: AppState.downloads; sel: AppState.download-sel; focus-btn: AppState.download-focus-btn; pad: AppState.pad-hints;
-            tabs: AppState.download-tabs; filter: AppState.download-filter; shelf-x: AppState.download-shelf-x;
+            tabs: AppState.download-tabs; filter: AppState.download-filter;
             down: AppState.download-down; up: AppState.download-up; vpn: AppState.download-vpn; vpn-kind: AppState.download-vpn-kind;
             has-any: AppState.download-has-any; empty-title: AppState.download-empty-title; note: AppState.download-page-note;
-            glass: AppState.download-glass; has-glass: AppState.download-has-glass;
             delete-open: AppState.download-delete-open; delete-title: AppState.download-delete-title;
             delete-choices: AppState.download-delete-choices; delete-sel: AppState.download-delete-sel;
             delete-choose(i) => { AppState.download-delete-choose(i); }

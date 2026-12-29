@@ -354,7 +354,6 @@ pub struct App {
     pub dl_sel: Option<String>,
     pub dl_filter: usize,
     pub dl_btn: i32,
-    pub dl_shelf: f32,
     pub dl_speeds: HashMap<String, std::collections::VecDeque<f32>>,
     /// The art the Downloads page asked for, so it's redrawn when that arrives.
     pub dl_keys: HashSet<String>,
@@ -600,6 +599,10 @@ pub struct App {
     /// arriving or leaving moves alone), and the ones on their way out.
     pub toast_model: Rc<VecModel<crate::ToastData>>,
     pub popups_leaving: Vec<u64>,
+    /// Pop-ups that came while the start screen was up: they show once Home is in (src/toast.rs).
+    pub popups_held: Vec<u64>,
+    /// How many recent searches show under Browse's field (src/search_keys.rs).
+    pub recents_shown: usize,
     /// The Control Center's Sound card is turning the volume (◂ ▸).
     pub cc_vol_edit: bool,
     /// The controller's battery and the network, as the Control Center last read them.
@@ -898,7 +901,6 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         dl_sel: None,
         dl_filter: 0,
         dl_btn: -1,
-        dl_shelf: 0.0,
         dl_speeds: HashMap::new(),
         dl_keys: HashSet::new(),
         frost: Vec::new(),
@@ -1047,6 +1049,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         popups: Vec::new(),
         toast_model: Rc::new(VecModel::default()),
         popups_leaving: Vec::new(),
+        popups_held: Vec::new(),
+        recents_shown: 0,
         cc_vol_edit: false,
         cc_pad: None,
         cc_downloading: false,
@@ -1358,6 +1362,7 @@ fn wire_callbacks(ui: &AppWindow) {
         app.update_scale();
         app.relayout();
         app.push_all();
+        app.push_shifts();
         app.set_grid_scroll(app.grid_scroll, 0);
         if app.view == 1 && app.zone == Z_GRID { app.ensure_grid_visible(); }
         if app.overlay == Overlay::Settings {
@@ -1367,6 +1372,7 @@ fn wire_callbacks(ui: &AppWindow) {
     ui.st().on_search_edited(|t| with_app(move |app| app.on_search(t.to_string())));
     ui.st().on_search_done(|_| with_app(|app| {
         app.stop_search_edit();
+        app.remember_search();
         if !app.filtered.is_empty() {
             app.set_focus(Z_GRID, 0);
             app.ensure_grid_visible();
@@ -1475,6 +1481,8 @@ impl App {
         }
         borrow_art(&mut out);
         self.games = out;
+        // Discover's shelves too: worked out again on the next push.
+        self.discover_forget();
         // The Library's list pointed into the old catalog.
         self.filtered.clear();
         let years: Vec<Option<i32>> = (0..self.games.len()).map(|i| self.release_year(i)).collect();
@@ -2054,7 +2062,8 @@ impl App {
                 first.extend(url(info.as_ref().and_then(|x| crate::present::req_url(&x.logo, 960, 0.0))));
             }
         }
-        first.extend((0..self.games.len()).filter_map(|gi| url(self.card_req(gi))));
+        // The square art the Store shows; the Game Hub's stand-in cover (`cover_req`) is asked for there.
+        first.extend((0..self.games.len()).filter_map(|gi| url(self.square_req(gi, self.card_w))));
         let mut rest: Vec<String> = Vec::new();
         // Screenshots of the games on the Home row (the ones most likely to be opened).
         for i in 0..self.row.len() {
@@ -2645,8 +2654,10 @@ impl App {
                 return true;
             }
             if let Some(d) = dir {
+                // Down from the empty field: the recent searches under it.
+                let recents = d == Act::Down && self.recents_shown > 0;
                 self.stop_search_edit();
-                self.act(d);
+                if recents { self.move_focus(Z_SEARCH, crate::search_keys::RECENT_IDX); } else { self.act(d); }
                 return true;
             }
             return false;
@@ -2859,7 +2870,14 @@ impl App {
             }
             return;
         }
-        if zone == Z_SEARCH {
+        if zone == Z_SEARCH && idx >= crate::search_keys::RECENT_IDX {
+            return self.pick_recent((idx - crate::search_keys::RECENT_IDX) as usize);
+        }
+        if zone == Z_SEARCH && idx == 2 {
+            self.set_focus(Z_SEARCH, 2);
+            return self.grid_nothing_pressed();
+        }
+        if zone == Z_SEARCH && idx == 0 {
             self.set_focus(Z_SEARCH, 0);
             self.open_search();
             return;
@@ -2880,6 +2898,7 @@ impl App {
         self.set_grid_scroll(0.0, 0);
         self.push_grid();
         self.push_genres();
+        self.push_recents();
     }
 
     pub fn start_search_edit(&mut self) {
@@ -2895,6 +2914,7 @@ impl App {
 
     pub fn stop_search_edit(&mut self) {
         self.search_editing = false;
+        self.push_recents();
         self.ui().invoke_focus_root();
     }
 
@@ -2911,6 +2931,7 @@ impl App {
         let ui = self.ui();
         ui.st().set_zone(zone);
         ui.st().set_idx(idx);
+        if zone == Z_SEARCH || self.recents_shown > 0 { self.push_recents(); }
     }
 
     pub fn move_focus(&mut self, zone: i32, idx: i32) {
@@ -3032,6 +3053,7 @@ impl App {
                 self.focus_card_changed();
                 return;
             }
+            Act::Back if self.zone == Z_SEARCH && self.idx >= crate::search_keys::RECENT_IDX => { audio::play(Sound::Back); return self.set_focus(Z_SEARCH, 0); }
             Act::Back if self.view == 1 && self.zone == Z_GRID => { audio::play(Sound::Back); return self.move_focus(Z_SEARCH, 0); }
             Act::Back => return self.back(),
             Act::Search => return self.open_search(),
@@ -3128,7 +3150,12 @@ impl App {
                 _ => {}
             },
             // Browse's header: the search (0) and Sort and filter (1); the chips moved into its panel.
+            Z_SEARCH if self.idx >= crate::search_keys::RECENT_IDX => self.act_recents(a),
             Z_SEARCH => match a {
+                // Nothing found: the page's button (2), under the field.
+                Act::Down if self.filtered.is_empty() && self.idx < 2 && !self.ui().st().get_grid_empty_button().is_empty() => self.move_focus(Z_SEARCH, 2),
+                Act::Up if self.idx == 2 => self.move_focus(Z_SEARCH, 0),
+                Act::Confirm if self.idx == 2 => self.grid_nothing_pressed(),
                 Act::Right if self.idx == 0 => self.move_focus(Z_SEARCH, 1),
                 Act::Left if self.idx == 1 => self.move_focus(Z_SEARCH, 0),
                 Act::Up => self.move_focus(Z_TABS, 0),
@@ -3343,6 +3370,8 @@ impl App {
             Act::Confirm => {
                 if let Some(&gi) = self.filtered.get(i as usize) {
                     audio::play(Sound::Select);
+                    // Found by searching: that search is one to offer again.
+                    self.remember_search();
                     let local = self.games[gi].local;
                     self.open_hub(Target { game: Some(gi), local });
                 }
