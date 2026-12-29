@@ -7969,16 +7969,16 @@ msgstr "Avatar alterado"
 #: src/media.rs
 msgid "Delete {n} capture?"
 msgid_plural "Delete {n} captures?"
-msgstr[0] "Excluir {n} captura?"
-msgstr[1] "Excluir {n} capturas?"
+msgstr[0] "Apagar {n} captura?"
+msgstr[1] "Apagar {n} capturas?"
 
 #: src/media.rs
 msgid "Delete this screenshot?"
-msgstr "Excluir esta captura de tela?"
+msgstr "Apagar esta captura de tela?"
 
 #: src/media.rs
 msgid "Delete this video clip?"
-msgstr "Excluir este clipe de vídeo?"
+msgstr "Apagar este clipe de vídeo?"
 
 #: src/media.rs
 msgid "It can't be brought back."
