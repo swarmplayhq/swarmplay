@@ -13,8 +13,25 @@ use crate::{util, LibTile};
 use slint::Model;
 use tr::tr;
 
-/// Covers per row (the grid's width is shared out between them).
-pub const COLS: i32 = 6;
+/// Where a move in a grid of `n` covers, `cols` a row, lands from `i` (`page` rows a screenful);
+/// None when it goes nowhere. (Up from the first row and the tabs aren't the grid's.)
+fn grid_step(a: Act, i: i32, n: i32, cols: i32, page: i32) -> Option<i32> {
+    if n == 0 { return None; }
+    let to = match a {
+        Act::Left if i % cols > 0 => i - 1,
+        Act::Right if i % cols < cols - 1 => i + 1,
+        Act::Up => i - cols,
+        // The last row may be short: Down lands on its last cover.
+        Act::Down if i / cols < (n - 1) / cols => (i + cols).min(n - 1),
+        // As many rows as there are, in the same column.
+        Act::PageUp => i - cols * page.min(i / cols),
+        Act::PageDown => (i + cols * page.min((n - 1) / cols - i / cols)).min(n - 1),
+        Act::First => 0,
+        Act::Last => n - 1,
+        _ => return None,
+    };
+    (to != i && (0..n).contains(&to)).then_some(to)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum LibItem {
@@ -112,10 +129,11 @@ impl App {
         let consoles = self.lib_consoles();
         if self.lib_view.console.is_some_and(|p| consoles.len() < 2 || !consoles.contains(&p)) { self.lib_view.console = None; }
         let console = self.lib_view.console;
+        let shown = self.shown_locals();
         let stats: Vec<_> = self.locals.iter().map(|lv| self.playtime(&lv.l)).collect();
         let keys: Vec<SortKey> = self.locals.iter().zip(&stats).map(|(lv, pt)| SortKey { name: &lv.name, last: pt.last, total: pt.total }).collect();
         let locals: Vec<usize> = sort_order(&keys, self.lib_view.sort).into_iter()
-            .filter(|l| console.is_none_or(|p| self.locals[*l].l.platform == p)).collect();
+            .filter(|l| shown.contains(l) && console.is_none_or(|p| self.locals[*l].l.platform == p)).collect();
         let mut items: Vec<LibItem> = Vec::new();
         if self.lib_view.tab == 1 {
             let installs = self.installer.snapshot();
@@ -150,12 +168,12 @@ impl App {
                         else if let Some(f) = moving { tr!("Moving · {}%", (f * 100.0).floor() as u32) }
                         else if pt.last > 0.0 { tr!("Last played {}", util::fmt_last_played(pt.last).to_lowercase()) }
                         else { tr!("Not played yet") };
-                    (self.tile_req(RowItem::Local(*l)), lv.name.clone(), sub, lv.l.platform.label().to_string(), 0, moving.unwrap_or(-1.0))
+                    (self.local_tile_req(*l), lv.name.clone(), sub, lv.l.platform.label().to_string(), 0, moving.unwrap_or(-1.0))
                 }
                 LibItem::Download(key) => {
                     let Some(j) = self.downloads.job(key) else { continue };
                     let g = self.games.iter().position(|g| g.g.id == j.topic);
-                    let req = g.and_then(|g| self.card_req(g)).or_else(|| g.and_then(|g| self.cover_req(Target { game: Some(g), local: None })));
+                    let req = g.and_then(|g| self.square_req(g, self.card_w)).or_else(|| g.and_then(|g| self.cover_req(Target { game: Some(g), local: None })));
                     let name = g.map(|g| self.games[g].name.clone()).unwrap_or(j.name.clone());
                     let installing = installs.iter().find(|r| r.key == *key && r.state.active());
                     let pct = |f: f32| (f * 100.0).floor() as u32;
@@ -172,10 +190,11 @@ impl App {
             };
             keys.push(req.as_ref().map(|r| r.key.clone()).unwrap_or_default());
             let img = self.get_img(&req, crate::images::prio::TILE);
-            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: label.into(), sub: sub.into(), badge: badge.into(), kind, bar });
+            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: label.into(), sub: sub.into(), badge: badge.into(), kind, bar,
+                no_art: img.is_none() && req.as_ref().is_none_or(|r| self.images.has_failed(&r.key)) });
         }
         self.lib_view.keys = keys;
-        let installed = self.locals.len();
+        let installed = self.shown_locals().len();
         let collection = self.lib_view.items.len().max(installed);
         let ui = self.ui();
         ui.st().set_lib_tab(self.lib_view.tab);
@@ -190,7 +209,23 @@ impl App {
         }
         self.lib_view.rebuild = false;
         ui.st().set_lib_filter_summary(self.lib_filter_summary().into());
+        ui.st().set_lib_all_hidden(installed == 0 && !self.locals.is_empty());
         ui.st().set_lib_filtered(self.lib_view.items.is_empty() && self.lib_view.console.is_some());
+    }
+
+    /// An installed game's square: the Store's (one picture for both), else what Home's tile shows.
+    fn local_tile_req(&self, l: usize) -> Option<crate::present::ImgReq> {
+        self.locals[l].cat.and_then(|g| self.square_req(g, self.card_w)).or_else(|| self.tile_req(RowItem::Local(l)))
+    }
+
+    /// A game was hidden or shown (src/game_settings.rs): the grid without it, the selection on a cover.
+    pub fn lib_games_changed(&mut self) {
+        if !self.ui().st().get_lib_open() { return; }
+        self.lib_items();
+        self.lib_push();
+        if self.overlay != Overlay::GameLibrary || self.zone != Z_LIBRARY { return; }
+        let n = self.lib_view.items.len() as i32;
+        if n == 0 { self.set_focus(Z_LIB_SORT, 0); } else if self.idx >= n { self.set_focus(Z_LIBRARY, n - 1); }
     }
 
     /// What Sort and filter has chosen, in a few words (on its button).
@@ -205,11 +240,19 @@ impl App {
         let installs = self.installer.snapshot();
         let downloads = self.downloads.snapshot().into_iter().filter(|j| j.total > 0 && !matches!(j.state, State::Cancelled)
             && !installs.iter().any(|r| r.key == j.key && r.state == crate::installer::State::Installed)).count();
-        downloads + self.locals.len()
+        downloads + self.shown_locals().len()
     }
 
     /// Art for a tile came in.
     pub fn lib_image(&mut self, key: &str) {
+        // One that couldn't be had: its tile says the name (asked for no more).
+        if self.images.has_failed(key) {
+            let shown = self.ui().st().get_lib_tiles();
+            for (i, k) in self.lib_view.keys.iter().enumerate() {
+                if k == key { if let Some(mut t) = shown.row_data(i) { t.no_art = true; shown.set_row_data(i, t); } }
+            }
+            return;
+        }
         if self.images.get(key).is_some() && self.lib_view.keys.iter().any(|k| k == key) { self.lib_push(); }
     }
 
@@ -233,22 +276,18 @@ impl App {
         let n = self.lib_view.items.len() as i32;
         let i = self.idx.max(0);
         if self.zone == Z_LIB_SORT { return self.act_lib_sort(a); }
+        let cols = self.cols.max(1) as i32;
+        let page = ((self.logical_size().1 - 280.0) / self.row_h).floor().max(1.0) as i32;
         match a {
             // The top row: up to Sort and filter, as on a console.
-            Act::Up if i < COLS => self.move_focus(Z_LIB_SORT, 0),
+            Act::Up if i < cols => self.move_focus(Z_LIB_SORT, 0),
             Act::Search => self.open_lib_filters(),
-            Act::Left if i % COLS > 0 => self.move_focus(Z_LIBRARY, i - 1),
-            Act::Right if i % COLS < COLS - 1 && i + 1 < n => self.move_focus(Z_LIBRARY, i + 1),
-            Act::Up if i >= COLS => self.move_focus(Z_LIBRARY, i - COLS),
-            Act::Down if i + COLS < n => self.move_focus(Z_LIBRARY, i + COLS),
-            // The last row may be short: Down lands on its last cover.
-            Act::Down if i / COLS < (n - 1) / COLS => self.move_focus(Z_LIBRARY, n - 1),
             Act::TabPrev => self.lib_switch(0),
             Act::TabNext => self.lib_switch(1),
             Act::Confirm => self.lib_open(i as usize),
             Act::Options => self.lib_options(i as usize),
             Act::Back => self.back_soft(),
-            _ => {}
+            _ => if let Some(to) = grid_step(a, i, n, cols, page) { self.move_focus(Z_LIBRARY, to) },
         }
     }
 
@@ -268,9 +307,7 @@ impl App {
     /// The button: Sort and filter, or (nothing in the library at all) the Store.
     fn lib_sort_pressed(&mut self) {
         if self.lib_empty_everywhere() {
-            audio::play(Sound::Select);
-            self.back();
-            self.switch_view(1, true);
+            self.leave_for(|app| app.switch_view(1, true));
         } else {
             self.open_lib_filters();
         }
@@ -278,7 +315,7 @@ impl App {
 
     /// No games and nothing downloading: no filter would show any, the Store is the way on.
     fn lib_empty_everywhere(&self) -> bool {
-        self.lib_view.items.is_empty() && self.lib_view.console.is_none() && (self.lib_view.tab == 1 || self.locals.is_empty())
+        self.lib_view.items.is_empty() && self.lib_view.console.is_none() && (self.lib_view.tab == 1 || self.shown_locals().is_empty())
     }
 
     /// A cover clicked: selected, or (already selected) opened. A tab clicked: that tab.
@@ -301,7 +338,7 @@ impl App {
 
     /// The consoles the installed games are on, in the console order.
     fn lib_consoles(&self) -> Vec<Platform> {
-        [Platform::Ps5, Platform::Ps4, Platform::Pc].into_iter().filter(|p| self.locals.iter().any(|lv| lv.l.platform == *p)).collect()
+        [Platform::Ps5, Platform::Ps4, Platform::Pc].into_iter().filter(|p| self.shown_locals().iter().any(|l| self.locals[*l].l.platform == *p)).collect()
     }
 
     fn open_lib_filters(&mut self) {
@@ -389,6 +426,17 @@ mod tests {
     use super::*;
 
     fn key(name: &str, last: f64, total: f64) -> SortKey<'_> { SortKey { name, last, total } }
+
+    #[test]
+    fn the_grid_moves_by_cover_by_row_and_by_screenful() {
+        let go = |a, i| grid_step(a, i, 20, 6, 2);   // rows of 6, 6, 6 and 2
+        assert_eq!((go(Act::Left, 6), go(Act::Right, 5), go(Act::Right, 19)), (None, None, None), "a row's ends");
+        assert_eq!((go(Act::Down, 3), go(Act::Down, 16), go(Act::Down, 18)), (Some(9), Some(19), None), "a short last row: its last cover");
+        assert_eq!((go(Act::PageDown, 1), go(Act::PageDown, 7), go(Act::PageDown, 11), go(Act::PageDown, 19)), (Some(13), Some(19), Some(19), None));
+        assert_eq!((go(Act::PageUp, 19), go(Act::PageUp, 9), go(Act::PageUp, 3)), (Some(7), Some(3), None));
+        assert_eq!((go(Act::First, 8), go(Act::Last, 8), go(Act::First, 0)), (Some(0), Some(19), None));
+        assert_eq!(grid_step(Act::Last, 0, 0, 6, 2), None);
+    }
 
     #[test]
     fn last_played_comes_first_and_never_played_go_last_by_name() {

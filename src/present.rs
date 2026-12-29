@@ -21,6 +21,21 @@ pub fn req_url(url: &str, w: u32, crop: f32) -> Option<ImgReq> {
     (!url.is_empty()).then(|| ImgReq { key: format!("{url}#{w}#{crop}"), src: Src::Url(sized(url, w)), w, crop })
 }
 
+/// How wide to decode a square tile shown `shown` real pixels wide: the next of a few sizes, so
+/// screens of nearly the same size share a picture instead of each keeping its own.
+fn tile_px(shown: f32) -> u32 {
+    [160, 240, 320, 440].into_iter().find(|w| *w as f32 >= shown).unwrap_or(640)
+}
+
+/// A tile's picture, decoded no bigger than it's shown. The file is still asked for at the size
+/// already on disk (another size is another download); only past that is a bigger one fetched.
+fn shrunk(url: &str, crop: f32, px: u32) -> Option<ImgReq> {
+    let mut r = req_url(url, px.max(440), crop)?;
+    r.key = format!("{url}#sq{px}#{crop}");
+    r.w = px;
+    Some(r)
+}
+
 /// A screenshot the viewer shows: a file of the Media gallery (an absolute path), else a URL.
 /// A recording shows as its still, once made (src/media.rs).
 pub fn shot_req(u: &str, w: u32) -> Option<ImgReq> {
@@ -39,6 +54,8 @@ pub fn req_file(p: &std::path::Path, w: u32) -> ImgReq {
 const COVER_CROP: f32 = 0.0; // RuTracker artwork has no uniform banner to crop.
 /// `bg_key` while the backdrop is plain (the game has no artwork).
 const NO_BACKDROP: &str = "-";
+/// How long another game's art takes to fade in (ui/theme.slint Motion.page).
+const BG_FADE: std::time::Duration = std::time::Duration::from_millis(560);
 
 fn yt_art(id: &str) -> Option<ImgReq> {
     (!id.is_empty()).then(|| req_url(&format!("https://i.ytimg.com/vi/{id}/maxresdefault.jpg"), 1920, 0.0)).flatten()
@@ -53,47 +70,6 @@ fn compat_chip(e: Option<&crate::compat::Entry>, platform: crate::platform::Plat
     match e {
         Some(e) => ChipData { icon: "".into(), text: e.chip_text().into(), gold: false, dot: e.status.level(), stars: 0.0 },
         None => ChipData { icon: "".into(), text: tr!("Untested on {}", platform.emulator()).into(), gold: false, dot: 5, stars: 0.0 },
-    }
-}
-
-/// A Game Hub fact's heading in the interface's language. The code keeps the English one (some
-/// are filtered by it); this is only what's shown.
-fn fact_label(key: &str) -> String {
-    match key {
-        "YOUR RESULT" => tr!("YOUR RESULT"),
-        "ON LINUX" => tr!("ON LINUX"),
-        "ON WINDOWS" => tr!("ON WINDOWS"),
-        "LAST TESTED" => tr!("LAST TESTED"),
-        "TESTED ON" => tr!("TESTED ON"),
-        "PUBLISHER" => tr!("PUBLISHER"),
-        "RELEASE" => tr!("RELEASE"),
-        "SIZE" => tr!("SIZE"),
-        "MODE" => tr!("MODE"),
-        "TITLE ID" => tr!("TITLE ID"),
-        "REGION" => tr!("REGION"),
-        "UPDATE" => tr!("UPDATE"),
-        "SHARING IT (SEEDERS)" => tr!("SHARING IT (SEEDERS)"),
-        "GETTING IT (LEECHERS)" => tr!("GETTING IT (LEECHERS)"),
-        "COUNTED" => tr!("COUNTED"),
-        "RELEASE VERSION" => tr!("RELEASE VERSION"),
-        "DEVELOPER" => tr!("DEVELOPER"),
-        "FORMAT" => tr!("FORMAT"),
-        "CONSOLE FIRMWARE NOTE" => tr!("CONSOLE FIRMWARE NOTE"),
-        "INTERFACE LANGUAGES" => tr!("INTERFACE LANGUAGES"),
-        "AUDIO LANGUAGES" => tr!("AUDIO LANGUAGES"),
-        "SOURCE" => tr!("SOURCE"),
-        "PLAY TIME" => tr!("PLAY TIME"),
-        "LAST PLAYED" => tr!("LAST PLAYED"),
-        "INSTALLED VERSION" => tr!("INSTALLED VERSION"),
-        "LOCATION" => tr!("LOCATION"),
-        "AVAILABILITY" => tr!("AVAILABILITY"),
-        "VERSION" => tr!("VERSION"),
-        "PLAYERS" => tr!("PLAYERS"),
-        "DOWNLOAD SIZE" => tr!("DOWNLOAD SIZE"),
-        "METACRITIC" => tr!("METACRITIC"),
-        "STEAM" => tr!("STEAM"),
-        "STARTS WITH" => tr!("STARTS WITH"),
-        key => key.to_string(),
     }
 }
 
@@ -269,11 +245,11 @@ impl App {
     }
 
     /// Show row item `i`'s background, with its cover standing in until it has downloaded.
-    pub fn show_row_background(&mut self, i: usize, force: bool) {
+    pub fn show_row_background(&mut self, i: usize) {
         // No installed games: the plain backdrop. One game's key art there reads as an ad,
         // or as a game you already own.
         let (bg, cover) = if self.row.is_empty() { (None, None) } else { (self.hero_bg_url(i), self.row_cover_req(i)) };
-        self.want_background_or(bg, force, cover);
+        self.want_background_or(bg, cover);
     }
 
     pub fn hero_bg_url(&self, i: usize) -> Option<ImgReq> {
@@ -311,6 +287,18 @@ impl App {
         self.card_sources(gi).iter().find_map(|(url, w, crop)| req_url(url, *w, *crop))
     }
 
+    /// A square tile `size` design px wide (the Store, the Game Library, Downloads): a console
+    /// game's square key art, else the cover (cut to the square from its middle; Steam's `master`
+    /// is a wide strip, see `tile_req`). Decoded as big as the chosen one, grown, is on screen.
+    pub fn square_req(&self, gi: usize, size: f32) -> Option<ImgReq> {
+        let px = tile_px(size * 1.06 * self.scale * self.ui().window().scale_factor().max(0.1));
+        let info = self.games[gi].info.as_ref().filter(|i| i.source.as_deref() != Some("steam"));
+        info.and_then(|i| shrunk(&i.master, 0.0, px)).or_else(|| {
+            // The last resort is a wide picture: its middle needs all of its height.
+            self.card_sources(gi).iter().find_map(|(url, w, crop)| if *w > 440 { req_url(url, *w, *crop) } else { shrunk(url, *crop, px) })
+        })
+    }
+
     /// Where a card's picture comes from, best first (url, width, crop): `card_req` takes the
     /// first there is, `has_card_art` says whether there's any.
     fn card_sources(&self, gi: usize) -> [(&str, u32, f32); 5] {
@@ -339,7 +327,7 @@ impl App {
             self.push_hub();
         }
         if self.view == 0 && self.overlay == Overlay::None {
-            self.show_row_background(self.sel, true);
+            self.show_row_background(self.sel);
         }
     }
 
@@ -364,7 +352,7 @@ impl App {
             let icon = match it { RowItem::Store => "bag", RowItem::Gallery => "gallery", _ => "" };
             let video = matches!(it, RowItem::Capture(c) if self.media_recent.get(*c).is_some_and(|p| crate::media::is_video(p)));
             tiles.push(TileData { loaded: img.is_some(), image: img.unwrap_or_default(), special: matches!(it, RowItem::All | RowItem::Store | RowItem::Gallery),
-                welcome: *it == RowItem::Welcome, badge: self.tile_badge_label(*it).into(), disc, progress, icon: icon.into(), video });
+                welcome: *it == RowItem::Welcome, badge: self.tile_badge(*it).into(), disc, progress, icon: icon.into(), video });
         }
         self.tile_keys = keys;
         // The same tiles: only those that changed, so the row doesn't redraw (or restart its
@@ -395,18 +383,10 @@ impl App {
         }
     }
 
-    /// The badge as shown (the tile's border still goes by the English one).
-    fn tile_badge_label(&self, it: RowItem) -> String {
-        match self.tile_badge(it) {
-            "Playing" => tr!("Playing"),
-            other => other.to_string(),
-        }
-    }
-
     pub fn push_row_text(&mut self) {
         let (name, sub) = match self.row.get(self.sel).copied() {
             None => (String::new(), String::new()),
-            Some(RowItem::All) => (tr!("Game Library"), tr!("{n} game installed" | "{n} games installed" % self.locals.len())),
+            Some(RowItem::All) => (tr!("Game Library"), tr!("{n} game installed" | "{n} games installed" % self.shown_locals().len())),
             Some(RowItem::Welcome) => (tr!("Welcome"), tr!("Your SwarmPlay at a glance")),
             Some(RowItem::Store) => (tr!("Store"), tr!("{n} game" | "{n} games" % self.groups.members.len())),
             Some(RowItem::Gallery) => (tr!("Media Gallery"), tr!("{n} capture" | "{n} captures" % crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()]).len())),
@@ -592,7 +572,7 @@ impl App {
                 } else {
                     h.kicker = tr!("COLLECTION").into();
                     h.title = tr!("Game Library").into();
-                    h.chips = model(vec![chip("grid", tr!("{n} game installed" | "{n} games installed" % self.locals.len()), false)]);
+                    h.chips = model(vec![chip("grid", tr!("{n} game installed" | "{n} games installed" % self.shown_locals().len()), false)]);
                     h.desc = tr!("Your games, apart from the catalog: what's installed and what's on its way. Play them, move them to another drive or delete them.").into();
                     self.hero_actions = vec![mk("game_library", &tr!("Open Game Library"), "grid", true)];
                 }
@@ -615,7 +595,7 @@ impl App {
                 h.kicker = tr!("MEDIA").into();
                 h.title = tr!("Media Gallery").into();
                 h.chips = model(vec![chip("camera", tr!("{n} screenshot" | "{n} screenshots" % shots), false), chip("record", tr!("{n} video clip" | "{n} video clips" % clips), false)]);
-                h.desc = if all.is_empty() { tr!("Your screenshots and recordings show here: in a game, Create (or Share) takes one.") }
+                h.desc = if all.is_empty() { crate::pad_kind::pick(tr!("Your screenshots and recordings show here: in a game, Create (or Share) takes one."), tr!("Your screenshots and recordings show here: in a game, View (or Share) takes one.")) }
                     else { tr!("Your screenshots and recordings, newest first.") }.into();
                 self.hero_actions = vec![mk("gallery", &tr!("Open the gallery"), "gallery", true)];
             }
@@ -779,7 +759,7 @@ impl App {
 
     /// Crossfade the backdrop to `req`, with a stand-in image (usually already on disk) to show
     /// while `req` downloads.
-    pub fn want_background_or(&mut self, req: Option<ImgReq>, force: bool, standin: Option<ImgReq>) {
+    pub fn want_background_or(&mut self, req: Option<ImgReq>, standin: Option<ImgReq>) {
         // No background art (or it can't be downloaded): its cover, else a plain backdrop, never
         // the previous game's art.
         let usable = |r: Option<ImgReq>| r.filter(|r| !self.images.has_failed(&r.key));
@@ -789,13 +769,14 @@ impl App {
                 self.images.cancel_unless(|j| j.prio != prio::HERO || j.max_w < 1000);
                 self.bg_standin = None;
                 self.apply_bg(NO_BACKDROP.into(), Image::default());
+            } else {
+                (self.bg_pending, self.bg_standin) = (None, None);
             }
             return;
         };
-        if r.key == self.bg_key && !force {
-            return;
-        }
+        // Back on the game whose art is there: whatever was on its way in isn't wanted any more.
         if r.key == self.bg_key {
+            (self.bg_pending, self.bg_standin) = (None, None);
             return;
         }
         self.bg_pending = Some(r.key.clone());
@@ -820,30 +801,40 @@ impl App {
         }
     }
 
-    /// Once the new art has settled (its 1.6 s zoom in), it drifts in slowly, as a console's
-    /// does, until the selection changes.
-    fn bg_drift(&mut self) {
-        self.ui().st().set_bg_drift(false);
-        self.bg_drift_gen += 1;
-        let generation = self.bg_drift_gen;
-        slint::Timer::single_shot(std::time::Duration::from_millis(1700), move || with_app(move |app| {
-            if app.bg_drift_gen == generation { app.ui().st().set_bg_drift(true); }
+    /// How long until the art on its way in is all there: another put in its slot before that would
+    /// jump on screen (moving quickly along the row). Nothing to wait for with Reduce motion.
+    fn bg_wait(&self) -> std::time::Duration {
+        if self.cfg.lock().unwrap().reduce_motion { return std::time::Duration::ZERO; }
+        self.bg_flipped.map_or(std::time::Duration::ZERO, |at| BG_FADE.saturating_sub(at.elapsed()))
+    }
+
+    /// Once the art coming in is there: what's wanted by then (only the last one asked for).
+    fn bg_later(&self, wait: std::time::Duration) {
+        self.bg_settle.start(slint::TimerMode::SingleShot, wait, || with_app(|app| {
+            let ready = |app: &mut App, key: &Option<String>| key.as_ref().and_then(|k| Some((k.clone(), if k == NO_BACKDROP { Image::default() } else { app.images.get(k)? })));
+            let (pending, standin) = (app.bg_pending.clone(), app.bg_standin.clone());
+            if let Some((key, img)) = ready(app, &pending) { app.apply_bg(key, img) }
+            else if let Some((_, img)) = ready(app, &standin) { app.apply_bg_standin(img) }
         }));
     }
 
+    /// Put `img` in the slot out of sight and fade it in.
+    fn bg_flip(&mut self, img: Image) {
+        self.bg_show_b = !self.bg_show_b;
+        self.bg_flipped = Some(std::time::Instant::now());
+        let ui = self.ui();
+        if self.bg_show_b { ui.st().set_bg_b(img) } else { ui.st().set_bg_a(img) }
+        ui.st().set_bg_show_b(self.bg_show_b);
+        self.bg_changed();
+    }
+
+    /// The cover, while the art itself downloads (`bg_standin` stays set until it's shown).
     fn apply_bg_standin(&mut self, img: Image) {
+        let wait = self.bg_wait();
+        if !wait.is_zero() { return self.bg_later(wait); }
         self.bg_standin = None;
         self.bg_key = String::new();
-        self.bg_show_b = !self.bg_show_b;
-        let ui = self.ui();
-        if self.bg_show_b {
-            ui.st().set_bg_b(img);
-        } else {
-            ui.st().set_bg_a(img);
-        }
-        ui.st().set_bg_show_b(self.bg_show_b);
-        self.bg_drift();
-        self.bg_changed();
+        self.bg_flip(img);
     }
 
     /// The glass over the art follows it: at once when its blur is made already, otherwise once
@@ -878,23 +869,20 @@ impl App {
     }
 
     fn apply_bg(&mut self, key: String, img: Image) {
-        self.bg_pending = None;
-        self.bg_key = key;
-        self.bg_show_b = !self.bg_show_b;
-        let ui = self.ui();
-        if self.bg_show_b {
-            ui.st().set_bg_b(img);
-        } else {
-            ui.st().set_bg_a(img);
+        let wait = self.bg_wait();
+        if !wait.is_zero() {
+            self.bg_pending = Some(key);
+            return self.bg_later(wait);
         }
-        ui.st().set_bg_show_b(self.bg_show_b);
-        self.bg_drift();
-        self.bg_changed();
+        (self.bg_pending, self.bg_standin) = (None, None);
+        self.bg_key = key;
+        self.bg_flip(img);
     }
 
     /// An image finished loading: update whatever shows it.
     pub fn refresh_images(&mut self, key: &str) {
         self.games_image(key);
+        self.game_page_image(key);
         if !self.peek_shot_key.is_empty() && key == self.peek_shot_key {
             if let Some(img) = self.images.get(key) { self.ui().st().set_home_peek_shot(img); }
         }
@@ -1003,6 +991,8 @@ impl App {
     }
 
     pub fn push_library(&mut self) {
+        // The catalog changed under Discover: its shelves again.
+        if self.carousel.stale && self.view == 1 && self.store_tab == 0 { self.refresh_discover(); }
         let ui = self.ui();
         ui.st().set_sort_label(crate::app::sort_label(self.sort).into());
         ui.st().set_sort_options(model((0..SORTS.len()).map(|i| SharedString::from(crate::app::sort_label(i))).collect()));
@@ -1092,23 +1082,15 @@ impl App {
         let rows = self.filtered.len().div_ceil(self.cols.max(1));
         let ui = self.ui();
         ui.st().set_grid_h((rows as f32 * self.row_h + 60.0) * self.scale);
-        let releases = tr!("{n} release" | "{n} releases" % self.games.len());
         ui.st().set_filter_summary(self.filter_summary().into());
         ui.st().set_count_label(if self.filtered.len() == self.library_total {
-            format!("{} · {releases}", tr!("{n} game" | "{n} games" % self.filtered.len()))
-        } else { format!("{} · {releases}", tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len())) }.into());
-        ui.st().set_grid_empty(if !self.filtered.is_empty() {
-            "".into()
-        } else if self.games.is_empty() {
-            (if self.syncing { tr!("Loading catalog…") } else { tr!("Catalog is empty") }).into()
-        } else if !self.searching() {
-            let filtered = self.status_filter != "All" || self.platform_filter.is_some() || self.genre != "All";
-            (if filtered { tr!("No games with these filters") } else { tr!("No games to show yet") }).into()
-        } else if self.hits.scores.iter().any(Option::is_some) {
-            tr!("No matches with these filters. Choose All to see them").into()
-        } else {
-            tr!("No games match “{}”", self.query.trim()).into()
-        });
+            tr!("{n} game" | "{n} games" % self.filtered.len())
+        } else { tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len()) }.into());
+        let (title, tip, button) = self.grid_nothing();
+        ui.st().set_catalog_busy(self.games.is_empty() && self.syncing);
+        ui.st().set_grid_empty(title.into());
+        ui.st().set_grid_empty_tip(tip.into());
+        ui.st().set_grid_empty_button(button.into());
         ui.st().set_search_note(self.search_note.clone().into());
         if self.zone == Z_GRID && self.idx as usize >= self.filtered.len() {
             let i = self.filtered.len().saturating_sub(1) as i32;
@@ -1120,6 +1102,30 @@ impl App {
         if self.overlay == Overlay::SearchKeys {
             self.sk_push();
         }
+    }
+
+    /// What Browse says with nothing in its grid: what happened, what to try, and a button that
+    /// does it (`grid_nothing_pressed`). All empty with games to show.
+    fn grid_nothing(&self) -> (String, String, String) {
+        let none = String::new;
+        if !self.filtered.is_empty() {
+            (none(), none(), none())
+        } else if self.games.is_empty() {
+            if self.syncing { (tr!("Loading catalog…"), tr!("The first time takes a moment. After that it opens at once."), none()) }
+            else { (tr!("Catalog is empty"), tr!("SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."), none()) }
+        } else if !self.searching() {
+            if self.filters_on() { (tr!("No games with these filters"), tr!("Clear them to see every game, or choose others in Sort and filter."), tr!("Clear filters")) }
+            else { (tr!("No games to show yet"), none(), none()) }
+        } else if self.hits.scores.iter().any(Option::is_some) {
+            (tr!("Your filters hide what you're looking for"), tr!("There are games that match “{}”, just not with these filters.", self.query.trim()), tr!("Clear filters"))
+        } else {
+            (tr!("No games match “{}”", self.query.trim()),
+                tr!("Check the spelling, or type less of the name. Initials work too (gow finds God of War), and so does a genre, like racing."), tr!("Clear search"))
+        }
+    }
+
+    pub(crate) fn filters_on(&self) -> bool {
+        self.status_filter != "All" || self.platform_filter.is_some() || self.genre != "All"
     }
 
     /// Only rows around the viewport exist as UI elements; this keeps the grid instant with any catalog size.
@@ -1145,6 +1151,8 @@ impl App {
         if dy == 0.0 {
             return;
         }
+        // Discover goes shelf by shelf (src/store.rs).
+        if self.store_tab == 0 { return self.discover_wheel(dy); }
         let notches = dy / 60.0;
         let is_wheel = dy.abs() >= 59.0 && (notches - notches.round()).abs() < 0.01;
         let step = if is_wheel { notches * self.row_h * 0.5 } else { dy / self.scale };
@@ -1205,7 +1213,7 @@ impl App {
         // Look ahead so covers are ready before they scroll in.
         let ahead_to = ((last + 3) * self.cols).min(self.filtered.len());
         for k in (last * self.cols).min(ahead_to)..ahead_to {
-            if let Some(r) = self.card_req(self.filtered[k]) {
+            if let Some(r) = self.square_req(self.filtered[k], self.card_w) {
                 self.images.want(&r.key, r.src, r.w, r.crop, prio::PREFETCH);
             }
         }
@@ -1219,7 +1227,7 @@ impl App {
         for c in 0..self.cols {
             let k = r * self.cols + c;
             let Some(&gi) = self.filtered.get(k) else { break };
-            let req = self.card_req(gi);
+            let req = self.square_req(gi, self.card_w);
             let img = self.get_img(&req, prio::CARD);
             if let Some(r) = &req {
                 // Several cards can show the same cover (releases sharing Steam's art).
@@ -1236,17 +1244,23 @@ impl App {
             // A one-console Library says how many releases (as the Game Hub numbers them); a mixed
             // one shows the platforms there instead.
             let releases = if self.mixed_consoles { 0 } else { self.release_count(gi) };
-            let meta = size_label(&g.g).unwrap_or_else(|| tr!("Size unknown"));
+            // Sorted by the newest, everything on screen would be marked New: the order says it.
+            let mark_new = g.is_new && self.sort != 0;
+            // One quiet line, as a console's store: the platforms (Hades on PS5, PS4 and PC is one
+            // card), then the size.
+            let mut meta: Vec<String> = if self.mixed_consoles { self.game_platforms(gi).into_iter().map(|p| p.label().to_string()).collect() } else { Vec::new() };
+            meta.push(size_label(&g.g).unwrap_or_else(|| tr!("Size unknown")));
+            if releases > 1 { meta.push(tr!("{n} release" | "{n} releases" % releases)); }
             cards.push(CardData {
                 index: k as i32,
                 title: self.game_title(gi).into(),
-                meta: meta.into(),
-                releases: if releases > 1 { tr!("{n} release" | "{n} releases" % releases) } else { String::new() }.into(),
+                meta: meta.join(" · ").into(),
                 availability: crate::words::Availability::of(g.g.seeders).label().into(),
                 availability_kind: crate::words::Availability::of(g.g.seeders).kind(),
                 rating: g.info.as_ref().and_then(|i| i.rating.as_ref()).map(|r| crate::i18n::num(r.score as f64, 1)).unwrap_or_default().into(),
                 // As a console's store: installed, or where its download stands, else new.
-                badge: if g.local.is_some() { tr!("Installed").into() } else {
+                // (Badge in ui/widgets.slint colours and translates Installed, Playing and New itself.)
+                badge: if let Some(l) = g.local { if self.is_hidden(l) { tr!("Hidden") } else { String::from("Installed") }.into() } else {
                     let pct = |f: f32| (f * 100.0).floor() as u32;
                     match jobs.iter().find(|j| j.topic == g.g.id) {
                         Some(j) => match installs.iter().find(|i| i.key == j.key && i.state.active()) {
@@ -1255,18 +1269,15 @@ impl App {
                                 crate::downloads::State::Complete => tr!("Ready to install"),
                                 crate::downloads::State::Downloading | crate::downloads::State::Checking => tr!("Downloading {}%", pct(j.progress())),
                                 crate::downloads::State::Paused => tr!("Paused {}%", pct(j.progress())),
-                                _ if g.is_new => tr!("New"),
+                                _ if mark_new => "New".into(),
                                 _ => String::new(),
                             },
                         },
-                        None if g.is_new => tr!("New"),
+                        None if mark_new => "New".into(),
                         None => String::new(),
                     }.into()
                 },
                 console: if self.mixed_consoles { g.g.platform.label().into() } else { "".into() },
-                // Every platform the game is on, in the usual order.
-                consoles: model(self.game_platforms(gi).into_iter().filter(|_| self.mixed_consoles)
-                    .map(|p| SharedString::from(p.label())).collect()),
                 compat: compat.into(),
                 compat_level,
                 loaded: img.is_some(),
@@ -1369,7 +1380,7 @@ impl App {
                 if let Some(&gi) = app.filtered.get(app.idx as usize) {
                     let t = Target { game: Some(gi), local: app.games[gi].local };
                     let (bg, cover) = (app.target_bg_url(t), app.cover_req(t));
-                    app.want_background_or(bg, false, cover);
+                    app.want_background_or(bg, cover);
                 }
             })
         });
@@ -1539,7 +1550,10 @@ impl App {
         if let Some(outlook) = self.outlook(t) {
             h.verdict = outlook.headline().into();
             h.verdict_kind = outlook.kind();
-            h.verdict_detail = self.verdict_detail(t).into();
+            let (seen, source) = self.verdict_detail(t);
+            h.verdict_detail = seen.into();
+            h.verdict_source = source.into();
+            h.verdict_pc = self.hub_pc_line(t).unwrap_or_default().into();
         }
         // Something about this game (it crashed, it couldn't start) comes before what Download means.
         let key = self.game_key(t);
@@ -1564,11 +1578,11 @@ impl App {
             .unwrap_or_default();
         let summary: Vec<Fact> = [
             pc_runs,
-            availability.map(|(a, text)| (fact_label("AVAILABILITY"), text, a.kind())),
-            Some(if let Some(local) = t.local { (fact_label("INSTALLED VERSION"), self.locals[local].l.version.clone(), 0) }
-                else { (fact_label("VERSION"), g.map(|g| g.version.clone()).unwrap_or_default(), 0) }),
-            Some((fact_label("PLAYERS"), mode, 0)),
-            Some((fact_label("DOWNLOAD SIZE"), g.and_then(size_label).unwrap_or_default(), 0)),
+            availability.map(|(a, text)| (crate::hub_page::detail_label("AVAILABILITY"), text, a.kind())),
+            Some(if let Some(local) = t.local { (crate::hub_page::detail_label("INSTALLED VERSION"), self.locals[local].l.version.clone(), 0) }
+                else { (crate::hub_page::detail_label("VERSION"), g.map(|g| g.version.clone()).unwrap_or_default(), 0) }),
+            Some((crate::hub_page::detail_label("PLAYERS"), mode, 0)),
+            Some((crate::hub_page::detail_label("DOWNLOAD SIZE"), g.and_then(size_label).unwrap_or_default(), 0)),
         ].into_iter().flatten().filter(|(_, v, _)| !v.is_empty()).take(3)
             .map(|(k, v, kind)| Fact { key: k.into(), value: v.into(), kind }).collect();
         h.facts = model(summary.chunks(3).map(|c| FactRow { items: model(c.to_vec()) }).collect());
@@ -1586,22 +1600,21 @@ impl App {
                 facts.push(("STARTS WITH", m.launch.clone()));
             }
         }
-        let details: Vec<Fact> = facts.into_iter().filter(|(k, v)| !v.is_empty()
-            && !matches!(*k, "SIZE" | "PUBLISHER" | "RELEASE" | "REGION"))
-            .map(|(k, v)| Fact { key: fact_label(k).into(), value: v.into(), kind: 0 }).collect();
-        h.details = model(vec![FactRow { items: model(details) }]);
+        let (left, right) = crate::hub_page::detail_columns(facts);
+        h.details_a = model(left);
+        h.details_b = model(right);
 
         h.activity = model(self.hub_activity_cards(t, &mut keys));
 
         let shots_urls = self.hub_shots.clone();
         let mut shots = Vec::new();
-        for u in &shots_urls {
-            let r = req_url(u, 480, 0.0);
+        let trailer = (self.hub_trailer_cards() > 0).then(|| (self.hub_trailer_art(t), true));
+        for (r, video) in trailer.into_iter().chain(shots_urls.iter().map(|u| (req_url(u, 480, 0.0), false))) {
             if let Some(r) = &r {
                 keys.insert(r.key.clone());
             }
             let img = self.get_img(&r, prio::DETAIL - 1);
-            shots.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video: false });
+            shots.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video });
         }
         h.shots = model(shots);
 
@@ -1618,12 +1631,11 @@ impl App {
         self.ui().st().set_hub(h);
     }
 
-    /// The results behind the Hub's verdict, in smaller text under it: what was seen on Linux
-    /// and elsewhere, where that comes from, and this PC.
-    fn verdict_detail(&self, t: Target) -> String {
+    /// The results behind the Hub's verdict: what was seen on Linux and elsewhere, and where that
+    /// comes from.
+    fn verdict_detail(&self, t: Target) -> (String, String) {
         let platform = self.target_platform(t);
         let low = |s: &str| -> String { let mut c = s.chars(); c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default() };
-        let mut lines = Vec::new();
         match self.target_compat(t) {
             Some(e) => {
                 let mut seen = Vec::new();
@@ -1647,91 +1659,30 @@ impl App {
                 } else if !e.on_linux && !e.mine {
                     seen.push(tr!("On {0}: {1}", e.source(), low(e.status.meaning())));
                 }
-                lines.push(seen.join(" · "));
                 let date = util::fmt_date(util::parse_iso_date(&e.tested_date()));
                 let reports = match e.reports { 0 => String::new(), n => format!(" ({})", tr!("{n} report" | "{n} reports" % n)) };
-                if e.reports > 0 || !date.is_empty() {
+                let source = if e.reports > 0 || !date.is_empty() {
                     let from = if date.is_empty() { tr!("From the {} community list", platform.emulator()) }
                         else { tr!("From the {0} community list, last tested {1}", platform.emulator(), date) };
-                    lines.push(format!("{from}{reports}"));
-                }
+                    format!("{from}{reports}")
+                } else { String::new() };
+                (seen.join("\n"), source)
             }
-            None => lines.push(tr!("Nobody has reported how far it gets on {} yet", platform.emulator())),
-        }
-        lines.extend(self.pc_line(t));
-        lines.join("\n")
-    }
-
-    /// The Game Hub's Activity row, for an installed game: how long it's been played, your captures
-    /// of it (the latest behind), and its files (size and where).
-    fn hub_activity_cards(&mut self, t: Target, keys: &mut HashSet<String>) -> Vec<crate::ActivityCard> {
-        self.hub_activity.clear();
-        self.hub_capture = None;
-        let Some(l) = t.local else { return Vec::new() };
-        let (name, path) = (self.locals[l].name.clone(), self.locals[l].l.path.clone());
-        let mut cards = Vec::new();
-        let pt = self.playtime(&self.locals[l].l);
-        let (value, sub) = if pt.total >= 60.0 {
-            let last = util::fmt_last_played(pt.last);
-            let times = tr!("Played {n} time" | "Played {n} times" % pt.count.max(1));
-            (util::fmt_duration_words(pt.total), if last.is_empty() { times } else { format!("{times} · {}", tr!("Last played {}", last.to_lowercase())) })
-        } else {
-            (tr!("Not played yet"), tr!("Your play time shows here"))
-        };
-        cards.push(crate::ActivityCard { icon: "gamepad".into(), kicker: tr!("PLAY TIME").into(), value: value.into(), sub: sub.into(), ..Default::default() });
-        self.hub_activity.push("playtime");
-
-        let folder = crate::media::folder_for(&name);
-        let mine: Vec<std::path::PathBuf> = crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()])
-            .into_iter().filter(|p| crate::media::game_of(p).as_deref() == Some(folder.as_str())).collect();
-        let mut card = crate::ActivityCard { icon: "camera".into(), kicker: tr!("YOUR CAPTURES").into(), ..Default::default() };
-        if let Some(latest) = mine.first() {
-            card.value = tr!("{n} capture" | "{n} captures" % mine.len()).into();
-            card.sub = crate::media::caption(latest).into();
-            let r = shot_req(&latest.to_string_lossy(), 480);
-            if let Some(r) = &r { keys.insert(r.key.clone()); }
-            if let Some(img) = self.get_img(&r, prio::DETAIL) { card.image = img; card.has_image = true; }
-            self.hub_capture = Some(latest.to_string_lossy().into_owned());
-        } else {
-            card.value = tr!("No captures yet").into();
-            card.sub = tr!("In the game, Create takes a screenshot or a clip").into();
-        }
-        cards.push(card);
-        self.hub_activity.push("captures");
-
-        let size = t.game.and_then(|g| size_label(&self.games[g].g)).unwrap_or_else(|| tr!("Installed"));
-        let place = path.parent().map(|p| util::display_path(&p.to_string_lossy())).unwrap_or_default();
-        cards.push(crate::ActivityCard { icon: "disk".into(), kicker: tr!("GAME FILES").into(), value: size.into(),
-            sub: tr!("In {} · move or delete", place).into(), ..Default::default() });
-        self.hub_activity.push("files");
-        cards
-    }
-
-    /// ✕ on an Activity card: its part (your play history, the capture, the installed games).
-    pub fn hub_activity_pressed(&mut self) {
-        match self.hub_activity.get(self.idx.max(0) as usize).copied() {
-            Some("playtime") => self.open_profile_page(),
-            Some("captures") => match self.hub_capture.clone() {
-                Some(at) => { self.open_gallery_at(Some(&at)); }
-                None => self.open_media(),
-            },
-            Some("files") => {
-                let path = self.hub.and_then(|t| t.local).map(|l| self.locals[l].l.path.clone());
-                self.open_games(None, path.as_deref());
-            }
-            _ => {}
+            None => (tr!("Nobody has reported how far it gets on {} yet", platform.emulator()), String::new()),
         }
     }
 
     pub fn scroll_hub(&mut self) {
         // The Hub's sections report where they start (ui/app.slint): the chosen one comes to
-        // just under the top, as a page scrolls on a console.
+        // just under the top's band, as a page scrolls on a console.
         let ui = self.ui();
-        let at = |l: f32| l / self.scale - 110.0;
+        let at = |l: f32| l / self.scale - 124.0;
         // Never scroll past the real end of the page (measured by the UI, not estimated).
         let max = ((ui.st().get_hub_content_h() - ui.st().get_hub_view_h()) / self.scale).max(0.0);
         let about = at(ui.st().get_hub_at_about());
         let y = match self.zone {
+            Z_HUB_ACTIVITY => at(ui.st().get_hub_at_activity()),
+            Z_HUB_COMPAT => at(ui.st().get_hub_at_compat()),
             Z_VERSIONS | Z_RELEASES => at(ui.st().get_hub_at_versions()),
             Z_SHOTS => at(ui.st().get_hub_at_shots()),
             Z_HUB_DETAILS => at(ui.st().get_hub_at_details()),
@@ -1760,8 +1711,9 @@ impl App {
 
     /// The viewer's full-size copies of the selected screenshot and the next one.
     pub fn prefetch_viewer(&mut self) {
+        let first = (self.idx - self.hub_trailer_cards()).max(0) as usize;
         for d in 0..2 {
-            if let Some(u) = self.hub_shots.get(self.idx.max(0) as usize + d).cloned() {
+            if let Some(u) = self.hub_shots.get(first + d).cloned() {
                 if let Some(r) = req_url(&u, 1920, 0.0) {
                     self.images.want(&r.key, r.src, r.w, r.crop, prio::PREFETCH + 2);
                 }
@@ -1772,9 +1724,10 @@ impl App {
     pub fn scroll_shots(&mut self) {
         self.prefetch_viewer();
         let (w, _) = self.logical_size();
-        let view = w - 96.0 + 30.0;
-        let x = self.idx as f32 * 424.0;
-        let total = self.hub_shots.len() as f32 * 424.0 + 72.0;
+        // The cards' step and the page's margins (ui/screens/hub.slint).
+        let view = w - 2.0 * 96.0;
+        let x = self.idx as f32 * 436.0;
+        let total = self.hub_shot_count() as f32 * 436.0 - 16.0;
         self.ui().st().set_shots_x(-(x - view * 0.4).clamp(0.0, (total - view).max(0.0)) * self.scale);
     }
 
@@ -1801,20 +1754,19 @@ impl App {
             strip.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video: crate::media::is_video(&s) });
         }
         self.viewer_strip_keys = keys;
-        let ui = self.ui();
-        ui.st().set_viewer_strip(model(strip));
-        // Show the already-loaded thumbnail instantly while the full-size image decodes.
+        crate::media::settle(&self.media_view.strip, strip);
+        // The already loaded thumbnail at once, while the full-size image decodes. A recording without
+        // a still has none: black behind its ▶, not the picture before it.
         let thumb = shot_req(&u, 480).and_then(|r| self.images.get(&r.key));
-        if let Some(img) = img.or(thumb) {
-            ui.st().set_viewer_image(img);
-        }
+        if let Some(img) = img.or(thumb).or_else(|| r.is_none().then(Image::default)) { self.viewer_show(&u, img); }
+        let ui = self.ui();
+        ui.st().set_viewer_strip(self.media_view.strip.clone().into());
         ui.st().set_viewer_count(tr!("{0} of {1}", self.viewer_i + 1, n).into());
-        // The gallery's: what it is and when, a recording's ▶, □ to delete.
+        // The gallery's: what it is and when, a recording's ▶, Options and □.
         let gallery = self.media_view.viewing && u.starts_with('/');
         ui.st().set_viewer_media(gallery);
         ui.st().set_viewer_caption(if gallery { crate::media::caption(std::path::Path::new(&u)) } else { String::new() }.into());
         ui.st().set_viewer_video(gallery && crate::media::is_video(&u));
-        ui.st().set_viewer_confirm(gallery && self.media_view.confirm_delete.as_deref() == Some(u.as_str()));
         ui.st().set_viewer_index(self.viewer_i as i32);
     }
 

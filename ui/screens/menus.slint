@@ -1,5 +1,5 @@
 import { Motion, S, Theme, Icons, Zone, Shape, Type, StorageColors, FilterRow } from "../theme.slint";
-import { KeyCap, HintBar, ScreenHeader, RowFocus, FocusRing } from "../widgets.slint";
+import { KeyCap, HintBar, ScreenHeader, RowFocus, GlideRow, GlideRing } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
@@ -23,7 +23,12 @@ export component FiltersPanel inherits Rectangle {
         border-width: 1px;
         border-color: Theme.sheet-line;
         TouchArea {}
-        VerticalLayout {
+        GlideRow {
+            x: (40px * S.k); width: parent.width - (80px * S.k);
+            on: AppState.zone == root.zone;
+            at-y: lines.y + first.y + (8px * S.k) + max(0, AppState.idx) * (84px * S.k); h: (76px * S.k);
+        }
+        lines := VerticalLayout {
             padding: (40px * S.k);
             padding-top: (56px * S.k);
             spacing: (8px * S.k);
@@ -31,10 +36,11 @@ export component FiltersPanel inherits Rectangle {
             Text { text: @tr("Sort and filter"); font-size: (32px * S.k); font-weight: 700; color: Theme.text; }
             Text { text: root.count; font-size: (17px * S.k); color: Theme.text2; }
             Rectangle { height: (18px * S.k); }
+            first := Rectangle { height: 0; }
             for r[i] in root.rows: Rectangle {
                 property <bool> f: AppState.zone == root.zone && AppState.idx == i;
                 height: (76px * S.k);
-                RowFocus { on: f; hover: ta-fr.has-hover; }
+                RowFocus { hover: ta-fr.has-hover && !f; }
                 HorizontalLayout {
                     padding-left: (20px * S.k); padding-right: (16px * S.k);
                     spacing: (12px * S.k);
@@ -134,8 +140,9 @@ export component OptionsMenu inherits Rectangle {
 
 export component PowerCard inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
-    property <bool> entered: false;
-    init => { entered = true; }
+    property <bool> came: false;
+    init => { came = true; }
+    property <bool> entered: came && AppState.closing != 13;
     background: entered ? #03050cd9 : #03050c00;
     animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.power, -1); } }
@@ -175,50 +182,49 @@ export component PowerCard inherits Rectangle {
                     Rectangle { height: (10px * S.k); }
                     Text { text: AppState.power-text; font-size: (20px * S.k); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
                     if !AppState.power-busy: Rectangle { height: (34px * S.k); }
-                    if !AppState.power-busy && AppState.power-stack: VerticalLayout {
-                        spacing: (12px * S.k);
+                    // The buttons, stacked or side by side: one highlight glides between them.
+                    if !AppState.power-busy && AppState.power-stack: Rectangle {
+                        height: AppState.power-buttons.length * (70px * S.k) - (12px * S.k);
                         for b[i] in AppState.power-buttons: Rectangle {
                             property <bool> f: i == AppState.power-sel;
+                            y: i * (70px * S.k);
                             height: (58px * S.k);
                             border-radius: (29px * S.k);
                             background: f ? #ffffff : #ffffff14;
                             border-width: 1px;
                             border-color: #ffffff2e;
-                            FocusRing { w: parent.width; h: parent.height; on: f; radius: (29px * S.k); glow: false; }
-                            transform-scale: f ? 1.0 : 0.98;
                             animate background { duration: Motion.short; easing: Motion.standard; }
-                            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
-                            HorizontalLayout {
-                                alignment: center;
-                                spacing: (12px * S.k);
-                                Text { text: b; font-size: (19px * S.k); font-weight: 600; color: f ? #0a0d18 : Theme.text; vertical-alignment: center; overflow: elide; }
-                            }
+                            Text { x: (20px * S.k); width: parent.width - (40px * S.k); text: b; font-size: (19px * S.k); font-weight: 600; color: f ? #0a0d18 : Theme.text; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
                             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.power, i); } }
                         }
+                        GlideRing { on: true; at-x: 0; at-y: AppState.power-sel * (70px * S.k); w: parent.width; h: (58px * S.k); radius: self.h / 2; }
                     }
-                    if !AppState.power-busy && !AppState.power-stack: HorizontalLayout {
-                        alignment: center;
-                        spacing: (16px * S.k);
-                        for b[i] in AppState.power-buttons: Rectangle {
-                            property <bool> f: i == AppState.power-sel;
-                            property <bool> danger: AppState.power-danger && i == 0;
-                            height: (62px * S.k);
-                            width: max((180px * S.k), pl.preferred-width + (56px * S.k));
-                            border-radius: (31px * S.k);
-                            background: f ? (danger ? Theme.danger : #ffffff) : #ffffff14;
-                            border-width: 1px;
-                            border-color: #ffffff2e;
-                            FocusRing { w: parent.width; h: parent.height; on: f; radius: (31px * S.k); glow: false; }
-                            transform-scale: f ? 1.0 : 0.97;
-                            animate background { duration: Motion.short; easing: Motion.standard; }
-                            animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
-                            pl := HorizontalLayout {
-                                alignment: center;
-                                spacing: (12px * S.k);
-                                Text { text: b; font-size: (20px * S.k); font-weight: 600; color: f ? (danger ? #ffffff : #0a0d18) : Theme.text; vertical-alignment: center; }
+                    if !AppState.power-busy && !AppState.power-stack: side := Rectangle {
+                        property <length> at-x;
+                        property <length> at-w;
+                        height: (62px * S.k);
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: (16px * S.k);
+                            for b[i] in AppState.power-buttons: Rectangle {
+                                property <bool> f: i == AppState.power-sel;
+                                property <bool> danger: AppState.power-danger && i == 0;
+                                property <length> end: self.x + self.width;
+                                function place() { if self.f { side.at-x = self.x; side.at-w = self.width; } }
+                                init => { self.place(); }
+                                changed f => { self.place(); }
+                                changed end => { self.place(); }
+                                width: max((180px * S.k), pl.preferred-width + (56px * S.k));
+                                border-radius: (31px * S.k);
+                                background: f ? (danger ? Theme.danger : #ffffff) : #ffffff14;
+                                border-width: 1px;
+                                border-color: #ffffff2e;
+                                animate background { duration: Motion.short; easing: Motion.standard; }
+                                pl := Text { text: b; font-size: (20px * S.k); font-weight: 600; color: f ? (danger ? #ffffff : #0a0d18) : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                                TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.power, i); } }
                             }
-                            TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.power, i); } }
                         }
+                        GlideRing { on: side.at-w > 0; at-x: side.at-x; at-y: 0; w: side.at-w; h: (62px * S.k); radius: self.h / 2; }
                     }
                     if !AppState.power-busy: Rectangle { height: (24px * S.k); }
                     if !AppState.power-busy: HorizontalLayout {
@@ -268,6 +274,11 @@ export component FolderPicker inherits Rectangle {
         content-y: -max(0px, min(AppState.idx * (82px * S.k) - self.height / 2, list-p.preferred-height - self.height));
         animate content-y { duration: Motion.base; easing: Motion.standard; }
         interactive: false;
+        GlideRow {
+            x: (4px * S.k); width: parent.width - (8px * S.k);
+            on: AppState.zone == Zone.pick && AppState.idx >= 0;
+            at-y: (4px * S.k) + max(0, AppState.idx) * (82px * S.k); h: (78px * S.k);
+        }
         list-p := VerticalLayout {
             width: parent.width;
             padding: (4px * S.k);
@@ -279,7 +290,7 @@ export component FolderPicker inherits Rectangle {
                 opacity: self.shown ? 1 : 0;
                 animate opacity { duration: Motion.base; delay: min(i, 10) * 20ms; easing: Motion.standard; }
                 height: (78px * S.k);
-                RowFocus { on: f; hover: ta-p.has-hover; }
+                RowFocus { hover: ta-p.has-hover && !f; }
                 if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
                 HorizontalLayout {
                     padding-left: (22px * S.k); padding-right: (22px * S.k);

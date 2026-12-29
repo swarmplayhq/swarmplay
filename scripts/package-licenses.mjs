@@ -146,6 +146,22 @@ export function applicableUpstreamFiles(tree, packagePath, expression, repo) {
   return files;
 }
 
+// A server that's briefly down (5xx, 429, a dropped connection) is asked again, up to four times in
+// all: one 503 stopped 1.57.0's Windows package. Any other answer is final.
+export async function fetchPatiently(url, options, get = fetch, wait = ms => new Promise(r => setTimeout(r, ms))) {
+  for (let attempt = 1; ; attempt++) {
+    let failure;
+    try {
+      const response = await get(url, { ...options, signal: AbortSignal.timeout(30000) });
+      if (response.ok) return response;
+      failure = new Error(`Official dependency source returned HTTP ${response.status}`);
+      if (response.status < 500 && response.status !== 429) throw Object.assign(failure, { final: true });
+    } catch (e) { if (e.final) throw e; failure ??= e; }
+    if (attempt === 4) throw failure;
+    await wait(2000 * 2 ** (attempt - 1));
+  }
+}
+
 async function upstreamDocuments(pkg, allowUpstream, cache) {
   if (!allowUpstream) throw new Error(`${key(pkg)} needs upstream documents; enable --allow-upstream`);
   const vcs = JSON.parse(await fs.readFile(path.join(path.dirname(pkg.manifest_path), '.cargo_vcs_info.json'), 'utf8'));
@@ -170,8 +186,7 @@ async function upstreamDocuments(pkg, allowUpstream, cache) {
       const headers = { Accept: json ? 'application/vnd.github+json' : 'text/plain' };
       // In CI, the workflow token avoids the shared anonymous API rate limit. Never logged.
       if (json && process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-      const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000), headers });
-      if (!response.ok) throw new Error(`Official dependency source returned HTTP ${response.status}`);
+      const response = await fetchPatiently(url, { redirect: 'error', headers });
       return json ? response.json() : Buffer.from(await response.arrayBuffer());
     })());
     return cache.get(url);

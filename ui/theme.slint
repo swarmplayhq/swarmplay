@@ -5,6 +5,9 @@ import "../assets/fonts/Inter-Regular.ttf";
 import "../assets/fonts/Inter-Medium.ttf";
 import "../assets/fonts/Inter-SemiBold.ttf";
 import "../assets/fonts/Inter-Bold.ttf";
+// Bold text (LookPrefs.font): Inter's SemiBold and Bold as a family's regular and bold (scripts/strong_font.py).
+import "../assets/fonts/InterStrong-Regular.ttf";
+import "../assets/fonts/InterStrong-Bold.ttf";
 
 // UI scale: the layout is designed on a 1920×1080 canvas; k maps it to the real window
 // (set from Rust on every resize, so any screen size or monitor works).
@@ -29,13 +32,22 @@ export global FocusPrefs {
     in property <bool> big: false;
 }
 
+// Settings → Accessibility → High contrast and Bold text (src/theme.rs apply_access). High contrast is
+// Theme's and Ring's: solid surfaces with a line round them, no grey words. Bold text is a family of
+// its own, each weight a step heavier, so every text follows without a word of its own.
+export global LookPrefs {
+    in property <bool> contrast: false;
+    in property <bool> bold: false;
+    out property <string> font: self.bold ? "Inter Strong" : "Inter";
+}
+
 // The focus highlight's weight: the outline round what's selected and its glow. Bigger focus
 // highlight makes both stronger everywhere they're used.
 export global Ring {
     // A row's or a tile's outline (Settings, lists).
-    out property <length> w: (FocusPrefs.big ? 6px : 3px) * S.k;
+    out property <length> w: (FocusPrefs.big ? 6px : LookPrefs.contrast ? 5px : 3px) * S.k;
     // FocusRing's, round cards and tiles.
-    out property <length> ring: (FocusPrefs.big ? 7px : 3px) * S.k;
+    out property <length> ring: (FocusPrefs.big ? 7px : LookPrefs.contrast ? 5px : 3px) * S.k;
     out property <length> glow: (FocusPrefs.big ? 36px : 22px) * S.k;
     // The room between an item and its ring, as on a console: the art is never touched.
     out property <length> gap: 4px * S.k;
@@ -58,6 +70,32 @@ export global Shape {
     out property <length> margin: 96px * S.k;  // from the screen's sides
     out property <length> card: 20px * S.k;    // cards, menus, dialogs
     out property <length> row: 12px * S.k;     // rows in a list
+    // Home's chosen tile: its side, and its top (a game starting comes out of it).
+    out property <length> tile: 196px * S.k;
+    out property <length> tile-y: 128px * S.k;
+}
+
+// Whose buttons are shown (src/pad_kind.rs sets it from the controller in hand). The screens name
+// every button the PlayStation way ("✕", "L1", "☰", "Guide", "Create"); KeyCap and HintBar show `key`
+// of it. The places are the same (✕ and A are both at the bottom), only the names change.
+export global Pads {
+    in property <bool> xbox;
+    // The controller's family, for the opening and the start screen: 0 none or another, 1 PlayStation, 2 Xbox.
+    in property <int> family;
+    // Its light: white when it isn't known, blue-white, green.
+    out property <color> tone: family == 2 ? #86e06c : family == 1 ? #a9caff : #f5f7fb;
+    // One ring of light as a controller comes or another family's takes over: seconds since, 100 when over.
+    in-out property <bool> pulse-on;
+    in-out property <duration> pulse-t0;
+    out property <float> pulse: !pulse-on ? 100 : (animation-tick() - pulse-t0) / 1s;
+    public function start-pulse() { Pads.pulse-t0 = animation-tick(); Pads.pulse-on = true; }
+    public function end-pulse() { if animation-tick() - Pads.pulse-t0 >= 1400ms { Pads.pulse-on = false; } }
+    public pure function key(k: string) -> string {
+        return k == "Guide" ? (xbox ? "Xbox" : "PS") : !xbox ? k
+            : k == "✕" ? "A" : k == "○" ? "B" : k == "□" ? "X" : k == "△" ? "Y"
+            : k == "L1" ? "LB" : k == "R1" ? "RB" : k == "L2" ? "LT" : k == "R2" ? "RT" : k == "L3" ? "LS" : k == "R3" ? "RS"
+            : k == "L1 R1" ? "LB RB" : k == "L2 R2" ? "LT RT" : k == "L3 R3" ? "LS RS" : k;
+    }
 }
 
 // A key and what it does, for HintBar.
@@ -76,6 +114,11 @@ export global Motion {
     out property <easing> standard: cubic-bezier(0.22, 1, 0.36, 1);
     // Even softer landing, for a highlight or a row gliding to where it stops.
     out property <easing> glide: ease-out-expo;
+    // A picture fading over another: even all the way, or most of it is gone in a blink.
+    out property <easing> fade: ease-in-out-sine;
+    // Tiles moving along a row: quick off the mark, soft landing, no overshoot (their neighbours
+    // move with them, so a bounce would push into them).
+    out property <easing> row: cubic-bezier(0.25, 0.75, 0.3, 1);
     // A little past and back: something new arriving (a badge, a card).
     out property <easing> pop: ease-out-back;
     // A spring: tiles growing as they take focus.
@@ -96,27 +139,35 @@ export global Motion {
 export global Theme {
     out property <color> bg: #05070f;
     out property <color> panel: #121a31;
-    out property <color> text: #f5f7fb;
-    out property <color> text2: #b9c3da;
-    out property <color> text3: #7d88a3;
+    out property <color> text: LookPrefs.contrast ? #ffffff : #f5f7fb;
+    out property <color> text2: LookPrefs.contrast ? #eef2fb : #b9c3da;
+    out property <color> text3: LookPrefs.contrast ? #ccd4e6 : #7d88a3;
     // Hints and quiet values that are read from across the room (Settings, the cards on it):
     // text3 is too faint for a TV a few metres away.
-    out property <color> hint: #9ba6c0;
+    out property <color> hint: LookPrefs.contrast ? #dde4f2 : #9ba6c0;
     // The theme's accent (src/theme.rs sets it from Settings → Theme).
     in-out property <color> accent: #0a6cff;
     out property <color> ok: #3ddc97;
     out property <color> warn: #ffb547;
     out property <color> danger: #ff5a6a;
-    out property <color> line: #ffffff1c;
+    out property <color> line: LookPrefs.contrast ? #ffffff80 : #ffffff1c;
+    // The thin line between a list's rows, and round a quiet card.
+    out property <color> hair: LookPrefs.contrast ? #ffffff66 : #ffffff14;
+    // A button, a chip, a card or a key cap over whatever is behind: a wash of white, or solid with
+    // a line round it.
+    out property <color> glass: LookPrefs.contrast ? #171a24 : #ffffff24;
+    out property <color> glass-line: LookPrefs.contrast ? #ffffffb3 : #ffffff1a;
+    // How much of the screen behind a panel over it is covered (the overlay's shade over the game).
+    out property <float> shade: LookPrefs.contrast ? 0.78 : 0.5;
     out property <color> ring: #ffffff;
     // The focus halo: faint and white, whatever the theme's accent (the ring marks what's chosen).
     in-out property <color> glow: #ffffff47;
     // Menus, cards and dialogs over a screen: one neutral dark, one line round it.
-    out property <color> sheet: #1b1d25;
-    out property <color> sheet-line: #ffffff17;
+    out property <color> sheet: LookPrefs.contrast ? #0c0e14 : #1b1d25;
+    out property <color> sheet-line: LookPrefs.contrast ? #ffffffb3 : #ffffff17;
     // The row chosen in a list: a light fill inside its outline.
-    out property <color> row-on: #ffffff1c;
-    out property <color> row-hover: #ffffff0d;
+    out property <color> row-on: LookPrefs.contrast ? #ffffff33 : #ffffff1c;
+    out property <color> row-hover: LookPrefs.contrast ? #ffffff24 : #ffffff0d;
     out property <duration> fast: 160ms;
 
     // KytyPS5 compatibility colours: in-game, menus, boots, doesn't boot, untested.
@@ -181,6 +232,13 @@ export global Icons {
     out property <image> cast: @image-url("../assets/icons/cast.svg");
     out property <image> mic: @image-url("../assets/icons/mic.svg");
     out property <image> mic-off: @image-url("../assets/icons/mic-off.svg");
+    out property <image> bluetooth: @image-url("../assets/icons/bluetooth.svg");
+    out property <image> headphones: @image-url("../assets/icons/headphones.svg");
+    out property <image> keyboard: @image-url("../assets/icons/keyboard.svg");
+    out property <image> mouse: @image-url("../assets/icons/mouse.svg");
+    out property <image> cable: @image-url("../assets/icons/cable.svg");
+    out property <image> sliders: @image-url("../assets/icons/sliders.svg");
+    out property <image> trophy: @image-url("../assets/icons/trophy.svg");
     out property <image> none;
 
     public pure function get(name: string) -> image {
@@ -192,7 +250,8 @@ export global Icons {
             : name == "lock" ? lock : name == "shift" ? shift : name == "eye" ? eye : name == "eye-off" ? eye-off
             : name == "pause" ? pause : name == "close" ? close : name == "trash" ? trash : name == "retry" ? retry
             : name == "unshare" ? unshare : name == "share" ? share : name == "more" ? more
-            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : none;
+            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : name == "mic" ? mic : name == "mic-off" ? mic-off
+            : name == "bluetooth" ? bluetooth : name == "headphones" ? headphones : name == "keyboard" ? keyboard : name == "mouse" ? mouse : name == "cable" ? cable : name == "sliders" ? sliders : name == "trophy" ? trophy : none;
     }
 }
 
@@ -242,8 +301,12 @@ export global Zone {
     out property <int> media: 41;
     out property <int> profile-page: 42;
     out property <int> hub-activity: 43;
+    out property <int> hub-compat: 60;
     out property <int> lib-sort: 50;
     out property <int> lib-filters: 51;
+    out property <int> game-settings: 60;
+    out property <int> hidden-games: 61;
+    out property <int> pad-test: 62;
 }
 
 // dot: KytyPS5 compatibility level (0 none, 1 in-game, 2 menus, 3 boots, 4 doesn't boot, 5 untested)
@@ -255,8 +318,7 @@ export struct ActionData { id: string, label: string, icon: string, primary: boo
 export struct DlStat { value: string, label: string }
 export struct DownloadData {
     key: string, title: string,
-    art: image, has-art: bool, tile-art: image, has-tile-art: bool,
-    logo: image, has-logo: bool, logo-w: length, logo-h: length,
+    tile-art: image, has-tile-art: bool,
     status: string, kind: int, when: string,
     // The big number ("61" "%"), or nothing when there's no progress to show.
     big: string, big-unit: string,
@@ -275,8 +337,9 @@ export struct DownloadData {
     // The note is a problem with something just pressed (amber, whatever the download's colour).
     note-bad: bool,
     group: int, group-first: bool, group-label: string,
-    // Where the row sits in the list (design px from its top, group headings counted).
-    row-y: float,
+    // Where the row sits in the list and how tall it is (design px, group headings counted); a
+    // card with its numbers when it's under way right now.
+    row-y: float, row-h: float, lead: bool,
 }
 export struct DlTab { label: string, count: string, warn: bool }
 // A choice on the Delete dialog; danger: it deletes files.
@@ -338,15 +401,12 @@ export struct CardData {
     // count; kind: 1 good, 2 low, 4 none or unknown (the Fact colours).
     availability: string,
     availability-kind: int,
-    releases: string,
     rating: string,
     badge: string,
     compat: string,
     compat-level: int,
-    // "PS4" / "PS5" when the Library has more than one console; empty otherwise.
+    // "PS4" / "PS5" when the Library has more than one console; empty otherwise (a missing cover's colours).
     console: string,
-    // Every platform the game is on (PS5, PS4, PC), when the Library has more than one.
-    consoles: [string],
     image: image,
     loaded: bool,
     // Nothing to load (no artwork found, or its download failed): a placeholder with the name.
@@ -357,18 +417,29 @@ export struct CardRow { index: int, cards: [CardData] }
 export struct GenreChip { index: int, label: string, count: string, on: bool, x: length, w: length }
 export struct Fact { key: string, value: string, /* 1 good, 2 warning, 3 bad, 4 none (grey) */ kind: int }
 export struct FactRow { items: [Fact] }
+// Details that go together, under a heading (the Game Hub's technical details).
+export struct FactGroup { title: string, items: [Fact] }
 export struct Shot { image: image, loaded: bool, video: bool }
 
 // One capture on the Media gallery page: a screenshot, or a recording's still and its length.
 export struct MediaTile { image: image, loaded: bool, video: bool, length: string }
+// The same on the gallery's own page (src/media.rs lays it out): `row` and `col` in the grid, how many
+// date headings are above it, its game and when, still coming (it shimmers), picked to delete with others.
+export struct CaptureTile { image: image, loaded: bool, waiting: bool, video: bool, length: string, label: string, when: string, row: int, col: int, heads: int, picked: bool }
+// A date over the captures taken then: over which row, and how many headings come before it.
+export struct CaptureHead { label: string, count: string, row: int, heads: int }
 
 // One platform of a game in the Game Hub: how it should play here (kind: the Fact colours), how
 // easy it is to get, whether it's the best pick for this PC and whether it's the one shown.
 export struct VersionData { platform: string, verdict: string, verdict-kind: int, detail: string, best: bool, current: bool }
 
 // A card of the Game Hub's Activity row, as a console's: what it's about, the figure, a line under
-// it, and a picture behind (a capture).
-export struct ActivityCard { icon: string, kicker: string, value: string, sub: string, image: image, has-image: bool }
+// it, and a picture behind (a capture). The trophies' card (`trophies`) has its progress and grades
+// too, and its picture is the latest trophy's, beside the line about it.
+export struct ActivityCard {
+    icon: string, kicker: string, value: string, sub: string, image: image, has-image: bool,
+    trophies: bool, progress: float, platinum: int, gold: int, silver: int, bronze: int,
+}
 
 export struct HubData {
     kicker: string,
@@ -388,15 +459,20 @@ export struct HubData {
     age-icon: image,
     actions: [ActionData],
     facts: [FactRow],
-    details: [FactRow],
+    // The technical details, in two columns of groups.
+    details-a: [FactGroup],
+    details-b: [FactGroup],
     subtitle: string,
     // The release's own name, when it says more than the title ("… Splinter Cell: Blacklist
     // Deluxe Edition" under Steam's "Tom Clancy's Splinter Cell"); empty when it repeats it.
     release-name: string,
-    // Will it play here? One headline (kind: the Fact colours, 0 grey) and the results behind it.
+    // Will it play here? One headline (kind: the Fact colours, 0 grey), the results behind it, where
+    // they come from, and this PC (empty: no card).
     verdict: string,
     verdict-kind: int,
     verdict-detail: string,
+    verdict-source: string,
+    verdict-pc: string,
     // Under Download: its size, where it goes and what comes next; warn: not enough free space.
     download-note: string,
     download-note-warn: bool,
@@ -408,7 +484,7 @@ export struct HubData {
     versions: [VersionData],
     shots: [Shot],
     about: [string],
-    // Activity (an installed game): play time, your captures of it, its files.
+    // Activity: your trophies in it, and (an installed game) play time, your captures of it, its files.
     activity: [ActivityCard],
 }
 
@@ -444,6 +520,10 @@ export struct SettingData {
     // 1 good, 2 needs you), `label` big, `hint` under it, a switch (`on`), `busy` a spinner.
     // The first-run setup's own: kind 8 a choice (`on`: the one in use, ticked), kind 9 the name's
     // field (`label` shows while `value` is empty).
+    // Kind 10: a line to read (About): its name, and its value at the right. ✕ does nothing on it.
+    lead: string,     // a drawing before the label (Icons.get), e.g. what a paired device is
+    // Kind 4: only to read (no chevron, and dim). Kind 7: it opens something instead of switching.
+    plain: bool,
     group: string,    // a heading above the row, starting a group (Remote play's Devices…)
 }
 
@@ -451,17 +531,19 @@ export struct SettingData {
 // folder", 2 a folder to go into. warn: low on room, or can't write there.
 // A line of the installed games' list (src/games.rs): its art, name, platform · drive (or a move's
 // progress, `busy`, with `bar`), size, and whether it's picked (△) to delete with others.
+// A line of one game's settings (src/game_settings.rs): `own`, not as in Settings; `clear`, the line that forgets them.
+export struct GameSetRow { label: string, value: string, own: bool, clear: bool, help: string }
 export struct GameRowData { image: image, loaded: bool, label: string, sub: string, size: string, picked: bool, busy: bool, bar: float }
 
 // A cover of the Game Library (src/game_library.rs): badge over it (kind 0 the platform, 1 a call
 // to act like Install, 2 under way with `bar`, 3 stopped or paused), its name and where it stands.
-export struct LibTile { image: image, loaded: bool, label: string, sub: string, badge: string, kind: int, bar: float }
+export struct LibTile { image: image, loaded: bool, label: string, sub: string, badge: string, kind: int, bar: float, no-art: bool }
 
 // The Store's Discover (src/store.rs): a cover in a row (badge kind 1 Installed/Install, 2 a
 // download's %), a row, and the featured game.
-export struct DiscoverTile { image: image, loaded: bool, label: string, badge: string, kind: int }
+export struct DiscoverTile { image: image, loaded: bool, label: string, badge: string, kind: int, no-art: bool, meta: string }
 export struct DiscoverRow { title: string, tiles: [DiscoverTile] }
-export struct DiscoverHero { image: image, loaded: bool, kicker: string, title: string, sub: string }
+export struct DiscoverHero { image: image, loaded: bool, kicker: string, title: string, sub: string, text: string, tint: color }
 
 // A line of Browse's Sort and filter panel (src/store.rs).
 export struct FilterRow { label: string, value: string }

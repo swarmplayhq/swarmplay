@@ -1,0 +1,171 @@
+import { Motion, S, Theme, Icons, Zone, Shape, Type } from "../theme.slint";
+import { HintBar, ScreenHeader, RowFocus } from "../widgets.slint";
+import { Wallpaper } from "../parts.slint";
+import { AppState } from "../state.slint";
+
+// One game's own settings (src/game_settings.rs), in Settings' style: the game on the left, its
+// lines on the right, each "As in Settings" with what that is, or a value of its own.
+export component GameSettingsScreen inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 33;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
+    TouchArea {}
+    ScreenHeader { back: true; title: @tr("Game settings"); clicked => { AppState.click(Zone.game-settings, -1); } }
+
+    property <length> col-w: (420px * S.k);
+    property <length> rows-x: Shape.margin + col-w + (72px * S.k);
+    // The game: its art, its name, how much of it is its own.
+    VerticalLayout {
+        x: Shape.margin; y: (140px * S.k);
+        width: root.col-w;
+        alignment: start;
+        spacing: (8px * S.k);
+        Rectangle {
+            height: root.col-w * 0.86;
+            Rectangle {
+                x: 0; width: parent.height; height: parent.height;
+                border-radius: (24px * S.k);
+                clip: true;
+                background: #ffffff14;
+                Image { source: AppState.gset-art; width: parent.width; height: parent.height; image-fit: cover; opacity: AppState.gset-has-art ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
+            }
+        }
+        Rectangle { height: (14px * S.k); }
+        Text { text: AppState.gset-name; font-size: Type.head; font-weight: 600; color: Theme.text; wrap: word-wrap; overflow: elide; max-height: (80px * S.k); }
+        Text { text: AppState.gset-platform; font-size: Type.sub; color: Theme.text2; }
+        Text { text: AppState.gset-sub; font-size: Type.sub; color: Theme.text2; wrap: word-wrap; }
+        if AppState.gset-note != "": Text { text: AppState.gset-note; font-size: Type.hint; color: Theme.warn; wrap: word-wrap; }
+    }
+    Flickable {
+        property <length> row-h: (84px * S.k);
+        x: root.rows-x - (4px * S.k); y: (136px * S.k);
+        width: min((1180px * S.k), AppState.win-w - root.rows-x - Shape.margin) + (8px * S.k);
+        height: AppState.win-h - self.y - (90px * S.k);
+        content-height: gs-list.preferred-height;
+        // Only when they don't all fit (bigger text, a small window): the chosen one near the middle.
+        content-y: -max(0px, min(AppState.idx * self.row-h - self.height / 2, gs-list.preferred-height - self.height));
+        animate content-y { duration: Motion.base; easing: Motion.standard; }
+        interactive: false;
+        gs-list := VerticalLayout {
+            width: parent.width;
+            padding: (4px * S.k);
+            spacing: (4px * S.k);
+            for r[i] in AppState.gset-rows: Rectangle {
+                property <bool> f: AppState.zone == Zone.game-settings && AppState.idx == i;
+                height: max((80px * S.k), gs-words.preferred-height);
+                RowFocus { on: f; hover: ta-gs.has-hover; }
+                if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
+                ta-gs := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.game-settings, i); } }
+                gs-words := VerticalLayout {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    padding-left: (24px * S.k);
+                    padding-right: (24px * S.k) + (r.clear ? 0px : gs-aside.width + (20px * S.k));
+                    padding-top: (16px * S.k); padding-bottom: (16px * S.k);
+                    spacing: (5px * S.k);
+                    alignment: center;
+                    Text { text: r.label; font-size: Type.body; font-weight: 500; color: Theme.text; overflow: elide; }
+                    Rectangle {
+                        height: f ? gs-help.preferred-height : 0;
+                        clip: true;
+                        animate height { duration: Motion.base; easing: Motion.standard; }
+                        gs-help := Text {
+                            x: 0; y: 0; width: parent.width;
+                            text: r.help; font-size: Type.hint; wrap: word-wrap; color: Theme.text2;
+                            opacity: f ? 1 : 0;
+                            animate opacity { duration: Motion.base; easing: Motion.standard; }
+                        }
+                    }
+                }
+                gs-aside := HorizontalLayout {
+                    visible: !r.clear;
+                    width: min(self.preferred-width, parent.width * 0.55);
+                    height: self.preferred-height;
+                    x: parent.width - self.width - (24px * S.k);
+                    y: (parent.height - self.height) / 2;
+                    spacing: (10px * S.k);
+                    alignment: end;
+                    Image { y: (parent.height - self.height) / 2; source: Icons.chevl; colorize: f ? Theme.text : Theme.text3; width: (22px * S.k); height: self.width; }
+                    // Its own: plain and white. As in Settings: quieter, with what that is.
+                    if !r.own: Text { text: @tr("As in Settings") + " ·"; font-size: Type.sub; color: Theme.hint; vertical-alignment: center; }
+                    Text { text: r.value; font-size: Type.sub; font-weight: r.own ? 600 : 400; color: r.own ? Theme.text : Theme.text2; vertical-alignment: center; overflow: elide; }
+                    Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: f ? Theme.text : Theme.text3; width: (22px * S.k); height: self.width; }
+                }
+            }
+        }
+    }
+    HintBar {
+        pad: AppState.pad-hints;
+        hints: AppState.pad-hints ? [{ k: "◂ ▸", l: @tr("Change") }, { k: "○", l: @tr("Back") }] : [{ k: "← →", l: @tr("Change") }, { k: "Esc", l: @tr("Back") }];
+    }
+}
+
+// The games hidden from Home and the Game Library: ✕ shows one again.
+export component HiddenGamesScreen inherits Rectangle {
+    property <bool> entered: false;
+    init => { entered = true; }
+    property <bool> on: entered && AppState.closing != 34;
+    opacity: on ? 1 : 0;
+    transform-scale: on ? 1 : 0.985;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+    Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
+    Rectangle { background: @linear-gradient(180deg, #04060ecc 0%, #04060ee6 40%, #04060ef2 100%); }
+    TouchArea {}
+    ScreenHeader { back: true; title: @tr("Hidden games"); clicked => { AppState.click(Zone.hidden-games, -1); } }
+    property <length> w: min((1180px * S.k), AppState.win-w - (192px * S.k));
+    Text {
+        x: (AppState.win-w - parent.w) / 2; y: (128px * S.k);
+        width: parent.w;
+        text: @tr("Installed, but not on Home or in Game Library. Search still finds them.");
+        font-size: (18px * S.k); color: Theme.text2; overflow: elide;
+    }
+    Flickable {
+        x: (AppState.win-w - parent.w) / 2 - (4px * S.k);
+        y: (176px * S.k);
+        width: parent.w + (8px * S.k);
+        height: AppState.win-h - self.y - (90px * S.k);
+        content-y: -max(0px, min(AppState.idx * (100px * S.k) - self.height / 2, list-h.preferred-height - self.height));
+        animate content-y { duration: Motion.base; easing: Motion.standard; }
+        interactive: false;
+        list-h := VerticalLayout {
+            width: parent.width;
+            padding: (4px * S.k);
+            spacing: (4px * S.k);
+            for r[i] in AppState.hidden-rows: Rectangle {
+                property <bool> f: AppState.zone == Zone.hidden-games && AppState.idx == i;
+                height: (96px * S.k);
+                RowFocus { on: f; hover: ta-h.has-hover; }
+                if !f: Rectangle { x: (20px * S.k); y: parent.height - 1px; width: parent.width - (40px * S.k); height: 1px; background: #ffffff14; }
+                HorizontalLayout {
+                    padding-left: (18px * S.k); padding-right: (24px * S.k);
+                    spacing: (18px * S.k);
+                    Rectangle {
+                        width: (72px * S.k); height: self.width; y: (12px * S.k);
+                        border-radius: (12px * S.k);
+                        clip: true;
+                        background: #ffffff14;
+                        Image { source: r.image; width: parent.width; height: parent.height; image-fit: cover; opacity: r.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
+                    }
+                    VerticalLayout {
+                        alignment: center; spacing: (4px * S.k); horizontal-stretch: 1;
+                        Text { text: r.label; font-size: (21px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+                        Text { text: r.sub; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
+                    }
+                    Image { y: (parent.height - self.height) / 2; source: Icons.eye; colorize: f ? Theme.text : Theme.text3; width: (24px * S.k); height: self.width; }
+                    Text { text: @tr("Show"); font-size: (20px * S.k); font-weight: 500; color: f ? Theme.text : Theme.text2; vertical-alignment: center; }
+                }
+                ta-h := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.hidden-games, i); } }
+            }
+        }
+    }
+    HintBar {
+        pad: AppState.pad-hints;
+        hints: AppState.pad-hints ? [{ k: "✕", l: @tr("Show") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Show") }, { k: "Esc", l: @tr("Back") }];
+    }
+}

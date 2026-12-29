@@ -1,6 +1,6 @@
 [package]
 name = "swarmplay"
-version = "1.57.0"
+version = "1.58.0"
 edition = "2021"
 description = "SwarmPlay: a fast, native console-style game launcher for Linux"
 license = "MIT"
@@ -44,6 +44,9 @@ tr = { version = "0.1.11", default-features = false, features = ["mo-translator"
 # The icon in the desktop's top bar (src/tray.rs), over the zbus Slint already brings, on the same
 # async-io runtime (zbus's tokio feature would switch Slint's own D-Bus calls to tokio).
 ksni = { version = "0.3.8", default-features = false, features = ["async-io", "blocking"] }
+# The same zbus, for keeping the screen and the PC awake (src/os/inhibit.rs): what's asked for lasts
+# as long as the connection, so it can't outlive SwarmPlay.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(windows)'.dependencies]
 cpal = "0.18.2"

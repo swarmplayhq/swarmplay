@@ -4,6 +4,8 @@ import { AppState } from "../state.slint";
 
 export component OsInstallScreen inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
+    opacity: AppState.closing == 11 ? 0 : 1;
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
     background: #05070f;
     TouchArea {}
     // The library's covers drifting behind, as on the start screen.

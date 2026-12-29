@@ -1,0 +1,40 @@
+#!/bin/sh
+# BlueZ's bluetoothctl, for scripts/ui_matrix.py. $HOME/.bt holds how things stand: `adapter` (the PC has
+# one: SWARMPLAY_BLUETOOTH names it), `off`, `silent` (its service doesn't answer), `paired`,
+# `connected`, and `near`, what a search finds. Never reaches the real adapter.
+B="$HOME/.bt"
+all() { cat <<'EOF'
+A0:5A:5C:00:00:01 input-gaming DualSense Wireless Controller
+70:5A:6F:00:00:02 audio-headset EarFun Wave Pro
+5C:BA:37:00:00:03 input-gaming Xbox Wireless Controller
+94:DB:56:00:00:04 audio-headphones WH-1000XM4
+DC:2C:26:00:00:05 input-keyboard Keychron K2
+EOF
+}
+show() { all | while read -r address icon name; do grep -qs "$address" "$B/$1" && echo "Device $address $name"; done; }
+[ -e "$B/silent" ] && { sleep 1; echo "Waiting to connect to bluetoothd..." >&2; exit 1; }
+[ "$1" = --timeout ] && shift 2
+case "$*" in
+    show) printf 'Controller A8:41:F4:00:00:00 (public)\n\tName: pc\n\tPowered: %s\n' "$([ -e "$B/off" ] && echo no || echo yes)" ;;
+    "devices Paired") show paired ;;
+    "devices Connected") show connected ;;
+    devices) show paired; show near ;;
+    info*)
+        all | while read -r address icon name; do
+            [ "$address" = "$2" ] || continue
+            printf 'Device %s (public)\n\tName: %s\n\tIcon: %s\n' "$address" "$name" "$icon"
+            if grep -qs "$address" "$B/connected"; then printf '\tConnected: yes\n\tBattery Percentage: 0x50 (80)\n'; else printf '\tConnected: no\n'; fi
+        done ;;
+    "scan on") sleep 2; echo "5C:BA:37:00:00:03" > "$B/near"; sleep 1.5; [ -e "$B/lonely" ] || echo "94:DB:56:00:00:04" >> "$B/near"; sleep 4 ;;
+    pair*) sleep 1.5; echo "$2" >> "$B/paired"; echo "Pairing successful" ;;
+    connect*)
+        sleep 1.2
+        # The headphones are off.
+        [ "$2" = 70:5A:6F:00:00:02 ] && { echo "Attempting to connect to $2"; echo "Failed to connect: org.bluez.Error.Failed br-connection-page-timeout"; exit 1; }
+        echo "$2" >> "$B/connected"; echo "Connection successful" ;;
+    disconnect*) sleep 1; grep -v "$2" "$B/connected" > "$B/new"; mv "$B/new" "$B/connected"; echo "Successful disconnected" ;;
+    remove*) sleep 1; for f in paired connected; do grep -v "$2" "$B/$f" > "$B/new"; mv "$B/new" "$B/$f"; done; echo "Device has been removed" ;;
+    "power on") sleep 1; rm -f "$B/off" ;;
+    "power off") sleep 1; : > "$B/off"; : > "$B/connected" ;;
+esac
+exit 0

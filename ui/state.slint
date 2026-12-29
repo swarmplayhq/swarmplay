@@ -1,6 +1,7 @@
-import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, GameSetRow, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow, CaptureTile, CaptureHead } from "theme.slint";
 import { Motion } from "intro.slint";
-import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
+import { ProfStat, TrophySetRow, TrophyRow, LatestTrophy } from "profile-types.slint";
+import { CcIcon, CcRow } from "cc-types.slint";
 
 // Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
 // screens (ui/screens/) read it from here, so each can live in its own file.
@@ -45,7 +46,6 @@ export global AppState {
     in property <int> download-focus-btn: -1;
     in property <[DlTab]> download-tabs;
     in property <int> download-filter;
-    in property <length> download-shelf-x;
     in property <string> download-down;
     in property <string> download-up;
     in property <string> download-vpn;
@@ -53,12 +53,10 @@ export global AppState {
     in property <bool> download-has-any;
     in property <string> download-empty-title;
     in property <string> download-page-note;
-    in property <image> download-glass;
     in property <bool> download-delete-open;
     in property <string> download-delete-title;
     in property <[DlChoice]> download-delete-choices;
     in property <int> download-delete-sel;
-    in property <bool> download-has-glass;
     in property <image> setup-glass;
     in property <bool> setup-has-glass;
     // The Download & install panel.
@@ -135,17 +133,24 @@ export global AppState {
     in property <length> card-w;
     in property <length> row-h;
     in property <length> grid-gap;
+    // Nothing in the grid: what happened, what to try, and the button that does it (Zone.search 2).
     in property <string> grid-empty;
+    in property <string> grid-empty-tip;
+    in property <string> grid-empty-button;
+    in property <bool> catalog-busy;                 // the catalog is loading for the first time
+    in property <[string]> recent-searches;          // under the field while it's empty (Zone.search 10+)
 
     in property <HubData> hub;
     in property <bool> hub-open;
     // The Hub was opened from Home's cards: it rises from under Home, as the page scrolling on.
     in property <bool> hub-scrolled;
-    // The overlay fading out before it closes (src/app.rs back_soft), by its number; 0 none.
+    // The layer going out before it closes (src/flow.rs), by its number; 0 none. And everything
+    // open going at once, down to Home (the PS button held, the Control Center's icons).
     in property <int> closing;
+    in property <bool> all-leaving;
     // The Hub waits to come in until it's at the section it opens on; it goes out before closing.
     in property <bool> hub-ready: true;
-    in property <bool> hub-leaving;
+    out property <bool> hub-leaving: AppState.closing == 1;
     // How long the Hub's page glides to where it's scrolled (0: follows a touchpad as it moves).
     in property <duration> hub-glide: 420ms;
     callback hub-wheel(float);
@@ -170,6 +175,8 @@ export global AppState {
     in-out property <length> hub-content-h;
     out property <length> hub-text-w: min((1560px * S.k), AppState.win-w - (192px * S.k));
     // Where the Hub's sections start in its page (they report it; Rust scrolls to them).
+    in-out property <length> hub-at-activity;
+    in-out property <length> hub-at-compat;
     in-out property <length> hub-at-versions;
     in-out property <length> hub-at-shots;
     in-out property <length> hub-at-details;
@@ -197,9 +204,6 @@ export global AppState {
     in property <bool> profile-playing;
     in property <string> profile-stats;
     in property <[string]> profile-items;
-    // Home: the background art's slow drift once settled, and the first screenshot on the Hub's
-    // Trailers & screenshots card.
-    in property <bool> bg-drift;
     in property <image> home-peek-shot;
     // The grid of avatars to choose from (src/avatar.rs).
     in property <[AvatarChoice]> avatar-choices;
@@ -248,7 +252,14 @@ export global AppState {
     in property <int> edit-index: -1;
     in-out property <string> edit-text;
 
-    in property <image> viewer-image;
+    // The viewer (also under what opens over it: Options, a question). Its picture is on one of two
+    // layers, `viewer-second` says which; the next one comes in on the other, from the side it's on
+    // (1 the right, -1 the left).
+    in property <bool> viewer-open;
+    in property <image> viewer-one;
+    in property <image> viewer-two;
+    in property <bool> viewer-second;
+    in property <int> viewer-dir: 1;
     in property <string> viewer-count;
 
     in property <image> launch-bg;
@@ -259,6 +270,11 @@ export global AppState {
     in property <bool> launch-has-logo;
     in property <length> launch-logo-w;
     in property <length> launch-logo-h;
+    // The game's art over the screen without its splash: behind the game, and on its way back
+    // (src/flow.rs); whether it comes from the game's tile on Home, and goes back there.
+    in property <bool> launch-cover;
+    in property <bool> launch-back;
+    in property <bool> launch-at-tile;
     in property <string> launch-sub: @tr("Starting with KytyPS5…");
     // Which controller the game will get; without one, the keyboard layout is shown.
     in property <string> launch-controller;
@@ -286,6 +302,7 @@ export global AppState {
     in property <int> osi-button-base;
     // Joining a secured Wi-Fi network (os/wifi_join.rs): the field shows dots unless wj-show.
     in property <string> wj-ssid;
+    in property <bool> wj-network;         // that text is a hidden network's name
     in property <bool> wj-text;            // typing a Settings row's text: wj-ssid is its name
     in property <string> wj-sub;
     in property <string> wj-field;
@@ -348,19 +365,20 @@ export global AppState {
     in property <int> viewer-index;
     // The viewer's strip: the Game Hub's screenshots or the Media gallery's.
     in property <[Shot]> viewer-strip;
-    // The Media gallery's in the viewer: what it is and when, a recording (▶), □ asked once.
+    // The Media gallery's in the viewer: what it is and when, a recording (▶).
     in property <bool> viewer-media;
     in property <string> viewer-caption;
     in property <bool> viewer-video;
-    in property <bool> viewer-confirm;
     // The Media gallery page (src/media.rs): open (also under the viewer), its filter tabs, the
-    // tiles, the focused one's game and date, and □ asked once on it.
+    // tiles and the dates over them, and choosing several to delete (and how many are).
     in property <bool> media-open;
     in property <int> media-tab;
     in property <[string]> media-tabs;
-    in property <[MediaTile]> media-tiles;
-    in property <string> media-caption;
-    in property <bool> media-confirm;
+    in property <[CaptureTile]> media-tiles;
+    in property <[CaptureHead]> media-heads;
+    in property <int> media-rows;
+    in property <bool> media-picking;
+    in property <string> media-picked;
     callback viewer-step(int);
     in property <[MenuItem]> menu-items;
     // Where the Options menu opens: 0 the middle, 1 beside Home's ··· button, 2 the bottom right
@@ -388,23 +406,24 @@ export global AppState {
     in property <bool> games-open;
     // Downloads open under its More menu (src/download_ui.rs).
     in property <bool> dl-open;
+    // The notifications' list, perhaps under the Control Center.
+    in property <bool> notes-open;
     // The Control Center's Downloads card (src/download_ui.rs): what's true now, its bar (-1 none).
     in property <bool> cc-dl-on;
     in property <string> cc-dl-title;
     in property <string> cc-dl-sub;
     in property <float> cc-dl-frac: -1;
     in property <int> cc-dl-kind;
-    // Its Sound card (cc-vol-edit: ◂ ▸ turning it), the controller's battery ("" when it doesn't
-    // say) and the network (src/control_center.rs).
-    in property <string> cc-volume;
-    in property <float> cc-vol-level;
-    in property <bool> cc-vol-edit;
-    in property <string> cc-pad;
-    in property <float> cc-pad-level;
-    in property <bool> cc-pad-charging;
-    in property <string> cc-net-title;
-    in property <string> cc-net-sub;
-    in property <bool> cc-net-on: true;
+    // Its icons (src/control_center.rs), the chosen one being moved, and the card open over one:
+    // its title, the place of its icon, its lines and the one chosen.
+    in property <[CcIcon]> cc-icons;
+    in property <int> cc-icon-count: 1;
+    in property <bool> cc-moving;
+    in property <bool> cc-card-on;
+    in property <string> cc-card-title;
+    in property <int> cc-card-at;
+    in property <[CcRow]> cc-rows;
+    in property <int> cc-row;
     // The Game Library (src/game_library.rs): open (perhaps under its Options menu), its tab, covers.
     in property <bool> lib-open;
     // Your profile page (src/profile_page.rs): open (perhaps under the avatar's page or a game's
@@ -423,12 +442,27 @@ export global AppState {
     in property <bool> prof-trophy-open;
     in property <TrophySetRow> prof-trophy-head;
     in property <[TrophyRow]> prof-trophies;
+    // Its sections (0 overview, 1 games, 2 trophies, 3 captures), the latest trophies of all games,
+    // every game's trophies together, how the open list is sorted, a line over the captures. `direct`:
+    // opened on a game's trophies from its Hub, with no page behind.
+    in property <int> prof-tab;
+    in property <[LatestTrophy]> prof-latest;
+    in property <TrophySetRow> prof-total;
+    in property <string> prof-sort;
+    in property <string> prof-captures-note;
+    in property <bool> prof-direct;
+    // How many covers, captures and avatars fit across: the grids are laid out from these and Rust
+    // reads them to move through them, so both always agree.
+    out property <int> prof-cols: max(1, floor((AppState.win-w - 192px * S.k + 24px * S.k) / (224px * S.k) + 0.001));
+    out property <int> prof-cap-cols: max(1, floor((AppState.win-w - 192px * S.k + 16px * S.k) / (436px * S.k) + 0.001));
+    out property <int> avatar-cols: max(1, floor((AppState.win-w - 192px * S.k) / (190px * S.k) + 0.001));
     // The Store (src/store.rs): 0 Discover, 1 Browse; Discover's featured games (the carousel,
     // the one showing) and rows.
     in property <int> store-tab;
     in property <[DiscoverHero]> discover-heroes;
     in property <int> discover-slide;
     in property <[DiscoverRow]> discover-rows;
+    in property <[length]> discover-shifts;          // how far each shelf is scrolled
     // Browse's Sort and filter (src/store.rs): its lines, what's chosen in words, the count.
     in property <[FilterRow]> filter-rows;
     in property <string> filter-summary;
@@ -442,7 +476,19 @@ export global AppState {
     in property <string> lib-filter-count;
     // Nothing shows only because of a filter (the empty page says so).
     in property <bool> lib-filtered;
+    // Games are installed, and every one is hidden (src/game_settings.rs).
+    in property <bool> lib-all-hidden;
     in property <[GameRowData]> games-rows;
+    // One game's settings, open perhaps under the Control Center, and the hidden games (src/game_settings.rs).
+    in property <bool> gset-open;
+    in property <string> gset-name;
+    in property <string> gset-platform;
+    in property <string> gset-sub;
+    in property <string> gset-note;
+    in property <bool> gset-has-art;
+    in property <image> gset-art;
+    in property <[GameSetRow]> gset-rows;
+    in property <[GameRowData]> hidden-rows;
     callback toast-click(int);
 
     in property <bool> boot-first;
@@ -507,6 +553,8 @@ export global AppState {
     // The start-up animation (src/intro.rs, ui/intro.slint): on from the first frame (black), its
     // clock started once the window is up; `intro-t` is 100 (long done) whenever it's off.
     in property <bool> intro-on;
+    // Whose opening it is, set before the first dot shows and kept: as Pads.family.
+    in property <int> intro-kind;
     in-out property <bool> intro-running;
     in-out property <duration> intro-t0;
     out property <float> intro-t: !AppState.intro-on ? 100 : !AppState.intro-running ? 0 : (animation-tick() - AppState.intro-t0) / 1s;
@@ -518,6 +566,12 @@ export global AppState {
     public function start-home-in() { AppState.home-in-t0 = animation-tick(); AppState.home-in-on = true; }
     // How far a part has come in: starts at `at` ms, settles over `dur` ms.
     public pure function hin(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(AppState.home-in, at, at + dur)); }
+    // Home coming back after a game, around its tile (src/flow.rs): 0.4 s, not the start's.
+    in-out property <bool> home-back-on;
+    in-out property <duration> home-back-t0;
+    out property <float> home-back: !AppState.home-back-on ? 100000 : (animation-tick() - AppState.home-back-t0) / (1ms * max(Motion.k, 0.01));
+    public function start-home-back() { AppState.home-back-t0 = animation-tick(); AppState.home-back-on = true; }
+    public pure function back-in(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(AppState.home-back, at, at + dur)); }
     // Another game chosen on Home (hero-front-b flips): ms since, so its details and the Hub's
     // cards wait a beat and rise in. The clock runs only for a second after each change.
     in-out property <bool> swap-on;

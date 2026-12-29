@@ -90,6 +90,12 @@ fn step<'a>(list: &[&'a str], cur: &str, dir: i32) -> &'a str {
     list[(pos + dir).rem_euclid(list.len() as i32) as usize]
 }
 
+/// SWARMPLAY_SLOW_MOTION=4: every move four times as long, to look at one in a recording (a virtual
+/// display without a GPU draws too few frames of it otherwise). 1 without it.
+fn slow_motion() -> f32 {
+    std::env::var("SWARMPLAY_SLOW_MOTION").ok().and_then(|v| v.parse().ok()).filter(|k: &f32| (1.0..=20.0).contains(k)).unwrap_or(1.0)
+}
+
 impl App {
     /// Show the chosen theme: the accent and the wallpaper. The focus halo stays white in every one.
     pub fn apply_theme(&self) {
@@ -111,13 +117,15 @@ impl App {
     }
 
     /// Settings → Accessibility, live: Reduce motion (every animation's length, ui/theme.slint
-    /// Motion.k), Text size (S.t) and Bigger focus highlight (FocusPrefs.big); the overlay's
-    /// windows follow.
+    /// Motion.k), Text size (S.t), Bigger focus highlight (FocusPrefs.big), High contrast and Bold
+    /// text (LookPrefs); the overlay's windows follow.
     pub fn apply_access(&self) {
-        let (reduce, big) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus) };
+        let (reduce, big, contrast, bold) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
         let ui = self.ui();
-        ui.global::<crate::MotionPrefs>().set_k(if reduce { 0.0 } else { 1.0 });
+        ui.global::<crate::MotionPrefs>().set_k(if reduce { 0.0 } else { slow_motion() });
         ui.global::<crate::FocusPrefs>().set_big(big);
+        ui.global::<crate::LookPrefs>().set_contrast(contrast);
+        ui.global::<crate::LookPrefs>().set_bold(bold);
         ui.global::<crate::S>().set_t(self.scale.max(crate::present::TEXT_SCALE_MIN) * self.text_k());
         self.ov_style();
     }
@@ -174,6 +182,27 @@ impl App {
     pub fn theme_image_typed(&mut self, text: &str) {
         let t = text.trim().to_string();
         self.save_theme(|c| c.theme_image = t);
+    }
+
+    /// A picture of yours (a capture, src/media.rs) as the wallpaper: a copy of it, so it stays when the
+    /// picture goes. Earlier copies nobody who plays here uses any more are deleted.
+    pub fn wallpaper_from(&mut self, picture: &std::path::Path) -> Result<(), String> {
+        let dir = util::config_dir().join("wallpapers");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let ext = picture.extension().and_then(|e| e.to_str()).unwrap_or("png").to_ascii_lowercase();
+        let copy = dir.join(format!("{}.{ext}", (util::now_secs() * 1000.0) as u64));
+        std::fs::copy(picture, &copy).map_err(|e| e.to_string())?;
+        if let Err(e) = slint::Image::load_from_path(&copy) {
+            let _ = std::fs::remove_file(&copy);
+            return Err(e.to_string());
+        }
+        let path = copy.to_string_lossy().into_owned();
+        self.save_theme(|c| { c.theme_wallpaper = WALLPAPERS[YOUR_IMAGE].into(); c.theme_image = path; });
+        let used: Vec<String> = { let c = self.cfg.lock().unwrap(); c.profiles.iter().map(|p| p.theme_image.clone()).chain(std::iter::once(c.theme_image.clone())).collect() };
+        for f in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|f| f.path()) {
+            if !used.iter().any(|u| util::expand_home(u) == f) { let _ = std::fs::remove_file(f); }
+        }
+        Ok(())
     }
 
     fn save_theme(&mut self, f: impl FnOnce(&mut crate::config::Config)) {

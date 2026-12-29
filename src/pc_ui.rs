@@ -64,12 +64,6 @@ impl App {
         self.pc.as_ref()?.verdict(platform)
     }
 
-    /// The Hub's line about this PC, under its verdict: "This PC: PS5 games should run well".
-    pub fn pc_line(&self, t: Target) -> Option<String> {
-        let platform = self.target_platform(t);
-        self.pc_verdict(platform).map(|v| tr!("This PC: {}", explain(v, platform)))
-    }
-
     /// Under the Hub's Download button: what pressing it means. The download's size, the folder
     /// it goes to and the next step, or a warning when that folder's disk is short of space.
     /// `None` once it's downloading or installed (the button says so itself).

@@ -4,9 +4,10 @@ import { AppState } from "../state.slint";
 
 export component RemoteCard inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
-    property <bool> entered: false;
+    property <bool> came: false;
+    property <bool> entered: came && AppState.closing != 25;
     property <bool> full: AppState.remote-digits.length == 4 && AppState.remote-digits[0] >= 0 && AppState.remote-digits[1] >= 0 && AppState.remote-digits[2] >= 0 && AppState.remote-digits[3] >= 0;
-    init => { entered = true; }
+    init => { came = true; }
     background: entered ? #03050cd9 : #03050c00;
     animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.remote, -1); } }

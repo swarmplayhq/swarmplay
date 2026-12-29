@@ -84,6 +84,32 @@ pub struct Config {
     pub text_size: u32,
     /// Settings → Accessibility → Bigger focus highlight: a thicker ring and a stronger glow.
     pub big_focus: bool,
+    /// Settings → Accessibility → High contrast and Bold text (ui/theme.slint).
+    pub high_contrast: bool,
+    pub bold_text: bool,
+    /// Settings → System → Power saving (src/os/power_ui.rs): the screen stays on while someone plays
+    /// (a controller doesn't count as activity for the desktop), the PC stays awake while it downloads.
+    pub screen_awake: bool,
+    pub awake_download: bool,
+    /// The clock: "Automatic" (the language's), "12" or "24" (src/i18n.rs clock).
+    pub clock_format: String,
+    /// Settings → Controllers (src/pad_ui.rs): a slight rumble as the highlight moves, and how long
+    /// the PS button is held to go Home, in milliseconds.
+    pub pad_rumble: bool,
+    pub ps_hold_ms: u32,
+    /// The buttons shown (src/pad_kind.rs): "Automatic" (the controller in hand's), "PlayStation" or "Xbox".
+    pub pad_icons: String,
+    /// Settings → Screen and video → Game picture (src/picture.rs): Gamescope's own options. fps 0:
+    /// no limit; the filter "Linear", "FSR", "NIS", "Integer" or "Pixel"; sharpness 0 to 20 (20 sharpest).
+    pub game_vrr: bool,
+    pub game_fps: u32,
+    pub game_filter: String,
+    pub game_sharp: u32,
+    pub game_hdr: bool,
+    /// Games hidden from Home and the Game Library, by game key, and what one game has of its own
+    /// over the settings above (src/game_settings.rs).
+    pub hidden_games: Vec<String>,
+    pub per_game: std::collections::BTreeMap<String, crate::game_settings::GameOverrides>,
     /// The performance overlay over games (src/perf_hud.rs): "Off", "Simple", "Detailed", "Full".
     pub perf_hud: String,
     /// Games play inside a Gamescope of their own (src/gamescope.rs), where the overlay is
@@ -113,6 +139,10 @@ pub struct Config {
     pub notify_desktop: bool,
     pub notify_dnd_until: f64,
     pub notify_off: Vec<String>,
+    /// The Control Center's icons as the player put them, and the hidden ones (src/control_center.rs).
+    /// Empty: as they come.
+    pub cc_order: Vec<String>,
+    pub cc_hidden: Vec<String>,
     pub last_digest_day: i64,
     /// The interface's language (src/i18n.rs): "en", "pt_BR", or empty for the system's.
     pub language: String,
@@ -203,6 +233,21 @@ impl Default for Config {
             reduce_motion: false,
             text_size: 100,
             big_focus: false,
+            high_contrast: false,
+            bold_text: false,
+            screen_awake: true,
+            awake_download: true,
+            clock_format: "Automatic".into(),
+            pad_rumble: false,
+            ps_hold_ms: 600,
+            pad_icons: "Automatic".into(),
+            game_vrr: false,
+            game_fps: 0,
+            game_filter: "Linear".into(),
+            game_sharp: 10,
+            game_hdr: false,
+            hidden_games: Vec::new(),
+            per_game: Default::default(),
             perf_hud: "Off".into(),
             game_gamescope: true,
             framegen: "Off".into(),
@@ -218,6 +263,8 @@ impl Default for Config {
             notify_desktop: true,
             notify_dnd_until: 0.0,
             notify_off: Vec::new(),
+            cc_order: Vec::new(),
+            cc_hidden: Vec::new(),
             last_digest_day: 0,
             language: String::new(),
             setup_done: false,

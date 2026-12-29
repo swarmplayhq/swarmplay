@@ -2563,10 +2563,6 @@ msgstr "{program} não respondeu"
 msgid "{program} isn't installed"
 msgstr "{program} não está instalado"
 
-#: src/os/system_ui.rs
-msgid "Cable · Connected"
-msgstr "Cabo · Conectado"
-
 #. With a cable in, Wi-Fi stays connected but isn't the one used.
 #: src/os/system_ui.rs
 msgid "Connected · backup"
@@ -2575,10 +2571,6 @@ msgstr "Conectado · reserva"
 #: src/os/system_ui.rs src/settings.rs
 msgid "Connecting…"
 msgstr "Conectando…"
-
-#: src/os/system_ui.rs
-msgid "Couldn't connect: check the password and try again"
-msgstr "Não foi possível conectar: confira a senha e tente novamente"
 
 #: src/os/system_ui.rs
 msgid "Couldn't connect: {e}"
@@ -2613,16 +2605,8 @@ msgid "Install SwarmPlayOS on this PC"
 msgstr "Instalar o SwarmPlayOS neste PC"
 
 #: src/os/system_ui.rs
-msgid "Looking for Wi-Fi…"
-msgstr "Procurando Wi-Fi…"
-
-#: src/os/system_ui.rs
 msgid "More networks…"
 msgstr "Mais redes…"
-
-#: src/os/system_ui.rs
-msgid "Not connected · choose Wi-Fi"
-msgstr "Sem conexão · escolha um Wi-Fi"
 
 #: src/os/system_ui.rs
 msgid "Not on this PC"
@@ -2645,32 +2629,8 @@ msgid "Pairing…"
 msgstr "Pareando…"
 
 #: src/os/system_ui.rs
-msgid "Press a network to join"
-msgstr "Pressione uma rede para conectar"
-
-#: src/os/system_ui.rs
-msgid "Press a network to join · the cable is used while it's plugged in"
-msgstr "Pressione uma rede para conectar · o cabo é usado enquanto estiver ligado"
-
-#: src/os/system_ui.rs
-msgid "Press again to forget it"
-msgstr "Pressione de novo para esquecer"
-
-#: src/os/system_ui.rs
-msgid "Press to connect · press again to forget"
-msgstr "Pressione para conectar · de novo para esquecer"
-
-#: src/os/system_ui.rs
 msgid "Press to restart and update · now running {}"
 msgstr "Pressione para reiniciar e atualizar · versão atual {}"
-
-#: src/os/system_ui.rs
-msgid "Press to see Wi-Fi networks"
-msgstr "Pressione para ver as redes Wi-Fi"
-
-#: src/os/system_ui.rs
-msgid "Press twice to forget it"
-msgstr "Pressione duas vezes para esquecer"
 
 #: src/os/system_ui.rs
 msgid "Restart to update to {next}"
@@ -2696,10 +2656,6 @@ msgstr "As atualizações são baixadas sozinhas e esperam uma reinicialização
 #: src/os/system_ui.rs
 msgid "Weak"
 msgstr "Fraco"
-
-#: src/os/system_ui.rs
-msgid "Wi-Fi isn't available: {e}"
-msgstr "Wi-Fi indisponível: {e}"
 
 #: src/os/system_ui.rs
 msgid "Wired controllers work as they are · a USB Bluetooth adapter adds wireless ones"
@@ -7056,6 +7012,1267 @@ msgstr "O SwarmPlay está pronto para você"
 #: ui/screens/boot.slint
 msgid "Getting your games ready…"
 msgstr "Preparando seus jogos…"
+
+#: src/settings.rs
+msgid "Power saving"
+msgstr "Economia de energia"
+
+#: src/settings.rs
+msgid "Game picture"
+msgstr "Imagem do jogo"
+
+#: src/settings.rs
+msgid "Microphone"
+msgstr "Microfone"
+
+#: src/mic_ui.rs
+msgid "Input device"
+msgstr "Dispositivo de entrada"
+
+#: src/mic_ui.rs
+msgid "The microphone games and voice chat listen to"
+msgstr "O microfone que os jogos e o chat de voz ouvem"
+
+#: src/mic_ui.rs
+msgid "Microphone level"
+msgstr "Nível do microfone"
+
+#: src/mic_ui.rs
+msgid "How loud others hear you · lower it if your voice breaks up"
+msgstr "O volume em que os outros ouvem você · diminua se a sua voz falhar"
+
+#: src/mic_ui.rs
+msgid "Mute microphone"
+msgstr "Silenciar o microfone"
+
+#: src/mic_ui.rs
+msgid "Nobody hears you, in any game or app"
+msgstr "Ninguém ouve você, em nenhum jogo ou app"
+
+#: src/mic_ui.rs
+msgid "Couldn't change the microphone"
+msgstr "Não foi possível mudar o microfone"
+
+#: src/mic_ui.rs
+msgid "Play a test sound"
+msgstr "Tocar um som de teste"
+
+#: src/mic_ui.rs
+msgid "First from the left, then from the right"
+msgstr "Primeiro na esquerda, depois na direita"
+
+#: src/mic_ui.rs
+msgid "Left speaker"
+msgstr "Alto-falante esquerdo"
+
+#: src/mic_ui.rs
+msgid "Right speaker"
+msgstr "Alto-falante direito"
+
+#: src/pad_ui.rs
+msgid "{} s"
+msgstr "{} s"
+
+#: src/pad_ui.rs
+msgid "{}% · Charging"
+msgstr "{}% · Carregando"
+
+#: src/pad_ui.rs
+msgid "Press to make it vibrate, to know which one it is"
+msgstr "Pressione para ele vibrar e você saber qual é"
+
+#: src/pad_ui.rs
+msgid "Press to try its buttons"
+msgstr "Pressione para testar os botões"
+
+#: src/pad_ui.rs
+msgid "Test controller"
+msgstr "Testar o controle"
+
+#: src/pad_ui.rs
+msgid "Its buttons, sticks and triggers light up as you try them"
+msgstr "Os botões, analógicos e gatilhos acendem conforme você os testa"
+
+#: src/pad_ui.rs
+msgid "Vibration in menus"
+msgstr "Vibração nos menus"
+
+#: src/pad_ui.rs
+msgid "A slight touch as you move, choose and reach the end of a list · games vibrate as they always do"
+msgstr "Um toque leve ao navegar, escolher e chegar ao fim de uma lista · os jogos vibram como sempre"
+
+#: src/pad_ui.rs
+msgid "Hold the PS button for"
+msgstr "Segurar o botão PS por"
+
+#: src/pad_ui.rs
+msgid "Held this long it goes Home · a short press opens the Control Center · F1 on a keyboard"
+msgstr "Segurado por esse tempo, vai para o Início · um toque curto abre a Central de controle · F1 no teclado"
+
+#: ui/screens/pad-test.slint
+msgid "Every button works"
+msgstr "Todos os botões funcionam"
+
+#: ui/screens/pad-test.slint
+msgid "buttons tried"
+msgstr "botões testados"
+
+#: ui/screens/pad-test.slint
+msgid "Press each button, move the sticks and pull the triggers: what works lights up"
+msgstr "Pressione cada botão, mova os analógicos e aperte os gatilhos: o que funciona acende"
+
+#: ui/screens/pad-test.slint
+msgid "Turn on a controller, or connect it with a cable"
+msgstr "Ligue um controle ou conecte-o com um cabo"
+
+#: ui/screens/pad-test.slint
+msgid "Hold to go back"
+msgstr "Segure para voltar"
+
+#: ui/screens/pad-test.slint
+msgid "Hold to vibrate"
+msgstr "Segure para vibrar"
+
+#: ui/screens/pad-test.slint
+msgid "Vibrate"
+msgstr "Vibrar"
+
+#: ui/screens/pad-test.slint
+msgid "Vibrating…"
+msgstr "Vibrando…"
+
+#: src/background.rs
+msgid "Downloads and sharing go on. Press the Xbox button, or open SwarmPlay again, to bring it back."
+msgstr "Os downloads e o compartilhamento continuam. Pressione o botão Xbox ou abra o SwarmPlay de novo para trazê-lo de volta."
+
+#: src/onboard.rs
+msgid "Hold the pair button on top of the controller until the Xbox button flashes fast, then pair it here"
+msgstr "Segure o botão de parear no topo do controle até o botão Xbox piscar rápido e pareie aqui"
+
+#: src/overlay_ui.rs
+msgid "The Xbox button in a game: the panel over it · hold it: Home · View: a screenshot or a clip"
+msgstr "Botão Xbox no jogo: o painel por cima dele · segurar: Início · Exibir: uma captura de tela ou um clipe"
+
+#: src/overlay_ui.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, Xbox button → FPS changes it"
+msgstr "Simples: a taxa de quadros · Detalhada: CPU, GPU e memória · no jogo, botão Xbox → FPS muda"
+
+#: src/overlay_ui.rs
+msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, Xbox button → Frames changes it"
+msgstr "Cria quadros entre os do jogo, até esse tanto para cada um: 30 por segundo parecem 60 · adiciona um pequeno atraso · no jogo, botão Xbox → Quadros muda"
+
+#: src/overlay_ui.rs
+msgid "Installed · log out and in once, then press the Xbox button in a game"
+msgstr "Instalado · saia e entre na sessão uma vez, depois pressione o botão Xbox num jogo"
+
+#: src/overlay_ui.rs
+msgid "Ready: press the Xbox button while a game runs"
+msgstr "Pronto: pressione o botão Xbox com um jogo aberto"
+
+#: src/overlay_ui.rs
+msgid "In Steam's Game Mode, the Xbox button opens Steam's overlay"
+msgstr "No Modo Jogo do Steam, o botão Xbox abre a sobreposição do Steam"
+
+#: src/overlay_ui.rs
+msgid "{} has no way to show it over games: the Xbox button brings SwarmPlay up instead"
+msgstr "O {} não consegue mostrá-la por cima dos jogos: o botão Xbox traz o SwarmPlay para a frente"
+
+#: src/pad_kind.rs
+msgid "Button icons"
+msgstr "Ícones dos botões"
+
+#: src/pad_kind.rs
+msgid "Automatic shows the buttons of the controller you're using"
+msgstr "Automático mostra os botões do controle que você está usando"
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the PS button on your controller"
+msgstr "Pressione o botão PS do seu controle"
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the Xbox button on your controller"
+msgstr "Pressione o botão Xbox do seu controle"
+
+#: src/present.rs
+msgid "Your screenshots and recordings show here: in a game, View (or Share) takes one."
+msgstr "Suas capturas de tela e gravações aparecem aqui: num jogo, Exibir (ou Compartilhar) faz uma."
+
+#: src/present.rs
+msgid "In the game, View takes a screenshot or a clip"
+msgstr "No jogo, Exibir faz uma captura de tela ou um clipe"
+
+#: src/settings.rs
+msgid "SwarmPlay starts in the background when you log in · the Xbox button brings it up"
+msgstr "O SwarmPlay inicia em segundo plano quando você entra na sessão · o botão Xbox o traz de volta"
+
+#: ui/app.slint
+msgid "Xbox button  to see it"
+msgstr "Botão Xbox  para ver"
+
+#: ui/downloads.slint
+msgid "Switch filters with LB and RB."
+msgstr "Troque os filtros com LB e RB."
+
+#: ui/screens/media.slint
+msgid "In a game, press View for screenshots and recordings · hold it for a screenshot at once"
+msgstr "Num jogo, aperte Exibir para capturas de tela e gravações · segure para capturar a tela na hora"
+
+#: ui/screens/launch.slint
+msgid "Control Center · hold for Home"
+msgstr "Central de controle · segure para Início"
+
+#: ui/screens/launch.slint
+msgid "Captures · hold for a screenshot"
+msgstr "Capturas · segure para capturar a tela"
+
+#: src/settings.rs
+msgid "High contrast"
+msgstr "Alto contraste"
+
+#: src/settings.rs
+msgid "Solid panels, brighter words and stronger outlines"
+msgstr "Painéis sólidos, textos mais claros e contornos mais fortes"
+
+#: src/settings.rs
+msgid "Bold text"
+msgstr "Texto em negrito"
+
+#: src/settings.rs
+msgid "Heavier letters on every screen and over your games"
+msgstr "Letras mais grossas em todas as telas e sobre os jogos"
+
+#: src/settings.rs
+msgid "Press to check again, after a new driver for example"
+msgstr "Pressione para verificar de novo, depois de trocar o driver, por exemplo"
+
+#: src/about.rs
+msgid "12-hour"
+msgstr "12 horas"
+
+#: src/about.rs
+msgid "24-hour"
+msgstr "24 horas"
+
+#: src/about.rs
+msgid "Clock"
+msgstr "Relógio"
+
+#: src/about.rs
+msgid "Automatic follows the language"
+msgstr "Automático segue o idioma"
+
+#: src/about.rs
+msgid "SwarmPlay version"
+msgstr "Versão do SwarmPlay"
+
+#: src/about.rs
+msgid "Kernel"
+msgstr "Kernel"
+
+#: src/about.rs
+msgid "Processor"
+msgstr "Processador"
+
+#: src/about.rs
+msgid "{n} core"
+msgid_plural "{n} cores"
+msgstr[0] "{n} núcleo"
+msgstr[1] "{n} núcleos"
+
+#: src/about.rs
+msgid "Memory"
+msgstr "Memória"
+
+#: src/about.rs
+msgid "Graphics card"
+msgstr "Placa de vídeo"
+
+#: src/about.rs
+msgid "Graphics driver"
+msgstr "Driver de vídeo"
+
+#: src/about.rs
+msgid "IP address"
+msgstr "Endereço IP"
+
+#: src/about.rs
+msgid "Reset settings"
+msgstr "Redefinir as configurações"
+
+#: src/about.rs
+msgid "Every setting as it came · games, downloads, saves and users stay"
+msgstr "Tudo como veio · jogos, downloads, saves e usuários ficam"
+
+#: src/about.rs
+msgid "Nothing changed: couldn't keep a copy of the settings ({e})"
+msgstr "Nada mudou: não foi possível guardar uma cópia das configurações ({e})"
+
+#: src/os/power.rs
+msgid "Reset settings?"
+msgstr "Redefinir as configurações?"
+
+#: src/os/power.rs
+msgid "Every setting goes back to how it came, and SwarmPlay starts again. Your games, downloads, saves and users stay, with your folders, VPN and remote play."
+msgstr "Todas as configurações voltam a ser como vieram e o SwarmPlay reinicia. Seus jogos, downloads, saves e usuários ficam, assim como suas pastas, a VPN e o jogo remoto."
+
+#: src/os/power.rs
+msgid "Reset"
+msgstr "Redefinir"
+
+#: src/os/power_ui.rs
+msgid "In {n} hour"
+msgid_plural "In {n} hours"
+msgstr[0] "Em {n} hora"
+msgstr[1] "Em {n} horas"
+
+#: src/os/power_ui.rs
+msgid "In {m} minutes"
+msgstr "Em {m} minutos"
+
+#: src/os/power_ui.rs
+msgid "When downloads finish"
+msgstr "Quando os downloads terminarem"
+
+#: src/os/power_ui.rs
+msgid "Power saver"
+msgstr "Economia de energia"
+
+#: src/os/power_ui.rs
+msgid "Balanced"
+msgstr "Equilibrado"
+
+#: src/os/power_ui.rs
+msgid "Rest mode in 1 minute"
+msgstr "Modo de descanso em 1 minuto"
+
+#: src/os/power_ui.rs
+msgid "Open this notification to keep the PC on"
+msgstr "Abra esta notificação para manter o PC ligado"
+
+#: src/os/power_ui.rs
+msgid "Rest mode waits"
+msgstr "O modo de descanso espera"
+
+#: src/os/power_ui.rs
+msgid "Something is downloading again"
+msgstr "Há um download em andamento de novo"
+
+#: src/os/power_ui.rs
+msgid "The PC stays on"
+msgstr "O PC continua ligado"
+
+#: src/os/power_ui.rs
+msgid "The sleep timer is off"
+msgstr "O timer de descanso está desativado"
+
+#: src/os/power_ui.rs
+msgid "Rest mode at {}"
+msgstr "Modo de descanso às {}"
+
+#: src/os/power_ui.rs src/control_center.rs
+msgid "Sleep timer"
+msgstr "Timer de descanso"
+
+#: src/os/power_ui.rs
+msgid "Rest mode once the downloads finish"
+msgstr "Modo de descanso quando os downloads terminarem"
+
+#: src/os/power_ui.rs
+msgid "Keep the screen on while playing"
+msgstr "Manter a tela ligada durante o jogo"
+
+#: src/os/power_ui.rs
+msgid "A controller doesn't count as activity for the PC, which could turn the screen off in the middle of a game"
+msgstr "O PC não percebe o uso do controle e poderia apagar a tela no meio do jogo"
+
+#: src/os/power_ui.rs
+msgid "Stay awake while downloading"
+msgstr "Ficar ligado durante os downloads"
+
+#: src/os/power_ui.rs
+msgid "The PC doesn't go to sleep by itself while games download or install · the screen can still turn off"
+msgstr "O PC não entra em descanso sozinho enquanto baixa ou instala jogos · a tela ainda pode apagar"
+
+#: src/os/power_ui.rs
+msgid "Rest mode by itself, a game and all · you're told a minute before"
+msgstr "O PC entra no modo de descanso sozinho, mesmo com um jogo aberto · você recebe um aviso um minuto antes"
+
+#: src/os/power_ui.rs
+msgid "Performance profile"
+msgstr "Perfil de desempenho"
+
+#: src/os/power_ui.rs
+msgid "Performance runs games faster · Power saver is quieter and lasts longer on the battery"
+msgstr "Desempenho roda os jogos mais rápido · Economia de energia é mais silenciosa e faz a bateria durar mais"
+
+#: src/os/power_ui.rs
+msgid "Battery charge limit"
+msgstr "Limite de carga da bateria"
+
+#: src/os/power_ui.rs
+msgid "Stops charging at {end}%: a laptop that stays plugged in keeps its battery healthy for longer"
+msgstr "Para de carregar em {end}%: a bateria de um notebook que fica na tomada se conserva por mais tempo"
+
+#: src/os/power_ui.rs
+msgid "Brightness"
+msgstr "Brilho"
+
+#: src/os/power_ui.rs
+msgid "This laptop's own screen · ◂ ▸ change it"
+msgstr "A tela deste notebook · ◂ ▸ para mudar"
+
+msgid "Hold the Xbox button for"
+msgstr "Segurar o botão Xbox por"
+
+#: src/control_center.rs
+msgid "Accessories"
+msgstr "Acessórios"
+
+#: src/control_center.rs
+msgid "Controller settings"
+msgstr "Configurações dos controles"
+
+#: src/control_center.rs
+msgid "Sound settings"
+msgstr "Configurações de som"
+
+#: src/control_center.rs
+msgid "Show {}"
+msgstr "Mostrar {}"
+
+#: src/control_center.rs
+msgid "Restore the default order"
+msgstr "Restaurar a ordem padrão"
+
+#: src/control_center.rs
+msgid "{n} controller connected"
+msgid_plural "{n} controllers connected"
+msgstr[0] "{n} controle conectado"
+msgstr[1] "{n} controles conectados"
+
+#: src/os/power.rs
+msgid "Close {}?"
+msgstr "Fechar {}?"
+
+#: src/os/power.rs
+msgid "Progress you haven't saved will be lost."
+msgstr "O progresso que você não salvou será perdido."
+
+#: src/onboard.rs
+msgid "With a USB cable, or press any key to pair it over Bluetooth"
+msgstr "Com um cabo USB, ou pressione qualquer tecla para parear por Bluetooth"
+
+#: src/os/bluetooth.rs
+msgid "it didn't answer. Is it on, and near?"
+msgstr "ele não respondeu. Está ligado e por perto?"
+
+#: src/os/bluetooth.rs
+msgid "it turned this PC down. Put it in pairing mode and try again"
+msgstr "ele recusou este PC. Coloque-o no modo de pareamento e tente novamente"
+
+#: src/os/bluetooth.rs
+msgid "a switch or key on the PC keeps Bluetooth off"
+msgstr "um botão ou tecla do PC mantém o Bluetooth desativado"
+
+#: src/os/bluetooth.rs
+msgid "this PC isn't ready for it. Try again in a moment"
+msgstr "este PC ainda não está pronto. Tente novamente em instantes"
+
+#: src/os/bt_ui.rs
+msgid "Not running"
+msgstr "Não está rodando"
+
+#: src/os/bt_ui.rs
+msgid "The adapter is there, but the system's Bluetooth service (BlueZ) doesn't answer"
+msgstr "O adaptador existe, mas o serviço de Bluetooth do sistema (BlueZ) não responde"
+
+#: src/os/bt_ui.rs
+msgid "For wireless controllers and headphones"
+msgstr "Para controles e fones sem fio"
+
+#: src/os/bt_ui.rs
+msgid "Turn it on for wireless controllers and headphones"
+msgstr "Ative para usar controles e fones sem fio"
+
+#: src/os/bt_ui.rs
+msgid "Connected · {n}%"
+msgstr "Conectado · {n}%"
+
+#: src/os/bt_ui.rs
+msgid "Your devices"
+msgstr "Seus dispositivos"
+
+#: src/os/bt_ui.rs
+msgid "Add a device"
+msgstr "Adicionar um dispositivo"
+
+#: src/os/bt_ui.rs
+msgid "Still searching: pair it once the search ends"
+msgstr "Ainda procurando: pareie quando a busca terminar"
+
+#: src/os/bt_ui.rs src/os/net_ui.rs
+msgid "Disconnect"
+msgstr "Desconectar"
+
+#: src/os/bt_ui.rs src/os/net_ui.rs
+msgid "Connect"
+msgstr "Conectar"
+
+#: src/os/bt_ui.rs
+msgid "Forget this device"
+msgstr "Esquecer este dispositivo"
+
+#: src/os/bt_ui.rs
+msgid "Couldn't disconnect: {e}"
+msgstr "Não foi possível desconectar: {e}"
+
+#: src/os/bt_ui.rs
+msgid "Disconnects: {}."
+msgstr "Desconecta: {}."
+
+#: src/os/bt_ui.rs
+msgid "To turn it on again you'll need a cable for the controller, or a keyboard or mouse."
+msgstr "Para ativar de novo, você vai precisar de um cabo para o controle, ou de um teclado ou mouse."
+
+#: src/os/net.rs
+msgid "this account can't change the network. Ask whoever looks after this PC"
+msgstr "esta conta não pode mudar a rede. Peça a quem cuida deste PC"
+
+#: src/os/net.rs
+msgid "it's out of reach"
+msgstr "ela está fora de alcance"
+
+#: src/os/net.rs
+msgid "the router didn't give this PC an address"
+msgstr "o roteador não deu um endereço a este PC"
+
+#: src/os/net.rs
+msgid "it took too long to answer"
+msgstr "demorou demais para responder"
+
+#: src/os/net.rs
+msgid "there's no Wi-Fi on this PC"
+msgstr "este PC não tem Wi-Fi"
+
+#: src/os/net_ui.rs
+msgid "Wi-Fi is off · turn it on, or plug in a cable"
+msgstr "O Wi-Fi está desativado · ative-o ou conecte um cabo"
+
+#: src/os/net_ui.rs
+msgid "Plug in a network cable"
+msgstr "Conecte um cabo de rede"
+
+#: src/os/net_ui.rs
+msgid "Choose a network below, or plug in a cable"
+msgstr "Escolha uma rede abaixo ou conecte um cabo"
+
+#: src/os/net_ui.rs
+msgid "Signal: {}"
+msgstr "Sinal: {}"
+
+#: src/os/net_ui.rs
+msgid "The internet works"
+msgstr "A internet funciona"
+
+#: src/os/net_ui.rs
+msgid "This network wants you to sign in: open a web page in a browser"
+msgstr "Esta rede pede que você entre: abra uma página em um navegador"
+
+#: src/os/net_ui.rs
+msgid "No internet"
+msgstr "Sem internet"
+
+#: src/os/net_ui.rs
+msgid "Router"
+msgstr "Roteador"
+
+#: src/os/net_ui.rs
+msgid "Wi-Fi band"
+msgstr "Banda do Wi-Fi"
+
+#: src/os/net_ui.rs
+msgid "MAC address"
+msgstr "Endereço MAC"
+
+#: src/os/net_ui.rs
+msgid "Test the connection"
+msgstr "Testar a conexão"
+
+#: src/os/net_ui.rs
+msgid "Test"
+msgstr "Testar"
+
+#: src/os/net_ui.rs
+msgid "Tries the router, then the internet, and says where it stops"
+msgstr "Testa o roteador e depois a internet, e diz onde para"
+
+#: src/os/net_ui.rs
+msgid "A network cable works as it is · a USB Wi-Fi adapter adds it"
+msgstr "O cabo de rede já funciona · um adaptador Wi-Fi USB adiciona o Wi-Fi"
+
+#: src/os/net_ui.rs
+msgid "A switch or key on the PC keeps it off"
+msgstr "Um botão ou tecla do PC o mantém desativado"
+
+#: src/os/net_ui.rs
+msgid "Saved"
+msgstr "Salva"
+
+#: src/os/net_ui.rs
+msgid "Needs a user name"
+msgstr "Pede nome de usuário"
+
+#: src/os/net_ui.rs
+msgid "Looking for networks…"
+msgstr "Procurando redes…"
+
+#: src/os/net_ui.rs
+msgid "No networks found"
+msgstr "Nenhuma rede encontrada"
+
+#: src/os/net_ui.rs
+msgid "Look again"
+msgstr "Procurar de novo"
+
+#: src/os/net_ui.rs
+msgid "Networks"
+msgstr "Redes"
+
+#: src/os/net_ui.rs
+msgid "Join a hidden network"
+msgstr "Entrar em uma rede oculta"
+
+#: src/os/net_ui.rs
+msgid "One that doesn't show its name in the list: you type it"
+msgstr "Uma que não mostra o nome na lista: você o digita"
+
+#: src/os/net_ui.rs
+msgid "Forget this network"
+msgstr "Esquecer esta rede"
+
+#: src/os/net_ui.rs
+msgid "It asks for a user name and a certificate: join it once in your system's network settings"
+msgstr "Ela pede nome de usuário e certificado: entre nela uma vez pelas configurações de rede do sistema"
+
+#: src/os/net_ui.rs
+msgid "Type its name exactly, capitals and all"
+msgstr "Digite o nome exato, com maiúsculas e minúsculas"
+
+#: src/os/net_ui.rs
+msgid "The saved password doesn't work"
+msgstr "A senha salva não funciona"
+
+#: src/os/net_ui.rs
+msgid "Testing…"
+msgstr "Testando…"
+
+#: src/os/net_ui.rs
+msgid "Someone is playing remotely right now: they'd be cut off, and only someone at this PC could connect it again."
+msgstr "Alguém está jogando remotamente agora: a sessão seria cortada, e só alguém neste PC poderia conectá-lo de novo."
+
+#: src/os/net_ui.rs
+msgid "Remote play is on: your devices won't reach this PC until it's connected again."
+msgstr "O jogo remoto está ativado: seus dispositivos não vão alcançar este PC até ele se conectar de novo."
+
+#: src/os/net_ui.rs
+msgid "Everything works: the router and the internet answer"
+msgstr "Tudo funciona: o roteador e a internet respondem"
+
+#: src/os/net_ui.rs
+msgid "Not connected to any network"
+msgstr "Não conectado a nenhuma rede"
+
+#: src/os/net_ui.rs
+msgid "The router answers, but the internet doesn't · restart the router, or ask your provider"
+msgstr "O roteador responde, mas a internet não · reinicie o roteador ou fale com seu provedor"
+
+#: src/os/net_ui.rs
+msgid "The router doesn't answer · move closer to it, or connect again"
+msgstr "O roteador não responde · chegue mais perto dele ou conecte de novo"
+
+#: src/os/net_ui.rs
+msgid "The internet answers, but can't find sites by name (DNS) · restart the router"
+msgstr "A internet responde, mas não encontra sites pelo nome (DNS) · reinicie o roteador"
+
+#: src/os/system_ui.rs
+msgid "Turn Bluetooth off?"
+msgstr "Desativar o Bluetooth?"
+
+#: src/os/system_ui.rs
+msgid "Turn Wi-Fi off?"
+msgstr "Desativar o Wi-Fi?"
+
+#: src/os/system_ui.rs
+msgid "Disconnect from {}?"
+msgstr "Desconectar de {}?"
+
+#: src/os/system_ui.rs
+msgid "Forget {}?"
+msgstr "Esquecer {}?"
+
+#: src/os/system_ui.rs
+msgid "Forget"
+msgstr "Esquecer"
+
+#: src/os/wifi_join.rs
+msgid "The saved password doesn't work: type it again"
+msgstr "A senha salva não funciona: digite-a de novo"
+
+#: src/os/wifi_join.rs
+msgid "Hidden · leave the password empty if it has none"
+msgstr "Oculta · deixe a senha em branco se ela não tiver"
+
+#: src/os/wifi_join.rs
+msgid "It has a password: type it"
+msgstr "Ela tem senha: digite-a"
+
+#: src/settings.rs
+msgid "Controllers and Bluetooth"
+msgstr "Controles e Bluetooth"
+
+#: src/os/net_ui.rs
+msgid "{n} download waits until it's connected again."
+msgid_plural "{n} downloads wait until it's connected again."
+msgstr[0] "{n} download espera até ele se conectar de novo."
+msgstr[1] "{n} downloads esperam até ele se conectar de novo."
+
+#: src/present.rs
+msgid "The first time takes a moment. After that it opens at once."
+msgstr "A primeira vez demora um pouco. Depois, abre na hora."
+
+#: src/present.rs
+msgid "SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."
+msgstr "O SwarmPlay não conseguiu obter a lista de jogos. Verifique sua conexão com a internet e abra o SwarmPlay de novo."
+
+#: src/present.rs
+msgid "Clear them to see every game, or choose others in Sort and filter."
+msgstr "Limpe-os para ver todos os jogos ou escolha outros em Ordenar e filtrar."
+
+#: src/present.rs
+msgid "Clear filters"
+msgstr "Limpar filtros"
+
+#: src/present.rs
+msgid "Your filters hide what you're looking for"
+msgstr "Seus filtros escondem o que você procura"
+
+#: src/present.rs
+msgid "There are games that match “{}”, just not with these filters."
+msgstr "Há jogos que correspondem a “{}”, mas não com estes filtros."
+
+#: src/present.rs
+msgid "Check the spelling, or type less of the name. Initials work too (gow finds God of War), and so does a genre, like racing."
+msgstr "Confira a ortografia ou digite menos do nome. Iniciais também funcionam (gow encontra God of War), assim como um gênero, como corrida."
+
+#: src/present.rs
+msgid "Clear search"
+msgstr "Limpar pesquisa"
+
+#: ui/downloads.slint
+msgid "Pick a game in the Store and press Download. It installs by itself when it's done."
+msgstr "Escolha um jogo na Loja e selecione Fazer download. Ele se instala sozinho quando terminar."
+
+#: ui/screens/games.slint
+msgid "The games you install show up here, with the space each one takes: move them to another drive, or delete them."
+msgstr "Os jogos que você instalar aparecem aqui, com o espaço que cada um ocupa: mova-os para outra unidade ou exclua-os."
+
+#: ui/screens/library.slint
+msgid "Nothing in the Store yet"
+msgstr "Nada na Loja ainda"
+
+#: src/picture.rs
+msgid "No limit"
+msgstr "Sem limite"
+
+#: src/picture.rs
+msgid "{} fps"
+msgstr "{} fps"
+
+#: src/picture.rs
+msgid "Sharp (FSR)"
+msgstr "Nítido (FSR)"
+
+#: src/picture.rs
+msgid "Sharp (NIS)"
+msgstr "Nítido (NIS)"
+
+#: src/picture.rs
+msgid "Whole pixels"
+msgstr "Pixels inteiros"
+
+#: src/picture.rs
+msgid "Pixel art"
+msgstr "Pixel art"
+
+#: src/picture.rs
+msgid "Smooth"
+msgstr "Suave"
+
+#: src/picture.rs
+msgid "The game's own frames: frame generation adds its frames on top"
+msgstr "Os quadros do próprio jogo: a geração de quadros soma os dela por cima"
+
+#: src/picture.rs
+msgid "Steadier, cooler and quieter · from the next game"
+msgstr "Mais estável, menos calor e ruído · a partir do próximo jogo"
+
+#: src/picture.rs
+msgid "Every pixel as a whole square, with a border when it doesn't fit"
+msgstr "Cada pixel como um quadrado inteiro, com borda quando não cabe"
+
+#: src/picture.rs
+msgid "Clean edges for old 2D games, at any size"
+msgstr "Bordas limpas em jogos 2D antigos, em qualquer tamanho"
+
+#: src/picture.rs
+msgid "For a game drawing smaller than the screen: how it's made to fill it · from the next game"
+msgstr "Para um jogo em resolução menor que a da tela: como ele a preenche · a partir do próximo jogo"
+
+#: src/picture.rs
+msgid "The screen waits for each frame: smoother, no tearing · your desktop's own VRR setting must be on too"
+msgstr "A tela espera cada quadro: mais fluido, sem cortes na imagem · o VRR do sistema também precisa estar ativado"
+
+#: src/picture.rs
+msgid "Brighter lights and richer colors, in games that have it · your desktop's own HDR setting must be on too"
+msgstr "Luzes mais fortes e cores mais ricas, em jogos com HDR · o HDR do sistema também precisa estar ativado"
+
+#: src/picture.rs src/game_settings.rs
+msgid "Frame rate limit"
+msgstr "Limite de quadros"
+
+#: src/picture.rs src/game_settings.rs
+msgid "Upscaling"
+msgstr "Ampliação da imagem"
+
+#: src/picture.rs
+msgid "Sharpness"
+msgstr "Nitidez"
+
+#: src/picture.rs
+msgid "Higher brings out edges, and noise with them · from the next game"
+msgstr "Mais alto realça os contornos, e o ruído junto · a partir do próximo jogo"
+
+#: src/picture.rs src/game_settings.rs
+msgid "Variable refresh rate (VRR)"
+msgstr "Taxa de atualização variável (VRR)"
+
+#: src/picture.rs src/game_settings.rs
+msgid "HDR"
+msgstr "HDR"
+
+#: src/game_settings.rs
+msgid "Play in Gamescope"
+msgstr "Jogar no Gamescope"
+
+#: src/game_settings.rs
+msgid "Use Settings for everything"
+msgstr "Usar as Configurações em tudo"
+
+#: src/game_settings.rs
+msgid "Game settings · {} changed"
+msgstr "Configurações do jogo · {} alteradas"
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Game settings"
+msgstr "Configurações do jogo"
+
+#: src/game_settings.rs
+msgid "Show on Home and in Game Library"
+msgstr "Mostrar no Início e na Biblioteca"
+
+#: src/game_settings.rs
+msgid "Hide from Home and Game Library"
+msgstr "Ocultar do Início e da Biblioteca"
+
+#: src/game_settings.rs
+msgid "{} is hidden"
+msgstr "{} foi ocultado"
+
+#: src/game_settings.rs
+msgid "{} shows again"
+msgstr "{} voltou a aparecer"
+
+#: src/game_settings.rs
+msgid "On Home and in Game Library"
+msgstr "No Início e na Biblioteca de jogos"
+
+#: src/game_settings.rs
+msgid "Plays as Settings has it"
+msgstr "Segue as Configurações"
+
+#: src/game_settings.rs
+msgid "{n} setting of its own"
+msgid_plural "{n} settings of its own"
+msgstr[0] "{n} configuração própria"
+msgstr[1] "{n} configurações próprias"
+
+#: src/game_settings.rs
+msgid "Playing now: most changes count from the next time it starts"
+msgstr "Em execução: a maioria das mudanças vale na próxima vez que ele iniciar"
+
+#: src/game_settings.rs
+msgid "Off if this game has trouble starting in it"
+msgstr "Desative se este jogo tiver problemas para iniciar nele"
+
+#: src/game_settings.rs
+msgid "Makes frames between the game's, up to this many for each"
+msgstr "Cria quadros entre os do jogo, até esta quantidade para cada um"
+
+#: src/game_settings.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory"
+msgstr "Simples: a taxa de quadros · Detalhado: CPU, GPU e memória"
+
+#: src/game_settings.rs
+msgid "Forgets what this game has of its own"
+msgstr "Esquece o que este jogo tem de próprio"
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Hidden games"
+msgstr "Jogos ocultos"
+
+#: src/game_settings.rs
+msgid "Still installed, only out of Home and Game Library · bring them back here"
+msgstr "Continuam instalados, só fora do Início e da Biblioteca · traga-os de volta aqui"
+
+#: ui/screens/game-settings.slint
+msgid "As in Settings"
+msgstr "Como nas Configurações"
+
+#: ui/screens/game-settings.slint
+msgid "Installed, but not on Home or in Game Library. Search still finds them."
+msgstr "Instalados, mas fora do Início e da Biblioteca de jogos. A pesquisa ainda os encontra."
+
+#: src/present.rs src/store.rs
+msgid "Hidden"
+msgstr "Oculto"
+
+#: src/overlay_ui.rs
+msgid "Close {game}?"
+msgstr "Fechar {game}?"
+
+#: src/overlay_ui.rs
+msgid "Progress you haven't saved in the game is lost."
+msgstr "O progresso que você não salvou no jogo será perdido."
+
+#: src/overlay_ui.rs
+msgid "Saving recent gameplay…"
+msgstr "Salvando a jogabilidade recente…"
+
+#: src/media.rs
+msgid "Avatar changed"
+msgstr "Avatar alterado"
+
+#: src/media.rs
+msgid "Delete {n} capture?"
+msgid_plural "Delete {n} captures?"
+msgstr[0] "Apagar {n} captura?"
+msgstr[1] "Apagar {n} capturas?"
+
+#: src/media.rs
+msgid "Delete this screenshot?"
+msgstr "Apagar esta captura de tela?"
+
+#: src/media.rs
+msgid "Delete this video clip?"
+msgstr "Apagar este clipe de vídeo?"
+
+#: src/media.rs
+msgid "It can't be brought back."
+msgstr "Não dá para recuperar depois."
+
+#: src/media.rs
+msgid "They can't be brought back."
+msgstr "Não dá para recuperar depois."
+
+#: src/media.rs
+msgid "{month} {day}"
+msgstr "{day} de {month}"
+
+#: src/media.rs
+msgid "{month} {year}"
+msgstr "{month} de {year}"
+
+#: src/media.rs
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} selecionada"
+msgstr[1] "{n} selecionadas"
+
+#: src/media.rs
+msgid "On Welcome and behind Settings"
+msgstr "Nas boas-vindas e atrás das Configurações"
+
+#: src/media.rs
+msgid "Select several"
+msgstr "Selecionar várias"
+
+#: src/media.rs
+msgid "Show in folder"
+msgstr "Mostrar na pasta"
+
+#: src/media.rs
+msgid "Use as wallpaper"
+msgstr "Usar como papel de parede"
+
+#: src/media.rs
+msgid "Use as your avatar"
+msgstr "Usar como seu avatar"
+
+#: src/media.rs
+msgid "Wallpaper changed"
+msgstr "Papel de parede alterado"
+
+#: src/profile_card.rs src/profile_page.rs
+msgid "{n} trophy"
+msgid_plural "{n} trophies"
+msgstr[0] "{n} troféu"
+msgstr[1] "{n} troféus"
+
+#: src/profile_page.rs
+msgid "Most recent"
+msgstr "Mais recentes"
+
+#: src/profile_page.rs
+msgid "Grade"
+msgstr "Tipo"
+
+#: src/profile_page.rs
+msgid "Name"
+msgstr "Nome"
+
+#: src/profile_page.rs
+msgid "Progress"
+msgstr "Progresso"
+
+#: src/profile_page.rs
+msgid "In {n} game"
+msgid_plural "In {n} games"
+msgstr[0] "Em {n} jogo"
+msgstr[1] "Em {n} jogos"
+
+#: src/profile_page.rs
+msgid "Your latest {0} of {1} · the Media gallery has them all"
+msgstr "As últimas {0} de {1} · todas estão na Galeria de mídia"
+
+#: src/hub_page.rs src/versions.rs
+msgid "On Linux"
+msgstr "No Linux"
+
+#: src/versions.rs
+msgid "Windows game"
+msgstr "Jogo de Windows"
+
+#: src/versions.rs
+msgid "ProtonDB · Wine"
+msgstr "ProtonDB · Wine"
+
+#: src/versions.rs
+msgid "ProtonDB · runs with Wine"
+msgstr "ProtonDB · roda com o Wine"
+
+#: src/versions.rs
+msgid "Runs with"
+msgstr "Roda com"
+
+#: src/versions.rs
+msgid "Windows game · runs with"
+msgstr "Jogo de Windows · roda com"
+
+#: ui/screens/hub.slint
+msgid "Community reports"
+msgstr "Relatos da comunidade"
+
+#: ui/screens/hub.slint
+msgid "Technical details"
+msgstr "Detalhes técnicos"
+
+#: ui/screens/profile.slint
+msgid "Sort: {}"
+msgstr "Ordenar: {}"
+
+#: ui/screens/profile.slint
+msgid "Overview"
+msgstr "Visão geral"
+
+#: ui/screens/profile.slint
+msgid "Latest trophies"
+msgstr "Últimos troféus"
+
+#: ui/screens/profile.slint
+msgid "Latest captures"
+msgstr "Últimas capturas"
+
+#: ui/screens/profile.slint
+msgid "No trophies yet"
+msgstr "Nenhum troféu ainda"
+
+#: ui/screens/profile.slint
+msgid "PS4 games keep them when shadPS4 has the trophy key"
+msgstr "Os jogos de PS4 os guardam quando o shadPS4 tem a chave de troféus"
+
+#: src/hub_page.rs
+msgid "Your result"
+msgstr "Seu resultado"
+
+#: src/hub_page.rs
+msgid "On Windows"
+msgstr "No Windows"
+
+#: src/hub_page.rs
+msgid "Last tested"
+msgstr "Último teste"
+
+#: src/hub_page.rs
+msgid "Tested on"
+msgstr "Testado em"
+
+#: src/hub_page.rs
+msgid "Publisher"
+msgstr "Publicadora"
+
+#: src/hub_page.rs
+msgid "Players"
+msgstr "Jogadores"
+
+#: src/hub_page.rs
+msgid "Title ID"
+msgstr "ID do título"
+
+#: src/hub_page.rs
+msgid "Region"
+msgstr "Região"
+
+#: src/hub_page.rs src/installer.rs
+msgid "Update"
+msgstr "Atualização"
+
+#: src/hub_page.rs
+msgid "Sharing it (seeders)"
+msgstr "Compartilhando (seeders)"
+
+#: src/hub_page.rs
+msgid "Getting it (leechers)"
+msgstr "Baixando (leechers)"
+
+#: src/hub_page.rs
+msgid "Counted"
+msgstr "Contado em"
+
+#: src/hub_page.rs src/overlay.rs
+msgid "Version"
+msgstr "Versão"
+
+#: src/hub_page.rs
+msgid "Developer"
+msgstr "Desenvolvedora"
+
+#: src/hub_page.rs
+msgid "Format"
+msgstr "Formato"
+
+#: src/hub_page.rs
+msgid "Console firmware"
+msgstr "Firmware do console"
+
+#: src/hub_page.rs
+msgid "Screen languages"
+msgstr "Idiomas de tela"
+
+#: src/hub_page.rs
+msgid "Voice languages"
+msgstr "Idiomas de voz"
+
+#: src/hub_page.rs
+msgid "Source"
+msgstr "Fonte"
+
+#: src/hub_page.rs
+msgid "Installed version"
+msgstr "Versão instalada"
+
+#: src/hub_page.rs
+msgid "Location"
+msgstr "Local"
+
+#: src/hub_page.rs
+msgid "Download size"
+msgstr "Tamanho do download"
+
+#: src/hub_page.rs
+msgid "Metacritic"
+msgstr "Metacritic"
+
+#: src/hub_page.rs
+msgid "Steam"
+msgstr "Steam"
+
+#: src/hub_page.rs
+msgid "Starts with"
+msgstr "Inicia com"
+
+#: src/hub_page.rs
+msgid "The game"
+msgstr "O jogo"
+
+#: src/hub_page.rs
+msgid "Test results"
+msgstr "Resultados dos testes"
+
+#: src/hub_page.rs
+msgid "This release"
+msgstr "Esta versão"
+
+#: src/hub_page.rs
+msgid "On this PC"
+msgstr "Neste PC"
+
+#: src/hub_page.rs
+msgid "Latest: {}"
+msgstr "Último: {}"
+
+#: src/hub_page.rs
+msgid "{n} trophy to earn"
+msgid_plural "{n} trophies to earn"
+msgstr[0] "{n} troféu a conquistar"
+msgstr[1] "{n} troféus a conquistar"
+
+#: src/hub_page.rs
+msgid "Your captures"
+msgstr "Suas capturas"
+
+#: src/hub_page.rs
+msgid "Game files"
+msgstr "Arquivos do jogo"
+
+#: src/profile_page.rs
+msgid "Game played"
+msgid_plural "Games played"
+msgstr[0] "Jogo jogado"
+msgstr[1] "Jogos jogados"
+
+#: src/profile_page.rs
+msgid "Trophy"
+msgid_plural "Trophies"
+msgstr[0] "Troféu"
+msgstr[1] "Troféus"
+
+#: src/profile_page.rs
+msgid "Capture"
+msgid_plural "Captures"
+msgstr[0] "Captura"
+msgstr[1] "Capturas"
+
+#: src/game_settings.rs
+msgid "Settings → Games → Hidden games"
+msgstr "Configurações → Jogos → Jogos ocultos"
+
+#: ui/screens/game-library.slint
+msgid "Your games are hidden"
+msgstr "Seus jogos estão ocultos"
+
+#: ui/screens/game-library.slint
+msgid "Bring them back in Settings → Games → Hidden games."
+msgstr "Traga-os de volta em Configurações → Jogos → Jogos ocultos."
 
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"

@@ -348,7 +348,7 @@ impl App {
         }
         let first_page = (self.cols * 3).min(self.filtered.len());
         for k in 0..first_page {
-            reqs.extend(self.card_req(self.filtered[k]));
+            reqs.extend(self.square_req(self.filtered[k], self.card_w));
         }
         let mut keys = HashSet::new();
         for r in reqs {
@@ -440,11 +440,13 @@ impl App {
         crate::log!("home screen shown");
         self.notify_digest();
         self.push_notes();
+        // What came during the start screen, once Home has settled.
+        slint::Timer::single_shot(std::time::Duration::from_millis(1600), || with_app(|app| app.show_held_popups()));
         let ui = self.ui();
         ui.st().set_overlay(0);
         self.home_in_begin();
         self.set_focus(self.home_zone(), 0);
-        self.show_row_background(self.sel, true);
+        self.show_row_background(self.sel);
         self.prefetch_neighbors();
         ui.invoke_focus_root();
         // The Library's covers, in the background (first start too: the start screen no longer

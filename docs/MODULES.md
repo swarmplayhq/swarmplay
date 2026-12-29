@@ -29,9 +29,11 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
 | library.rs, library_layout.rs | installed-game scan, Library geometry | P |
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |
-| profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles, themes | P |
+| hub_page.rs | the Game Hub's Activity cards (trophies, play time, captures, files), the trailer's card, the technical details in groups, L2/R2 there (present.rs `push_hub` builds the rest) | P |
+| profiles.rs, profile_card.rs, profile_page.rs, avatar.rs, theme.rs | profiles (the page's sections, a game's trophy list and its sorting; `grid_move`: moving through a grid of any width), themes | P |
 | toast.rs | notifications | ✓ desktop notices while hidden: the tray icon's notification (a Windows toast), click = Open |
 | control_center.rs | the row of icons over any screen, and cards for what's going on | P (its sound, network and controller use sound.rs / os) |
+| flow.rs | leaving a layer (its fade, what's pressed meanwhile), a game starting and the way back to its tile, asking before closing one | P |
 | download_ui.rs, setup_ui.rs, install_ui.rs, repack_ui.rs, pc_ui.rs, kyty_ui.rs, shad_ui.rs, remote_ui.rs | UI for those modules | P (follow their module) |
 | images.rs, psn.rs, trophies.rs, results.rs, compat.rs | artwork, metadata, trophies, Kyty reports | P; compat ✓ `Os::HERE`: on Windows the lists' Windows results count (fields `on_linux`/`linux` mean "this system"), reports say Windows, system info from the registry |
 | trailer.rs | libmpv trailers (dlopen) | W: load `libmpv-2.dll` |
@@ -48,6 +50,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | exfat.rs, pfs.rs, sfo.rs | exFAT / PFS images, param.sfo | P |
 | repack.rs | Inno Setup repacks via Wine; the installed game checked against its own MD5 list | ✓ native `setup.exe /VERYSILENT …` in a Job Object; setup.exe that asks for administrator rights (740) is restarted with `ShellExecuteExW` "runas" (the person accepts UAC; waited on, can't be ended from here) (Wine helpers unix-only) |
 | pcgame.rs | how a PC game starts, manifest | ✓ only `.exe` chosen on Windows, `which` with PATHEXT |
+| game_settings.rs | one game's own settings (`Config::for_game`, its page), hidden games | ✓ (on Windows no line applies yet, so the page isn't offered; hiding works) |
 | games.rs | installed games, move/copy | ✓ MoveFileExW (no replace), volume serial as drive; a game holding links can't be copied |
 | storage.rs | Settings → Storage, free space, drives | ✓ drive letters, volume serial as id/UUID, names (label + letter) |
 | folder_pick.rs | drive/folder picker (lsblk, udisksctl) | ✓ home + drive letters, no mount step; its "not mounted" texts still Linux wording |
@@ -65,7 +68,9 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | pc.rs | CPU/RAM/GPU check (/proc, libvulkan) | ✓ CPU name/vendor from the registry, cores (GetLogicalProcessorInformation), x86-64-v3 (cpuid), RAM (GlobalMemoryStatusEx); Vulkan probe `vulkan-1.dll` |
 | pc_pads.rs | Feral ports' prefs (L); Goldberg controller rename (P) | L/P |
 | wine_pads.rs | winebus in system.reg | L |
-| gamescope.rs | games inside Gamescope, capture | L |
+| gamescope.rs | games inside Gamescope: its arguments (`Look`), frame limit (`Pace`), what the installed one takes (`Caps`), capture | L |
+| picture.rs | Settings → Game picture: frame limit, upscaling, VRR, HDR | L (no rows elsewhere) |
+| edid.rs | what a display says it can do (HDR, VRR), from /sys/class/drm | L |
 | perf_hud.rs | MangoHud | L |
 | framegen.rs, framegen/ | frame generation: installing the Vulkan layer and its config (how many, quality, pace); the layer itself (own crate, see FRAMEGEN.md) | L |
 
@@ -73,21 +78,30 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | File | What | Win |
 |---|---|---|
 | overlay.rs | desktop detection, raise overlay (GNOME/KWin/xdotool), ffmpeg x11grab | W (new): `Desktop::Windows`, topmost window + SetForegroundWindow; capture gdigrab/WGC. No exclusive-fullscreen |
-| overlay_host.rs | overlay inside Gamescope's X display | L |
-| overlay_ui.rs | in-game panel | W (later: no Windows overlay in v1; its Settings rows are hidden, the GNOME-helper notice is Linux-only) |
-| gamepad.rs | raw evdev + EVIOCGRAB (Linux); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
+| overlay_host.rs | overlay inside Gamescope's X display (drawn by the CPU), and what the panel is sent (`OvState`) for both windows | L |
+| overlay_ui.rs | in-game panel (the Control Center's icons, cards and sheets over the game) and the Create menu; `ov_save_recent` | W (later: no Windows overlay in v1; its Settings rows are hidden, the GNOME-helper notice is Linux-only) |
+| gamepad.rs | taps, holds, double taps and held directions gathering speed (shared); raw evdev + EVIOCGRAB (Linux), or stand-ins from a folder (`SWARMPLAY_PADS`); gilrs + XInputGetStateEx Guide (Windows, `gamepad::win`) | ✓ no exclusive grab on Windows |
+| pad_ui.rs, mic_ui.rs | Settings → Controllers (batteries, vibration, the PS button's hold) and the screen that tries a controller's buttons (ui/screens/pad-test.slint), what every controller press goes through first (`on_pad_press`); Settings → Sound → Microphone and the test sound | ✓ (no vibration, no microphone page) |
+| haptics.rs | vibration in menus, felt from the sounds a controller's press sets off; evdev force feedback on a thread of its own | L (`available` says no) |
+| pad_kind.rs | whose buttons are shown: the family of the controller in hand (or Settings' choice), sentences naming a button (`pick`, `keys`), what each Linux driver does its own way (`Who`: X/Y codes, trigger axes, Share) | ✓ gilrs' vendor id and name |
 | audio.rs | synthesized UI sounds, each at its role's loudness; the mixer (one press one sound, runs of moves softer, music fades); ALSA dlopen (Linux), WASAPI via cpal (`audio::wasapi`, Windows), or a file (`SWARMPLAY_SOUND_FILE`) | ✓ |
 | sound.rs | which music plays when (`music_update`), sounds over a game; volume/mute via pactl | ✓ IAudioEndpointVolume (COM by hand, `sound::endpoint`) for volume, mute, mic mute; no output switching (Windows has no public API) |
 | music.rs | Home's and the setup's music, and a piece composed for each installed game (name → notes, genres → mood) | P |
-| media.rs | screenshots/recordings gallery | Pictures/Videos ✓ known folders (SHGetKnownFolderPath); capture: later (overlay); opening files ✓ |
-| battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`) |
+| media.rs | screenshots/recordings gallery: by date (`lay_out`, `step`), Options, deleting several, the viewer's layers | show in folder: D-Bus FileManager1 / the folder in Explorer; Pictures/Videos ✓ known folders (SHGetKnownFolderPath); capture: later (overlay); opening files ✓ |
+| battery.rs | /sys power_supply | ✓ laptop: GetSystemPowerStatus; pads: gilrs `power_info` (gamepad.rs `batteries`, `battery_of`) |
 | tray.rs | ksni tray over D-Bus | ✓ Shell_NotifyIcon (no crate): click = Open, menu Open/downloads/Quit, back after Explorer restarts; `tray::notify` for toasts |
 | background.rs | autostart (.desktop), hide on close | ✓ HKCU `…\CurrentVersion\Run` value `SwarmPlay` = `"<exe>" --background`; hide on close as on Linux, tray brings it back |
 | display.rs | monitors via xrandr | ✓ EnumDisplayMonitors (per-monitor DPI), names as winit's (`\\.\DISPLAY1`), shown without the prefix |
 | remote.rs | Sunshine (flatpak/AppImage, systemctl) | W: Sunshine Windows install/service, `GetComputerNameW` |
 | remote_wake.rs | Wake-on-LAN via nmcli | L for v1 (hide) |
 | tailnet.rs | Tailscale tgz + systemd | W: detect `tailscale.exe` (installed service) |
-| os/ (mod, install, system, system_ui, wifi_join) | SwarmPlayOS only | L (keep wifi_join's text `field` component) |
+| os/net.rs, net_ui.rs, wifi_join.rs | Settings → Network → Internet, on any Linux with NetworkManager (`nmcli`): status, Wi-Fi, passwords, hidden networks, details, test | L (keep wifi_join's text `field` component) |
+| os/bluetooth.rs, bt_ui.rs | Settings → Controllers → Bluetooth, on any Linux with BlueZ (`bluetoothctl`): switch, paired devices, search, pair | L |
+| os/system_ui.rs | what those two pages share: reading the system while they're open, one task at a time, the menu of a row, the questions before a loss | L |
+| os/ (mod, install, system) | SwarmPlayOS only, but for running a tool with a time limit (system.rs) | L |
+| os/power_ui.rs | Settings → System → Power saving on any PC: screen on while playing, awake while downloading, the sleep timer (also in the Power menu), the performance profile (`powerprofilesctl`), the charge limit (UPower) and the brightness (/sys + logind), both through `busctl` | ✓ the first three; the rows of the tools are L (never read) |
+| os/inhibit.rs | holds the screen and the PC awake while something wants it (`want`): ScreenSaver / session manager / PowerManagement over D-Bus and logind inhibitors, gone with the process | ✓ SetThreadExecutionState |
+| about.rs | Settings → System: the clock's format, About's lines, Reset settings (a copy of the file first; `as_it_came` says what stays) | ✓ system name and build from the registry |
 | os/power.rs | Power menu (also on desktops) | ✓ rest = SetSuspendState (os/system.rs `power`), off/restart = `shutdown /s|/r /t 0` without a console window; `on_os()` is always false on Windows |
 
 ## Packaging (outside src/)

@@ -27,7 +27,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from ui_fixture import CACHE_SKIP, install_game
+from ui_fixture import CACHE_SKIP, install_game, stand_in_network
 
 ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "assets" / "fonts"
@@ -66,6 +66,7 @@ class Session:
             (stubs / tool).write_text("#!/bin/sh\nexit 0\n")
             (stubs / tool).chmod(0o755)
         self.env = {**os.environ, "HOME": str(self.home), "DISPLAY": DISPLAY,
+                    "SWARMPLAY_BLUETOOTH": str(stand_in_network(ROOT / "scripts/ui_stubs", stubs, self.home)),
                     "PATH": f"{stubs}:{os.environ.get('PATH', '')}"}
         for k in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "SLINT_SCALE_FACTOR"):
             self.env.pop(k, None)

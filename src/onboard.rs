@@ -22,7 +22,7 @@ use tr::tr;
 pub enum Step {
     /// "Connect your controller", then "Press the button on it" (or a key).
     Press = 0,
-    /// Pairing over Bluetooth: SwarmPlayOS's (a desktop pairs in its own settings).
+    /// Pairing over Bluetooth: SwarmPlayOS's, and a desktop's that has Bluetooth but no controller yet.
     Controller = 1,
     Language = 2,
     Internet = 3,
@@ -37,13 +37,14 @@ pub enum Step {
 }
 
 /// The pages a setup goes through, in a console's order: the controller, the language, the network,
-/// the screen, power, then who's playing. A desktop that's online needs no Internet page and pairs
-/// its own controllers; SwarmPlayOS does both itself, and its launcher never closes (no Rest).
-/// Opened from Settings, there's nothing to press first.
-pub fn steps(on_os: bool, online: bool, first_run: bool) -> Vec<Step> {
+/// the screen, power, then who's playing. `pair`: there's Bluetooth to pair a controller with. A desktop
+/// that's online needs no Internet page, nor one that has a controller to pair another; SwarmPlayOS
+/// always shows both, and its launcher never closes (no Rest). Opened from Settings, there's nothing
+/// to press first.
+pub fn steps(on_os: bool, online: bool, first_run: bool, pair: bool) -> Vec<Step> {
     use Step::*;
     let page = |shown: bool, step: Step| shown.then_some(step);
-    [page(first_run, Press), page(on_os, Controller), Some(Language), page(on_os || !online, Internet), Some(TextSize),
+    [page(first_run, Press), page(pair, Controller), Some(Language), page(on_os || !online, Internet), Some(TextSize),
         page(!on_os, Rest), Some(Storage), Some(Name), Some(Avatar)].into_iter().flatten().collect()
 }
 
@@ -51,22 +52,23 @@ pub fn steps(on_os: bool, online: bool, first_run: bool) -> Vec<Step> {
 const NEW_USER: [Step; 4] = [Step::Name, Step::Avatar, Step::Language, Step::Look];
 
 /// The pages for what's there now. SWARMPLAY_ONBOARD=all: every page, whatever is connected (screenshots).
-fn pages(online: bool, first_run: bool) -> Vec<Step> {
+fn pages(online: bool, first_run: bool, pair: bool) -> Vec<Step> {
     if std::env::var_os("SWARMPLAY_ONBOARD").is_some_and(|v| v == "all") {
-        let mut every = steps(true, false, first_run);
+        let mut every = steps(true, false, first_run, true);
         let at = every.iter().position(|s| *s == Step::Storage).unwrap_or(every.len());
         every.insert(at, Step::Rest);
         return every;
     }
-    steps(crate::os::system::on_os(), online, first_run)
+    steps(crate::os::system::on_os(), online, first_run, pair)
 }
 
 /// Settings' rows a page shows (the others have choices of their own).
 fn wants(step: Step, id: SId) -> bool {
     use SId::*;
     match step {
-        Step::Controller => matches!(id, BtPair | BtFound(_) | BtDevice(_)),
-        Step::Internet => matches!(id, Internet | WifiNet(_) | WifiMore),
+        Step::Controller => matches!(id, BtRadio | BtPair | BtFound(_) | BtDevice(_)),
+        // (How it stands is the page's own line, `Line::Info`.)
+        Step::Internet => matches!(id, WifiRadio | WifiNet(_) | WifiMore | WifiHidden),
         Step::Storage => id == StorageAdd,
         Step::Avatar => matches!(id, Avatar | AvatarColor),
         Step::Look => matches!(id, ThemeWallpaper | ThemeAccent),
@@ -90,6 +92,11 @@ enum Line {
     Name,
     /// Something to read (the network found): never selected.
     Info,
+}
+
+/// A switch that's already on has nothing to ask in the setup (Wi-Fi's, Bluetooth's).
+fn settled(id: SId, r: &SettingData) -> bool {
+    r.kind == 2 && r.on && matches!(id, SId::WifiRadio | SId::BtRadio)
 }
 
 /// The preset the settings amount to, if any: someone who chose each switch in Settings has neither.
@@ -177,14 +184,25 @@ impl App {
         self.onboard_begin(None, true);
     }
 
+    /// Whether the setup has its page to pair a controller, with what's known of the PC now.
+    fn onboard_pairs(&self, pads: &[String]) -> bool {
+        self.pairs_controllers() && pads.is_empty() || crate::os::system::on_os() && crate::os::bluetooth::adapter()
+    }
+
+    /// The setup is on its Internet page: the networks are looked for (src/os/net_ui.rs).
+    pub fn onboard_on_internet(&self) -> bool {
+        self.overlay == Overlay::Onboard && self.ob.as_ref().is_some_and(|o| o.step() == Step::Internet)
+    }
+
     fn onboard_begin(&mut self, first_run: Option<bool>, new_user: bool) {
         let online = !self.net_down;
+        let pads = crate::gamepad::connected();
         let watch = slint::Timer::default();
         watch.start(slint::TimerMode::Repeated, Duration::from_secs(1), || with_app(|app| app.onboard_watch()));
         // A first run left half-way has the name typed then; a new user's is only a stand-in.
         let named = !new_user && (first_run.is_none() || !self.cfg.lock().unwrap().user_name.trim().is_empty());
         self.ob = Some(Onboard {
-            steps: if new_user { NEW_USER.to_vec() } else { pages(online, first_run.is_some()) },
+            steps: if new_user { NEW_USER.to_vec() } else { pages(online, first_run.is_some(), self.onboard_pairs(&pads)) },
             at: 0,
             lines: Vec::new(),
             button: false,
@@ -195,7 +213,7 @@ impl App {
             turning: false,
             online,
             asking: false,
-            pads: crate::gamepad::connected(),
+            pads,
             page: 1,
             dir: 1,
             _watch: watch,
@@ -245,8 +263,11 @@ impl App {
         if pads != ob.pads {
             // (It chimed as it connected, src/gamepad.rs.)
             ob.pads = pads;
-            if self.in_setup() { self.onboard_push(); }
+            // Plugged in now: there's none to pair any more.
+            self.onboard_restep();
         }
+        // The networks and the paired controllers as they are, on the pages that show them.
+        if self.overlay == Overlay::Onboard && self.ob.as_ref().is_some_and(|o| matches!(o.step(), Step::Press | Step::Internet | Step::Controller)) { self.sys_poll(); }
         if self.ob.as_ref().is_some_and(|o| !o.online) {
             self.onboard_ask_network();
         }
@@ -254,10 +275,11 @@ impl App {
 
     /// The pages again (the network changed), staying on the one shown.
     fn onboard_restep(&mut self) {
+        let pair = self.ob.as_ref().is_some_and(|o| self.onboard_pairs(&o.pads));
         let Some(ob) = self.ob.as_mut() else { return };
         if !ob.new_user {
             let now = ob.step();
-            let next = pages(ob.online, ob.first_run.is_some());
+            let next = pages(ob.online, ob.first_run.is_some(), pair);
             // The page on screen stays, even one no longer needed: Internet says it's connected.
             if let Some(at) = next.iter().position(|s| *s == now) {
                 ob.steps = next;
@@ -339,13 +361,14 @@ impl App {
                 kind: 9, label: tr!("Your name").into(), value: if ob.named { self.player_name() } else { String::new() }.into(),
                 hint: if ob.asked_name { tr!("Type a name to go on") } else { String::new() }.into(), hint_kind: 2, ..Default::default()
             })),
-            Step::Internet if !crate::os::system::on_os() => {
-                let (value, kind, icon) = if ob.online { (tr!("Connected"), 1, "check") } else { (tr!("Not connected"), 2, "alert") };
+            Step::Internet => {
+                let name = self.sys.net.link.name.clone();
+                let (value, kind, icon) = if ob.online { (if name.is_empty() { tr!("Connected") } else { name }, 1, "check") } else { (tr!("Not connected"), 2, "alert") };
                 rows.push((Line::Info, SettingData { kind: 7, label: tr!("Internet").into(), value: value.into(), value_kind: kind, icon: icon.into(), ..Default::default() }));
             }
             _ => {}
         }
-        rows.extend(self.settings_ids.iter().zip(&self.settings_rows).filter(|(id, _)| wants(step, **id)).map(|(id, r)| {
+        rows.extend(self.settings_ids.iter().zip(&self.settings_rows).filter(|(id, r)| wants(step, **id) && !settled(**id, r)).map(|(id, r)| {
             // No selection to show it under in the setup: what a row is for is said under it,
             // unless it has news of its own.
             let mut r = r.clone();
@@ -360,15 +383,16 @@ impl App {
         let on_os = crate::os::system::on_os();
         match ob.step() {
             Step::Press => match ob.pads.first() {
-                Some(pad) => (tr!("Press the button on your controller"), pad.clone()),
+                Some(pad) => (crate::pad_kind::press_the_button(), pad.clone()),
                 None if on_os => (tr!("Connect your controller"), tr!("Plug it in with a USB cable")),
+                None if ob.steps.contains(&Step::Controller) => (tr!("Connect your controller"), tr!("With a USB cable, or press any key to pair it over Bluetooth")),
                 None => (tr!("Connect your controller"), tr!("With a USB cable, or over Bluetooth in your system's settings")),
             },
             Step::Controller => (tr!("Play without the cable"),
-                tr!("Hold the controller's PS and Share buttons until its light flashes, then pair it here")),
+                crate::pad_kind::pick(tr!("Hold the controller's PS and Share buttons until its light flashes, then pair it here"), tr!("Hold the pair button on top of the controller until the Xbox button flashes fast, then pair it here"))),
             Step::Language => (tr!("Choose your language"), String::new()),
-            Step::Internet if ob.online && !on_os => (tr!("You're connected"), tr!("Games, their pictures and updates come from the internet")),
-            Step::Internet if on_os => (tr!("Connect to the internet"), tr!("Games, their pictures and updates come from the internet")),
+            Step::Internet if ob.online => (tr!("You're connected"), tr!("Games, their pictures and updates come from the internet")),
+            Step::Internet if self.joins_wifi() => (tr!("Connect to the internet"), tr!("Games, their pictures and updates come from the internet")),
             Step::Internet => (tr!("Connect to the internet"), tr!("Use your system's network settings · SwarmPlay notices by itself")),
             Step::TextSize => (tr!("Can you read this from where you play?"), tr!("Choose the size that's comfortable from your seat")),
             Step::Rest => (tr!("When you're not playing"), tr!("Choose what SwarmPlay does in the meantime")),
@@ -395,7 +419,7 @@ impl App {
         let label = match step {
             // Nothing connected: going on is skipping it.
             Step::Internet if !ob.online => tr!("Skip"),
-            Step::Controller if !self.sys.paired.iter().any(|(_, on)| *on) => tr!("Skip"),
+            Step::Controller if ob.pads.is_empty() && !self.sys.bt.paired.iter().any(|d| d.connected) => tr!("Skip"),
             _ if last => tr!("Done"),
             _ => tr!("Setup" => "Next"),
         };
@@ -686,30 +710,40 @@ mod tests {
 
     #[test]
     fn a_desktop_online_goes_from_the_controller_to_who_is_playing() {
-        assert_eq!(steps(false, true, true), [Press, Language, TextSize, Rest, Storage, Name, Avatar]);
-        assert_eq!(steps(false, false, true)[..3], [Press, Language, Internet], "offline, it asks for the network");
+        assert_eq!(steps(false, true, true, false), [Press, Language, TextSize, Rest, Storage, Name, Avatar]);
+        assert_eq!(steps(false, false, true, false)[..3], [Press, Language, Internet], "offline, it asks for the network");
+        assert_eq!(steps(false, true, true, true)[..3], [Press, Controller, Language], "Bluetooth and no controller yet: pair one");
     }
 
     #[test]
     fn swarmplayos_pairs_and_joins_wifi_itself_and_never_closes() {
-        let s = steps(true, true, true);
+        let s = steps(true, true, true, true);
         assert_eq!(s[..4], [Press, Controller, Language, Internet]);
         assert!(!s.contains(&Rest));
+        assert!(!steps(true, true, true, false).contains(&Controller), "no Bluetooth: an empty page helps nobody");
     }
 
     #[test]
     fn from_settings_there_is_nothing_to_press_first() {
-        assert_eq!(steps(false, true, false)[0], Language);
+        assert_eq!(steps(false, true, false, false)[0], Language);
     }
 
     #[test]
     fn everyone_is_asked_their_name_before_their_avatar() {
         // The avatar shows the initial: the name comes first, and always.
         for (on_os, online, first) in [(false, true, true), (false, false, false), (true, true, true), (true, false, false)] {
-            let s = steps(on_os, online, first);
+            let s = steps(on_os, online, first, on_os);
             assert_eq!(s[s.len() - 2..], [Name, Avatar]);
         }
         assert_eq!(NEW_USER[..2], [Name, Avatar]);
+    }
+
+    #[test]
+    fn a_switch_is_asked_about_only_while_its_off() {
+        let r = |kind: i32, on: bool| SettingData { kind, on, ..Default::default() };
+        assert!(wants(Internet, SId::WifiRadio) && settled(SId::WifiRadio, &r(2, true)) && !settled(SId::WifiRadio, &r(2, false)));
+        assert!(!settled(SId::BtPair, &r(4, true)));
+        assert!(!wants(Internet, SId::Internet), "the page has its own line for it");
     }
 
     #[test]
@@ -736,7 +770,7 @@ mod tests {
 
     #[test]
     fn back_never_returns_to_press_the_button() {
-        let all = steps(false, true, true);
+        let all = steps(false, true, true, false);
         assert_eq!(at(all.clone(), 1, vec![], false).target(-1), None);
         assert_eq!(at(all.clone(), 2, vec![], false).target(-1), Some(1));
         let last = all.len() - 1;

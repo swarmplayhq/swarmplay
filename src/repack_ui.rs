@@ -97,7 +97,7 @@ impl App {
         self.build_row();
         self.push_row();
         self.push_hero();
-        if self.view == 0 && self.row_repack(self.sel).is_some() { self.show_row_background(self.sel, true); }
+        if self.view == 0 && self.row_repack(self.sel).is_some() { self.show_row_background(self.sel); }
     }
 
     /// Each repack's catalog release again (the catalog came in after they were found, or changed):
@@ -115,7 +115,7 @@ impl App {
             self.push_row();
             if self.row_repack(self.sel).is_some() {
                 self.push_hero();
-                self.show_row_background(self.sel, true);
+                self.show_row_background(self.sel);
             }
         }
     }

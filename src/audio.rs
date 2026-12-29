@@ -73,16 +73,19 @@ pub enum Sound {
     PadOff,
     /// Someone picked on the start screen ("who's playing?").
     Profile,
+    /// The start-up of an Xbox controller's opening (src/intro.rs): lower and rounder than Boot, a
+    /// light swelling, then two notes as the ring closes on the logo.
+    BootOrb,
 }
 
 impl Sound {
     /// Every sound, in the enum's order (the cache is indexed by `as usize`).
-    pub const ALL: [Sound; 29] = [
+    pub const ALL: [Sound; 30] = [
         Sound::Move, Sound::Tile, Sound::Tab, Sound::Select, Sound::Back, Sound::Open, Sound::Menu, Sound::Close,
         Sound::Boundary, Sound::ToggleOn, Sound::ToggleOff, Sound::Slider, Sound::Key, Sound::Erase,
         Sound::Error, Sound::Warning, Sound::Notify, Sound::Complete, Sound::Shutter, Sound::Launch,
         Sound::Start, Sound::Welcome, Sound::Boot, Sound::PowerOff, Sound::Rest, Sound::Trophy, Sound::PadOn, Sound::PadOff,
-        Sound::Profile,
+        Sound::Profile, Sound::BootOrb,
     ];
 
     /// How many takes it has: the quick ones a few (taken in turn), Slider one per step.
@@ -112,7 +115,7 @@ impl Sound {
             Sound::Warning | Sound::Shutter => -27.5,
             Sound::Notify | Sound::Complete | Sound::Rest => -27.0,
             Sound::Launch | Sound::Profile => -26.0,
-            Sound::Boot | Sound::PowerOff | Sound::Trophy => -25.5,
+            Sound::Boot | Sound::BootOrb | Sound::PowerOff | Sound::Trophy => -25.5,
             Sound::Welcome => -25.0,
             Sound::Start => -24.5,
         }
@@ -235,6 +238,7 @@ pub fn after_press<R>(f: impl FnOnce() -> R) -> R {
 fn send(s: Sound, take: Option<usize>, pan: f32, in_game: bool) {
     ASKED.fetch_add(1, Ordering::Relaxed);
     if s == Sound::Select && PRESSED.get() { return; }
+    crate::haptics::feel(s);
     let mut gain = f32::from_bits(LEVEL.load(Ordering::Relaxed));
     if gain <= 0.0 { return; }
     let over_game = in_game || OVER_GAME.load(Ordering::Relaxed);
@@ -253,6 +257,14 @@ pub fn play(s: Sound) {
 /// even while SwarmPlay's own window is hidden in the background.
 pub fn play_in_game(s: Sound) {
     send(s, None, 0.0, true);
+}
+
+/// Settings' test of the speakers: from the left (-1) or the right (1) alone. At a level that's
+/// heard even with the system sounds off: it was asked for.
+pub fn play_test(side: f32) {
+    ASKED.fetch_add(1, Ordering::Relaxed);
+    let gain = f32::from_bits(LEVEL.load(Ordering::Relaxed)).max(volume_gain(8));
+    if let Some(tx) = TX.get() { let _ = tx.send(Msg::Play(Sound::Complete, None, gain, side.clamp(-1.0, 1.0))); }
 }
 
 /// Let one that's ringing go, over `secs` (the start-up chime, skipped).
@@ -1021,6 +1033,18 @@ pub fn render(s: Sound, take: usize) -> Vec<[f32; 2]> {
             bell(&mut b, 1.0, 1975.5, 0.02, 0.55);
             bell(&mut b, 1.15, 2637.0, 0.014, 0.6);
             (0.45, 1.8)
+        }
+        Sound::BootOrb => {
+            // A dark swell opening as the light grows, an open D (D, A, D, E: neither glad nor sad)
+            // gathering with the ring; a soft pair of bars as the dots settle into the logo (~1.55 s).
+            noise(&mut b, 0.0, 1.5, 0.022, Filter::Low, 120.0, 2200.0, 0.8, 67);
+            for (i, f) in [73.4f32, 146.8, 220.0, 293.7, 329.6].into_iter().enumerate() {
+                swell(&mut b, 0.05 + i as f32 * 0.17, f, 0.5, 0.36, 0.042);
+            }
+            bar(&mut b, 1.4, 587.3, 0.05, 0.4);
+            bar(&mut b, 1.55, 880.0, 0.045, 0.5);
+            bell(&mut b, 1.55, 1760.0, 0.012, 0.5);
+            (0.45, 1.9)
         }
         Sound::PowerOff => {
             // Start's chord, top voice first, going down to rest.

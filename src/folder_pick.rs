@@ -221,7 +221,7 @@ impl App {
                 for (i, d) in p.drives.iter().enumerate() {
                     let mut sub = match (&d.root, p.busy == Some(i)) {
                         (_, true) => tr!("Mounting…"),
-                        (None, _) => tr!("Not mounted · {} · ✕ mounts it", crate::storage::size(d.total)),
+                        (None, _) => crate::pad_kind::keys(tr!("Not mounted · {} · ✕ mounts it", crate::storage::size(d.total))),
                         (Some(_), _) => free_line(d),
                     };
                     if d.removable && d.root.is_some() { sub = tr!("Removable · {sub}", sub); }
@@ -377,8 +377,7 @@ impl App {
             Entry::File(f) => {
                 // Straight back to what asked for it (the avatars), then the picture is used.
                 self.pick = None;
-                self.back();
-                self.avatar_from_file(&f);
+                self.leave(true, move |app| { app.avatar_from_file(&f); });
             }
             Entry::Folder(f) => {
                 if let Some((_, dir)) = p.at.as_mut() { *dir = f; }

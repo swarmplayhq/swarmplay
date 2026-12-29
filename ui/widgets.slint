@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData } from "theme.slint";
+import { Motion, Pads, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData, LookPrefs } from "theme.slint";
 import { AppState } from "state.slint";
 
 // White focus ring with a faint halo, drawn around its parent with a little room between.
@@ -24,6 +24,31 @@ export component FocusRing inherits Rectangle {
     animate opacity { duration: Motion.short; easing: Motion.standard; }
 }
 
+// One highlight for a whole row or grid, travelling from item to item as a console's does (each item
+// fading a ring of its own jumps). Give it where the chosen item is, in its parent's coordinates;
+// `on` false (the focus is elsewhere) fades it where it was, so keep the last place while it's off.
+// A border only: no shadow, so moving it stays cheap.
+export component GlideRing inherits Rectangle {
+    in property <bool> on;
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <length> w;
+    in property <length> h;
+    in property <length> radius: (16px * S.k);
+    property <length> out: Ring.ring + Ring.gap;
+    x: at-x - self.out;
+    y: at-y - self.out;
+    width: w + self.out * 2;
+    height: h + self.out * 2;
+    border-radius: self.radius + self.out;
+    border-width: Ring.ring;
+    border-color: Theme.ring;
+    opacity: self.on ? 1 : 0;
+    // It appears in place: only a highlight already showing travels.
+    animate x, y, width, height { duration: self.opacity > 0.05 ? Motion.medium : 0ms; easing: Motion.row; }
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
+}
+
 // The row chosen in a list, under its words: an outline and a light fill (red for what can't be
 // undone). Every list uses this one, so what's chosen looks the same everywhere.
 export component RowFocus inherits Rectangle {
@@ -37,6 +62,55 @@ export component RowFocus inherits Rectangle {
     border-width: Ring.w;
     border-color: !on ? #ffffff00 : danger ? #ff8a9a : Theme.ring;
     animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+}
+
+// A button's name in its cap, as the controller in hand has it (Pads.key): its letter or words, or, on
+// an Xbox one, the drawings on Menu (three lines) and View (two windows).
+component KeyName inherits Rectangle {
+    in property <string> k;
+    in property <length> size;
+    in property <int> weight: 600;
+    in property <color> ink: Theme.text;
+    property <bool> view: Pads.xbox && k == "Create";
+    property <bool> menu: Pads.xbox && k == "☰";
+    preferred-width: root.view || root.menu ? root.size * 1.1 : name.preferred-width;
+    name := Text { visible: !root.view && !root.menu; text: Pads.key(root.k); font-size: root.size; font-weight: root.weight; color: root.ink; }
+    if root.menu: Rectangle {
+        width: root.size * 0.86; height: root.size * 0.66;
+        for i in 3: Rectangle { y: i * (parent.height - self.height) / 2; height: max(1.5px, root.size * 0.12); border-radius: self.height / 2; background: root.ink; }
+    }
+    if root.view: Rectangle {
+        width: root.size * 0.96; height: root.size * 0.86;
+        Rectangle { x: 0; y: 0; width: parent.width * 0.68; height: parent.height * 0.68; border-radius: 2px * S.k; border-width: max(1px, root.size * 0.1); border-color: root.ink.with-alpha(0.55); }
+        Rectangle { x: parent.width * 0.32; y: parent.height * 0.32; width: parent.width * 0.68; height: parent.height * 0.68; border-radius: 2px * S.k; border-width: max(1px, root.size * 0.1); border-color: root.ink; }
+    }
+}
+
+// A ring of light leaving its parent (a round one), once, in the controller's colour.
+export component PadPulse inherits Rectangle {
+    property <float> out: Motion.settle(Motion.ramp(Pads.pulse, 0, 1.2));
+    in property <length> size;
+    width: root.size * (1 + self.out * 0.9); height: self.width;
+    border-radius: self.width / 2;
+    border-width: (3px * S.k);
+    border-color: Pads.tone;
+    opacity: 1 - self.out;
+}
+
+// RowFocus for a whole list: one that glides from row to row (the list says where the row chosen
+// is). Put it before the rows, so it lies under their words.
+export component GlideRow inherits Rectangle {
+    in property <bool> on;
+    in property <bool> danger;
+    in property <length> at-y;
+    in property <length> h;
+    y: at-y;
+    height: h;
+    opacity: self.on ? 1 : 0;
+    // As GlideRing: it appears in place, and only travels once it shows.
+    animate y, height { duration: self.opacity > 0.05 ? Motion.base : 0ms; easing: Motion.row; }
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
+    RowFocus { on: true; danger: root.danger; }
 }
 
 // What the buttons do here, at the bottom right of a screen, as plain as they come: the key in a
@@ -59,8 +133,9 @@ export component HintBar inherits Rectangle {
                 width: max(parent.height, cap.preferred-width + (root.pad && h.k.character-count == 1 ? 0px : 16px * S.t));
                 height: 30px * S.t;
                 border-radius: root.pad ? self.height / 2 : (7px * S.t);
-                background: #ffffff1f;
-                cap := Text { text: h.k; font-size: Type.small; font-weight: 600; color: Theme.text; }
+                background: LookPrefs.contrast ? Theme.glass : #ffffff1f;
+                border-width: LookPrefs.contrast ? 1px : 0px; border-color: Theme.glass-line;
+                cap := KeyName { k: h.k; size: Type.small; width: self.preferred-width; }
             }
             hint-word := Text { text: h.l; font-size: Type.hint; color: ta-hint.has-hover ? Theme.text : Theme.text2; vertical-alignment: center;
                 ta-hint := TouchArea { enabled: h.k == root.press && root.press != ""; mouse-cursor: self.enabled ? pointer : default; clicked => { root.pressed(); } }
@@ -122,14 +197,15 @@ export component KeyCap inherits Rectangle {
     in property <string> text;
     in property <bool> round;
     in property <color> fg: #ffffff;
-    in property <color> bg: #ffffff24;
+    in property <color> bg: Theme.glass;
     height: (30px * S.k);
     width: round ? (30px * S.k) : max((30px * S.k), t.preferred-width + (16px * S.k));
     border-radius: round ? (15px * S.k) : (8px * S.k);
     background: bg;
     border-width: 1px;
-    border-color: #ffffff1f;
-    t := Text { text: root.text; font-size: (15px * S.k); font-weight: 700; color: root.fg; }
+    border-color: Theme.glass-line;
+    // A coloured ✕ is blue; A is green.
+    t := KeyName { k: root.text; size: (15px * S.k); weight: 700; width: self.preferred-width; ink: Pads.xbox && root.text == "✕" && root.fg == #8fb6ff ? #9be584 : root.fg; }
 }
 
 // A screen's tabs: words, the chosen one bright with a line under it, L1 and R1 either side.
@@ -186,9 +262,9 @@ export component KeyboardKey inherits Rectangle {
     width: unit * k.w + gap * (k.w - 1);
     border-radius: (12px * S.k);
     background: k.focused ? (root.glide ? transparent : k.accent ? Theme.accent : #ffffff)
-        : k.on ? #2f6fe0 : k.accent ? Theme.accent.with-alpha(0.35) : ta.has-hover ? #ffffff26 : #ffffff17;
+        : k.on ? #2f6fe0 : k.accent ? Theme.accent.with-alpha(0.35) : ta.has-hover ? #ffffff26 : LookPrefs.contrast ? Theme.glass : #ffffff17;
     border-width: k.focused && root.glide ? 0 : 1px;
-    border-color: k.on && !k.focused ? #8fb6ff66 : #ffffff12;
+    border-color: k.on && !k.focused ? #8fb6ff66 : LookPrefs.contrast ? Theme.glass-line : #ffffff12;
     drop-shadow-blur: k.focused && !root.glide ? (22px * S.k) : 0;
     drop-shadow-color: k.accent ? #0a6cffaa : Theme.glow;
     transform-scale: k.focused ? 1.06 : 1.0;
@@ -250,7 +326,7 @@ export component BackButton inherits Rectangle {
         }
         Text { text: @tr("Back"); font-size: (18px * S.k); font-weight: 500; color: Theme.text; vertical-alignment: center; }
         Text {
-            text: root.pad ? "○" : "Esc"; font-size: (15px * S.k); color: root.pad ? #ff8f9c : Theme.text3;
+            text: root.pad ? Pads.key("○") : "Esc"; font-size: (15px * S.k); color: root.pad ? #ff8f9c : Theme.text3;
             vertical-alignment: center; opacity: root.pad || ta.has-hover ? 1 : 0;
             animate opacity { duration: Motion.micro; easing: Motion.standard; }
         }
@@ -263,11 +339,13 @@ export component BackButton inherits Rectangle {
 
 export component Chip inherits Rectangle {
     in property <ChipData> data;
-    height: (40px * S.k);
-    border-radius: (20px * S.k);
-    background: #ffffff17;
+    // Its words' size: a page that follows Text size gives one of Type's.
+    in property <length> size: (17px * S.k);
+    height: max((40px * S.k), self.size * 1.75);
+    border-radius: self.height / 2;
+    background: LookPrefs.contrast ? Theme.glass : #ffffff17;
     border-width: 1px;
-    border-color: #ffffff12;
+    border-color: LookPrefs.contrast ? Theme.glass-line : #ffffff12;
     HorizontalLayout {
         padding-left: (16px * S.k);
         padding-right: (16px * S.k);
@@ -293,7 +371,7 @@ export component Chip inherits Rectangle {
         Text {
             text: data.text;
             color: Theme.text;
-            font-size: (17px * S.k);
+            font-size: root.size;
             vertical-alignment: center;
         }
     }
@@ -306,6 +384,7 @@ export component Btn inherits Rectangle {
     // button ever looks selected.
     in property <bool> dim;
     in property <length> h: (68px * S.k);
+    in property <length> size: (22px * S.k);
     property <bool> solid: focused || (data.primary && !dim);
     callback clicked();
     // Icon-only buttons show their label when selected or hovered.
@@ -323,9 +402,9 @@ export component Btn inherits Rectangle {
     clip: true;
     border-radius: h / 2;
     background: focused ? (data.danger ? Theme.danger : #ffffff)
-        : data.primary && !dim ? #ffffffeb : data.danger ? #ff5a6a2e : data.primary ? #ffffff38 : #ffffff24;
+        : data.primary && !dim ? #ffffffeb : data.danger ? #ff5a6a2e : data.primary && !LookPrefs.contrast ? #ffffff38 : Theme.glass;
     border-width: 1px;
-    border-color: data.danger && !focused ? #ff5a6a5a : #ffffff1a;
+    border-color: data.danger && !focused ? #ff5a6a5a : Theme.glass-line;
     animate background { duration: Motion.short; easing: Motion.standard; }
     row := HorizontalLayout {
         alignment: center;
@@ -342,7 +421,7 @@ export component Btn inherits Rectangle {
         }
         if open: Text {
             text: data.label;
-            font-size: (22px * S.k);
+            font-size: root.size;
             font-weight: 600;
             color: solid && !(focused && data.danger) ? #0a0d18 : #ffffff;
             vertical-alignment: center;
@@ -360,12 +439,13 @@ export component Kicker inherits HorizontalLayout {
     in property <string> text;
     in property <string> accent;
     in property <bool> live;
+    in property <length> size: (18px * S.k);
     spacing: (12px * S.k);
     alignment: start;
-    height: (30px * S.k);
+    height: max((30px * S.k), root.size * 1.4);
     if accent != "": Text {
         text: accent;
-        font-size: (18px * S.k);
+        font-size: root.size;
         font-weight: 600;
         letter-spacing: (2px * S.k);
         color: Theme.ok;
@@ -373,7 +453,7 @@ export component Kicker inherits HorizontalLayout {
     }
     Text {
         text: root.text;
-        font-size: (18px * S.k);
+        font-size: root.size;
         font-weight: 600;
         letter-spacing: (2px * S.k);
         color: live ? Theme.text : Theme.text2;
@@ -403,7 +483,9 @@ export component Switch inherits Rectangle {
     width: (58px * S.k);
     height: (32px * S.k);
     border-radius: (16px * S.k);
-    background: on ? Theme.accent : #ffffff33;
+    background: on ? Theme.accent : LookPrefs.contrast ? Theme.glass : #ffffff33;
+    border-width: LookPrefs.contrast ? 2px * S.k : 0px;
+    border-color: Theme.text;
     animate background { duration: Motion.short; easing: Motion.standard; }
     Rectangle {
         x: on ? (30px * S.k) : (4px * S.k);
@@ -429,27 +511,16 @@ export component Shimmer inherits Rectangle {
     }
 }
 
-// Cover art that never crops a logo: art with the frame's shape fills it; any other shape
-// (square icons, landscape art) is shown whole, centred over a dimmed, stretched copy.
+// Cover art filling its tile (cut to the tile's shape from its middle, as Home's), fading in once
+// it's there.
 export component Cover inherits Rectangle {
     in property <image> source;
     in property <bool> loaded;
-    property <float> aspect: source.height > 0 ? source.width / source.height : 0;
-    property <float> frame: root.height > 0 ? root.width / root.height : 1;
-    property <bool> fits: aspect > 0 && abs(aspect - frame) / frame < 0.08;
-    if loaded && !fits: Image {
-        source: root.source;
-        width: parent.width;
-        height: parent.height;
-        image-fit: cover;
-        opacity: 0.45;
-    }
-    if loaded && !fits: Rectangle { background: #05070f8c; }
     Image {
         source: root.source;
         width: parent.width;
         height: parent.height;
-        image-fit: root.fits ? cover : contain;
+        image-fit: cover;
         opacity: root.loaded ? 1 : 0;
         animate opacity { duration: Motion.base; easing: Motion.standard; }
     }
@@ -515,4 +586,57 @@ export component AvatarCircle inherits Rectangle {
     if !has-picture: Text { text: root.initial; font-size: root.size * 0.43; font-weight: 600; color: #ffffff; }
     if has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: cover; }
     if ring: Rectangle { border-radius: parent.border-radius; border-width: max(2px, root.size * 0.03); border-color: #f5f7fb; }
+}
+
+// A page or a list with nothing in it (yet), as a console says it: what it is, in the middle, what
+// to do about it, and a button to do it. `busy` turns a spinner instead of the icon.
+export component EmptyState inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> busy;
+    in property <string> button;
+    in property <bool> button-on;
+    // Little room (over the on-screen keyboard): only the words.
+    in property <bool> compact;
+    callback clicked();
+    property <bool> shown: false;
+    init => { self.shown = true; }
+    opacity: self.shown ? 1 : 0;
+    animate opacity { duration: Motion.medium; easing: Motion.standard; }
+    VerticalLayout {
+        y: root.shown ? 0 : (24px * S.k);
+        animate y { duration: Motion.page; easing: Motion.glide; }
+        alignment: center; spacing: (14px * S.k);
+        if !root.compact: HorizontalLayout {
+            alignment: center;
+            padding-bottom: (8px * S.k);
+            Rectangle {
+                width: (112px * S.k); height: self.width;
+                border-radius: self.width / 2;
+                background: #ffffff10;
+                border-width: 1px; border-color: #ffffff1f;
+                if !root.busy: Image { source: root.icon; colorize: Theme.text2; width: (48px * S.k); height: self.width; }
+                if root.busy: Image { source: Icons.spinner; colorize: Theme.text2; width: (44px * S.k); height: self.width; transform-rotation: animation-tick() / 1ms / 1000 * 400deg; }
+            }
+        }
+        Text { text: root.title; font-size: (30px * S.t); font-weight: 600; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+        if root.text != "": HorizontalLayout {
+            alignment: center;
+            Text { width: min((860px * S.t), root.width * 0.86); text: root.text; font-size: Type.sub; color: Theme.text2; horizontal-alignment: center; wrap: word-wrap; }
+        }
+        if root.button != "" && !root.compact: HorizontalLayout {
+            alignment: center;
+            padding-top: (18px * S.k);
+            Rectangle {
+                width: ebt.preferred-width + (56px * S.k); height: (58px * S.k);
+                border-radius: self.height / 2;
+                background: root.button-on ? #ffffff : ta-eb.has-hover ? #ffffff2e : #ffffff1c;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                FocusRing { w: parent.width; h: parent.height; on: root.button-on; radius: parent.height / 2; glow: false; }
+                ebt := Text { text: root.button; font-size: (19px * S.t); font-weight: 700; color: root.button-on ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
+                ta-eb := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+            }
+        }
+    }
 }

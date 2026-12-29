@@ -65,6 +65,8 @@ pub enum Action {
     Library,
     /// A screenshot or recording, in the Media gallery.
     Media(String),
+    /// Rest mode is a minute away (the sleep timer, src/os/power_ui.rs): stay on instead.
+    StayOn,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -156,6 +158,12 @@ pub fn route(r: &Rules, n: &Note, now: f64, in_game: bool, background: bool) -> 
     }
     if background { if r.desktop { Show::Desktop } else { Show::ListOnly } } else { Show::Popup }
 }
+
+/// A pop-up would cover the start-up logo or the start screen: it's held until Home.
+fn waits_for_home(intro: bool, start_screen: bool) -> bool { intro || start_screen }
+
+/// Of the pop-ups held (oldest first), the ones to show: as many as fit, newest first.
+fn newest_held(held: &[u64]) -> Vec<u64> { held.iter().rev().take(STACK).copied().collect() }
 
 /// "now", "5 min", "2 h", "yesterday", "3 days".
 pub fn age(now: f64, t: f64) -> String {
@@ -260,6 +268,11 @@ impl App {
         // Under the logo's chime and on the start screen, news shows without a sound: they have theirs.
         let sound = self.cfg.lock().unwrap().notify_sound && !key.starts_with("pad:") && !self.intro.on && !self.boot.active;
         match show {
+            // The start screen asks one thing ("Press the button", who's playing): news waits for Home.
+            Show::Popup if waits_for_home(self.intro.on, self.boot.active) => {
+                self.popups_held.retain(|i| *i != id);
+                self.popups_held.push(id);
+            }
             Show::Popup => {
                 self.popups.retain(|(i, _)| *i != id);
                 self.popups.insert(0, (id, now));
@@ -277,6 +290,24 @@ impl App {
             Show::Desktop => self.desktop_notice(id),
             Show::ListOnly => {}
         }
+        self.push_notes();
+    }
+
+    /// Home is in: what came during the start screen shows now, the newest on top, with one sound
+    /// for them all. (What a held note was about may have gone from the list meanwhile.)
+    pub fn show_held_popups(&mut self) {
+        let held = std::mem::take(&mut self.popups_held);
+        let known: Vec<u64> = held.into_iter().filter(|i| self.notes.get(*i).is_some_and(|n| !n.read)).collect();
+        let show = newest_held(&known);
+        let Some(first) = show.first().copied() else { return };
+        // A game started meanwhile, or nobody is looking: they're in the list.
+        if self.in_game() || !self.window_focused() { return; }
+        let now = crate::util::now_secs();
+        self.popups.retain(|(i, _)| !show.contains(i));
+        for id in show.iter().rev() { self.popups.insert(0, (*id, now)); }
+        self.popups.truncate(STACK);
+        let kind = self.notes.get(first).map_or(INFO, |n| n.kind);
+        if self.cfg.lock().unwrap().notify_sound { audio::play(note_sound(kind)); }
         self.push_notes();
     }
 
@@ -372,7 +403,7 @@ impl App {
             }
             Act::Confirm if i < n => {
                 let action = self.notes.notes[i].action.clone();
-                if action != Action::None { self.back(); self.run_note_action(&action); }
+                if action != Action::None { self.leave_for(move |app| app.run_note_action(&action)); }
             }
             _ => {}
         }
@@ -415,6 +446,7 @@ impl App {
             Action::Restart => self.power_ask(crate::os::power::Power::App),
             Action::Settings(key) => self.open_settings_at(key),
             Action::Library => self.switch_view(1, true),
+            Action::StayOn => self.sleep_timer_stay(),
         }
     }
 
@@ -461,7 +493,7 @@ impl App {
         if !first {
             let came: Vec<String> = pads.iter().filter(|p| !self.pads_seen.contains(p)).cloned().collect();
             for p in &came {
-                self.notify(Cat::System, DONE, "gamepad", &tr!("Controller connected"), p, Action::None, &format!("pad:{p}"), false);
+                self.notify(Cat::System, DONE, "gamepad", &tr!("Controller connected"), &crate::pad_kind::with_battery(p, pads.len(), &crate::battery::controllers()), Action::None, &format!("pad:{p}"), false);
             }
             for p in self.pads_seen.clone().iter().filter(|p| !pads.contains(p)) {
                 self.notify(Cat::System, INFO, "gamepad", &tr!("Controller disconnected"), p, Action::None, &format!("pad:{p}"), false);
@@ -554,6 +586,14 @@ pub fn sync_rows<T: Clone + PartialEq + 'static>(model: &slint::VecModel<T>, row
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pop_ups_wait_for_home_and_only_the_newest_that_fit_show() {
+        assert!(waits_for_home(true, false) && waits_for_home(false, true) && !waits_for_home(false, false));
+        assert_eq!(newest_held(&[1, 2, 3, 4]), vec![4, 3, 2]);
+        assert_eq!(newest_held(&[7]), vec![7]);
+        assert!(newest_held(&[]).is_empty());
+    }
 
     #[test]
     fn the_stack_changes_only_the_cards_that_came_or_went() {

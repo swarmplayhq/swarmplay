@@ -20,6 +20,9 @@ const SLIDES: usize = 5;
 pub const SLIDE_TIME: Duration = Duration::from_secs(6);
 /// Genres that get a row of their own: the catalog's biggest.
 const GENRE_ROWS: usize = 3;
+/// A shelf's tile, and from one tile to the next (design px; ui/screens/library.slint draws them so).
+const TILE: f32 = 248.0;
+const STEP: f32 = 272.0;
 /// Clicks on the carousel's dots: Discover's idx from here on (row 0, past its button).
 const DOT_CLICK: i32 = 50;
 
@@ -30,6 +33,13 @@ pub struct Carousel {
     pub at: usize,
     pub shown: Instant,
     pub moved: Instant,
+    /// How far each shelf is scrolled (design px), and the wheel's turn not yet spent on a shelf.
+    pub shifts: Vec<f32>,
+    wheel: f32,
+    /// The catalog was loaded again: what's here pointed into the old one.
+    pub stale: bool,
+    /// Each featured game's own colour, from its art (by game).
+    tints: std::collections::HashMap<usize, slint::Color>,
     /// Discover was worked out again: the next push gives the screen new models (the rows come
     /// in again); otherwise art arriving only updates their tiles in place.
     rebuild: bool,
@@ -37,7 +47,7 @@ pub struct Carousel {
 
 impl Default for Carousel {
     fn default() -> Self {
-        Carousel { slides: Vec::new(), at: 0, shown: Instant::now(), moved: Instant::now(), rebuild: true }
+        Carousel { slides: Vec::new(), at: 0, shown: Instant::now(), moved: Instant::now(), shifts: Vec::new(), wheel: 0.0, stale: false, tints: Default::default(), rebuild: true }
     }
 }
 
@@ -64,6 +74,40 @@ pub fn pick_featured<T>(rows: &[(T, Vec<usize>)], has_art: impl Fn(usize) -> boo
         }
         if picked.len() == before { return picked; }
     }
+}
+
+/// Where a shelf `view` wide scrolls to so that tile `col` of `len` shows whole, with half of the
+/// next one beside it: only as far as needed, never past either end.
+fn follow(shift: f32, col: usize, len: usize, view: f32) -> f32 {
+    let x = col as f32 * STEP;
+    let half = STEP / 2.0;
+    let most = (len as f32 * STEP - (STEP - TILE) - view).max(0.0);
+    // (Too narrow for that: the tile itself matters most.)
+    let lo = (x + TILE + half - view).min(x);
+    shift.clamp(lo, (x - half).max(lo)).clamp(0.0, most)
+}
+
+/// The tile of a shelf (scrolled by `shift`, `len` tiles) under the point `x` of the screen: what ▴ and ▾ land on.
+fn under(x: f32, shift: f32, len: usize) -> usize {
+    (((x + shift) / STEP).round().max(0.0) as usize).min(len.saturating_sub(1))
+}
+
+/// A picture's colour, for the shade its words sit on: the average of its more colourful points,
+/// brought down to a deep tone so white text always reads. Grey art gives a neutral dark blue.
+fn tint_of(points: impl Iterator<Item = [u8; 3]>) -> [u8; 3] {
+    let (mut sum, mut weight) = ([0.0f32; 3], 0.0f32);
+    for p in points {
+        let (hi, lo) = (p.iter().copied().max().unwrap_or(0) as f32, p.iter().copied().min().unwrap_or(0) as f32);
+        let w = (hi - lo) / 255.0;
+        for (s, c) in sum.iter_mut().zip(p) { *s += c as f32 * w; }
+        weight += w;
+    }
+    let base = [7.0f32, 10.0, 20.0];
+    if weight < 1.0 { return base.map(|c| c as u8); }
+    let avg = sum.map(|s| s / weight);
+    let top = avg.iter().copied().fold(1.0f32, f32::max);
+    // 62 at the brightest channel; half of the way from the page's own dark.
+    std::array::from_fn(|i| (base[i] * 0.35 + avg[i] / top * 62.0 * 0.65) as u8)
 }
 
 impl App {
@@ -153,6 +197,10 @@ impl App {
         c.at = keep;
         c.shown = Instant::now();
         c.rebuild = true;
+        c.shifts = vec![0.0; self.discover.len()];
+        c.stale = false;
+        // Fewer shelves than there were: the focus stays on one there is.
+        if self.zone == Z_DISCOVER && self.overlay == Overlay::None && self.discover_at((self.idx / 100) as usize, (self.idx % 100) as usize).is_none() { self.set_focus(Z_DISCOVER, 0); }
         crate::log!("discover: {} rows in {} ms", self.discover.len(), started.elapsed().as_millis());
         self.push_discover();
     }
@@ -165,18 +213,21 @@ impl App {
         for (title, games) in self.discover.clone() {
             let mut tiles = Vec::new();
             for g in games {
-                let r = self.card_req(g);
+                let r = self.square_req(g, TILE);
                 keys.push(r.as_ref().map(|r| r.key.clone()).unwrap_or_default());
                 let img = self.get_img(&r, crate::images::prio::TILE);
                 let t = Target { game: Some(g), local: self.games[g].local };
-                let (badge, kind) = if t.local.is_some() { (tr!("Installed"), 1) } else {
+                let (badge, kind) = if let Some(l) = t.local { (if self.is_hidden(l) { tr!("Hidden") } else { "Installed".into() }, 1) } else {
                     match self.download_for_target(t) {
                         Some(j) if j.state == crate::downloads::State::Complete => (tr!("Install"), 1),
                         Some(j) if j.total > 0 => (format!("{}%", (j.progress() * 100.0).floor() as u32), 2),
                         _ => (String::new(), 0),
                     }
                 };
-                tiles.push(DiscoverTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: self.games[g].name.clone().into(), badge: badge.into(), kind });
+                tiles.push(DiscoverTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: self.game_title(g).into(), badge: badge.into(), kind,
+                    no_art: img.is_none() && r.as_ref().is_none_or(|r| self.images.has_failed(&r.key)),
+                    meta: [self.games[g].g.platform.label().to_string(), crate::present::size_label(&self.games[g].g).unwrap_or_default()]
+                        .into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ").into() });
             }
             rows.push((title, tiles));
         }
@@ -189,7 +240,17 @@ impl App {
             let gv = &self.games[g];
             let facts = [gv.g.platform.label().to_string(), gv.g.size.clone(), self.game_compat(gv).map(|e| e.chip_text()).unwrap_or_default()];
             let kicker = self.discover.get(row).map(|(t, _)| t.to_uppercase()).unwrap_or_default();
-            heroes.push(DiscoverHero { image: img.clone().unwrap_or_default(), loaded: img.is_some(), kicker: kicker.into(), title: gv.name.clone().into(),
+            // The store's own line about it, when it's a sentence (some are only a name in capitals).
+            let text = gv.info.as_ref().map(|i| i.short.trim()).filter(|s| s.chars().count() > 30 && s.chars().any(char::is_lowercase)).unwrap_or_default().to_string();
+            if let (Some(img), false) = (&img, self.carousel.tints.contains_key(&g)) {
+                if let Some(px) = img.to_rgba8() {
+                    let step = (px.as_slice().len() / 1500).max(1);
+                    let [r, gr, b] = tint_of(px.as_slice().iter().step_by(step).map(|p| [p.r, p.g, p.b]));
+                    self.carousel.tints.insert(g, slint::Color::from_rgb_u8(r, gr, b));
+                }
+            }
+            let tint = self.carousel.tints.get(&g).copied().unwrap_or(slint::Color::from_rgb_u8(7, 10, 20));
+            heroes.push(DiscoverHero { image: img.clone().unwrap_or_default(), loaded: img.is_some(), kicker: kicker.into(), title: gv.name.clone().into(), text: text.into(), tint,
                 sub: facts.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ").into() });
         }
         self.discover_hero = self.carousel.slides.get(self.carousel.at).map(|s| s.1);
@@ -200,6 +261,7 @@ impl App {
         let shown_heroes = ui.st().get_discover_heroes();
         if self.carousel.rebuild || !same_shape || shown_heroes.row_count() != heroes.len() {
             ui.st().set_discover_heroes(model(heroes));
+            self.push_shifts();
             ui.st().set_discover_rows(model(rows.into_iter().map(|(title, tiles)| DiscoverRow { title: title.into(), tiles: model(tiles) }).collect()));
         } else {
             for (i, h) in heroes.into_iter().enumerate() {
@@ -216,8 +278,57 @@ impl App {
         ui.st().set_discover_slide(self.carousel.at as i32);
     }
 
+    /// How far each shelf is scrolled, to the screen (only the ones that moved).
+    pub fn push_shifts(&self) {
+        let (ui, k) = (self.ui(), self.scale);
+        let now: Vec<f32> = self.carousel.shifts.iter().map(|s| s * k).collect();
+        let shown = ui.st().get_discover_shifts();
+        if shown.row_count() != now.len() { return ui.st().set_discover_shifts(model(now)); }
+        for (i, s) in now.into_iter().enumerate() {
+            if shown.row_data(i) != Some(s) { shown.set_row_data(i, s); }
+        }
+    }
+
+    /// Room for a shelf's tiles between the page's margins.
+    fn shelf_view(&self) -> f32 { self.logical_size().0 - 192.0 }
+
+    /// Tile `col` of shelf `row` (1 is the first; 0 the featured game's button) takes the focus,
+    /// its shelf scrolling along as far as needed.
+    fn discover_focus(&mut self, row: usize, col: usize) {
+        let view = self.shelf_view();
+        if let (Some((_, v)), Some(s)) = (row.checked_sub(1).and_then(|r| self.discover.get(r)), row.checked_sub(1).and_then(|r| self.carousel.shifts.get_mut(r))) {
+            *s = follow(*s, col, v.len(), view);
+        }
+        self.push_shifts();
+        self.move_focus(Z_DISCOVER, (row * 100 + col) as i32);
+    }
+
+    /// The mouse wheel or a touchpad over Discover: a shelf at a time.
+    pub fn discover_wheel(&mut self, dy: f32) {
+        if self.overlay != Overlay::None { return; }
+        let c = &mut self.carousel;
+        if c.wheel * dy < 0.0 { c.wheel = 0.0; }
+        c.wheel += dy;
+        if c.wheel.abs() < 59.0 { return; }
+        c.wheel = 0.0;
+        if self.zone != Z_DISCOVER { self.set_focus(Z_DISCOVER, 0); }
+        // Not past the top: that's the tabs, which nobody scrolls to.
+        if dy < 0.0 { self.act_discover(Act::Down); } else if self.idx >= 100 { self.act_discover(Act::Up); }
+    }
+
     /// Art for Discover came in.
     pub fn discover_image(&mut self, key: &str) {
+        // One that couldn't be had: its tile says the game's name instead (asked for no more).
+        if self.view == 1 && self.store_tab == 0 && self.images.has_failed(key) {
+            let shown = self.ui().st().get_discover_rows();
+            let mut keys = self.discover_keys.iter();
+            for row in shown.iter() {
+                for (c, mut t) in row.tiles.iter().enumerate() {
+                    if keys.next().is_some_and(|k| k == key) { t.no_art = true; row.tiles.set_row_data(c, t); }
+                }
+            }
+            return;
+        }
         // Only art that came (a failed one would ask again at once, and round it would go).
         if self.view == 1 && self.store_tab == 0 && self.images.get(key).is_some() && self.discover_keys.iter().any(|k| k == key) { self.push_discover(); }
     }
@@ -246,16 +357,24 @@ impl App {
         let (row, col) = ((self.idx / 100) as usize, (self.idx % 100) as usize);
         let len = |r: usize| if r == 0 { 1 } else { self.discover.get(r - 1).map_or(0, |(_, v)| v.len()) };
         let rows = self.discover.len() + 1;
-        let to = |r: usize, c: usize| (r * 100 + c) as i32;
+        // Up and down keep to the place on screen: the tile above or below, wherever its shelf is scrolled to.
+        let shift = |r: usize| r.checked_sub(1).and_then(|r| self.carousel.shifts.get(r)).copied().unwrap_or(0.0);
+        let beside = |r: usize| if r == 0 { 0 } else if row == 0 { under(0.0, shift(r), len(r)) } else { under(col as f32 * STEP - shift(row), shift(r), len(r)) };
+        // L2 and R2: a screenful, two shelves.
+        let page = |r: usize| (r, beside(r));
         let at = self.carousel.at;
         match a {
             Act::Left if row == 0 && at > 0 => { audio::play(Sound::Move); self.show_slide(at - 1); }
             Act::Right if row == 0 && at + 1 < self.carousel.slides.len() => { audio::play(Sound::Move); self.show_slide(at + 1); }
-            Act::Left if row > 0 && col > 0 => self.move_focus(Z_DISCOVER, to(row, col - 1)),
-            Act::Right if row > 0 && col + 1 < len(row) => self.move_focus(Z_DISCOVER, to(row, col + 1)),
+            Act::Left if row > 0 && col > 0 => self.discover_focus(row, col - 1),
+            Act::Right if row > 0 && col + 1 < len(row) => self.discover_focus(row, col + 1),
             Act::Up if row == 0 => self.move_focus(Z_TABS, 0),
-            Act::Up => self.move_focus(Z_DISCOVER, to(row - 1, if row == 1 { 0 } else { col.min(len(row - 1).saturating_sub(1)) })),
-            Act::Down if row + 1 < rows => self.move_focus(Z_DISCOVER, to(row + 1, if row == 0 { 0 } else { col.min(len(row + 1).saturating_sub(1)) })),
+            Act::Up => { let c = beside(row - 1); self.discover_focus(row - 1, c) }
+            Act::Down if row + 1 < rows => { let c = beside(row + 1); self.discover_focus(row + 1, c) }
+            Act::PageUp if row > 0 => { let (r, c) = page(row.saturating_sub(2)); self.discover_focus(r, c) }
+            Act::PageDown if row + 1 < rows => { let (r, c) = page((row + 2).min(rows - 1)); self.discover_focus(r, c) }
+            Act::First if row > 0 && col > 0 => self.discover_focus(row, 0),
+            Act::Last if row > 0 && col + 1 < len(row) => { let c = len(row) - 1; self.discover_focus(row, c) }
             Act::Confirm => self.discover_open(row, col),
             Act::Search => self.open_search(),
             _ => {}
@@ -265,13 +384,27 @@ impl App {
     pub fn click_discover(&mut self, idx: i32) {
         self.carousel.moved = Instant::now();
         if (DOT_CLICK..100).contains(&idx) { return self.show_slide((idx - DOT_CLICK) as usize); }
-        if self.zone == Z_DISCOVER && self.idx == idx { self.discover_open((idx / 100) as usize, (idx % 100) as usize); } else { self.move_focus(Z_DISCOVER, idx); }
+        if self.zone == Z_DISCOVER && self.idx == idx { self.discover_open((idx / 100) as usize, (idx % 100) as usize); } else { self.discover_focus((idx / 100) as usize, (idx % 100) as usize); }
+    }
+
+    /// The game at a place on Discover: the featured one (row 0), or a shelf's.
+    fn discover_at(&self, row: usize, col: usize) -> Option<usize> {
+        if row == 0 { self.discover_hero } else { self.discover.get(row - 1).and_then(|(_, v)| v.get(col).copied()) }
+    }
+
+    /// The catalog was loaded again: every game Discover points to may be another one now.
+    pub fn discover_forget(&mut self) {
+        self.discover.clear();
+        self.discover_keys.clear();
+        self.discover_hero = None;
+        self.carousel.slides.clear();
+        self.carousel.tints.clear();
+        self.carousel.stale = true;
     }
 
     /// The featured game or a cover: its Game Hub.
     fn discover_open(&mut self, row: usize, col: usize) {
-        let g = if row == 0 { self.discover_hero } else { self.discover.get(row - 1).and_then(|(_, v)| v.get(col).copied()) };
-        if let Some(g) = g {
+        if let Some(g) = self.discover_at(row, col) {
             audio::play(Sound::Select);
             self.open_hub(Target { game: Some(g), local: self.games[g].local });
         }
@@ -401,9 +534,38 @@ mod tests {
     }
 
     #[test]
+    fn a_shelf_scrolls_only_as_far_as_the_chosen_tile_needs() {
+        // 1728 px of room: six tiles and a bit; twelve tiles are 3240 px.
+        assert_eq!(follow(0.0, 3, 12, 1728.0), 0.0, "already whole: it stays");
+        let at6 = follow(0.0, 6, 12, 1728.0);
+        assert_eq!(at6, 6.0 * STEP + TILE + STEP / 2.0 - 1728.0, "half of the next one shows");
+        assert_eq!(follow(at6, 5, 12, 1728.0), at6, "back one: still in view");
+        assert_eq!(follow(at6, 11, 12, 1728.0), 12.0 * STEP - 24.0 - 1728.0, "the end, not past it");
+        assert_eq!(follow(900.0, 0, 12, 1728.0), 0.0);
+        assert_eq!(follow(0.0, 2, 3, 1728.0), 0.0, "a short shelf never moves");
+        assert!(follow(0.0, 1, 12, 200.0).is_finite(), "a window narrower than a tile");
+    }
+
+    #[test]
+    fn up_and_down_land_on_the_tile_at_the_same_place_on_screen() {
+        assert_eq!(under(2.0 * STEP, 0.0, 12), 2);
+        assert_eq!(under(2.0 * STEP, 3.0 * STEP, 12), 5, "a shelf already scrolled");
+        assert_eq!(under(6.0 * STEP, 0.0, 4), 3, "a shorter one: its last");
+        assert_eq!(under(-40.0, 0.0, 4), 0);
+    }
+
+    #[test]
+    fn the_featured_games_colour_is_its_arts_and_always_dark() {
+        let red = tint_of(std::iter::repeat_n([220, 30, 20], 100));
+        assert!(red[0] > red[1] * 2 && red.iter().all(|c| *c < 70), "{red:?}");
+        assert_eq!(tint_of(std::iter::repeat_n([128, 128, 128], 100)), [7, 10, 20], "grey: the page's own");
+        assert_eq!(tint_of(std::iter::empty()), [7, 10, 20]);
+    }
+
+    #[test]
     fn the_carousel_waits_for_its_time_and_for_the_user_to_stop_moving() {
         let t0 = Instant::now();
-        let mut c = Carousel { slides: vec![(0, 1), (0, 2)], at: 0, shown: t0, moved: t0, rebuild: false };
+        let mut c = Carousel { slides: vec![(0, 1), (0, 2)], at: 0, shown: t0, moved: t0, rebuild: false, ..Default::default() };
         assert!(!c.due(t0 + Duration::from_secs(5)));
         assert!(c.due(t0 + SLIDE_TIME));
         c.moved = t0 + Duration::from_secs(4);

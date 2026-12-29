@@ -1,73 +1,113 @@
-import { Motion, S, Theme, Icons, Shape, Type, ToastData } from "theme.slint";
-import { FocusRing, HintBar } from "widgets.slint";
+import { Motion, LookPrefs, S, Theme, Icons, Shape, Type, ToastData } from "theme.slint";
+import { FocusRing, HintBar, GlideRing, RowFocus } from "widgets.slint";
 
 // The in-game overlay (src/overlay_ui.rs): a see-through window the size of the screen over a running
 // game, with the game itself playing behind the panel. In a game's Gamescope it is a window of
 // Gamescope's own, drawn by `swarmplay --overlay-host` (src/overlay_host.rs), the game blurred behind
 // it; elsewhere a second window of SwarmPlay's, raised over the game by the desktop.
 //
-// The PS button brings the panel up from the bottom, as on a console: the game and its activity,
-// the downloads and Create in a row of cards, then a row of icons in the middle (Home, notifications,
-// sound, the microphone, the frame rate, Settings, power). Share brings up the Create menu alone.
-// Notifications show in the top right corner without taking the game's input. Laid out on the same
-// 1920×1080 canvas as the launcher (S.k), in the theme's colours.
+// The PS button brings the panel up: the launcher's Control Center (ui/screens/control-center.slint),
+// over the game. The same places, sizes and motion: a card for each thing going on, then a row of
+// icons in the middle, a white disc gliding to the chosen one. What an icon opens (notifications, the
+// sound, power…) opens here, in a card over the row: the game is never left for it. Share brings up
+// the Create menu alone. Notifications show in the top right corner without taking the game's input.
+// Laid out on the same 1920×1080 canvas as the launcher (S.k), in the theme's colours.
+//
+// In Gamescope the processor draws all this (src/overlay_host.rs says why): only small things move,
+// nothing is blurred, scaled or clipped round, gradients have two colours (a third draws a dark line
+// across the game), and the shade over the whole screen comes at once there.
 
+// A round icon of the row: its name and how it stands show under it while it's chosen. off: dimmed
+// (it can't be used now, `sub` says why). hot: red (recording, the microphone muted).
+export struct OvItem { icon: string, label: string, sub: string, badge: int, off: bool, hot: bool }
+// A card for something going on; frac: a bar under it (0–1), none below 0.
+export struct OvCard { icon: string, kicker: string, title: string, sub: string, frac: float, hot: bool }
+// A line of the card an icon opens. kind: its icon's colour in a disc (0 info, 1 done, 2 warning,
+// 3 failed; -1 a plain icon). steps: ◂ ▸ change it. bar: a level (0–1), none below 0.
+export struct OvRow { icon: string, label: string, sub: string, value: string, bar: float, kind: int, unread: bool, danger: bool, steps: bool }
+// One of the latest captures: its picture (its corners already round), and what it is.
+export struct OvShot { image: image, loaded: bool, video: bool, words: string }
+
+// Something of the panel that comes in from a little below, after the ones before it, and drops away
+// as the panel closes.
+component Rise inherits Rectangle {
+    in property <bool> on;
+    in property <int> order;
+    property <length> drop: root.on ? 0px : (40px * S.k);
+    property <float> seen: root.on ? 1 : 0;
+    animate drop { duration: root.on ? Motion.long : Motion.base; delay: root.on ? root.order * Motion.step : 0ms; easing: root.on ? Motion.glide : Motion.exit; }
+    animate seen { duration: root.on ? Motion.medium : Motion.short; delay: root.on ? root.order * Motion.step : 0ms; easing: Motion.standard; }
+    Rectangle {
+        y: root.drop;
+        opacity: root.seen;
+        visible: root.seen > 0.01;
+        @children
+    }
+}
+
+component Pill inherits Rectangle {
+    in property <string> label;
+    in property <bool> f;
+    in property <bool> danger;
+    in property <bool> live;
+    callback clicked;
+    width: words.preferred-width + (44px * S.k);
+    height: (50px * S.k);
+    border-radius: self.height / 2;
+    background: f ? (danger ? Theme.danger : #f5f7fb) : ta.has-hover ? #ffffff2e : #ffffff1a;
+    animate background { duration: Motion.short; easing: Motion.standard; }
+    words := Text { text: root.label; font-size: (19px * S.k); font-weight: 600; color: root.f && !root.danger ? #0a0d18 : #ffffff; }
+    ta := TouchArea { enabled: root.live; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
 
 export component OverlayWindow inherits Window {
     title: "SwarmPlay Overlay";
     no-frame: true;
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: LookPrefs.font;
 
     // The panel is up (else only a notification, or nothing, shows).
     in property <bool> open;
     // The window is only a notification's card, in the corner: no panel, no scrim.
     in property <bool> compact: false;
-    // Focus: 0 Back to game, 1 Close game, 2 Activity, 3 Downloads, 4 Create |
-    // 5 Home, 6 Notifications, 7 Sound, 8 Microphone, 9 FPS, 10 Settings, 11 Power.
+    // The item chosen (src/overlay_ui.rs `panel_items`): 0 Back to game, 1 Close game, the cards, then
+    // the icons. In the Create menu: the captures, then what it can do.
     in property <int> idx;
     in property <bool> pad-hints: true;
     in property <string> game-name;
     in property <string> game-time;
-    // "Close game" was pressed once: pressing it again closes it.
-    in property <bool> confirm-close;
-    // Sound was pressed: ◂ ▸ change the volume until ✕ or ○.
-    in property <bool> vol-edit;
-    in property <string> dl-title;
-    in property <string> dl-sub;
-    in property <float> dl-progress: -1;
-    in property <string> capture-sub;
-    // Share: the Create menu instead of the whole panel
-    // (focus 0 Screenshot, 1 Record, 2 Save recent gameplay, 3 Media gallery).
+    // What else is going on: the game's activity, a recording, a download.
+    in property <[OvCard]> cards;
+    in property <[OvItem]> items;
+
+    // The card an icon opens: over which icon (-1: the game's card), its name, a line about it, its
+    // rows (only those that fit; `sheet-count` says where in the list they are), the one chosen, and
+    // what the buttons do on it (0 choose, 1 a notification, 2 ◂ ▸ change it).
+    in property <bool> sheet-on;
+    in property <int> sheet-at: -1;
+    in property <string> sheet-title;
+    in property <string> sheet-text;
+    in property <string> sheet-count;
+    in property <[OvRow]> sheet-rows;
+    in property <int> sheet-sel;
+    in property <int> sheet-keys;
+
+    // Share: the Create menu instead of the whole panel. create-back: ○ goes back to the panel.
     in property <bool> create;
+    in property <bool> create-back;
+    in property <[OvShot]> shots;
+    in property <[OvItem]> acts;
     // A recording going on, and for how long.
     in property <bool> recording;
     in property <string> rec-time;
-    // Save recent gameplay: how much is kept ("The last minute"), or why it isn't.
-    in property <string> replay-sub;
-    in property <bool> replay-ok;
-    // The game's activity: its play time, and how often it was played.
-    in property <string> activity-title;
-    in property <string> activity-sub;
-    // Unread notifications, and the newest one.
-    in property <int> notif-count;
-    in property <string> notif-sub;
-    in property <string> volume;
-    in property <float> volume-level;
-    // The microphone: -1 none, 0 on, 1 muted.
-    in property <int> mic: -1;
-    // The performance overlay: its level (0 Off … 3 Full) and its name.
-    in property <int> perf-level;
-    in property <string> perf-label;
-    // Frame generation: its choice (0 Off, then 2x to 4x), and it with the frame rates ("2x · 30 → 60").
-    in property <int> gen-level;
-    in property <string> gen-label;
+
     in property <string> pad-battery;
     in property <string> clock;
     in property <ToastData> toast;
     in property <bool> toast-shown;
     // Gamescope blurs the game behind the panel: less scrim needed over it.
     in property <bool> blurred;
+    // An item (its idx), 100 + one of the Create menu's, 200 + a row of the open card; -1 outside.
     callback click(int);
     callback key(string);
 
@@ -76,274 +116,407 @@ export component OverlayWindow inherits Window {
         key-pressed(e) => { root.key(e.text); accept }
     }
 
+    pure function drawn(name: string) -> image {
+        return name == "home" ? Icons.home : name == "gauge" ? Icons.gauge : name == "mic" ? Icons.mic : name == "mic-off" ? Icons.mic-off : Icons.get(name);
+    }
+
+    property <bool> panel-up: root.open && !root.create;
+    property <bool> cards-up: root.panel-up && !root.sheet-on;
+    property <bool> create-up: root.open && root.create;
+    property <duration> shade: root.blurred ? 0ms : Motion.medium;
+
     // The game behind the panel, dimmed (and blurred by Gamescope): the window is see-through, so
     // this is what keeps the panel readable over whatever the game is showing.
     Rectangle {
-        background: #04060e;
-        opacity: root.open ? (root.blurred ? 0.3 : 0.5) : 0;
-        animate opacity { duration: Motion.base; easing: Motion.standard; }
+        background: #03050c;
+        opacity: root.open ? (LookPrefs.contrast ? Theme.shade : root.blurred ? 0.3 : 0.4) : 0;
+        animate opacity { duration: root.shade; easing: Motion.standard; }
         TouchArea { enabled: root.open; clicked => { root.click(-1); } }
     }
     // Darker towards the bottom, under the panel. Two halves: the software renderer draws a
     // gradient of three colours as two that share a line, a dark one across the game.
     upper := Rectangle {
         y: root.height - lower.height - self.height;
-        height: (380px * S.k);
-        background: @linear-gradient(180deg, #03050c00 0%, #03050ccc 100%);
+        height: (410px * S.k);
+        background: @linear-gradient(180deg, #03050c00 0%, #03050ce0 100%);
         opacity: root.open ? 1 : 0;
-        animate opacity { duration: Motion.medium; easing: Motion.standard; }
+        animate opacity { duration: root.shade; easing: Motion.standard; }
     }
     lower := Rectangle {
         y: root.height - self.height;
-        height: (380px * S.k);
-        background: @linear-gradient(180deg, #03050ccc 0%, #03050cf5 100%);
+        height: (410px * S.k);
+        background: @linear-gradient(180deg, #03050ce0 0%, #03050cfa 100%);
+        opacity: root.open ? 1 : 0;
+        animate opacity { duration: root.shade; easing: Motion.standard; }
+    }
+
+    // The clock where Home has it, the controller's battery before it.
+    HorizontalLayout {
+        x: root.width - self.width - Shape.margin; y: 0;
+        width: self.preferred-width; height: (104px * S.k);
+        spacing: (28px * S.k);
         opacity: root.open ? 1 : 0;
         animate opacity { duration: Motion.medium; easing: Motion.standard; }
+        if root.pad-battery != "": HorizontalLayout {
+            spacing: (10px * S.k);
+            Image { source: Icons.gamepad; colorize: Theme.text2; width: (26px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+            Text { text: root.pad-battery; font-size: (20px * S.k); color: Theme.text2; vertical-alignment: center; }
+        }
+        Text { text: root.clock; font-size: (28px * S.k); font-weight: 500; color: Theme.text; vertical-alignment: center; }
     }
 
-    // ---- The panel, from the bottom.
-    panel := Rectangle {
-        property <length> h: (430px * S.k);
-        y: root.open && !root.create ? root.height - self.h : root.height + (20px * S.k);
-        height: self.h;
-        animate y { duration: Motion.long; easing: Motion.glide; }
-        // No box round it, as on a console: the shade under it is what it stands on.
-        TouchArea {}
-
-        // Top row: the game, its activity, the downloads, Create.
-        HorizontalLayout {
-            x: (96px * S.k); y: (36px * S.k);
-            height: (190px * S.k);
-            spacing: (20px * S.k);
+    // ---- What's going on: the game, then a card each for its activity, a recording, a download.
+    property <length> sp: (24px * S.k);
+    property <length> cards-h: (196px * S.k);
+    property <length> cards-y: root.height - (452px * S.k);
+    property <length> game-w: (520px * S.k);
+    property <length> card-w: min((400px * S.k), (root.width - 2 * Shape.margin - root.game-w) / max(root.cards.length, 1) - root.sp);
+    game := Rise {
+        x: Shape.margin; y: root.cards-y; width: root.game-w; height: root.cards-h;
+        on: root.cards-up;
+        Rectangle {
+            border-radius: Shape.card;
+            background: Theme.sheet;
+            border-width: 1px; border-color: Theme.sheet-line;
+        }
+        VerticalLayout {
+            padding: (24px * S.k);
+            spacing: (6px * S.k);
             alignment: start;
-            Rectangle {
-                width: (560px * S.k);
-                border-radius: (20px * S.k);
-                background: Theme.sheet.with-alpha(0.92);
-                border-width: 1px; border-color: Theme.sheet-line;
-                VerticalLayout {
-                    padding: (22px * S.k);
-                    spacing: (6px * S.k);
-                    Text { text: @tr("Now playing") + (root.game-time != "" ? " · " + root.game-time : ""); font-size: (17px * S.k); font-weight: 500; color: Theme.text2; overflow: elide; }
-                    Text { text: root.game-name; font-size: (28px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                    Rectangle { vertical-stretch: 1; }
-                    HorizontalLayout {
-                        spacing: (12px * S.k);
-                        alignment: start;
-                        for b[i] in [
-                            { label: @tr("Back to game"), danger: false },
-                            { label: root.confirm-close ? @tr("Press again to close") : @tr("Close game"), danger: true },
-                        ]: Rectangle {
-                            property <bool> f: root.idx == i;
-                            width: btn-t.preferred-width + (40px * S.k);
-                            height: (52px * S.k);
-                            border-radius: self.height / 2;
-                            background: f ? (b.danger ? Theme.danger : #f5f7fb) : ta-b.has-hover ? #ffffff2e : #ffffff1a;
-                            animate background { duration: Motion.micro; easing: Motion.standard; }
-                            FocusRing { w: parent.width; h: parent.height; on: f; radius: parent.height / 2; glow: false; }
-                            btn-t := Text { text: b.label; font-size: (18px * S.k); font-weight: 600; color: f ? (b.danger ? #ffffff : #0a0d18) : Theme.text; }
-                            ta-b := TouchArea { mouse-cursor: pointer; clicked => { root.click(i); } }
-                        }
-                    }
-                }
+            HorizontalLayout {
+                spacing: (10px * S.k);
+                Image { source: Icons.gamepad; colorize: Theme.text2; width: (20px * S.k); height: self.width; }
+                Text { text: @tr("Now playing · {}", root.game-time); font-size: (16px * S.k); font-weight: 500; color: Theme.text2; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
             }
-            for c[k] in [
-                { kicker: @tr("Activity"), title: root.activity-title, sub: root.activity-sub, icon: 2 },
-                { kicker: @tr("Downloads"), title: root.dl-title, sub: root.dl-sub, icon: 0 },
-                { kicker: @tr("Create"), title: root.recording ? "● " + root.rec-time : @tr("Capture and record"), sub: root.capture-sub, icon: 1 },
-            ]: card := Rectangle {
-                property <bool> f: root.idx == k + 2;
-                property <bool> rec: c.icon == 1 && root.recording;
-                width: (330px * S.k);
-                border-radius: (20px * S.k);
-                background: f || ta-c.has-hover ? Theme.sheet.brighter(0.35) : Theme.sheet.with-alpha(0.92);
-                border-width: 1px; border-color: Theme.sheet-line;
-                animate background { duration: Motion.micro; easing: Motion.standard; }
-                transform-scale: f ? 1.03 : 1;
-                animate transform-scale { duration: Motion.base; easing: Motion.standard; }
-                FocusRing { w: parent.width; h: parent.height; on: card.f; radius: (20px * S.k); glow: false; }
-                VerticalLayout {
-                    padding: (22px * S.k);
-                    spacing: (6px * S.k);
-                    HorizontalLayout {
-                        spacing: (10px * S.k);
-                        alignment: start;
-                        Image {
-                            source: c.icon == 0 ? Icons.download : c.icon == 2 ? Icons.sparkle : root.recording ? Icons.record : Icons.camera;
-                            colorize: card.rec ? #ff4d5e : Theme.text2;
-                            width: (18px * S.k); height: self.width; y: (2px * S.k);
-                        }
-                        Text { text: c.kicker; font-size: (17px * S.k); font-weight: 500; color: Theme.text2; overflow: elide; }
-                    }
-                    Text { text: c.title; font-size: (22px * S.k); font-weight: 600; color: card.rec ? #ff6b78 : Theme.text; overflow: elide; }
-                    Text { text: c.sub; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
-                    Rectangle { vertical-stretch: 1; }
-                    if c.icon == 0 && root.dl-progress >= 0: Rectangle {
-                        height: (6px * S.k);
-                        border-radius: (3px * S.k);
-                        background: #ffffff1f;
-                        Rectangle {
-                            x: 0; width: parent.width * clamp(root.dl-progress, 0, 1);
-                            border-radius: parent.border-radius;
-                            background: Theme.accent.brighter(0.2);
-                            animate width { duration: Motion.long; easing: Motion.standard; }
-                        }
-                    }
-                }
-                ta-c := TouchArea { mouse-cursor: pointer; clicked => { root.click(k + 2); } }
+            Rectangle { height: (4px * S.k); }
+            Text { text: root.game-name; font-size: (26px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+        }
+        back := Pill {
+            x: (24px * S.k); y: parent.height - self.height - (24px * S.k);
+            label: @tr("Back to game"); f: root.idx == 0; live: root.cards-up;
+            clicked => { root.click(0); }
+        }
+        stop := Pill {
+            x: back.x + back.width + (16px * S.k); y: back.y;
+            label: @tr("Close game"); danger: true; f: root.idx == 1; live: root.cards-up;
+            clicked => { root.click(1); }
+        }
+    }
+    for c[k] in root.cards: Rise {
+        x: Shape.margin + root.game-w + root.sp + k * (root.card-w + root.sp); y: root.cards-y;
+        width: root.card-w; height: root.cards-h;
+        on: root.cards-up; order: k + 1;
+        Rectangle {
+            border-radius: Shape.card;
+            background: ta-c.has-hover ? Theme.sheet.brighter(0.25) : Theme.sheet;
+            border-width: 1px; border-color: Theme.sheet-line;
+        }
+        VerticalLayout {
+            padding: (24px * S.k);
+            spacing: (6px * S.k);
+            alignment: start;
+            HorizontalLayout {
+                spacing: (10px * S.k);
+                Image { source: root.drawn(c.icon); colorize: c.hot ? #ff4d5e : Theme.text2; width: (20px * S.k); height: self.width; }
+                Text { text: c.kicker; font-size: (16px * S.k); font-weight: 500; color: Theme.text2; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+            }
+            Rectangle { height: (4px * S.k); }
+            Text { text: c.title; font-size: (26px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
+            Text { text: c.sub; font-size: (17px * S.k); color: Theme.text2; overflow: elide; }
+        }
+        if c.frac >= 0: Rectangle {
+            x: (24px * S.k); y: parent.height - (30px * S.k);
+            width: parent.width - (48px * S.k); height: (6px * S.k);
+            border-radius: self.height / 2;
+            background: #ffffff1f;
+            Rectangle {
+                x: 0; width: parent.width * clamp(c.frac, 0, 1);
+                border-radius: parent.border-radius;
+                background: Theme.text;
             }
         }
+        ta-c := TouchArea { enabled: root.cards-up; mouse-cursor: pointer; clicked => { root.click(k + 2); } }
+    }
+    // One outline for all of them, travelling from the game's buttons to the cards. It comes in with
+    // the game's card, whose first button is where it starts.
+    Rise {
+        x: 0; y: root.cards-y; width: root.width; height: root.cards-h;
+        on: root.cards-up;
+        GlideRing {
+            // (Kept where it was while the focus is on the icons.)
+            property <int> at: root.top-at;
+            on: root.idx < root.top;
+            at-x: Shape.margin + (self.at == 0 ? back.x : self.at == 1 ? stop.x : root.game-w + root.sp + (self.at - 2) * (root.card-w + root.sp));
+            at-y: self.at < 2 ? back.y : 0px;
+            w: self.at == 0 ? back.width : self.at == 1 ? stop.width : root.card-w;
+            h: self.at < 2 ? back.height : root.cards-h;
+            radius: self.at < 2 ? back.height / 2 : Shape.card;
+        }
+    }
+    property <int> top: 2 + root.cards.length;
+    property <int> top-at: 0;
+    property <int> icon-at: 0;
+    property <int> shot-at: 0;
+    // The last place in each row, for the highlight to fade there when the focus leaves it.
+    function placed() {
+        if root.create {
+            if root.idx < root.shots.length { root.shot-at = root.idx; }
+        } else if root.idx < root.top { root.top-at = root.idx; } else { root.icon-at = root.idx - root.top; }
+    }
+    changed idx => { root.placed(); }
+    changed top => { root.placed(); }
+    changed create => { root.shot-at = 0; root.placed(); }
 
-        // Bottom row: round buttons, then the controller's battery and the clock.
-        // The icons, in the middle; the chosen one is a white disc with its name under it, how it
-        // stands, and its level where it has one.
-        icons := Rectangle {
-            property <length> step: (116px * S.k);
-            property <length> disc: (72px * S.k);
-            x: (parent.width - self.width) / 2; y: (250px * S.k);
-            width: 8 * self.step; height: (150px * S.k);
-            for b[j] in [
-                { label: @tr("Home"), sub: "", icon: 0, level: -1 },
-                { label: @tr("Notifications"), sub: root.notif-sub, icon: 5, level: -1 },
-                { label: @tr("Sound"), sub: root.vol-edit ? "◂ " + root.volume + " ▸" : root.volume, icon: 1, level: root.volume-level },
-                { label: root.mic < 0 ? @tr("No mic") : root.mic == 1 ? @tr("Mic muted") : @tr("Mic on"), sub: "", icon: 6, level: -1 },
-                { label: "FPS", sub: root.perf-label, icon: 4, level: root.perf-level / 3 },
-                { label: @tr("Frames"), sub: root.gen-label, icon: 7, level: root.gen-level / 3 },
-                { label: @tr("Settings"), sub: "", icon: 2, level: -1 },
-                { label: @tr("Power"), sub: "", icon: 3, level: -1 },
-            ]: Rectangle {
-                property <bool> f: root.idx == j + 5;
-                x: j * icons.step; y: 0; width: icons.step; height: icons.disc;
-                Rectangle {
-                    width: icons.disc; height: self.width;
-                    border-radius: self.width / 2;
-                    background: f ? #f5f7fb : ta-i.has-hover ? #ffffff24 : transparent;
-                    animate background { duration: Motion.short; easing: Motion.standard; }
-                    Image {
-                        source: b.icon == 0 ? Icons.home : b.icon == 1 ? Icons.sound : b.icon == 2 ? Icons.gear : b.icon == 4 ? Icons.gauge
-                            : b.icon == 7 ? Icons.film : b.icon == 5 ? Icons.bell : b.icon == 6 ? (root.mic == 1 ? Icons.mic-off : Icons.mic) : Icons.power;
-                        colorize: f ? #0a0d18 : b.icon == 6 && root.mic == 1 ? #ff6b78 : b.icon == 6 && root.mic < 0 ? Theme.hint : Theme.text;
-                        width: (34px * S.k); height: self.width;
-                    }
-                    // Unread notifications: their number on the bell.
-                    if b.icon == 5 && root.notif-count > 0: Rectangle {
-                        x: parent.width - self.width; y: 0;
-                        width: max((24px * S.k), badge-t.preferred-width + (12px * S.k)); height: (24px * S.k);
-                        border-radius: self.height / 2;
-                        background: Theme.accent;
-                        badge-t := Text { text: root.notif-count > 99 ? "99+" : root.notif-count; font-size: (13px * S.k); font-weight: 700; color: #ffffff; }
-                    }
-                    ta-i := TouchArea { mouse-cursor: pointer; clicked => { root.click(j + 5); } }
+    // ---- The icons; the white disc glides to the chosen one.
+    property <length> bcol: (104px * S.k);
+    property <length> disc: (72px * S.k);
+    property <length> row-x: (root.width - root.items.length * root.bcol) / 2;
+    property <length> row-y: root.height - (204px * S.k);
+    property <bool> on-icon: root.panel-up && root.idx >= root.top;
+    Rectangle {
+        property <float> seen: root.on-icon ? 1 : 0;
+        animate seen { duration: Motion.short; easing: Motion.standard; }
+        x: root.row-x + root.icon-at * root.bcol + (root.bcol - root.disc) / 2;
+        y: root.row-y;
+        width: root.disc; height: self.width;
+        border-radius: self.width / 2;
+        background: #f5f7fb;
+        // (Travelling only once it shows: from the cards it appears in place.)
+        animate x { duration: self.seen > 0.05 ? Motion.long : 0ms; easing: Motion.glide; }
+        opacity: self.seen;
+    }
+    for b[j] in root.items: Rise {
+        property <bool> f: root.on-icon && root.idx - root.top == j;
+        x: root.row-x + j * root.bcol; y: root.row-y;
+        width: root.bcol; height: root.disc;
+        on: root.panel-up;
+        // They rise from the middle outwards.
+        order: abs(j - floor(root.items.length / 2));
+        Rectangle {
+            width: root.disc; height: self.width;
+            border-radius: self.width / 2;
+            background: !f && ta-i.has-hover ? #ffffff24 : transparent;
+            Image {
+                source: root.drawn(b.icon);
+                colorize: f ? (b.hot ? #d62839 : #0a0d18) : b.hot ? #ff6b78 : b.off ? Theme.text3 : Theme.text;
+                animate colorize { duration: Motion.short; easing: Motion.standard; }
+                width: (34px * S.k); height: self.width;
+            }
+            // Unread notifications: their number on the bell.
+            if b.badge > 0: Rectangle {
+                x: parent.width - self.width / 2 - (18px * S.k); y: (4px * S.k);
+                width: max(self.height, badge-t.preferred-width + (12px * S.k)); height: (22px * S.k);
+                border-radius: self.height / 2;
+                background: Theme.accent;
+                badge-t := Text { text: b.badge > 99 ? "99+" : b.badge; font-size: (13px * S.k); font-weight: 700; color: #ffffff; }
+            }
+            ta-i := TouchArea { enabled: root.panel-up; mouse-cursor: pointer; clicked => { root.click(root.top + j); } }
+        }
+        // Its name, only while it's chosen, and how it stands.
+        VerticalLayout {
+            x: (parent.width - self.width) / 2; y: (84px * S.k);
+            width: (440px * S.k); height: self.preferred-height;
+            spacing: (2px * S.k);
+            opacity: f ? 1 : 0;
+            animate opacity { duration: f ? Motion.short : Motion.micro; easing: Motion.standard; }
+            Text { text: b.label; font-size: (20px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+            Text { text: b.sub; font-size: (17px * S.k); color: Theme.text2; horizontal-alignment: center; overflow: elide; }
+        }
+    }
+
+    // ---- What an icon opened: a card over it, where the cards were.
+    sheet := Rectangle {
+        property <bool> up: root.panel-up && root.sheet-on;
+        property <length> middle: root.sheet-at < 0 ? 0px : root.row-x + (root.sheet-at + 0.5) * root.bcol;
+        property <length> row-h: (76px * S.k);
+        property <float> seen: self.up ? 1 : 0;
+        property <length> drop: self.up ? 0px : (24px * S.k);
+        animate seen { duration: Motion.short; easing: Motion.standard; }
+        animate drop { duration: self.up ? Motion.medium : Motion.short; easing: self.up ? Motion.glide : Motion.exit; }
+        width: (640px * S.k);
+        height: sheet-col.preferred-height;
+        x: clamp(self.middle - self.width / 2, Shape.margin, root.width - Shape.margin - self.width);
+        y: root.row-y - (28px * S.k) - self.height + self.drop;
+        opacity: self.seen;
+        visible: self.seen > 0.01;
+        border-radius: Shape.card;
+        background: Theme.sheet;
+        border-width: 1px; border-color: Theme.sheet-line;
+        TouchArea { enabled: sheet.up; }
+        sheet-col := VerticalLayout {
+            width: parent.width;
+            padding: (12px * S.k);
+            HorizontalLayout {
+                height: (56px * S.k);
+                padding-left: (16px * S.k); padding-right: (16px * S.k);
+                spacing: (16px * S.k);
+                Text { text: root.sheet-title; font-size: (22px * S.k); font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                if root.sheet-count != "": Text { text: root.sheet-count; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
+            }
+            // (Its height from its own width: a layout asks a text's as if it were one line.)
+            if root.sheet-text != "": Rectangle {
+                height: words-t.preferred-height + (18px * S.k);
+                words-t := Text { x: (16px * S.k); y: 0; width: sheet.width - sheet-col.padding-left - sheet-col.padding-right - (32px * S.k); text: root.sheet-text; font-size: (18px * S.k); color: Theme.text2; wrap: word-wrap; }
+            }
+            Rectangle {
+                height: root.sheet-rows.length * sheet.row-h;
+                // One highlight, gliding from row to row.
+                if root.sheet-rows.length > 0: Rectangle {
+                    y: root.sheet-sel * sheet.row-h;
+                    height: sheet.row-h;
+                    animate y { duration: Motion.medium; easing: Motion.row; }
+                    RowFocus { on: true; danger: root.sheet-sel < root.sheet-rows.length && root.sheet-rows[root.sheet-sel].danger; }
                 }
-                VerticalLayout {
-                    x: (parent.width - self.width) / 2; y: (82px * S.k);
-                    width: (440px * S.k); height: self.preferred-height;
-                    spacing: (3px * S.k);
-                    opacity: f ? 1 : 0;
-                    animate opacity { duration: f ? Motion.short : Motion.micro; easing: Motion.standard; }
-                    Text { text: b.label; font-size: (20px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center; overflow: elide; }
-                    if b.sub != "": Text { text: b.sub; font-size: (17px * S.k); color: Theme.text2; horizontal-alignment: center; overflow: elide; }
-                    if b.level >= 0: Rectangle {
-                        height: (12px * S.k);
-                        Rectangle {
-                            // Thicker while it's being changed.
-                            property <bool> edit: b.icon == 1 && root.vol-edit;
-                            width: (150px * S.k); height: self.edit ? (8px * S.k) : (4px * S.k);
+                for r[i] in root.sheet-rows: Rectangle {
+                    property <color> tone: r.kind == 1 ? Theme.ok : r.kind == 2 ? Theme.warn : r.kind == 3 ? Theme.danger : Theme.accent;
+                    property <bool> f: root.sheet-sel == i;
+                    y: i * sheet.row-h; height: sheet.row-h;
+                    border-radius: Shape.row;
+                    background: !f && ta-row.has-hover ? Theme.row-hover : transparent;
+                    HorizontalLayout {
+                        padding-left: (16px * S.k); padding-right: (18px * S.k);
+                        spacing: (16px * S.k);
+                        if r.icon != "": Rectangle {
+                            width: (44px * S.k); height: self.width; y: (16px * S.k);
+                            border-radius: self.width / 2;
+                            background: r.kind < 0 ? #ffffff14 : tone.with-alpha(0.22);
+                            Image { source: root.drawn(r.icon); colorize: r.kind < 0 ? Theme.text : r.kind == 0 ? tone.brighter(0.3) : tone; width: (22px * S.k); height: self.width; }
+                        }
+                        VerticalLayout {
+                            alignment: center; spacing: (2px * S.k); horizontal-stretch: 1;
+                            Text { text: r.label; font-size: (20px * S.k); font-weight: r.unread ? 700 : 500; color: Theme.text; overflow: elide; }
+                            if r.sub != "": Text { text: r.sub; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
+                        }
+                        if r.bar >= 0: Rectangle {
+                            width: (r.steps ? 220px : 150px) * S.k; height: (8px * S.k); y: (parent.height - self.height) / 2;
                             border-radius: self.height / 2;
                             background: #ffffff2b;
-                            animate height { duration: Motion.micro; easing: Motion.standard; }
-                            Rectangle { x: 0; width: parent.width * clamp(b.level, 0, 1); border-radius: parent.border-radius; background: #ffffff; animate width { duration: Motion.short; easing: Motion.standard; } }
+                            Rectangle { x: 0; width: parent.width * clamp(r.bar, 0, 1); border-radius: parent.border-radius; background: #ffffff; animate width { duration: Motion.short; easing: Motion.standard; } }
                         }
+                        if r.steps && f && r.bar < 0: Image { source: Icons.chevl; colorize: Theme.text; width: (18px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+                        if r.value != "": Text { text: r.value; min-width: r.bar >= 0 ? (54px * S.k) : 0px; max-width: (280px * S.k); font-size: (18px * S.k); font-weight: r.steps ? 600 : 400; color: r.steps ? Theme.text : Theme.text2; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                        if r.steps && f && r.bar < 0: Image { source: Icons.chevr; colorize: Theme.text; width: (18px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
+                        if r.unread: Rectangle { width: (10px * S.k); height: self.width; y: (parent.height - self.height) / 2; border-radius: self.width / 2; background: Theme.accent; }
                     }
+                    ta-row := TouchArea { enabled: sheet.up; mouse-cursor: pointer; clicked => { root.click(200 + i); } }
                 }
             }
-        }
-        HorizontalLayout {
-            x: parent.width - self.width - (96px * S.k); y: (266px * S.k);
-            width: self.preferred-width; height: (40px * S.k);
-            spacing: (24px * S.k);
-            if root.pad-battery != "": HorizontalLayout {
-                spacing: (8px * S.k);
-                Image { source: Icons.gamepad; colorize: Theme.text2; width: (24px * S.k); height: self.width; y: (8px * S.k); }
-                Text { text: root.pad-battery; font-size: (18px * S.k); color: Theme.text2; vertical-alignment: center; }
-            }
-            Text { text: root.clock; font-size: (26px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
-        }
-        // What the buttons do.
-        HintBar {
-            x: parent.width - self.width - Shape.margin; y: parent.height - self.height - (24px * S.k);
-            pad: root.pad-hints;
-            hints: root.vol-edit
-                ? (root.pad-hints ? [{ k: "◂ ▸", l: @tr("Volume") }, { k: "○", l: @tr("Done") }] : [{ k: "← →", l: @tr("Volume") }, { k: "Esc", l: @tr("Done") }])
-                : (root.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back to game") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back to game") }]);
         }
     }
 
-    // ---- The Create menu (Share), from the bottom, as a console's: a screenshot, a recording
-    // started or stopped, the last minutes saved, the Media gallery.
-    create-bar := Rectangle {
-        property <length> h: (300px * S.k);
-        y: root.open && root.create ? root.height - self.h : root.height + (20px * S.k);
-        height: self.h;
-        animate y { duration: Motion.long; easing: Motion.glide; }
-        TouchArea {}
+    // ---- The Create menu (Share), as a console's: the latest captures, then a screenshot, a
+    // recording started or stopped, the last minutes saved, the Media gallery.
+    property <length> act-w: (300px * S.k);
+    property <length> act-h: (150px * S.k);
+    property <length> acts-y: root.height - (262px * S.k);
+    property <length> shot-w: (224px * S.k);
+    property <length> shot-h: (126px * S.k);
+    property <length> shot-gap: (18px * S.k);
+    property <length> shots-y: root.acts-y - root.shot-h - (34px * S.k);
+    property <bool> has-shots: root.shots.length > 0;
+    property <bool> on-shot: root.create-up && root.idx < root.shots.length;
+    // How far along the strip is: the chosen one in the middle, neither end left empty.
+    property <length> shots-x: max(0px, min(root.shot-at * (root.shot-w + root.shot-gap) - (root.width - 2 * Shape.margin - root.shot-w) / 2,
+        root.shots.length * (root.shot-w + root.shot-gap) - root.shot-gap - (root.width - 2 * Shape.margin)));
+    Rise {
+        x: Shape.margin; y: (root.has-shots ? root.shots-y : root.acts-y) - (64px * S.k);
+        width: root.width - 2 * Shape.margin; height: (40px * S.k);
+        on: root.create-up;
         HorizontalLayout {
-            x: (96px * S.k); y: (30px * S.k);
-            height: (36px * S.k);
-            spacing: (16px * S.k);
-            alignment: start;
-            Text { text: @tr("Create"); font-size: (26px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
+            spacing: (18px * S.k);
+            Text { text: @tr("Create"); font-size: (28px * S.k); font-weight: 600; color: Theme.text; vertical-alignment: center; }
             if root.recording: Rectangle {
-                width: rec-l.preferred-width + (44px * S.k); height: (32px * S.k); y: (2px * S.k);
+                width: rec-l.preferred-width + (48px * S.k); height: (34px * S.k); y: (3px * S.k);
                 border-radius: self.height / 2;
                 background: #d62839;
-                Rectangle { x: (14px * S.k); width: (10px * S.k); height: self.width; border-radius: self.width / 2; background: #ffffff; }
-                rec-l := Text { x: (32px * S.k); text: @tr("Recording · {}", root.rec-time); font-size: (15px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; }
+                Rectangle { x: (15px * S.k); width: (10px * S.k); height: self.width; border-radius: self.width / 2; background: #ffffff; }
+                rec-l := Text { x: (34px * S.k); text: @tr("Recording · {}", root.rec-time); font-size: (16px * S.k); font-weight: 600; color: #ffffff; vertical-alignment: center; }
+            }
+            // The chosen capture's game and when.
+            Text {
+                horizontal-stretch: 1;
+                text: root.has-shots && root.shot-at < root.shots.length ? root.shots[root.shot-at].words : "";
+                font-size: (18px * S.k); color: Theme.text2; vertical-alignment: center; horizontal-alignment: right; overflow: elide;
+                opacity: root.on-shot ? 1 : 0;
+                animate opacity { duration: Motion.short; easing: Motion.standard; }
             }
         }
-        HorizontalLayout {
-            x: (96px * S.k); y: (88px * S.k);
-            height: (150px * S.k);
-            spacing: (20px * S.k);
-            alignment: start;
-            for c[k] in [
-                { title: @tr("Take screenshot"), sub: "", icon: 0, ok: true },
-                { title: root.recording ? @tr("Stop recording") : @tr("Start new recording"), sub: "", icon: 1, ok: true },
-                { title: @tr("Save recent gameplay"), sub: root.replay-sub, icon: 3, ok: root.replay-ok },
-                { title: @tr("Media gallery"), sub: "", icon: 2, ok: true },
-            ]: ct := Rectangle {
-                property <bool> f: root.idx == k;
-                width: (300px * S.k);
-                border-radius: (20px * S.k);
-                background: f ? #f5f7fb : ta-ct.has-hover ? Theme.sheet.brighter(0.35) : Theme.sheet.with-alpha(0.92);
-                FocusRing { w: parent.width; h: parent.height; on: ct.f; radius: (20px * S.k); glow: false; }
-                animate background { duration: Motion.micro; easing: Motion.standard; }
-                transform-scale: f ? 1.04 : 1;
-                animate transform-scale { duration: Motion.base; easing: Motion.pop; }
-                opacity: c.ok || ct.f ? 1 : 0.6;
-                VerticalLayout {
-                    padding: (24px * S.k);
-                    spacing: (10px * S.k);
-                    alignment: center;
-                    HorizontalLayout {
-                        alignment: center;
-                        Image {
-                            source: c.icon == 0 ? Icons.camera : c.icon == 1 ? (root.recording ? Icons.stop : Icons.record) : c.icon == 3 ? Icons.retry : Icons.gallery;
-                            colorize: c.icon == 1 && root.recording ? #e0293c : ct.f ? #0a0d18 : Theme.text;
-                            width: (40px * S.k); height: self.width;
-                        }
-                    }
-                    Text { text: c.title; font-size: (19px * S.k); font-weight: 600; color: ct.f ? #0a0d18 : Theme.text; horizontal-alignment: center; overflow: elide; }
-                    if c.sub != "": Text { text: c.sub; font-size: (15px * S.k); color: ct.f ? #3a4258 : Theme.text2; horizontal-alignment: center; overflow: elide; }
+    }
+    Rise {
+        x: Shape.margin; y: root.shots-y; width: root.width - 2 * Shape.margin; height: root.shot-h;
+        on: root.create-up; order: 1;
+        Rectangle {
+            x: -root.shots-x;
+            animate x { duration: Motion.medium; easing: Motion.row; }
+            for s[i] in root.shots: Rectangle {
+                x: i * (root.shot-w + root.shot-gap); y: 0;
+                width: root.shot-w; height: root.shot-h;
+                border-radius: (14px * S.k);
+                background: s.loaded ? transparent : #ffffff12;
+                if s.loaded: Image { source: s.image; width: parent.width; height: parent.height; }
+                if !s.loaded: Image { source: s.video ? Icons.film : Icons.gallery; colorize: Theme.hint; width: (32px * S.k); height: self.width; }
+                if s.video: Rectangle {
+                    x: parent.width - self.width - (10px * S.k); y: parent.height - self.height - (10px * S.k);
+                    width: (30px * S.k); height: self.width; border-radius: (8px * S.k);
+                    background: #000000b3;
+                    Image { source: Icons.play; colorize: #ffffff; width: (15px * S.k); height: self.width; }
                 }
-                ta-ct := TouchArea { mouse-cursor: pointer; clicked => { root.click(100 + k); } }
+                TouchArea { enabled: root.create-up; mouse-cursor: pointer; clicked => { root.click(100 + i); } }
             }
         }
-        HintBar {
-            x: parent.width - self.width - Shape.margin; y: parent.height - self.height - (24px * S.k);
-            pad: root.pad-hints;
-            hints: root.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back to game") }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back to game") }];
+    }
+    Rise {
+        x: Shape.margin; y: root.acts-y; width: root.width - 2 * Shape.margin; height: root.act-h;
+        on: root.create-up; order: root.has-shots ? 2 : 1;
+        for c[k] in root.acts: Rectangle {
+            property <bool> f: root.create-up && root.idx - root.shots.length == k;
+            x: k * (root.act-w + root.shot-gap); y: 0;
+            width: root.act-w; height: root.act-h;
+            border-radius: Shape.card;
+            background: f || ta-ct.has-hover ? Theme.sheet.brighter(0.4) : Theme.sheet;
+            border-width: 1px; border-color: Theme.sheet-line;
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            VerticalLayout {
+                padding: (20px * S.k);
+                spacing: (8px * S.k);
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    Image { source: root.drawn(c.icon); colorize: c.hot ? #ff4d5e : c.off ? Theme.text3 : Theme.text; width: (38px * S.k); height: self.width; }
+                }
+                Text { text: c.label; font-size: (19px * S.k); font-weight: 600; color: c.off ? Theme.hint : Theme.text; horizontal-alignment: center; overflow: elide; }
+                if c.sub != "": Text { text: c.sub; font-size: (15px * S.k); color: c.off ? Theme.hint : Theme.text2; horizontal-alignment: center; overflow: elide; }
+            }
+            ta-ct := TouchArea { enabled: root.create-up; mouse-cursor: pointer; clicked => { root.click(100 + root.shots.length + k); } }
         }
+    }
+    Rise {
+        x: 0; y: root.shots-y; width: root.width; height: root.height - self.y;
+        on: root.create-up; order: root.has-shots ? 2 : 1;
+        GlideRing {
+            property <int> act: max(0, root.idx - root.shots.length);
+            on: root.create-up;
+            at-x: Shape.margin + (root.on-shot ? root.idx * (root.shot-w + root.shot-gap) - root.shots-x : self.act * (root.act-w + root.shot-gap));
+            at-y: root.on-shot ? 0px : root.acts-y - root.shots-y;
+            w: root.on-shot ? root.shot-w : root.act-w;
+            h: root.on-shot ? root.shot-h : root.act-h;
+            radius: root.on-shot ? (14px * S.k) : Shape.card;
+        }
+    }
+
+    // What the buttons do.
+    HintBar {
+        x: root.width - self.width - Shape.margin; y: root.height - self.height - (38px * S.k);
+        pad: root.pad-hints;
+        opacity: root.open ? 1 : 0;
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
+        property <bool> in-sheet: root.sheet-on && !root.create;
+        property <string> back: self.in-sheet || (root.create && root.create-back) ? @tr("Back") : @tr("Back to game");
+        hints: self.in-sheet && root.sheet-keys == 2
+                ? (root.pad-hints ? [{ k: "◂ ▸", l: @tr("Change") }, { k: "○", l: self.back }] : [{ k: "← →", l: @tr("Change") }, { k: "Esc", l: self.back }])
+            : self.in-sheet && root.sheet-keys == 1
+                ? (root.pad-hints ? [{ k: "✕", l: @tr("Open") }, { k: "□", l: @tr("Delete") }, { k: "○", l: self.back }] : [{ k: "Enter", l: @tr("Open") }, { k: "T", l: @tr("Delete") }, { k: "Esc", l: self.back }])
+            : (root.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: self.back }] : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: self.back }]);
     }
 
     // ---- A notification, top right (the game keeps its input: see src/overlay_ui.rs).
@@ -358,11 +531,9 @@ export component OverlayWindow inherits Window {
         animate x { duration: Motion.long; easing: Motion.glide; }
         animate opacity { duration: Motion.base; easing: Motion.standard; }
         border-radius: (18px * S.k);
-        background: Theme.sheet.with-alpha(0.96);
+        background: Theme.sheet;
         border-width: 1px;
         border-color: Theme.sheet-line;
-        drop-shadow-blur: root.compact ? 0px : (32px * S.k);
-        drop-shadow-color: #00000099;
         HorizontalLayout {
             padding-left: (18px * S.k); padding-right: (22px * S.k);
             spacing: (16px * S.k);

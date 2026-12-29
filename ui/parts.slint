@@ -12,14 +12,13 @@ export component HeroView inherits Rectangle {
     // Home coming in after the start screen (0 → 1): the logo rises, the buttons fade in after.
     in property <float> rise: 1;
     in property <float> rise-btn: 1;
-    // Another game chosen (0 → 1, from a short pause): the incoming details rise into place as a
-    // console's do; the outgoing ones fade quickly and drift down.
+    // Another game chosen (0 → 1, from a short pause): the incoming details fade in with their art,
+    // all but in place; the outgoing ones fade where they are.
     in property <float> swap: 1;
-    y: base-y + (front ? (1 - swap) * (40px * S.k) : (18px * S.k));
+    y: base-y + (front ? (1 - swap) * (12px * S.k) : 0);
     opacity: front ? swap : 0;
     visible: self.opacity > 0.01;
-    animate y { duration: front ? 0ms : Motion.short; easing: Motion.glide; }
-    animate opacity { duration: front ? 0ms : Motion.micro; easing: Motion.standard; }
+    animate opacity { duration: front ? 0ms : Motion.short; easing: Motion.standard; }
     Rectangle {
     y: (1 - root.rise) * (30px * S.k);
     opacity: root.rise;

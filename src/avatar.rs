@@ -13,8 +13,6 @@ use tr::tr;
 
 /// Avatars are kept this big (they show at most ~200 px).
 const SIDE: u32 = 256;
-/// Columns of the grid (the window lays them out this many to a row).
-pub const COLS: usize = 7;
 /// Games offered, at most.
 const GAMES: usize = 40;
 
@@ -162,17 +160,16 @@ impl App {
     }
 
     pub fn act_avatar_pick(&mut self, a: Act) {
-        let n = self.avatar_pick.as_ref().map_or(0, |p| p.picks.len()) as i32;
-        let i = self.idx.max(0);
-        let to = |j: i32| j.clamp(0, (n - 1).max(0));
+        let n = self.avatar_pick.as_ref().map_or(0, |p| p.picks.len());
+        let i = self.idx.max(0) as usize;
         match a {
-            Act::Left if i % COLS as i32 > 0 => self.move_focus(Z_AVATAR, i - 1),
-            Act::Right if i + 1 < n && (i + 1) % COLS as i32 != 0 => self.move_focus(Z_AVATAR, i + 1),
-            Act::Up if i >= COLS as i32 => self.move_focus(Z_AVATAR, i - COLS as i32),
-            Act::Down if i + (COLS as i32) < n => self.move_focus(Z_AVATAR, to(i + COLS as i32)),
-            Act::Confirm => self.avatar_choose(i as usize),
+            Act::Confirm => self.avatar_choose(i),
             Act::Back => { self.avatar_pick = None; self.back_soft(); }
-            _ => {}
+            // As many to a row as the window fits (AppState.avatar-cols).
+            _ => {
+                let cols = self.ui().st().get_avatar_cols() as usize;
+                if let Some(to) = crate::profile_page::grid_move(i, n, cols, 2, a) { self.move_focus(Z_AVATAR, to as i32); }
+            }
         }
     }
 
@@ -212,8 +209,9 @@ impl App {
         }
     }
 
-    /// The picture chosen in the folder picker (PickFor::Picture).
-    pub fn avatar_from_file(&mut self, path: &Path) {
+    /// The picture chosen in the folder picker (PickFor::Picture), or a capture's (src/media.rs).
+    /// False: it can't be used (said).
+    pub fn avatar_from_file(&mut self, path: &Path) -> bool {
         match from_file(path) {
             Ok(p) => {
                 self.avatar_set(p.to_string_lossy().into_owned());
@@ -221,12 +219,14 @@ impl App {
                 // The grid under the picker goes too.
                 if self.overlay == Overlay::Avatar {
                     self.avatar_pick = None;
-                    self.back();
+                    self.leave(true, |_| {});
                 }
+                true
             }
             Err(e) => {
                 audio::play(Sound::Error);
                 self.toast(&tr!("Couldn't use that picture"), &e, "alert", crate::toast::FAILED);
+                false
             }
         }
     }

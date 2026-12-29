@@ -2626,10 +2626,6 @@ msgstr ""
 msgid "{program} isn't installed"
 msgstr ""
 
-#: src/os/system_ui.rs
-msgid "Cable · Connected"
-msgstr ""
-
 #. With a cable in, Wi-Fi stays connected but isn't the one used.
 #: src/os/system_ui.rs
 msgid "Connected · backup"
@@ -2637,10 +2633,6 @@ msgstr ""
 
 #: src/os/system_ui.rs src/settings.rs
 msgid "Connecting…"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Couldn't connect: check the password and try again"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2678,15 +2670,7 @@ msgid "Install SwarmPlayOS on this PC"
 msgstr ""
 
 #: src/os/system_ui.rs
-msgid "Looking for Wi-Fi…"
-msgstr ""
-
-#: src/os/system_ui.rs
 msgid "More networks…"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Not connected · choose Wi-Fi"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2710,31 +2694,7 @@ msgid "Pairing…"
 msgstr ""
 
 #: src/os/system_ui.rs
-msgid "Press a network to join"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press a network to join · the cable is used while it's plugged in"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press again to forget it"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press to connect · press again to forget"
-msgstr ""
-
-#: src/os/system_ui.rs
 msgid "Press to restart and update · now running {}"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press to see Wi-Fi networks"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Press twice to forget it"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -2760,10 +2720,6 @@ msgstr ""
 
 #: src/os/system_ui.rs
 msgid "Weak"
-msgstr ""
-
-#: src/os/system_ui.rs
-msgid "Wi-Fi isn't available: {e}"
 msgstr ""
 
 #: src/os/system_ui.rs
@@ -7233,4 +7189,1265 @@ msgstr ""
 
 #: ui/screens/boot.slint
 msgid "Getting your games ready…"
+msgstr ""
+
+#: src/settings.rs
+msgid "Power saving"
+msgstr ""
+
+#: src/settings.rs
+msgid "Game picture"
+msgstr ""
+
+#: src/settings.rs
+msgid "Microphone"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Input device"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "The microphone games and voice chat listen to"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Microphone level"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "How loud others hear you · lower it if your voice breaks up"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Mute microphone"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Nobody hears you, in any game or app"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Couldn't change the microphone"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Play a test sound"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "First from the left, then from the right"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Left speaker"
+msgstr ""
+
+#: src/mic_ui.rs
+msgid "Right speaker"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "{} s"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "{}% · Charging"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Press to make it vibrate, to know which one it is"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Press to try its buttons"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Test controller"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Its buttons, sticks and triggers light up as you try them"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Vibration in menus"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "A slight touch as you move, choose and reach the end of a list · games vibrate as they always do"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Hold the PS button for"
+msgstr ""
+
+#: src/pad_ui.rs
+msgid "Held this long it goes Home · a short press opens the Control Center · F1 on a keyboard"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Every button works"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "buttons tried"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Press each button, move the sticks and pull the triggers: what works lights up"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Turn on a controller, or connect it with a cable"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Hold to go back"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Hold to vibrate"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Vibrate"
+msgstr ""
+
+#: ui/screens/pad-test.slint
+msgid "Vibrating…"
+msgstr ""
+
+#: src/background.rs
+msgid "Downloads and sharing go on. Press the Xbox button, or open SwarmPlay again, to bring it back."
+msgstr ""
+
+#: src/onboard.rs
+msgid "Hold the pair button on top of the controller until the Xbox button flashes fast, then pair it here"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "The Xbox button in a game: the panel over it · hold it: Home · View: a screenshot or a clip"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, Xbox button → FPS changes it"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, Xbox button → Frames changes it"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Installed · log out and in once, then press the Xbox button in a game"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Ready: press the Xbox button while a game runs"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "In Steam's Game Mode, the Xbox button opens Steam's overlay"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "{} has no way to show it over games: the Xbox button brings SwarmPlay up instead"
+msgstr ""
+
+#: src/pad_kind.rs
+msgid "Button icons"
+msgstr ""
+
+#: src/pad_kind.rs
+msgid "Automatic shows the buttons of the controller you're using"
+msgstr ""
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the PS button on your controller"
+msgstr ""
+
+#: src/pad_kind.rs ui/screens/boot.slint
+msgid "Press the Xbox button on your controller"
+msgstr ""
+
+#: src/present.rs
+msgid "Your screenshots and recordings show here: in a game, View (or Share) takes one."
+msgstr ""
+
+#: src/present.rs
+msgid "In the game, View takes a screenshot or a clip"
+msgstr ""
+
+#: src/settings.rs
+msgid "SwarmPlay starts in the background when you log in · the Xbox button brings it up"
+msgstr ""
+
+#: ui/app.slint
+msgid "Xbox button  to see it"
+msgstr ""
+
+#: ui/downloads.slint
+msgid "Switch filters with LB and RB."
+msgstr ""
+
+#: ui/screens/media.slint
+msgid "In a game, press View for screenshots and recordings · hold it for a screenshot at once"
+msgstr ""
+
+#: ui/screens/launch.slint
+msgid "Control Center · hold for Home"
+msgstr ""
+
+#: ui/screens/launch.slint
+msgid "Captures · hold for a screenshot"
+msgstr ""
+
+#: src/settings.rs
+msgid "High contrast"
+msgstr ""
+
+#: src/settings.rs
+msgid "Solid panels, brighter words and stronger outlines"
+msgstr ""
+
+#: src/settings.rs
+msgid "Bold text"
+msgstr ""
+
+#: src/settings.rs
+msgid "Heavier letters on every screen and over your games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Press to check again, after a new driver for example"
+msgstr ""
+
+#: src/about.rs
+msgid "12-hour"
+msgstr ""
+
+#: src/about.rs
+msgid "24-hour"
+msgstr ""
+
+#: src/about.rs
+msgid "Clock"
+msgstr ""
+
+#: src/about.rs
+msgid "Automatic follows the language"
+msgstr ""
+
+#: src/about.rs
+msgid "SwarmPlay version"
+msgstr ""
+
+#: src/about.rs
+msgid "Kernel"
+msgstr ""
+
+#: src/about.rs
+msgid "Processor"
+msgstr ""
+
+#: src/about.rs
+msgid "{n} core"
+msgid_plural "{n} cores"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/about.rs
+msgid "Memory"
+msgstr ""
+
+#: src/about.rs
+msgid "Graphics card"
+msgstr ""
+
+#: src/about.rs
+msgid "Graphics driver"
+msgstr ""
+
+#: src/about.rs
+msgid "IP address"
+msgstr ""
+
+#: src/about.rs
+msgid "Reset settings"
+msgstr ""
+
+#: src/about.rs
+msgid "Every setting as it came · games, downloads, saves and users stay"
+msgstr ""
+
+#: src/about.rs
+msgid "Nothing changed: couldn't keep a copy of the settings ({e})"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Reset settings?"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Every setting goes back to how it came, and SwarmPlay starts again. Your games, downloads, saves and users stay, with your folders, VPN and remote play."
+msgstr ""
+
+#: src/os/power.rs
+msgid "Reset"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "In {n} hour"
+msgid_plural "In {n} hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/os/power_ui.rs
+msgid "In {m} minutes"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "When downloads finish"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Power saver"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Balanced"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode in 1 minute"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Open this notification to keep the PC on"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode waits"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Something is downloading again"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "The PC stays on"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "The sleep timer is off"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode at {}"
+msgstr ""
+
+#: src/os/power_ui.rs src/control_center.rs
+msgid "Sleep timer"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode once the downloads finish"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Keep the screen on while playing"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "A controller doesn't count as activity for the PC, which could turn the screen off in the middle of a game"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Stay awake while downloading"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "The PC doesn't go to sleep by itself while games download or install · the screen can still turn off"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode by itself, a game and all · you're told a minute before"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Performance profile"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Performance runs games faster · Power saver is quieter and lasts longer on the battery"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Battery charge limit"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Stops charging at {end}%: a laptop that stays plugged in keeps its battery healthy for longer"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Brightness"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "This laptop's own screen · ◂ ▸ change it"
+msgstr ""
+
+msgid "Hold the Xbox button for"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Accessories"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Controller settings"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Sound settings"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Show {}"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Restore the default order"
+msgstr ""
+
+#: src/control_center.rs
+msgid "{n} controller connected"
+msgid_plural "{n} controllers connected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/os/power.rs
+msgid "Close {}?"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Progress you haven't saved will be lost."
+msgstr ""
+
+#: src/onboard.rs
+msgid "With a USB cable, or press any key to pair it over Bluetooth"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "it didn't answer. Is it on, and near?"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "it turned this PC down. Put it in pairing mode and try again"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "a switch or key on the PC keeps Bluetooth off"
+msgstr ""
+
+#: src/os/bluetooth.rs
+msgid "this PC isn't ready for it. Try again in a moment"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Not running"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "The adapter is there, but the system's Bluetooth service (BlueZ) doesn't answer"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "For wireless controllers and headphones"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Turn it on for wireless controllers and headphones"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Connected · {n}%"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Your devices"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Add a device"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Still searching: pair it once the search ends"
+msgstr ""
+
+#: src/os/bt_ui.rs src/os/net_ui.rs
+msgid "Disconnect"
+msgstr ""
+
+#: src/os/bt_ui.rs src/os/net_ui.rs
+msgid "Connect"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Forget this device"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Couldn't disconnect: {e}"
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "Disconnects: {}."
+msgstr ""
+
+#: src/os/bt_ui.rs
+msgid "To turn it on again you'll need a cable for the controller, or a keyboard or mouse."
+msgstr ""
+
+#: src/os/net.rs
+msgid "this account can't change the network. Ask whoever looks after this PC"
+msgstr ""
+
+#: src/os/net.rs
+msgid "it's out of reach"
+msgstr ""
+
+#: src/os/net.rs
+msgid "the router didn't give this PC an address"
+msgstr ""
+
+#: src/os/net.rs
+msgid "it took too long to answer"
+msgstr ""
+
+#: src/os/net.rs
+msgid "there's no Wi-Fi on this PC"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Wi-Fi is off · turn it on, or plug in a cable"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Plug in a network cable"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Choose a network below, or plug in a cable"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Signal: {}"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The internet works"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "This network wants you to sign in: open a web page in a browser"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "No internet"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Router"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Wi-Fi band"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "MAC address"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Test the connection"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Test"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Tries the router, then the internet, and says where it stops"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "A network cable works as it is · a USB Wi-Fi adapter adds it"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "A switch or key on the PC keeps it off"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Saved"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Needs a user name"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Looking for networks…"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "No networks found"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Look again"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Networks"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Join a hidden network"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "One that doesn't show its name in the list: you type it"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Forget this network"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "It asks for a user name and a certificate: join it once in your system's network settings"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Type its name exactly, capitals and all"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The saved password doesn't work"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Testing…"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Someone is playing remotely right now: they'd be cut off, and only someone at this PC could connect it again."
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Remote play is on: your devices won't reach this PC until it's connected again."
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Everything works: the router and the internet answer"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "Not connected to any network"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The router answers, but the internet doesn't · restart the router, or ask your provider"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The router doesn't answer · move closer to it, or connect again"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "The internet answers, but can't find sites by name (DNS) · restart the router"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Turn Bluetooth off?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Turn Wi-Fi off?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Disconnect from {}?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Forget {}?"
+msgstr ""
+
+#: src/os/system_ui.rs
+msgid "Forget"
+msgstr ""
+
+#: src/os/wifi_join.rs
+msgid "The saved password doesn't work: type it again"
+msgstr ""
+
+#: src/os/wifi_join.rs
+msgid "Hidden · leave the password empty if it has none"
+msgstr ""
+
+#: src/os/wifi_join.rs
+msgid "It has a password: type it"
+msgstr ""
+
+#: src/settings.rs
+msgid "Controllers and Bluetooth"
+msgstr ""
+
+#: src/os/net_ui.rs
+msgid "{n} download waits until it's connected again."
+msgid_plural "{n} downloads wait until it's connected again."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/present.rs
+msgid "The first time takes a moment. After that it opens at once."
+msgstr ""
+
+#: src/present.rs
+msgid "SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."
+msgstr ""
+
+#: src/present.rs
+msgid "Clear them to see every game, or choose others in Sort and filter."
+msgstr ""
+
+#: src/present.rs
+msgid "Clear filters"
+msgstr ""
+
+#: src/present.rs
+msgid "Your filters hide what you're looking for"
+msgstr ""
+
+#: src/present.rs
+msgid "There are games that match “{}”, just not with these filters."
+msgstr ""
+
+#: src/present.rs
+msgid "Check the spelling, or type less of the name. Initials work too (gow finds God of War), and so does a genre, like racing."
+msgstr ""
+
+#: src/present.rs
+msgid "Clear search"
+msgstr ""
+
+#: ui/downloads.slint
+msgid "Pick a game in the Store and press Download. It installs by itself when it's done."
+msgstr ""
+
+#: ui/screens/games.slint
+msgid "The games you install show up here, with the space each one takes: move them to another drive, or delete them."
+msgstr ""
+
+#: ui/screens/library.slint
+msgid "Nothing in the Store yet"
+msgstr ""
+
+#: src/picture.rs
+msgid "No limit"
+msgstr ""
+
+#: src/picture.rs
+msgid "{} fps"
+msgstr ""
+
+#: src/picture.rs
+msgid "Sharp (FSR)"
+msgstr ""
+
+#: src/picture.rs
+msgid "Sharp (NIS)"
+msgstr ""
+
+#: src/picture.rs
+msgid "Whole pixels"
+msgstr ""
+
+#: src/picture.rs
+msgid "Pixel art"
+msgstr ""
+
+#: src/picture.rs
+msgid "Smooth"
+msgstr ""
+
+#: src/picture.rs
+msgid "The game's own frames: frame generation adds its frames on top"
+msgstr ""
+
+#: src/picture.rs
+msgid "Steadier, cooler and quieter · from the next game"
+msgstr ""
+
+#: src/picture.rs
+msgid "Every pixel as a whole square, with a border when it doesn't fit"
+msgstr ""
+
+#: src/picture.rs
+msgid "Clean edges for old 2D games, at any size"
+msgstr ""
+
+#: src/picture.rs
+msgid "For a game drawing smaller than the screen: how it's made to fill it · from the next game"
+msgstr ""
+
+#: src/picture.rs
+msgid "The screen waits for each frame: smoother, no tearing · your desktop's own VRR setting must be on too"
+msgstr ""
+
+#: src/picture.rs
+msgid "Brighter lights and richer colors, in games that have it · your desktop's own HDR setting must be on too"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "Frame rate limit"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "Upscaling"
+msgstr ""
+
+#: src/picture.rs
+msgid "Sharpness"
+msgstr ""
+
+#: src/picture.rs
+msgid "Higher brings out edges, and noise with them · from the next game"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "Variable refresh rate (VRR)"
+msgstr ""
+
+#: src/picture.rs src/game_settings.rs
+msgid "HDR"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Play in Gamescope"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Use Settings for everything"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Game settings · {} changed"
+msgstr ""
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Game settings"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Show on Home and in Game Library"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Hide from Home and Game Library"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "{} is hidden"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "{} shows again"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "On Home and in Game Library"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Plays as Settings has it"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "{n} setting of its own"
+msgid_plural "{n} settings of its own"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/game_settings.rs
+msgid "Playing now: most changes count from the next time it starts"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Off if this game has trouble starting in it"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Makes frames between the game's, up to this many for each"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Simple: the frame rate · Detailed: CPU, GPU and memory"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Forgets what this game has of its own"
+msgstr ""
+
+#: src/game_settings.rs ui/screens/game-settings.slint
+msgid "Hidden games"
+msgstr ""
+
+#: src/game_settings.rs
+msgid "Still installed, only out of Home and Game Library · bring them back here"
+msgstr ""
+
+#: ui/screens/game-settings.slint
+msgid "As in Settings"
+msgstr ""
+
+#: ui/screens/game-settings.slint
+msgid "Installed, but not on Home or in Game Library. Search still finds them."
+msgstr ""
+
+#: src/present.rs src/store.rs
+msgid "Hidden"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Close {game}?"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Progress you haven't saved in the game is lost."
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Saving recent gameplay…"
+msgstr ""
+
+#: src/media.rs
+msgid "Avatar changed"
+msgstr ""
+
+#: src/media.rs
+msgid "Delete {n} capture?"
+msgid_plural "Delete {n} captures?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/media.rs
+msgid "Delete this screenshot?"
+msgstr ""
+
+#: src/media.rs
+msgid "Delete this video clip?"
+msgstr ""
+
+#: src/media.rs
+msgid "It can't be brought back."
+msgstr ""
+
+#: src/media.rs
+msgid "They can't be brought back."
+msgstr ""
+
+#: src/media.rs
+msgid "{month} {day}"
+msgstr ""
+
+#: src/media.rs
+msgid "{month} {year}"
+msgstr ""
+
+#: src/media.rs
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/media.rs
+msgid "On Welcome and behind Settings"
+msgstr ""
+
+#: src/media.rs
+msgid "Select several"
+msgstr ""
+
+#: src/media.rs
+msgid "Show in folder"
+msgstr ""
+
+#: src/media.rs
+msgid "Use as wallpaper"
+msgstr ""
+
+#: src/media.rs
+msgid "Use as your avatar"
+msgstr ""
+
+#: src/media.rs
+msgid "Wallpaper changed"
+msgstr ""
+
+#: src/profile_card.rs src/profile_page.rs
+msgid "{n} trophy"
+msgid_plural "{n} trophies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Most recent"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Grade"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Name"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Progress"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "In {n} game"
+msgid_plural "In {n} games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Your latest {0} of {1} · the Media gallery has them all"
+msgstr ""
+
+#: src/hub_page.rs src/versions.rs
+msgid "On Linux"
+msgstr ""
+
+#: src/versions.rs
+msgid "Windows game"
+msgstr ""
+
+#: src/versions.rs
+msgid "ProtonDB · Wine"
+msgstr ""
+
+#: src/versions.rs
+msgid "ProtonDB · runs with Wine"
+msgstr ""
+
+#: src/versions.rs
+msgid "Runs with"
+msgstr ""
+
+#: src/versions.rs
+msgid "Windows game · runs with"
+msgstr ""
+
+#: ui/screens/hub.slint
+msgid "Community reports"
+msgstr ""
+
+#: ui/screens/hub.slint
+msgid "Technical details"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Sort: {}"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Overview"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Latest trophies"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "Latest captures"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "No trophies yet"
+msgstr ""
+
+#: ui/screens/profile.slint
+msgid "PS4 games keep them when shadPS4 has the trophy key"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Your result"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "On Windows"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Last tested"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Tested on"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Publisher"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Players"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Title ID"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Region"
+msgstr ""
+
+#: src/hub_page.rs src/installer.rs
+msgid "Update"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Sharing it (seeders)"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Getting it (leechers)"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Counted"
+msgstr ""
+
+#: src/hub_page.rs src/overlay.rs
+msgid "Version"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Developer"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Format"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Console firmware"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Screen languages"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Voice languages"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Source"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Installed version"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Location"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Download size"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Metacritic"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Steam"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Starts with"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "The game"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Test results"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "This release"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "On this PC"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Latest: {}"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "{n} trophy to earn"
+msgid_plural "{n} trophies to earn"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/hub_page.rs
+msgid "Your captures"
+msgstr ""
+
+#: src/hub_page.rs
+msgid "Game files"
+msgstr ""
+
+#: src/profile_page.rs
+msgid "Game played"
+msgid_plural "Games played"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Trophy"
+msgid_plural "Trophies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/profile_page.rs
+msgid "Capture"
+msgid_plural "Captures"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/game_settings.rs
+msgid "Settings → Games → Hidden games"
+msgstr ""
+
+#: ui/screens/game-library.slint
+msgid "Your games are hidden"
+msgstr ""
+
+#: ui/screens/game-library.slint
+msgid "Bring them back in Settings → Games → Hidden games."
 msgstr ""

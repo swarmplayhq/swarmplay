@@ -1,8 +1,12 @@
 //! The in-game overlay, as on a console: with a game in front, the PS button brings a panel up
 //! over it (ui/overlay.slint), and a tap or ○ gives the game back. Holding PS goes to SwarmPlay's
-//! Home. Share opens the Create menu (a screenshot, a recording, the last minutes saved, the Media
-//! gallery), as a console's; held, it takes a screenshot at once. Notifications show over the game
-//! too, without taking its input.
+//! Home. Share opens the Create menu (the latest captures, a screenshot, a recording, the last
+//! minutes saved, the Media gallery), as a console's; held, it takes a screenshot at once.
+//! Notifications show over the game too, without taking its input.
+//!
+//! The panel is the launcher's Control Center (src/control_center.rs) over the game: a card for each
+//! thing going on, then a row of icons in the same order (`panel_items`). What an icon has to show
+//! opens in a card over the row (`Open`), so the game is left only for a page of the launcher's.
 //!
 //! Where the panel is drawn:
 //! - A game in its own Gamescope (src/gamescope.rs, the usual way on a desktop): by a helper on
@@ -18,7 +22,8 @@ use crate::sys::libc;
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::overlay::{self, Desktop, Helper};
-use crate::overlay_host::{self, Event, Host, OvState, Toast};
+use crate::os::power::Power;
+use crate::overlay_host::{self, Card, Event, Host, Item, OvState, Row, Sheet, Shot, Toast};
 use crate::settings::SId;
 use crate::{OverlayWindow, SettingData, ToastData};
 use slint::ComponentHandle;
@@ -27,11 +32,80 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tr::tr;
 
-/// Items of the panel: the top row, then the bottom row (ui/overlay.slint's order).
-const TOP: usize = 5;
-const ITEMS: usize = 13;
-/// The Create menu's items: Screenshot, Record, Save recent gameplay, Media gallery.
-const CREATE: i32 = 4;
+/// Rows of an open card that show at once (the notifications can be a hundred).
+const ROWS: usize = 6;
+/// The Create menu's captures, at most.
+const SHOTS: usize = 10;
+
+/// What the panel has to show now, for `panel_items`.
+#[derive(Clone, Copy, Default)]
+struct Has { recording: bool, downloading: bool, sound: bool, mic: bool, pad: bool, fps: bool, frames: bool }
+
+/// The panel's items in focus order: the game's two buttons and a card for each thing going on, then
+/// the round icons, in the Control Center's order; the count returned is how many come before the
+/// icons. What this PC doesn't have (a microphone, MangoHud) has no icon.
+fn panel_items(h: Has) -> (Vec<&'static str>, usize) {
+    let mut items = vec!["resume", "stop", "activity"];
+    if h.recording { items.push("recording"); }
+    if h.downloading { items.push("downloading"); }
+    let top = items.len();
+    let icons = [("home", true), ("notes", true), ("downloads", true), ("sound", h.sound), ("mic", h.mic), ("pad", h.pad), ("create", true),
+        ("fps", h.fps), ("frames", h.frames), ("settings", true), ("power", true)];
+    items.extend(icons.iter().filter(|(_, on)| *on).map(|(id, _)| *id));
+    (items, top)
+}
+
+/// Where the focus goes when the items change under it (the microphone read a moment after the panel
+/// opened, a recording stopped): it stays on the same one; if that's gone, on what took its place.
+fn follow<T: PartialEq>(was: &[T], now: &[T], idx: usize) -> usize {
+    was.get(idx).and_then(|id| now.iter().position(|n| n == id)).unwrap_or(idx.min(now.len().saturating_sub(1)))
+}
+
+/// The first row shown of `n`, `ROWS` at a time, so that `sel` is among them: moved only as far as needed.
+fn first_shown(first: usize, sel: usize, n: usize) -> usize {
+    first.min(sel).max((sel + 1).saturating_sub(ROWS)).min(n.saturating_sub(ROWS))
+}
+
+/// What an icon (or Close game) opened over the row.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Open {
+    Notes,
+    Downloads,
+    Sound,
+    Pads,
+    Power,
+    /// Turn off or restart the PC: asked first.
+    Sure(Power),
+    /// Close the game: asked first.
+    Close,
+}
+
+/// The panel's own state (App::ov_panel).
+#[derive(Default)]
+pub struct Panel {
+    /// The items as last shown, for the focus to follow (`follow`): the panel's, or the Create menu's.
+    items: Vec<String>,
+    open: Option<Open>,
+    /// The row chosen on the open card, and the first one shown.
+    sel: usize,
+    first: usize,
+    /// The card as last shown: it keeps its words while it fades out.
+    last: Sheet,
+    /// Notifications not read before the card opened: marked on it still.
+    fresh: Vec<u64>,
+    /// Whether there's a downloads card is settled as the panel opens: one that finished under your
+    /// thumb would move every item along.
+    downloading: bool,
+    /// The latest captures, on the Create menu.
+    shots: Vec<Shot>,
+    paths: Vec<String>,
+    /// The Create menu was opened from the panel: ○ goes back to it.
+    from_panel: bool,
+    /// The recent play is being saved: a second press waits for it.
+    saving: bool,
+    /// When it last began to close: a screenshot waits for it to be off the screen.
+    closed: Option<std::time::Instant>,
+}
 
 /// "Save recent gameplay"'s lengths, in seconds (0: off).
 pub const REPLAY_SECS: [u32; 5] = [0, 30, 60, 300, 900];
@@ -75,6 +149,8 @@ impl App {
     /// Every second: the helper of the running game's Gamescope (started once Gamescope has given
     /// the game its display; gone with the game), its recent play kept, and old capture pieces gone.
     pub fn gs_tick(&mut self) {
+        // The sound and the microphone read once before the panel first opens: its icons are right at once.
+        if !self.live.is_empty() && self.sound_polled == 0.0 { self.sound_poll(); }
         let session = self.live.first().filter(|s| s.own).and_then(|s| s.gamescope.clone().map(|info| (s.pid, info)));
         match session {
             Some((pid, info)) => {
@@ -159,6 +235,8 @@ impl App {
             w.global::<crate::Theme>().set_glow(t.get_glow());
             w.global::<crate::MotionPrefs>().set_k(main.global::<crate::MotionPrefs>().get_k());
             w.global::<crate::FocusPrefs>().set_big(main.global::<crate::FocusPrefs>().get_big());
+            w.global::<crate::LookPrefs>().set_contrast(main.global::<crate::LookPrefs>().get_contrast());
+            w.global::<crate::LookPrefs>().set_bold(main.global::<crate::LookPrefs>().get_bold());
         }
     }
 
@@ -214,8 +292,7 @@ impl App {
         } else {
             std::thread::spawn(|| { overlay::focus_main(); });
         }
-        if self.overlay == Overlay::ControlCenter { self.back(); }
-        if self.view != 0 { self.switch_view(0, true); }
+        self.go_home();
         audio::play(Sound::Select);
     }
 
@@ -228,10 +305,7 @@ impl App {
     pub fn ov_create(&mut self) {
         if self.ov_open {
             if self.ov_create_menu { return self.ov_close(true); }
-            self.ov_create_menu = true;
-            self.ov_idx = 0;
-            audio::play(Sound::Select);
-            return self.ov_push();
+            return self.ov_to_create(true);
         }
         if self.ov_hosted() && self.in_game() { return self.ov_show_as(true); }
         match (overlay::desktop(), self.ov_helper) {
@@ -241,14 +315,52 @@ impl App {
         }
     }
 
+    /// The Create menu in the panel's place, on Take screenshot.
+    fn ov_to_create(&mut self, from_panel: bool) {
+        self.ov_panel.open = None;
+        self.ov_panel.from_panel = from_panel;
+        self.ov_create_menu = true;
+        self.ov_panel.items = self.create_items();
+        self.ov_idx = self.ov_panel.shots.len() as i32;
+        if from_panel { audio::play(Sound::Select); }
+        self.ov_push();
+        self.ov_read_shots();
+    }
+
+    /// The latest captures, in the background (a folder of hundreds takes a moment).
+    fn ov_read_shots(&self) {
+        std::thread::spawn(|| {
+            let found: Vec<_> = crate::media::list(&[crate::media::pictures_dir(), crate::media::videos_dir()]).into_iter().take(SHOTS).collect();
+            let paths: Vec<String> = found.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+            let shots: Vec<Shot> = found.iter().map(|p| {
+                let video = crate::media::is_video(&p.to_string_lossy());
+                let file = if video { crate::media::still_of(p) } else { p.clone() };
+                Shot { file: if file.is_file() { file.to_string_lossy().into_owned() } else { String::new() }, video, words: crate::media::caption(p) }
+            }).collect();
+            let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
+                if app.ov_panel.shots == shots { return; }
+                (app.ov_panel.shots, app.ov_panel.paths) = (shots, paths);
+                if app.ov_open { app.ov_push(); }
+            }));
+        });
+    }
+
     fn ov_show_as(&mut self, create: bool) {
         if self.ov_open { return; }
         self.ov_open = true;
         self.ov_create_menu = create;
         self.ov_idx = 0;
-        self.ov_confirm = false;
-        self.ov_vol_edit = false;
+        self.ov_panel.open = None;
+        self.ov_panel.last.on = false;
+        self.ov_panel.downloading = self.downloads.snapshot().iter().any(|j| j.state.active());
+        self.ov_panel.items.clear();
         self.ov_game = self.live.first().map(|s| s.pid);
+        if create {
+            self.ov_panel.from_panel = false;
+            self.ov_panel.items = self.create_items();
+            self.ov_idx = self.ov_panel.shots.len() as i32;
+        }
+        self.ov_read_shots();
         // The microphone and the volume as they are now (read in the background).
         self.sound_polled = 0.0;
         self.sound_poll();
@@ -319,6 +431,7 @@ impl App {
     pub fn ov_close(&mut self, to_game: bool) {
         if !self.ov_open { return; }
         self.ov_open = false;
+        self.ov_panel.closed = Some(std::time::Instant::now());
         // Still over the game: as quiet as the panel was, and heard with SwarmPlay hidden.
         audio::play(Sound::Close);
         audio::set_over_game(false);
@@ -406,58 +519,211 @@ impl App {
             format!("{} · {}", tr!("Played {n} time" | "Played {n} times" % n), tr!("Game Hub")))
     }
 
-    /// What the panel shows, as it is now.
-    fn ov_state(&self) -> OvState {
-        let game = self.live.first();
+    /// The panel's items now, and how many come before the icons.
+    fn panel_now(&self) -> (Vec<&'static str>, usize) {
+        panel_items(Has {
+            recording: self.recording.is_some(),
+            downloading: self.ov_panel.downloading,
+            sound: self.sound.volume.is_some(),
+            mic: self.sound.mic_muted.is_some(),
+            pad: !crate::gamepad::connected().is_empty(),
+            fps: crate::perf_hud::available(),
+            frames: crate::framegen::available(),
+        })
+    }
+
+    /// What the Create menu can do, after the captures. Without a graphics card encoder nothing is
+    /// ever kept to save, so that one isn't there; off, or a game out of Gamescope, it says so.
+    fn create_acts(&self) -> Vec<&'static str> {
+        let mut acts = vec!["shot", "record", "recent", "gallery"];
+        if !crate::gamescope::can_keep_recent() { acts.retain(|a| *a != "recent"); }
+        acts
+    }
+
+    fn create_items(&self) -> Vec<String> {
+        self.ov_panel.paths.iter().cloned().chain(self.create_acts().into_iter().map(String::from)).collect()
+    }
+
+    fn rec_time(&self) -> String {
+        self.recording.as_ref().map(|r| { let s = (crate::util::now_secs() - r.since).max(0.0) as u64; format!("{:02}:{:02}", s / 60, s % 60) }).unwrap_or_default()
+    }
+
+    /// The first download going on: its name, how far, and its bar.
+    fn download_card(&self) -> Card {
         let jobs = self.downloads.snapshot();
         let active: Vec<_> = jobs.iter().filter(|j| j.state.active()).collect();
-        let (dl_title, dl_sub, dl_progress) = match active.first() {
+        let (title, sub, frac) = match active.first() {
             Some(j) => {
-                let p = if j.total > 0 { j.done as f32 / j.total as f32 } else { 0.0 };
-                (j.name.clone(), format!("{:.0}%{}", p * 100.0, if active.len() > 1 { format!(" · {}", tr!("{} more", active.len() - 1)) } else { String::new() }), p)
+                let more = if active.len() > 1 { format!(" · {}", tr!("{} more", active.len() - 1)) } else { String::new() };
+                (j.name.clone(), format!("{:.0}%{more}", j.progress() * 100.0), j.progress())
             }
-            None => (tr!("Nothing downloading"), tr!("Open Downloads"), -1.0),
+            None => (tr!("Nothing downloading"), String::new(), -1.0),
         };
-        let rec_time = self.recording.as_ref().map(|r| { let s = (crate::util::now_secs() - r.since).max(0.0) as u64; format!("{:02}:{:02}", s / 60, s % 60) }).unwrap_or_default();
-        let capture_sub = match &self.last_capture {
-            _ if self.recording.is_some() => tr!("Recording · {}", rec_time),
-            Some(name) => tr!("Last: {name}", name),
-            None => tr!("Screenshots and recordings"),
+        Card { icon: "download".into(), kicker: tr!("Downloads"), title, sub, frac, hot: false }
+    }
+
+    fn panel_card(&self, id: &str) -> Card {
+        match id {
+            "recording" => Card { icon: "record".into(), kicker: tr!("Recording"), title: self.rec_time(), sub: tr!("Stop recording"), frac: -1.0, hot: true },
+            "downloading" => self.download_card(),
+            _ => {
+                let (title, sub) = self.activity_words();
+                Card { icon: "sparkle".into(), kicker: tr!("Activity"), title, sub, frac: -1.0, hot: false }
+            }
+        }
+    }
+
+    fn panel_icon(&self, id: &str) -> Item {
+        let s = &self.sound;
+        let (icon, label, sub) = match id {
+            "home" => ("home", tr!("Home"), String::new()),
+            "notes" => ("bell", tr!("Notifications"), self.notes.notes.first().map(|n| n.title.clone()).unwrap_or_else(|| tr!("Nothing new"))),
+            "downloads" => { let c = self.download_card(); ("download", tr!("Downloads"), if c.frac >= 0.0 { format!("{} · {}", c.title, c.sub) } else { c.title }) }
+            "sound" => ("sound", tr!("Sound"), self.volume_words()),
+            "mic" if s.mic_muted == Some(true) => ("mic-off", tr!("Microphone"), tr!("Muted")),
+            "mic" => ("mic", tr!("Microphone"), tr!("On")),
+            "pad" => ("gamepad", tr!("Controllers"), crate::battery::controllers().first().map(|b| battery_words(*b)).unwrap_or_default()),
+            "create" => ("camera", tr!("Create"), if self.recording.is_some() { tr!("Recording · {}", self.rec_time()) } else { String::new() }),
+            "fps" => ("gauge", "FPS".into(), crate::perf_hud::label(&self.playing_cfg().perf_hud)),
+            "frames" => { let now = self.playing_cfg().framegen; ("film", tr!("Frames"), crate::framegen::words(&now, crate::framegen::status().as_ref())) }
+            "settings" => ("gear", tr!("Settings"), String::new()),
+            _ => ("power", tr!("Power"), String::new()),
         };
-        let v = self.sound.volume;
+        Item {
+            icon: icon.into(), label, sub, off: false,
+            badge: if id == "notes" { self.notes.unread() as i32 } else { 0 },
+            hot: icon == "mic-off" || (id == "create" && self.recording.is_some()),
+        }
+    }
+
+    fn create_act(&self, id: &str) -> Item {
+        let item = |icon: &str, label: String| Item { icon: icon.into(), label, ..Default::default() };
+        match id {
+            "shot" => item("camera", tr!("Take screenshot")),
+            "record" if self.recording.is_some() => Item { hot: true, ..item("stop", tr!("Stop recording")) },
+            "record" => item("record", tr!("Start new recording")),
+            "recent" => { let (ok, sub) = self.replay_words(); Item { sub, off: !ok, ..item("retry", tr!("Save recent gameplay")) } }
+            _ => item("gallery", tr!("Media gallery")),
+        }
+    }
+
+    fn volume_words(&self) -> String {
+        match self.sound.volume { Some(_) if self.sound.muted => tr!("Muted"), Some(v) => format!("{v}%"), None => tr!("Not available") }
+    }
+
+    /// The open card: every row of it (`sheet_now` shows those that fit).
+    fn sheet_rows(&self, open: Open) -> (String, String, Vec<Row>) {
+        let choice = |icon: &str, label: String| Row { icon: icon.into(), label, ..Default::default() };
+        let cancel = || Row { label: tr!("Cancel"), ..Default::default() };
+        match open {
+            Open::Notes => {
+                let now = crate::util::now_secs();
+                let mut rows: Vec<Row> = self.notes.notes.iter().map(|n| Row { sub: n.body.clone(), value: crate::toast::age(now, n.time), kind: n.kind,
+                    unread: self.ov_panel.fresh.contains(&n.id), ..choice(&n.icon, n.title.clone()) }).collect();
+                let none = rows.is_empty();
+                if !none { rows.push(Row { danger: true, ..choice("trash", tr!("Clear all")) }); }
+                (tr!("Notifications"), if none { tr!("No notifications") } else { String::new() }, rows)
+            }
+            Open::Downloads => {
+                let mut rows: Vec<Row> = self.ov_jobs().into_iter().map(|j| {
+                    let pct = format!("{:.0}%", j.progress() * 100.0);
+                    Row { sub: if j.state.active() { if j.eta.is_empty() { tr!("Downloading") } else { j.eta.clone() } } else { tr!("Paused") },
+                        value: pct, bar: j.progress(), ..choice("download", j.name) }
+                }).collect();
+                let none = rows.is_empty();
+                rows.push(choice("more", tr!("Open Downloads")));
+                (tr!("Downloads"), if none { tr!("Nothing downloading") } else { String::new() }, rows)
+            }
+            Open::Sound => {
+                let level = if self.sound.muted { 0.0 } else { self.sound.volume.map_or(0.0, |v| v as f32 / 100.0) };
+                let mut rows = vec![Row { value: self.volume_words(), bar: level, steps: true, ..choice("sound", tr!("Volume")) }];
+                if !self.sound.outputs.is_empty() {
+                    let now = self.sound.output.and_then(|i| self.sound.outputs.get(i)).map(|o| o.label.clone()).unwrap_or_else(|| tr!("Choose"));
+                    rows.push(Row { value: now, steps: true, ..choice("tv", tr!("Sound output")) });
+                }
+                (tr!("Sound"), String::new(), rows)
+            }
+            Open::Pads => {
+                let (names, levels) = (crate::gamepad::connected(), crate::battery::controllers());
+                // Which battery is whose isn't known: said only when there's no doubt.
+                let mut rows: Vec<Row> = names.iter().map(|n| Row { value: if names.len() == 1 && levels.len() == 1 { battery_words(levels[0]) } else { String::new() },
+                    ..choice("gamepad", n.clone()) }).collect();
+                rows.push(choice("gear", tr!("Controller settings")));
+                (tr!("Controllers"), String::new(), rows)
+            }
+            Open::Power => (tr!("Power"), String::new(), self.ov_power().into_iter().map(|(id, label)| choice(if id == "power_restart" { "retry" } else { "power" }, label)).collect()),
+            Open::Sure(what) => {
+                let (title, text, yes) = crate::os::power::pc_words(what, false, crate::os::system::on_os(), true).unwrap_or_default();
+                (title, text, vec![Row { danger: true, label: yes, ..Default::default() }, cancel()])
+            }
+            Open::Close => (tr!("Close {game}?", game = self.live.first().map(|s| s.name.clone()).unwrap_or_default()), tr!("Progress you haven't saved in the game is lost."),
+                vec![Row { danger: true, label: tr!("Close game"), ..Default::default() }, cancel()]),
+        }
+    }
+
+    /// The downloads the card lists: going on first, then paused.
+    fn ov_jobs(&self) -> Vec<crate::downloads::Job> {
+        let mut jobs: Vec<_> = self.downloads.snapshot().into_iter().filter(|j| j.state.active() || j.state == crate::downloads::State::Paused).collect();
+        jobs.sort_by_key(|j| !j.state.active());
+        jobs
+    }
+
+    /// The Power menu's choices for the PC. SwarmPlay's own wait for the game to be closed: they
+    /// aren't here.
+    fn ov_power(&self) -> Vec<(&'static str, String)> {
+        crate::control_center::power_menu(crate::os::system::on_os()).into_iter().filter(|(id, _)| id.starts_with("power_")).collect()
+    }
+
+    /// The open card as it shows; closed, as it last was, going away.
+    fn sheet_now(&mut self, items: &[&str], top: usize) -> Sheet {
+        let Some(open) = self.ov_panel.open else { self.ov_panel.last.on = false; return self.ov_panel.last.clone() };
+        let (title, text, rows) = self.sheet_rows(open);
+        let n = rows.len();
+        let p = &mut self.ov_panel;
+        p.sel = p.sel.min(n.saturating_sub(1));
+        p.first = first_shown(p.first, p.sel, n);
+        let id = match open { Open::Notes => "notes", Open::Downloads => "downloads", Open::Sound => "sound", Open::Pads => "pad", Open::Close => "", _ => "power" };
+        p.last = Sheet {
+            on: true, title, text,
+            at: items.iter().position(|i| *i == id).map_or(-1, |i| i as i32 - top as i32),
+            count: if n > ROWS { tr!("{0} of {1}", p.sel + 1, n) } else { String::new() },
+            sel: (p.sel - p.first) as i32,
+            keys: match open { Open::Notes if n > 0 => 1, Open::Sound => 2, _ => 0 },
+            rows: rows.into_iter().skip(p.first).take(ROWS).collect(),
+        };
+        p.last.clone()
+    }
+
+    /// What the panel shows, as it is now. The focus follows its item when others come or go.
+    fn ov_state(&mut self) -> OvState {
+        let (items, top) = self.panel_now();
+        let now: Vec<String> = if self.ov_create_menu { self.create_items() } else { items.iter().map(|i| i.to_string()).collect() };
+        self.ov_idx = follow(&self.ov_panel.items, &now, self.ov_idx.max(0) as usize) as i32;
+        self.ov_panel.items = now;
+        let sheet = self.sheet_now(&items, top);
+        let game = self.live.first();
         // The settings read once: a guard taken inside the struct below lives to its end, so a
         // second lock there (text_k() takes one too) would wait for itself, freezing the launcher.
-        let (hud, frames, reduce_motion, big_focus) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.framegen.clone(), c.reduce_motion, c.big_focus) };
+        let (reduce_motion, big_focus, high_contrast, bold_text) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
         let text_k = self.text_k();
-        let (replay_ok, replay_sub) = self.replay_words();
-        let (activity_title, activity_sub) = self.activity_words();
-        let unread = self.notes.unread();
         let ui = self.ui();
         let theme = ui.global::<crate::Theme>();
         OvState {
             open: self.ov_open,
-            create: self.ov_create_menu,
             idx: self.ov_idx,
             pad_hints: self.pad_hints,
+            pad_xbox: crate::pad_kind::xbox(),
             game_name: game.map(|s| s.name.clone()).unwrap_or_default(),
             game_time: game.map(|s| crate::util::fmt_duration_words(crate::util::now_secs() - s.since)).unwrap_or_default(),
-            confirm_close: self.ov_confirm,
-            vol_edit: self.ov_vol_edit,
-            dl_title, dl_sub, dl_progress,
-            capture_sub,
+            cards: items[2..top].iter().map(|id| self.panel_card(id)).collect(),
+            items: items[top..].iter().map(|id| self.panel_icon(id)).collect(),
+            sheet,
+            create: self.ov_create_menu,
+            create_back: self.ov_panel.from_panel,
+            shots: self.ov_panel.shots.clone(),
+            acts: self.create_acts().into_iter().map(|id| self.create_act(id)).collect(),
             recording: self.recording.is_some(),
-            rec_time,
-            replay_sub, replay_ok,
-            activity_title, activity_sub,
-            notif_count: unread as i32,
-            notif_sub: self.notes.notes.iter().find(|n| !n.read).map(|n| n.title.clone()).unwrap_or_default(),
-            volume: match v { Some(_) if self.sound.muted => tr!("Muted"), Some(v) => format!("{v}%"), None => tr!("Sound") },
-            volume_level: if self.sound.muted { 0.0 } else { v.map_or(0.0, |v| v as f32 / 100.0) },
-            mic: match self.sound.mic_muted { None => -1, Some(false) => 0, Some(true) => 1 },
-            perf_level: crate::perf_hud::index(&hud) as i32,
-            perf_label: if crate::perf_hud::available() { crate::perf_hud::label(&hud) } else { tr!("Not installed") },
-            gen_level: crate::framegen::index(&frames) as i32,
-            gen_label: if crate::framegen::available() { crate::framegen::words(&frames, crate::framegen::status().as_ref()) } else { tr!("Not installed") },
+            rec_time: self.rec_time(),
             pad_battery: crate::battery::controllers().first().map(|b| format!("{}%", b.percent)).unwrap_or_default(),
             clock: self.clock.clone(),
             toast: self.ov_toast_now.clone(),
@@ -468,6 +734,8 @@ impl App {
             reduce_motion,
             text_k,
             big_focus,
+            high_contrast,
+            bold_text,
         }
     }
 
@@ -492,62 +760,153 @@ impl App {
     /// The controller (or the keyboard) while the panel is up.
     pub fn ov_act(&mut self, a: Act) {
         if self.ov_create_menu { return self.ov_create_act(a); }
-        let i = self.ov_idx.clamp(0, ITEMS as i32 - 1) as usize;
-        // Sound, after ✕: ◂ ▸ turn the volume down and up; ✕, ○ (or moving up) are done with it.
-        if self.ov_vol_edit {
-            match a {
-                Act::Left | Act::Right => { self.sound_change(crate::settings::SId::SoundVolume, if a == Act::Left { -1 } else { 1 }); }
-                Act::Confirm | Act::Back | Act::Up | Act::Down => { self.ov_vol_edit = false; audio::play(Sound::Back); }
-                _ => {}
-            }
-            return self.ov_push();
-        }
-        if let Some(to) = crate::control_center::step(ITEMS, TOP, i, a) {
-            self.ov_idx = to as i32;
-            self.ov_confirm = false;
-            audio::play(Sound::Move);
-            return self.ov_push();
-        }
+        if let Some(open) = self.ov_panel.open { return self.ov_sheet_act(open, a); }
+        let (items, top) = self.panel_now();
+        let i = (self.ov_idx.max(0) as usize).min(items.len() - 1);
+        if let Some(to) = crate::control_center::step(items.len(), top, i, a) { return self.ov_move(to); }
         match a {
             Act::Back => self.ov_close(true),
-            Act::Confirm => self.ov_choose(i),
+            Act::Confirm => self.ov_choose(items[i]),
             // The panel's edge.
             Act::Up | Act::Down | Act::Left | Act::Right => audio::play(Sound::Boundary),
             _ => {}
         }
     }
 
-    /// The Create menu: ◂ ▸ between its four, ✕ picks, ○ back to the game.
+    fn ov_move(&mut self, to: usize) {
+        self.ov_idx = to as i32;
+        audio::play(Sound::Move);
+        self.ov_push();
+    }
+
+    /// The Create menu: the captures, what it can do under them; ○ back to the panel, or the game.
     fn ov_create_act(&mut self, a: Act) {
+        let items = self.create_items();
+        let (i, top) = ((self.ov_idx.max(0) as usize).min(items.len() - 1), self.ov_panel.paths.len());
+        if let Some(to) = crate::control_center::step(items.len(), top, i, a) { return self.ov_move(to); }
         match a {
-            Act::Left if self.ov_idx > 0 => { self.ov_idx -= 1; audio::play(Sound::Move); self.ov_push(); }
-            Act::Right if self.ov_idx + 1 < CREATE => { self.ov_idx += 1; audio::play(Sound::Move); self.ov_push(); }
-            Act::Confirm => self.ov_create_choose(self.ov_idx),
+            Act::Confirm => self.ov_create_choose(&items[i]),
+            Act::Back if self.ov_panel.from_panel => {
+                let (items, _) = self.panel_now();
+                self.ov_create_menu = false;
+                self.ov_idx = items.iter().position(|i| *i == "create").unwrap_or(0) as i32;
+                self.ov_panel.items = items.iter().map(|i| i.to_string()).collect();
+                audio::play(Sound::Back);
+                self.ov_push();
+            }
             Act::Back => self.ov_close(true),
-            Act::Left | Act::Right => audio::play(Sound::Boundary),
+            Act::Up | Act::Down | Act::Left | Act::Right => audio::play(Sound::Boundary),
             _ => {}
         }
     }
 
-    fn ov_create_choose(&mut self, i: i32) {
-        match i {
-            0 => self.ov_capture(),
-            1 => self.ov_record(),
-            2 => self.ov_save_recent(),
-            _ => {
-                // To SwarmPlay, the game going on behind it, the gallery open.
-                self.ov_home();
-                self.open_media();
-            }
+    fn ov_create_choose(&mut self, id: &str) {
+        match id {
+            "shot" => self.ov_capture(),
+            "record" => self.ov_record(),
+            "recent" => self.ov_save_recent(),
+            // To SwarmPlay, the game going on behind it, the gallery open: on the capture chosen.
+            "gallery" => { self.ov_home(); self.open_media(); }
+            path => { let path = path.to_string(); self.ov_home(); self.open_gallery_at(Some(&path)); }
         }
     }
 
+    /// The open card has the controller: ▴ ▾ its rows, ✕ picks one, ◂ ▸ change a level, ○ closes it.
+    fn ov_sheet_act(&mut self, open: Open, a: Act) {
+        let n = self.sheet_rows(open).2.len();
+        let sel = self.ov_panel.sel;
+        match a {
+            Act::Up if sel > 0 => { self.ov_panel.sel -= 1; audio::play(Sound::Move); }
+            Act::Down if sel + 1 < n => { self.ov_panel.sel += 1; audio::play(Sound::Move); }
+            Act::Left | Act::Right if open == Open::Sound => {
+                self.sound_change(if sel == 0 { SId::SoundVolume } else { SId::SoundOut }, if a == Act::Left { -1 } else { 1 });
+            }
+            Act::Up | Act::Down | Act::Left | Act::Right => return audio::play(Sound::Boundary),
+            // Turning off asked, then not: back to Power's choices.
+            Act::Back if matches!(open, Open::Sure(_)) => { self.ov_open_sheet(Open::Power); return audio::play(Sound::Back); }
+            Act::Back => { self.ov_panel.open = None; audio::play(Sound::Back); }
+            // □: this notification goes.
+            Act::Trailer if open == Open::Notes && sel < self.notes.notes.len() => {
+                self.notes.notes.remove(sel);
+                self.notes.save();
+                audio::play(Sound::Erase);
+                self.push_notes();
+            }
+            Act::Confirm if n > 0 => return self.ov_sheet_choose(open, sel),
+            _ => return,
+        }
+        self.ov_push();
+    }
+
+    fn ov_open_sheet(&mut self, open: Open) {
+        // A question opens on Cancel: ✕ is pressed by habit.
+        (self.ov_panel.sel, self.ov_panel.first) = (if matches!(open, Open::Sure(_) | Open::Close) { 1 } else { 0 }, 0);
+        self.ov_panel.open = Some(open);
+        if open == Open::Notes {
+            // Seen: no longer counted as new.
+            self.ov_panel.fresh = self.notes.notes.iter().filter(|n| !n.read).map(|n| n.id).collect();
+            for n in &mut self.notes.notes { n.read = true; }
+            self.notes.save();
+            self.push_notes();
+        }
+        self.ov_push();
+    }
+
+    fn ov_sheet_choose(&mut self, open: Open, sel: usize) {
+        match open {
+            Open::Notes => match self.notes.notes.get(sel).map(|n| n.action.clone()) {
+                // One that only says something leads nowhere.
+                Some(crate::toast::Action::None) => audio::play(Sound::Boundary),
+                Some(action) => { self.ov_home(); self.run_note_action(&action); }
+                None => { self.notes.notes.clear(); self.notes.save(); audio::play(Sound::Erase); self.push_notes(); self.ov_push(); }
+            },
+            Open::Downloads => { let key = self.ov_jobs().get(sel).map(|j| j.key.clone()); self.ov_home(); self.open_downloads(key.as_deref()); }
+            // ✕ on the volume is done with it; on the output, the next one.
+            Open::Sound if sel == 0 => { self.ov_panel.open = None; audio::play(Sound::Back); self.ov_push(); }
+            Open::Sound => { self.sound_change(SId::SoundOut, 1); self.ov_push(); }
+            Open::Pads if sel < crate::gamepad::connected().len() => audio::play(Sound::Boundary),
+            Open::Pads => { self.ov_home(); self.run_note_action(&crate::toast::Action::Settings("CONTROLLERS".into())); }
+            Open::Power => match self.ov_power().get(sel).map(|(id, _)| *id) {
+                // Rest mode at once, the game kept as it is, as everywhere.
+                Some("power_rest") => { self.ov_close(true); self.power_ask(Power::Rest); }
+                Some("power_off") => { audio::play(Sound::Warning); self.ov_open_sheet(Open::Sure(Power::ShutDown)); }
+                Some(_) => { audio::play(Sound::Warning); self.ov_open_sheet(Open::Sure(Power::Restart)); }
+                None => {}
+            },
+            Open::Sure(_) if sel == 1 => { audio::play(Sound::Back); self.ov_open_sheet(Open::Power); }
+            Open::Sure(what) => { self.ov_close(false); self.power_now(what); self.ov_front(); }
+            Open::Close if sel == 1 => { self.ov_panel.open = None; audio::play(Sound::Back); self.ov_push(); }
+            Open::Close => { self.ov_close(false); self.stop_game(None); self.ov_front(); }
+        }
+    }
+
+    /// The launcher in front: the game is closing.
+    fn ov_front(&mut self) {
+        if self.hidden { self.show_window(false); } else { std::thread::spawn(|| { overlay::focus_main(); }); }
+    }
+
+    /// Clicked: an item, 100 + one of the Create menu's, 200 + a row of the open card (as shown), or
+    /// (below 0) outside, which closes what's open.
     fn ov_click(&mut self, i: i32) {
         if !self.ov_open { return; }
-        if i < 0 { return self.ov_close(true); }
-        if i >= 100 { self.ov_idx = i - 100; return self.ov_create_choose(i - 100); }
-        self.ov_idx = i;
-        self.ov_choose(i as usize);
+        match (i, self.ov_panel.open) {
+            (..0, Some(_)) => { self.ov_panel.open = None; audio::play(Sound::Back); self.ov_push(); }
+            (..0, None) => self.ov_close(true),
+            (200.., Some(open)) => {
+                self.ov_panel.sel = self.ov_panel.first + (i - 200) as usize;
+                self.ov_sheet_choose(open, self.ov_panel.sel);
+            }
+            (200.., None) => {}
+            (100.., _) => if let Some(id) = self.create_items().get(i as usize - 100).cloned() {
+                self.ov_idx = i - 100;
+                self.ov_create_choose(&id);
+            },
+            (_, _) => if let Some(id) = self.panel_now().0.get(i as usize).copied() {
+                self.ov_idx = i;
+                self.ov_panel.open = None;
+                self.ov_choose(id);
+            },
+        }
     }
 
     fn ov_key(&mut self, text: &str) {
@@ -555,47 +914,45 @@ impl App {
         let k = |key: Key| slint::SharedString::from(key) == text;
         let a = if k(Key::UpArrow) { Act::Up } else if k(Key::DownArrow) { Act::Down } else if k(Key::LeftArrow) { Act::Left }
             else if k(Key::RightArrow) { Act::Right } else if k(Key::Return) || text == " " { Act::Confirm }
-            else if k(Key::Escape) || k(Key::Backspace) { Act::Back } else { return };
-        if self.pad_hints { self.pad_hints = false; }
+            else if k(Key::Escape) || k(Key::Backspace) { Act::Back } else if text.eq_ignore_ascii_case("t") { Act::Trailer } else { return };
+        if crate::pad_kind::forced().is_none() { self.pad_hints = false; }
         self.ov_act(a);
     }
 
-    fn ov_choose(&mut self, i: usize) {
-        match i {
-            0 => self.ov_close(true),
-            1 if !self.ov_confirm => { self.ov_confirm = true; audio::play(Sound::Select); self.ov_push(); }
-            1 => { self.ov_close(false); self.stop_game(None); std::thread::spawn(|| { overlay::focus_main(); }); }
+    fn ov_choose(&mut self, id: &str) {
+        let sheet = |app: &mut App, open: Open| { audio::play(Sound::Select); app.ov_open_sheet(open) };
+        match id {
+            "resume" => self.ov_close(true),
+            "stop" => { audio::play(Sound::Warning); self.ov_open_sheet(Open::Close); }
             // The game's activity: its page in SwarmPlay (Game Hub).
-            2 => {
+            "activity" => {
                 let local = self.live.first().and_then(|s| self.locals.iter().position(|l| l.l.id == s.game_id));
                 self.ov_home();
                 if let Some(l) = local { self.open_hub(Target { game: self.locals[l].cat, local: Some(l) }); }
             }
-            3 => { self.ov_home(); let key = self.ring_key.clone(); self.open_downloads(key.as_deref()); }
-            4 => self.ov_create(),
-            5 => self.ov_home(),
-            6 => { self.ov_home(); self.open_notifications(None); }
-            7 => { self.ov_vol_edit = true; audio::play(Sound::Select); self.ov_push(); }
+            "recording" => self.ov_record_stop(),
+            "downloading" | "downloads" => sheet(self, Open::Downloads),
+            "create" => self.ov_create(),
+            "home" => self.ov_home(),
+            "notes" => sheet(self, Open::Notes),
+            "sound" => sheet(self, Open::Sound),
+            "pad" => sheet(self, Open::Pads),
             // The microphone: muted, or not.
-            8 => match self.sound.mic_muted {
-                Some(m) => {
-                    audio::play(if m { Sound::ToggleOn } else { Sound::ToggleOff });
-                    if crate::sound::set_mic_muted(!m).is_ok() { self.sound.mic_muted = Some(!m); }
-                    self.ov_push();
-                }
-                None => audio::play(Sound::Error),
+            "mic" => if let Some(m) = self.sound.mic_muted {
+                audio::play(if m { Sound::ToggleOn } else { Sound::ToggleOff });
+                if crate::sound::set_mic_muted(!m).is_ok() { self.sound.mic_muted = Some(!m); }
+                self.ov_push();
             },
             // FPS: each press shows more, then none again; the game shows it at once.
-            9 if crate::perf_hud::available() => {
-                let next = crate::perf_hud::step(&self.cfg.lock().unwrap().perf_hud, 1);
-                self.set_perf_hud(next);
+            "fps" => {
+                let next = crate::perf_hud::step(&self.playing_cfg().perf_hud, 1);
+                self.change_playing(|o| o.perf_hud.is_some(), |o| o.perf_hud = Some(next.into()), |c| c.perf_hud = next.into());
                 audio::play(Sound::Select);
                 self.ov_push();
             }
-            9 => audio::play(Sound::Error),
             // Frames: none made, then 2, 3, 4 shown for each of the game's; the game takes it up at once.
-            10 if crate::framegen::available() => {
-                let (now, even) = { let c = self.cfg.lock().unwrap(); (c.framegen.clone(), c.framegen_pace == "Even") };
+            "frames" => {
+                let (now, even) = { let c = self.playing_cfg(); (c.framegen, c.framegen_pace == "Even") };
                 // In even steps the game is held to a share of the screen's rate: asked before it's on.
                 let hz = self.screen_hz();
                 if even && crate::framegen::index(&now) == 0 && crate::framegen::needless(crate::framegen::status().as_ref(), hz) {
@@ -603,13 +960,13 @@ impl App {
                     self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("This game already runs at {} fps", hz),
                         &tr!("This may put it in slow motion"), crate::toast::Action::None, "framegen", true);
                 }
-                self.set_framegen(crate::framegen::step(&now, 1));
+                let next = crate::framegen::step(&now, 1);
+                self.change_playing(|o| o.framegen.is_some(), |o| o.framegen = Some(next.into()), |c| c.framegen = next.into());
                 audio::play(Sound::Select);
                 self.ov_push();
             }
-            10 => audio::play(Sound::Move),
-            11 => { self.ov_home(); self.open_settings(); }
-            _ => { self.ov_home(); self.open_power_menu(); }
+            "settings" => { self.ov_home(); self.open_settings(); }
+            _ => sheet(self, Open::Power),
         }
     }
 
@@ -618,15 +975,16 @@ impl App {
     /// picture (its PipeWire stream); else the screen, through the desktop.
     pub fn ov_capture(&mut self) {
         let game = self.live.first().map(|s| s.name.clone()).unwrap_or_else(|| "SwarmPlay".into());
-        let was_open = self.ov_open;
-        if was_open { self.ov_close(true); }
+        self.ov_close(true);
+        // The panel slides away in 0.38 s (just now, or a moment ago), then its window goes.
+        let wait = self.ov_panel.closed.map_or(Duration::ZERO, |t| Duration::from_millis(600).saturating_sub(t.elapsed())).max(Duration::from_millis(50));
         let folder = crate::media::folder_for(&game);
         let name = format!("{}.png", crate::media::stamp_now());
         let path = crate::media::pictures_dir().join(&folder).join(&name);
         let gs = self.gs_pid();
         std::thread::spawn(move || {
             // The panel's slide away (and Gamescope hiding it), before the picture.
-            std::thread::sleep(Duration::from_millis(if was_open { 480 } else { 50 }));
+            std::thread::sleep(wait);
             let result = match gs {
                 Some(pid) => crate::gamescope::screenshot(pid, &path).or_else(|e| { crate::log!("screenshot: Gamescope: {e}"); overlay::screenshot(&path) }),
                 None => overlay::screenshot(&path),
@@ -634,40 +992,51 @@ impl App {
             let path_s = path.to_string_lossy().into_owned();
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
                 Ok(()) => {
-                    app.last_capture = Some(name.trim_end_matches(".png").to_string());
                     app.play_wherever(Sound::Shutter);
                     // The answer to the player's own press: shown even in a game, as on a console.
                     app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Screenshot saved"), &tr!("Pictures → SwarmPlay → {}", folder),
                         crate::toast::Action::Media(path_s.clone()), "", true);
                 }
-                Err(e) => app.toast(&tr!("No screenshot"), &e, "alert", crate::toast::FAILED),
+                Err(e) => app.ov_failed(&tr!("No screenshot"), &e),
             }));
         });
     }
 
-    /// Create → Save recent gameplay: the last minutes Gamescope's capture kept, as a video in
-    /// Videos/SwarmPlay/<game>/.
-    fn ov_save_recent(&mut self) {
+    /// Something asked for over the game didn't work: said over it, whatever else is kept quiet there.
+    pub fn ov_failed(&mut self, title: &str, why: &str) {
+        self.notify(crate::toast::Cat::Games, crate::toast::FAILED, "alert", title, why, crate::toast::Action::None, &format!("sys:{title}"), true);
+    }
+
+    /// Create pressed twice, or its menu's Save recent gameplay: the last minutes Gamescope's capture
+    /// kept, as a video in Videos/SwarmPlay/<game>/. Said over the game at once and again when it's
+    /// there (one notification, the second in the first's place), or why it can't be.
+    pub fn ov_save_recent(&mut self) {
         let (ok, why) = self.replay_words();
-        if !ok {
-            audio::play(Sound::Error);
-            return self.toast(&tr!("Can't save recent gameplay"), &why, "alert", crate::toast::FAILED);
-        }
+        if !ok { return self.ov_failed(&tr!("Can't save recent gameplay"), &why); }
+        if std::mem::replace(&mut self.ov_panel.saving, true) { return; }
         let secs = self.cfg.lock().unwrap().replay_secs as u64;
         let game = self.live.first().map(|s| s.name.clone()).unwrap_or_else(|| "SwarmPlay".into());
         let folder = crate::media::folder_for(&game);
         let base = crate::media::videos_dir().join(&folder).join(crate::media::stamp_now());
         self.ov_close(true);
-        audio::play(Sound::Select);
+        self.notify(crate::toast::Cat::Games, crate::toast::INFO, "film", &tr!("Saving recent gameplay…"), &replay_label(secs as u32), crate::toast::Action::None, "recent", true);
         std::thread::spawn(move || {
             let result = crate::gamescope::save_recent(&base, secs);
-            let _ = slint::invoke_from_event_loop(move || with_app(move |app| match result {
-                Ok(path) => {
-                    app.play_wherever(Sound::Shutter);
-                    app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Recent gameplay saved"), &tr!("Videos → SwarmPlay → {}", folder),
-                        crate::toast::Action::Media(path.to_string_lossy().into_owned()), "", true);
+            let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
+                app.ov_panel.saving = false;
+                match result {
+                    Ok(path) => {
+                        app.play_wherever(Sound::Shutter);
+                        app.notify(crate::toast::Cat::Games, crate::toast::DONE, "check", &tr!("Recent gameplay saved"),
+                            &format!("{} · {}", replay_label(secs as u32), tr!("Videos → SwarmPlay → {}", folder)),
+                            crate::toast::Action::Media(path.to_string_lossy().into_owned()), "recent", true);
+                    }
+                    Err(e) => {
+                        // "Saving…" isn't left in the list beside why it didn't.
+                        app.notes.notes.retain(|n| n.key != "recent");
+                        app.ov_failed(&tr!("Can't save recent gameplay"), &e);
+                    }
                 }
-                Err(e) => app.toast(&tr!("Can't save recent gameplay"), &e, "alert", crate::toast::FAILED),
             }));
         });
     }
@@ -727,13 +1096,14 @@ impl App {
     /// Start `game` (one of the library's): in a Gamescope of its own when that's on and works
     /// here (and didn't fail for this game since SwarmPlay started).
     pub fn game_screen(&self, game_id: &str) -> Option<crate::gamescope::Screen> {
-        if !self.cfg.lock().unwrap().game_gamescope || !crate::gamescope::usable() || self.gs_skip.contains(game_id) { return None; }
+        if !self.cfg.lock().unwrap().for_game(game_id).game_gamescope || !crate::gamescope::usable() || self.gs_skip.contains(game_id) { return None; }
+        let can = self.screen_can();
         let ui = self.ui();
         ui.window().with_winit_window(|win: &winit::window::Window| {
             let mon = win.current_monitor().or_else(|| win.primary_monitor())?;
             let s = mon.size();
             let hz = mon.refresh_rate_millihertz().map_or(0, |m| (m + 500) / 1000);
-            (s.width >= 640 && s.height >= 360).then_some(crate::gamescope::Screen { w: s.width, h: s.height, hz })
+            (s.width >= 640 && s.height >= 360).then_some(crate::gamescope::Screen { w: s.width, h: s.height, hz, can })
         }).flatten()
     }
 
@@ -765,7 +1135,7 @@ impl App {
             Helper::Steam => (tr!("Steam's overlay is used").into(), 0),
             Helper::Unsupported => (tr!("Not on {}", desk.label()).into(), 0),
         };
-        r.help = tr!("PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip").into();
+        r.help = crate::pad_kind::pick(tr!("PS in a game: the panel over it · hold PS: Home · Create: a screenshot or a clip"), tr!("The Xbox button in a game: the panel over it · hold it: Home · View: a screenshot or a clip")).into();
         rows.push((SId::OverlayHelper, r));
         let mut r = row(2, &tr!("Pause the game while the overlay is open"));
         r.on = cfg.overlay_pause;
@@ -782,7 +1152,7 @@ impl App {
         let mut r = row(3, &tr!("Performance overlay"));
         if crate::perf_hud::available() {
             r.value = crate::perf_hud::label(&cfg.perf_hud).into();
-            r.help = tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS changes it").into();
+            r.help = crate::pad_kind::pick(tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, PS → FPS changes it"), tr!("Simple: the frame rate · Detailed: CPU, GPU and memory · in a game, Xbox button → FPS changes it")).into();
         } else {
             (r.value, r.value_kind) = (tr!("Install MangoHud").into(), 3);
             r.help = tr!("SwarmPlay shows the frame rate with MangoHud: install it from your system's software store").into();
@@ -795,7 +1165,7 @@ impl App {
     /// its config file when it changes).
     pub fn set_perf_hud(&mut self, level: &str) {
         self.save_cfg(|c| c.perf_hud = level.to_string());
-        crate::perf_hud::write(level);
+        self.play_files();
     }
 
     /// The refresh rate of the screen SwarmPlay (and its games) are on; 0: unknown.
@@ -810,7 +1180,7 @@ impl App {
         if !crate::framegen::available() { return Vec::new(); }
         let mut r = SettingData { kind: 3, label: tr!("Frame generation").into(), ..Default::default() };
         r.value = crate::framegen::label(&cfg.framegen).into();
-        r.help = tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it").into();
+        r.help = crate::pad_kind::pick(tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, PS → Frames changes it"), tr!("Makes frames between the game's, up to this many for each: 30 a second look like 60 · adds a little delay · in a game, Xbox button → Frames changes it")).into();
         let mut rows = vec![(SId::FrameGen, r)];
         let mut r = SettingData { kind: 3, label: tr!("Frame generation quality").into(), ..Default::default() };
         r.value = crate::framegen::quality_label(&cfg.framegen_quality).into();
@@ -833,9 +1203,31 @@ impl App {
 
     pub fn framegen_change(&mut self, f: impl FnOnce(&mut crate::config::Config)) {
         self.save_cfg(f);
-        // A running game's screen was told when it started (its Gamescope may show fewer).
-        if self.live.is_empty() { crate::framegen::set_screen_hz(self.screen_hz()); }
-        crate::framegen::write(&self.cfg.lock().unwrap());
+        self.play_files();
+    }
+
+    /// The files a running game's overlay and frame generation read again when they change, as the
+    /// game playing has its settings (its own over everyone's).
+    pub fn play_files(&self) {
+        let mut cfg = self.playing_cfg();
+        crate::perf_hud::write(&cfg.perf_hud);
+        match self.live.first() {
+            // A running game's screen was told when it started (its Gamescope may show fewer).
+            None => crate::framegen::set_screen_hz(self.screen_hz()),
+            // Under a frame limit, more or fewer frames made means Gamescope showing more or fewer.
+            Some(s) => if let (Some(pace), Some(info)) = (s.pace, &s.gamescope) {
+                if crate::gamescope::can_set_limit() {
+                    let (told, shown) = pace.apply(&cfg);
+                    cfg = told;
+                    crate::framegen::set_screen_hz(shown);
+                    crate::gamescope::set_limit(info, shown);
+                } else {
+                    // It keeps showing what it started with: frames are made only where there's room.
+                    cfg.framegen_pace = crate::framegen::PACES[0].into();
+                }
+            },
+        }
+        crate::framegen::write(&cfg);
     }
 
     pub fn overlay_helper_pressed(&mut self) {
@@ -844,7 +1236,7 @@ impl App {
                 Ok(()) => {
                     audio::play(Sound::Select);
                     self.ov_helper = Helper::NeedsLogin;
-                    self.note_setting(SId::OverlayHelper, &tr!("Installed · log out and in once, then press PS in a game"), 1);
+                    self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("Installed · log out and in once, then press PS in a game"), tr!("Installed · log out and in once, then press the Xbox button in a game")), 1);
                     self.refresh_settings();
                 }
                 Err(e) => self.note_setting(SId::OverlayHelper, &tr!("Couldn't install it: {e}", e), 2),
@@ -853,11 +1245,16 @@ impl App {
                 Ok(()) => self.note_setting(SId::OverlayHelper, &tr!("GNOME loads it at the next login: log out and in once"), 0),
                 Err(e) => self.note_setting(SId::OverlayHelper, &tr!("Couldn't install it: {e}", e), 2),
             },
-            Helper::Ready => self.note_setting(SId::OverlayHelper, &tr!("Ready: press PS while a game runs"), 1),
-            Helper::Steam => self.note_setting(SId::OverlayHelper, &tr!("In Steam's Game Mode, the PS button opens Steam's overlay"), 0),
-            Helper::Unsupported => self.note_setting(SId::OverlayHelper, &tr!("{} has no way to show it over games: PS brings SwarmPlay up instead", overlay::desktop().label()), 0),
+            Helper::Ready => self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("Ready: press PS while a game runs"), tr!("Ready: press the Xbox button while a game runs")), 1),
+            Helper::Steam => self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("In Steam's Game Mode, the PS button opens Steam's overlay"), tr!("In Steam's Game Mode, the Xbox button opens Steam's overlay")), 0),
+            Helper::Unsupported => self.note_setting(SId::OverlayHelper, &crate::pad_kind::pick(tr!("{} has no way to show it over games: PS brings SwarmPlay up instead", overlay::desktop().label()), tr!("{} has no way to show it over games: the Xbox button brings SwarmPlay up instead", overlay::desktop().label())), 0),
         }
     }
+}
+
+/// A controller's battery as the panel says it: "70%", "70% · Charging".
+fn battery_words(b: crate::battery::Battery) -> String {
+    if b.plugged { tr!("{} · Charging", format!("{}%", b.percent)) } else { format!("{}%", b.percent) }
 }
 
 /// A length of "Save recent gameplay", as shown.
@@ -884,11 +1281,45 @@ mod tests {
     }
 
     #[test]
-    fn the_panel_rows_match_the_window() {
-        // ui/overlay.slint: Back, Close, Activity, Downloads, Create | Home, Notifications, Sound, Mic, FPS, Frames, Settings, Power.
-        assert_eq!((TOP, ITEMS), (5, 13));
-        assert_eq!(crate::control_center::step(ITEMS, TOP, 4, Act::Right), None, "the top row ends at Create");
-        assert_eq!(crate::control_center::step(ITEMS, TOP, 3, Act::Down), Some(5), "down lands on Home");
-        assert_eq!(crate::control_center::step(ITEMS, TOP, 12, Act::Up), Some(0), "up lands on Back to game");
+    fn the_panel_reads_as_the_control_center_with_a_game_in_front() {
+        let all = Has { recording: true, downloading: true, sound: true, mic: true, pad: true, fps: true, frames: true };
+        let (items, top) = panel_items(all);
+        assert_eq!(items[..top], ["resume", "stop", "activity", "recording", "downloading"], "PS, then ✕, goes back to the game");
+        assert_eq!(items[top..], ["home", "notes", "downloads", "sound", "mic", "pad", "create", "fps", "frames", "settings", "power"]);
+        // The icons both have come in the same order.
+        let (cc, cc_top) = crate::control_center::items(true, false, true, &crate::control_center::ICONS);
+        let cc: Vec<&str> = cc[cc_top..].iter().map(|i| if *i == "notifications" { "notes" } else { *i }).collect();
+        let mine: Vec<&str> = items[top..].iter().copied().filter(|i| cc.contains(i)).collect();
+        assert_eq!(mine, cc.into_iter().filter(|i| items[top..].contains(i)).collect::<Vec<_>>());
+        let (few, top) = panel_items(Has::default());
+        assert_eq!((few[top..].to_vec(), top), (vec!["home", "notes", "downloads", "create", "settings", "power"], 3), "nothing this PC doesn't have");
+    }
+
+    #[test]
+    fn the_focus_moves_between_the_cards_and_the_icons() {
+        let (items, top) = panel_items(Has { sound: true, ..Default::default() });
+        let step = |i, a| crate::control_center::step(items.len(), top, i, a);
+        assert_eq!(step(top - 1, Act::Right), None, "the cards end at the last one");
+        assert_eq!(step(1, Act::Down), Some(top), "down lands on Home");
+        assert_eq!(step(items.len() - 1, Act::Up), Some(0), "up lands on Back to game");
+    }
+
+    #[test]
+    fn the_focus_stays_on_its_item_when_others_come_and_go() {
+        let (was, now) = (["home", "sound", "power"], ["home", "sound", "mic", "power"]);
+        assert_eq!(follow(&was, &now, 2), 3, "the microphone came in before Power");
+        assert_eq!(follow(&now, &was, 2), 2, "its own item gone: what took its place");
+        assert_eq!(follow(&now[..2], &now[..1], 1), 0, "never past the end");
+        assert_eq!(follow(&[], &now, 1), 1, "just opened: where it was put");
+    }
+
+    #[test]
+    fn a_long_card_scrolls_only_as_far_as_the_chosen_row() {
+        assert_eq!(first_shown(0, 5, 20), 0, "the sixth still fits");
+        assert_eq!(first_shown(0, 6, 20), 1);
+        assert_eq!(first_shown(10, 12, 20), 10, "in view already: it holds still");
+        assert_eq!(first_shown(10, 4, 20), 4, "up past the first one shown");
+        assert_eq!(first_shown(14, 13, 14), 8, "the last ones deleted: no empty rows at the end");
+        assert_eq!(first_shown(0, 2, 3), 0);
     }
 }

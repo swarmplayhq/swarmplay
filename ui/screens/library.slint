@@ -1,7 +1,18 @@
-import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { FocusRing, Badge, KeyCap, HintBar, Tabs, Shimmer, Cover } from "../widgets.slint";
-import { LibraryFilter } from "../library.slint";
+import { Motion, S, Theme, Icons, Zone, Ring, Shape, Type } from "../theme.slint";
+import { GlideRing, GlideRow, RowFocus, EmptyState, Badge, KeyCap, HintBar, Tabs, Shimmer, Cover } from "../widgets.slint";
 import { AppState } from "../state.slint";
+
+// A fact on the chosen card: a dot in its colour, then the words.
+component CardFact inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> tone;
+    in property <bool> strong;
+    height: (22px * AppState.library-type-scale);
+    spacing: (8px * S.k);
+    alignment: start;
+    Rectangle { width: (8px * S.k); height: self.width; y: (parent.height - self.height) / 2; border-radius: self.width / 2; background: root.tone; }
+    Text { text: root.text; font-size: (15px * AppState.library-type-scale); font-weight: root.strong ? 700 : 500; color: #ffffff; overflow: elide; vertical-alignment: center; }
+}
 
 export component LibraryScreen inherits Rectangle {
     // The search field's width (the window anchors the Sort picker beside it), and its focus.
@@ -12,9 +23,10 @@ export component LibraryScreen inherits Rectangle {
     public function search-cursor-to-end() { search-input.set-selection-offsets(AppState.query.character-count * 4, AppState.query.character-count * 4); }
     opacity: AppState.view == 1 ? 1 : 0;
     visible: self.opacity > 0;
-    x: AppState.view == 1 ? 0 : (40px * S.k);
+    // Into a page, as every page over Home: it fades in, coming a little closer, and out the same way.
+    transform-scale: AppState.view == 1 ? 1 : 0.985;
     animate opacity { duration: Motion.base; easing: Motion.standard; }
-    animate x { duration: Motion.long; easing: Motion.glide; }
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
 
     // Grid (virtualized: only rows near the viewport exist).
     // Scrolling is driven from Rust (wheel, touchpad, keyboard, controller) so each input
@@ -45,14 +57,13 @@ export component LibraryScreen inherits Rectangle {
                 property <bool> f: AppState.zone == Zone.grid && AppState.idx == c.index && AppState.overlay == 0;
                 Rectangle {
                     y: 0;
-                    height: AppState.card-w * 1.5;   // official covers are 2:3
-                    transform-scale: ta-card.pressed ? 0.97 : f ? 1.05 : ta-card.has-hover ? 1.025 : 1.0;
-                    animate transform-scale { duration: Motion.base; easing: Motion.pop; }
-                    FocusRing { w: parent.width; h: parent.height; on: f; radius: (14px * S.k); }
+                    height: AppState.card-w;   // square, as a console's store
+                    transform-scale: ta-card.pressed ? 1.02 : f ? 1.06 : 1.0;
+                    animate transform-scale { duration: Motion.page; easing: Motion.spring; }
                     Rectangle {
-                        border-radius: (14px * S.k);
+                        border-radius: (16px * S.k);
                         clip: true;
-                        background: Theme.panel;
+                        background: #ffffff12;
                         Shimmer { active: !c.loaded && !c.no-art; }
                         Cover { source: c.image; loaded: c.loaded; }
                         // No artwork for this game: its name, on the console's colours.
@@ -64,7 +75,7 @@ export component LibraryScreen inherits Rectangle {
                                 x: parent.width * 0.1;
                                 width: parent.width * 0.8;
                                 text: c.title;
-                                font-size: max((15px * S.k), parent.width * 0.11);
+                                font-size: max((15px * S.k), parent.width * 0.095);
                                 font-weight: 700;
                                 color: #e8ecf6;
                                 wrap: word-wrap;
@@ -72,111 +83,47 @@ export component LibraryScreen inherits Rectangle {
                                 vertical-alignment: center;
                             }
                         }
-                        Badge { x: (10px * S.k); y: (10px * S.k); text: c.badge; size: (14px * S.k); }
-                        if c.compat != "": Rectangle {
-                            x: (10px * S.k);
-                            y: parent.height - self.height - (10px * S.k);
-                            width: cp.preferred-width + (30px * S.k);
-                            height: (28px * S.k);
-                            border-radius: (6px * S.k);
-                            background: #000000c4;
-                            Rectangle {
-                                x: (9px * S.k);
-                                width: (8px * S.k);
-                                height: (8px * S.k);
-                                border-radius: (4px * S.k);
-                                background: Theme.compat-color(c.compat-level);
-                            }
-                            cp := Text {
-                                x: (23px * S.k);
-                                text: c.compat;
-                                font-size: (15px * AppState.library-type-scale);
-                                font-weight: 700;
-                                color: #ffffff;
-                            }
-                        }
-                        if c.rating != "": Rectangle {
-                            x: parent.width - self.width - (10px * S.k);
-                            y: parent.height - self.height - (10px * S.k);
-                            width: rt.preferred-width + (16px * S.k);
-                            height: (26px * S.k);
-                            border-radius: (6px * S.k);
-                            background: #000000b8;
-                            rt := Text { text: "★ " + c.rating; font-size: (14px * S.k); font-weight: 700; color: #ffd666; }
-                        }
-                    }
-                }
-                VerticalLayout {
-                    y: AppState.card-w * 1.5 + (14px * S.k);
-                    width: parent.width;
-                    height: (102px * AppState.library-type-scale) + (8px * S.k);
-                    alignment: start;
-                    spacing: (4px * S.k);
-                    // Every card reserves two title lines, including short titles.
-                    Rectangle {
-                        height: (52px * AppState.library-type-scale);
-                        clip: true;
-                        title-t := Text {
-                            y: 0;
-                            width: parent.width;
-                            height: parent.height;
-                            text: c.title;
-                            font-size: (20px * AppState.library-type-scale);
-                            font-weight: 500;
-                            color: f ? #ffffff : Theme.text;
-                            wrap: word-wrap;
-                            overflow: elide;
-                            vertical-alignment: top;
-                        }
-                    }
-                    HorizontalLayout {
-                        height: (26px * AppState.library-type-scale);
-                        spacing: (6px * S.k);
-                        // The size fits beside the platforms; only a long "Size unknown" on
-                        // the narrowest cards shortens.
-                        Text { text: c.meta; font-size: (18px * AppState.library-type-scale); font-weight: 500; color: Theme.text2; overflow: elide; }
-                        Rectangle { horizontal-stretch: 1; }
-                        // The platforms the game is on, off the cover (one card, every
-                        // platform: Hades on PS5, PS4 and PC): filled tags, each in its
-                        // colour, PS5 white like the console, PS4 PlayStation blue, PC green.
-                        // A one-console Library shows the release count instead.
-                        HorizontalLayout {
-                            spacing: (4px * S.k);
-                            for p in c.consoles: Rectangle {
-                                y: (parent.height - self.height) / 2;
-                                width: pt.preferred-width + (9px * AppState.library-type-scale);
-                                height: (20px * AppState.library-type-scale);
-                                border-radius: (5px * AppState.library-type-scale);
-                                background: p == "PS4" ? #2563eb : p == "PC" ? #15803d : #f1f3f8;
-                                pt := Text {
-                                    text: p;
-                                    font-size: (13px * AppState.library-type-scale);
-                                    font-weight: 800;
-                                    letter-spacing: (0.3px * S.k);
-                                    color: p == "PS5" ? #0b1020 : #ffffff;
+                        Badge { x: (10px * S.k); y: (10px * S.k); text: c.badge; size: (13px * S.k); }
+                        // What helps choosing it, on the one chosen only (or under the pointer): how
+                        // it runs here, how easy it is to get, its rating. The others stay clean.
+                        Rectangle {
+                            opacity: f || ta-card.has-hover ? 1 : 0;
+                            visible: self.opacity > 0;
+                            animate opacity { duration: Motion.base; easing: Motion.standard; }
+                            background: @linear-gradient(0deg, #04060ee6 0%, #04060ea6 26%, #04060e00 52%);
+                            VerticalLayout {
+                                x: (14px * S.k);
+                                width: parent.width - (28px * S.k);
+                                height: parent.height - (12px * S.k);
+                                alignment: end;
+                                spacing: (4px * S.k);
+                                if c.compat != "": CardFact { text: c.compat; tone: Theme.compat-color(c.compat-level); strong: true; }
+                                HorizontalLayout {
+                                    CardFact {
+                                        horizontal-stretch: 1;
+                                        text: @tr("Availability") + ": " + c.availability;
+                                        tone: c.availability-kind == 1 ? Theme.ok : c.availability-kind == 2 ? Theme.warn : Theme.text3;
+                                    }
+                                    if c.rating != "": Text { text: "★ " + c.rating; font-size: (15px * AppState.library-type-scale); font-weight: 700; color: #ffd666; vertical-alignment: center; }
                                 }
                             }
                         }
-                        if c.consoles.length == 0 && c.releases != "": Text { text: c.releases; font-size: (15px * AppState.library-type-scale); color: Theme.text3; overflow: elide; }
                     }
-                    // How easy it is to download; the seeder counts are in the Game Hub's details.
-                    HorizontalLayout {
-                        height: (24px * AppState.library-type-scale);
-                        spacing: (6px * S.k);
-                        alignment: start;
-                        Rectangle {
-                            width: (8px * S.k); height: self.width; y: (parent.height - self.height) / 2;
-                            border-radius: self.width / 2;
-                            background: c.availability-kind == 1 ? Theme.ok : c.availability-kind == 2 ? Theme.warn : Theme.text3;
-                        }
-                        Text { text: @tr("Availability"); font-size: (16px * AppState.library-type-scale); color: Theme.text3; overflow: elide; }
-                        Text {
-                            text: c.availability;
-                            font-size: (16px * AppState.library-type-scale);
-                            font-weight: 600;
-                            color: c.availability-kind == 1 ? Theme.ok : c.availability-kind == 2 ? Theme.warn : Theme.text3;
-                        }
-                    }
+                }
+                Text {
+                    y: AppState.card-w + (f ? (22px * S.k) : (14px * S.k));
+                    width: parent.width; height: (26px * AppState.library-type-scale);
+                    text: c.title; font-size: (19px * AppState.library-type-scale); font-weight: 600;
+                    color: f ? Theme.text : Theme.text2; overflow: elide; vertical-alignment: center;
+                    animate y { duration: Motion.page; easing: Motion.spring; }
+                    animate color { duration: Motion.short; easing: Motion.standard; }
+                }
+                Text {
+                    y: AppState.card-w + (f ? (24px * S.k) : (16px * S.k)) + (26px * AppState.library-type-scale);
+                    width: parent.width; height: (22px * AppState.library-type-scale);
+                    text: c.meta; font-size: (15px * AppState.library-type-scale);
+                    color: Theme.text3; overflow: elide; vertical-alignment: center;
+                    animate y { duration: Motion.page; easing: Motion.spring; }
                 }
                 ta-card := TouchArea {
                     mouse-cursor: pointer;
@@ -184,85 +131,132 @@ export component LibraryScreen inherits Rectangle {
                 }
             }
         }
+        // The focus: one outline, gliding from tile to tile (as big as the grown one), as the Game
+        // Library's. Out of the grid (the search, a panel) it fades where it was.
+        ring := Rectangle {
+            property <int> at: 0;
+            property <int> cols: max(1, round((AppState.win-w - (192px * S.k) + AppState.grid-gap) / (AppState.card-w + AppState.grid-gap)));
+            property <length> out: AppState.card-w * 0.03 + (7px * S.k);
+            x: (96px * S.k) + mod(self.at, self.cols) * (AppState.card-w + AppState.grid-gap) - self.out;
+            y: floor(self.at / self.cols) * AppState.row-h + (26px * S.k) - self.out;
+            width: AppState.card-w + 2 * self.out;
+            height: self.width;
+            border-radius: (22px * S.k);
+            border-width: Ring.ring;
+            border-color: Theme.ring;
+            opacity: AppState.zone == Zone.grid && AppState.overlay == 0 ? 1 : 0;
+            animate x, y { duration: Motion.medium; easing: Motion.row; }
+            animate opacity { duration: Motion.short; easing: Motion.standard; }
+        }
+        }
+        // What the buttons do, over the foot of the list.
+        Rectangle {
+            y: parent.height - self.height;
+            height: (110px * S.k);
+            background: @linear-gradient(0deg, #04060ef2 0%, #04060ec0 45%, #04060e00 100%);
         }
     }
-    if AppState.grid-empty != "": Text {
-        y: (420px * S.k);
-        width: AppState.win-w;
-        horizontal-alignment: center;
-        text: AppState.grid-empty;
-        font-size: (24px * S.k);
-        color: Theme.text3;
+    property <int> grid-idx: AppState.zone == Zone.grid ? AppState.idx : -1;
+    changed grid-idx => { if root.grid-idx >= 0 { ring.at = root.grid-idx; } }
+    // Nothing to show in Browse: what happened, what to try and a button for it; or the catalog
+    // on its way. Over the on-screen keyboard while that's up.
+    if AppState.store-tab == 1 && AppState.grid-empty != "": EmptyState {
+        y: AppState.library-top;
+        height: AppState.overlay == 14 ? (270px * S.k) : AppState.win-h - self.y - (90px * S.k);
+        compact: AppState.overlay == 14;
+        icon: Icons.search; busy: AppState.catalog-busy;
+        title: AppState.grid-empty; text: AppState.grid-empty-tip; button: AppState.grid-empty-button;
+        button-on: AppState.zone == Zone.search && AppState.idx == 2 && AppState.overlay == 0;
+        clicked => { AppState.click(Zone.search, 2); }
     }
 
-                // ---- The Store's tabs (both modes, same place) and Discover.
-    if AppState.store-tab == 0: Flickable {
-        y: (180px * S.k);
-        width: AppState.win-w;
-        height: AppState.win-h - self.y;
-        interactive: false;
-        property <int> drow: floor(AppState.zone == Zone.discover ? AppState.idx / 100 : 0);
-        content-height: (470px * S.k) + AppState.discover-rows.length * (300px * S.k);
-        content-y: -max(0px, min(drow == 0 ? 0px : (430px * S.k) + (drow - 1) * (300px * S.k) - (160px * S.k), self.content-height - self.height));
-        animate content-y { duration: Motion.long; easing: Motion.glide; }
-        // The featured games, a carousel: each one's art, kicker, name and facts crossfade in turn
-        // (Rust moves it on every few seconds, src/store.rs); one button, the dots at its corner.
-        hero := Rectangle {
-            property <bool> f: AppState.zone == Zone.discover && AppState.idx == 0 && AppState.overlay == 0;
-            x: (96px * S.k); y: 0;
-            width: AppState.win-w - (192px * S.k); height: (400px * S.k);
-            border-radius: (24px * S.k);
-            clip: true;
-            background: #0c1838;
+    // ---- Discover, the store's front: the featured game edge to edge in its own colour, then
+    // shelves that run off both sides of the screen, the next one always peeking in.
+    if AppState.store-tab == 0: front := Rectangle {
+        // The measures src/store.rs scrolls the shelves by (TILE, STEP).
+        property <length> tile: 248px * S.k;
+        property <length> step: 272px * S.k;
+        property <length> pitch: 372px * S.k;
+        property <length> margin: 96px * S.k;
+        property <length> tops: 664px * S.k;          // the first shelf's tiles
+        property <length> hero-h: 780px * S.k;
+        property <bool> here: AppState.zone == Zone.discover;
+        // Where the highlight is, or was when the focus left for the tabs: 0 the button, then the shelves.
+        property <int> at-row;
+        property <int> at-col;
+        property <int> at: here ? AppState.idx : -1;
+        function place() { if self.at >= 0 { self.at-row = floor(self.at / 100); self.at-col = mod(self.at, 100); } }
+        init => { self.place(); }
+        changed at => { self.place(); }
+        property <length> shift: at-row > 0 ? AppState.discover-shifts[at-row - 1] : 0px;
+        // The first shelf is seen with the featured game; from the second on, the shelf is at the top.
+        property <length> scroll: at-row < 2 ? 0px : min((420px * S.k) + (at-row - 1) * pitch, max(0px, tops + AppState.discover-rows.length * pitch - self.height));
+        property <bool> any: AppState.discover-rows.length > 0;
+        background: #070a14;
+        clip: true;
+        TouchArea {
+            scroll-event(e) => {
+                AppState.grid-wheel(e.delta-y / 1px);
+                return EventResult.accept;
+            }
+        }
+        if !front.any: EmptyState {
+            icon: Icons.bag; busy: AppState.catalog-busy;
+            title: AppState.grid-empty != "" ? AppState.grid-empty : @tr("Nothing in the Store yet");
+            text: AppState.grid-empty-tip;
+        }
+        page := Rectangle {
+            y: -front.scroll;
+            height: front.tops + AppState.discover-rows.length * front.pitch;
+            animate y { duration: Motion.long; easing: Motion.row; }
+            // The featured games, a carousel: each one's art, colour and words crossfade in turn
+            // (Rust moves it on every few seconds, src/store.rs); one button, the dots at its corner.
             for h[k] in AppState.discover-heroes: Rectangle {
                 property <bool> cur: k == AppState.discover-slide;
+                y: 0; height: front.hero-h;
                 opacity: self.cur ? 1 : 0;
-                animate opacity { duration: Motion.slow; easing: Motion.standard; }
-                Shimmer { active: !h.loaded; }
+                visible: self.opacity > 0;
+                animate opacity { duration: Motion.slow; easing: Motion.fade; }
                 // The art settles in from a little large as it comes forward.
                 Image {
                     source: h.image; width: parent.width; height: parent.height; image-fit: cover;
                     opacity: h.loaded ? 1 : 0;
-                    transform-scale: parent.cur ? 1.0 : 1.06;
+                    transform-scale: parent.cur ? 1.0 : 1.04;
                     animate opacity { duration: Motion.medium; easing: Motion.standard; }
                     animate transform-scale { duration: Motion.slow; easing: Motion.glide; }
                 }
-                Rectangle { background: @linear-gradient(90deg, #050a1cf0 0%, #050a1c99 45%, #050a1c00 80%); }
+                Rectangle { background: @linear-gradient(90deg, h.tint 0%, h.tint.with-alpha(0.86) 28%, h.tint.with-alpha(0.35) 55%, h.tint.with-alpha(0) 78%); }
+                Rectangle { background: @linear-gradient(180deg, #070a14b0 0%, #070a1430 22%, #070a1400 40%, #070a14a0 70%, #070a14 94%); }
                 VerticalLayout {
-                    x: (48px * S.k) + (parent.cur ? 0 : (28px * S.k)); y: (36px * S.k);
-                    width: parent.width * 0.55;
-                    height: parent.height - (72px * S.k) - (74px * S.k);
+                    x: front.margin + (parent.cur ? 0 : (28px * S.k)); y: (190px * S.k);
+                    width: min((760px * S.k), parent.width - front.margin * 2);
+                    height: (314px * S.k);
                     alignment: end;
-                    spacing: (10px * S.k);
+                    spacing: (12px * S.k);
                     animate x { duration: Motion.page; easing: Motion.glide; }
-                    Text { text: h.kicker; font-size: (14px * S.k); font-weight: 700; letter-spacing: (1.6px * S.k); color: Theme.accent.brighter(0.5); }
-                    Text { text: h.title; font-size: (44px * S.k); font-weight: 800; color: Theme.text; overflow: elide; }
-                    Text { text: h.sub; font-size: (18px * S.k); color: Theme.text2; }
+                    Text { text: h.kicker; font-size: Type.small; font-weight: 700; letter-spacing: (1.6px * S.k); color: Theme.text2; }
+                    Text { text: h.title; font-size: (56px * S.k); font-weight: 700; letter-spacing: -(1px * S.k); color: Theme.text; wrap: word-wrap; max-height: (140px * S.k); overflow: elide; }
+                    Text { text: h.sub; font-size: Type.sub; font-weight: 600; color: Theme.text; overflow: elide; }
+                    if h.text != "": Text { text: h.text; font-size: Type.sub; color: Theme.text2; wrap: word-wrap; max-height: (54px * S.t); overflow: elide; }
                 }
             }
-            HorizontalLayout {
-                x: (48px * S.k); y: parent.height - (36px * S.k) - (56px * S.k);
-                height: (56px * S.k);
-                alignment: start;
-                Rectangle {
-                    width: hb.preferred-width + (48px * S.k);
-                    border-radius: self.height / 2;
-                    background: hero.f ? #ffffff : #ffffff26;
-                    drop-shadow-blur: hero.f ? (24px * S.k) : 0;
-                    drop-shadow-color: Theme.glow;
-                    transform-scale: hero.f ? 1.04 : 1;
-                    animate background { duration: Motion.short; easing: Motion.standard; }
-                    animate transform-scale { duration: Motion.medium; easing: Motion.spring; }
-                    hb := Text { text: @tr("View in the Game Hub"); font-size: (19px * S.k); font-weight: 700; color: hero.f ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
-                    TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, 0); } }
-                }
+            button := Rectangle {
+                property <bool> f: front.here && front.at-row == 0;
+                x: front.margin; y: (528px * S.k);
+                width: hb.preferred-width + (64px * S.k); height: (60px * S.k);
+                visible: front.any;
+                border-radius: self.height / 2;
+                background: self.f && AppState.overlay == 0 ? #ffffff : ta-hero.has-hover ? #ffffff40 : #ffffff29;
+                animate background { duration: Motion.short; easing: Motion.standard; }
+                hb := Text { text: @tr("View in the Game Hub"); font-size: (20px * S.k); font-weight: 600; color: button.f && AppState.overlay == 0 ? #0a0f22 : Theme.text; vertical-alignment: center; horizontal-alignment: center; }
+                ta-hero := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, 0); } }
             }
-            // The dots: the one showing long, gliding as the carousel moves; ◂ ▸ hints while the button is chosen.
+            // The dots: the one showing long, gliding as the carousel moves; ◂ ▸ while the button is chosen.
             if AppState.discover-heroes.length > 1: HorizontalLayout {
-                x: parent.width - self.width - (40px * S.k); y: parent.height - (36px * S.k) - (40px * S.k);
+                x: parent.width - self.width - front.margin; y: (538px * S.k);
                 width: self.preferred-width; height: (40px * S.k);
                 spacing: (10px * S.k);
-                if hero.f: KeyCap { y: (8px * S.k); text: AppState.pad-hints ? "◂ ▸" : "← →"; round: false; }
+                if button.f && AppState.overlay == 0: KeyCap { y: (4px * S.k); text: AppState.pad-hints ? "◂ ▸" : "← →"; round: false; }
                 for h[k] in AppState.discover-heroes: Rectangle {
                     property <bool> cur: k == AppState.discover-slide;
                     width: self.cur ? (34px * S.k) : (10px * S.k);
@@ -276,80 +270,77 @@ export component LibraryScreen inherits Rectangle {
                     ta-dot := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, 50 + k); } }
                 }
             }
-        }
-        for row[r] in AppState.discover-rows: drow-r := Rectangle {
-            property <bool> shown: false;
-            init => { self.shown = true; }
-            x: (96px * S.k);
-            y: (440px * S.k) + r * (300px * S.k) + (self.shown ? 0 : (36px * S.k));
-            width: AppState.win-w - (192px * S.k);
-            height: (290px * S.k);
-            // The rows come in one after another under the carousel.
-            opacity: self.shown ? 1 : 0;
-            animate opacity { duration: Motion.medium; delay: min(r, 6) * 3 * Motion.step; easing: Motion.standard; }
-            animate y { duration: Motion.page; delay: min(r, 6) * 3 * Motion.step; easing: Motion.glide; }
-            Text { x: 0; y: 0; width: parent.width; height: (32px * S.k); horizontal-alignment: left; text: row.title; font-size: (22px * S.k); font-weight: 700; color: Theme.text; vertical-alignment: top; }
-            property <int> fcol: AppState.zone == Zone.discover && floor(AppState.idx / 100) == r + 1 ? mod(AppState.idx, 100) : -1;
-            // Where the ring was last in this row: it fades there when the focus leaves, and
-            // glides on from there when it comes back.
-            property <int> ringcol: 0;
-            changed fcol => { if self.fcol >= 0 { self.ringcol = self.fcol; } }
-            property <length> tw: (196px * S.k);
-            property <length> gap: (18px * S.k);
-            // A row keeps where it was scrolled to when the focus leaves it.
-            property <length> shift: max(0px, min(self.ringcol * (self.tw + self.gap) - (self.width - self.tw) / 2, row.tiles.length * (self.tw + self.gap) - self.gap - self.width));
-            // Clipped a little wider than the row: the grown cover and its ring fit at either end.
-            Rectangle {
-                x: -(24px * S.k); y: (36px * S.k);
-                width: parent.width + (48px * S.k); height: (256px * S.k);
-                clip: true;
-                for t[c] in row.tiles: Rectangle {
-                    property <bool> f: c == drow-r.fcol && AppState.overlay == 0;
-                    x: (24px * S.k) + c * (drow-r.tw + drow-r.gap) - drow-r.shift;
-                    animate x { duration: Motion.long; easing: Motion.glide; }
-                    y: (16px * S.k);
-                    width: drow-r.tw; height: (180px * S.k);
-                    Rectangle {
-                        width: parent.width; height: parent.height;
-                        border-radius: (14px * S.k);
-                        clip: true;
-                        background: #ffffff12;
-                        transform-scale: f ? 1.06 : 1.0;
-                        animate transform-scale { duration: Motion.page; easing: Motion.spring; }
-                        // A tile waiting for its art shimmers at its final size: nothing jumps when it comes.
-                        Shimmer { active: !t.loaded; }
-                        Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-                        if t.badge != "": Rectangle {
-                            x: (8px * S.k); y: (8px * S.k);
-                            width: dbt.preferred-width + (14px * S.k); height: (24px * S.k);
-                            border-radius: (6px * S.k);
-                            background: t.kind == 1 ? #0e6b4bd9 : #1e4fc8e6;
-                            dbt := Text { text: t.badge; font-size: (12px * S.k); font-weight: 700; color: #ffffff; vertical-alignment: center; horizontal-alignment: center; }
+            for shelf[r] in AppState.discover-rows: Rectangle {
+                property <bool> shown: false;
+                init => { self.shown = true; }
+                property <bool> mine: front.here && front.at-row == r + 1;
+                x: 0; y: front.tops + r * front.pitch + (self.shown ? 0 : (36px * S.k));
+                width: parent.width; height: front.pitch;
+                // The shelves come in one after another under the featured game.
+                opacity: self.shown ? 1 : 0;
+                animate opacity { duration: Motion.medium; delay: min(r, 6) * 3 * Motion.step; easing: Motion.standard; }
+                animate y { duration: Motion.page; delay: min(r, 6) * 3 * Motion.step; easing: Motion.glide; }
+                Text { x: front.margin; y: -(46px * S.k); width: parent.width - front.margin * 2; height: (30px * S.k); text: shelf.title; font-size: Type.label; font-weight: 600; color: mine ? Theme.text : Theme.text2; vertical-alignment: center; animate color { duration: Motion.short; easing: Motion.standard; } }
+                // The strip moves as one, in step with the highlight.
+                strip := Rectangle {
+                    x: front.margin - AppState.discover-shifts[r];
+                    width: shelf.tiles.length * front.step; height: front.pitch;
+                    animate x { duration: Motion.medium; easing: Motion.row; }
+                    for t[c] in shelf.tiles: Rectangle {
+                        property <bool> f: mine && front.at-col == c && AppState.overlay == 0;
+                        x: c * front.step; y: 0;
+                        width: front.tile; height: front.tile;
+                        Rectangle {
+                            border-radius: (16px * S.k);
+                            clip: true;
+                            background: #ffffff12;
+                            transform-scale: ta-t.pressed ? 1.02 : f ? 1.06 : 1.0;
+                            animate transform-scale { duration: Motion.page; easing: Motion.spring; }
+                            // A tile waiting for its art shimmers at its final size: nothing jumps when it comes.
+                            Shimmer { active: !t.loaded && !t.no-art; }
+                            Cover { source: t.image; loaded: t.loaded; }
+                            if t.no-art: Rectangle {
+                                background: @linear-gradient(160deg, #26304f 0%, #0e1222 100%);
+                                Text { x: parent.width * 0.1; width: parent.width * 0.8; text: t.label; font-size: (22px * S.k); font-weight: 700; color: #e8ecf6; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Badge { x: (10px * S.k); y: (10px * S.k); text: t.badge; size: (13px * S.k); }
                         }
+                        // Its name and what it is, under the chosen one only (its neighbours have
+                        // none, so a long name runs on under them, up to the page's edge).
+                        Rectangle {
+                            property <length> room: root.width - front.margin * 2 + AppState.discover-shifts[r] - parent.x;
+                            x: 0; y: front.tile + (20px * S.k);
+                            width: max(front.tile, min((520px * S.k), self.room)); height: (48px * S.t);
+                            opacity: f ? 1 : 0;
+                            visible: self.opacity > 0;
+                            animate opacity { duration: f ? Motion.base : Motion.micro; easing: Motion.standard; }
+                            Text { x: 0; y: 0; width: parent.width; height: (25px * S.t); text: t.label; font-size: Type.sub; font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; }
+                            Text { x: 0; y: (25px * S.t); width: parent.width; height: (20px * S.t); text: t.meta; font-size: Type.small; color: Theme.text2; overflow: elide; vertical-alignment: center; }
+                        }
+                        ta-t := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, (r + 1) * 100 + c); } }
                     }
-                    Text {
-                        x: 0; y: parent.height + (f ? (16px * S.k) : (10px * S.k)); width: parent.width; height: (22px * S.k);
-                        vertical-alignment: top; text: t.label; font-size: (16px * S.k); font-weight: 600; color: f ? Theme.text : Theme.text2; overflow: elide;
-                        animate y { duration: Motion.page; easing: Motion.spring; }
-                        animate color { duration: Motion.short; easing: Motion.standard; }
-                    }
-                    TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.discover, (r + 1) * 100 + c); } }
-                }
-                // The row's focus ring: one, gliding with the covers (as big as the grown one).
-                Rectangle {
-                    property <length> grow: drow-r.tw * 0.03;
-                    x: (24px * S.k) + drow-r.ringcol * (drow-r.tw + drow-r.gap) - drow-r.shift - self.grow - (6px * S.k);
-                    y: (16px * S.k) - (180px * S.k * 0.03) - (6px * S.k);
-                    width: drow-r.tw + 2 * self.grow + (12px * S.k);
-                    height: (180px * S.k) * 1.06 + (12px * S.k);
-                    border-radius: (19px * S.k);
-                    border-width: (3px * S.k);
-                    border-color: #f5f7fb;
-                    opacity: drow-r.fcol >= 0 && AppState.overlay == 0 ? 1 : 0;
-                    animate x { duration: Motion.long; easing: Motion.glide; }
-                    animate opacity { duration: Motion.short; easing: Motion.standard; }
                 }
             }
+            // One highlight for the whole page: from the button to the shelves, along and between them.
+            GlideRing {
+                property <length> grow: front.at-row == 0 ? 0px : front.tile * 0.03;
+                on: front.here && front.any && AppState.overlay == 0;
+                at-x: front.at-row == 0 ? button.x : front.margin + front.at-col * front.step - front.shift - self.grow;
+                at-y: front.at-row == 0 ? button.y : front.tops + (front.at-row - 1) * front.pitch - self.grow;
+                w: front.at-row == 0 ? button.width : front.tile + 2 * self.grow;
+                h: front.at-row == 0 ? button.height : front.tile + 2 * self.grow;
+                radius: front.at-row == 0 ? button.height / 2 : (17px * S.k);
+                animate radius { duration: Motion.medium; easing: Motion.row; }
+            }
+        }
+        // Scrolled: the shelves go under the tabs.
+        Rectangle {
+            y: 0;
+            height: (186px * S.k);
+            background: @linear-gradient(180deg, #070a14 0%, #070a14 86%, #070a1400 100%);
+            opacity: front.scroll > 0 ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: Motion.base; easing: Motion.standard; }
         }
     }
     // Header: search, sort, count, genre chips (Browse only).
@@ -358,18 +349,16 @@ export component LibraryScreen inherits Rectangle {
         y: 0;
         height: AppState.library-top;
         background: @linear-gradient(180deg, #070a14 0%, #070a14 88%, #070a1400 100%);
-        HorizontalLayout {
+        field-row := HorizontalLayout {
             x: (96px * S.k) + (312px * S.k);
             y: (112px * S.k);
             width: AppState.win-w - (192px * S.k) - (312px * S.k);
             height: (62px * S.k);
             spacing: (18px * S.k);
             library-search := Rectangle {
-                width: min((600px * S.k), max((180px * S.k), parent.width - library-sort.width - density.width - (54px * S.k)));
+                width: min((440px * S.k), max((180px * S.k), parent.width - library-sort.width - (18px * S.k)));
                 border-radius: (31px * S.k);
                 background: AppState.zone == Zone.search && AppState.idx == 0 ? #ffffff1f : ta-search.has-hover ? #ffffff17 : #ffffff0f;
-                border-width: AppState.zone == Zone.search && AppState.idx == 0 ? (3px * S.k) : 0;
-                border-color: #f5f7fb;
                 animate background { duration: Motion.micro; easing: Motion.standard; }
                 Image { x: (24px * S.k); source: Icons.search; colorize: Theme.text2; width: (24px * S.k); height: (24px * S.k); }
                 search-input := TextInput {
@@ -382,6 +371,14 @@ export component LibraryScreen inherits Rectangle {
                     text <=> AppState.query;
                     single-line: true;
                     edited => { AppState.search-edited(self.text); }
+                    // The field would keep these to itself: ▴ ▾ leave it for what's around it, and
+                    // the Control Center and Downloads open from anywhere.
+                    key-pressed(e) => {
+                        if e.text == Key.UpArrow || e.text == Key.DownArrow || e.text == Key.F1 || (e.modifiers.control && e.text == "d") {
+                            return AppState.key(e.text, e.modifiers.control, e.modifiers.alt, e.repeat) ? EventResult.accept : EventResult.reject;
+                        }
+                        return EventResult.reject;
+                    }
                     accepted => { AppState.search-done(true); }
                 }
                 if AppState.query == "": Text {
@@ -401,8 +398,6 @@ export component LibraryScreen inherits Rectangle {
                 border-radius: (31px * S.k);
                 // Sort and filter: its panel holds the sort, the filters and the covers' size.
                 background: AppState.zone == Zone.search && AppState.idx == 1 ? #ffffff1f : ta-sort.has-hover ? #ffffff17 : #ffffff0f;
-                border-width: AppState.zone == Zone.search && AppState.idx == 1 ? (3px * S.k) : 0;
-                border-color: #f5f7fb;
                 sort-row := HorizontalLayout {
                     spacing: (10px * S.k);
                     alignment: center;
@@ -412,103 +407,57 @@ export component LibraryScreen inherits Rectangle {
                 ta-sort := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.search, 1); } }
             }
             Rectangle { horizontal-stretch: 1; }
-            density := Rectangle {
-                // Covers' size is on Sort and filter now.
-                visible: false;
-                width: 0;
-                border-radius: (31px * S.k); background: #ffffff0f;
-                density-row := HorizontalLayout {
-                    padding: (5px * S.k); spacing: (4px * S.k);
-                    for label[i] in [AppState.win-w < 1000px ? @tr("Roomy") : @tr("Comfortable"), @tr("Compact")]: Rectangle {
-                        width: dt.preferred-width + (28px * S.k);
-                        border-radius: (26px * S.k);
-                        property <bool> chosen: AppState.library-compact == (i == 1);
-                        background: chosen ? #ffffff24 : transparent;
-                        border-width: AppState.zone == Zone.density && AppState.idx == i && AppState.overlay == 0 ? (3px * S.k) : 0;
-                        border-color: #f5f7fb;
-                        dt := Text { text: label; font-size: (17px * AppState.library-type-scale); color: chosen ? Theme.text : Theme.text3; vertical-alignment: center; }
-                        TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.density, i); } }
-                    }
-                }
-            }
-        }
-        // The two ways out of a long grid: search from anywhere, back to its top.
-        HintBar {
-            x: (AppState.win-w - self.width) / 2; y: (188px * S.k);
-            pad: AppState.pad-hints;
-            hints: AppState.pad-hints ? [{ k: "△", l: @tr("Search") }, { k: "○", l: @tr("Top") }] : [{ k: "/", l: @tr("Search") }, { k: "Esc", l: @tr("Top") }];
         }
         // What's chosen on Sort and filter, and how many games that leaves.
         Text {
             x: (96px * S.k); y: (188px * S.k); width: (AppState.win-w - (192px * S.k)) * 0.36; height: (32px * S.k);
-            text: AppState.filter-summary; font-size: (18px * AppState.library-type-scale); color: Theme.text2; overflow: elide; vertical-alignment: center;
+            // A typo: the near spelling searched for says so here.
+            text: AppState.search-note != "" ? AppState.search-note : AppState.filter-summary; font-size: (18px * AppState.library-type-scale); color: AppState.search-note != "" ? Theme.warn : Theme.text2; overflow: elide; vertical-alignment: center;
         }
         Text {
             x: AppState.win-w - (96px * S.k) - self.width; y: (188px * S.k); width: (AppState.win-w - (192px * S.k)) * 0.3; height: (32px * S.k);
             text: AppState.count-label; font-size: (18px * AppState.library-type-scale); color: Theme.hint; horizontal-alignment: right; overflow: elide; vertical-alignment: center;
         }
-        Rectangle {
-            x: (96px * S.k);
-            visible: false;
-            y: (192px * S.k);
-            width: AppState.win-w - (192px * S.k);
-            height: (52px * S.k);
-            for g in AppState.status-filters: LibraryFilter {
-                x: g.x; y: (4px * S.k); data: g; type-scale: AppState.library-type-scale; tab: true;
-                focused: AppState.zone == Zone.chips && AppState.idx == g.index && AppState.overlay == 0;
-                clicked => { AppState.click(Zone.chips, g.index); }
-            }
-            // The result count, only where it fits beside the chips (narrow windows drop it).
-            Rectangle {
-                x: parent.width - self.width; width: max(count.preferred-width, snapshot.preferred-width);
-                visible: AppState.status-filters-end + (24px * S.k) <= self.x;
-                VerticalLayout {
-                    alignment: center; spacing: (3px * S.k);
-                    count := Text { text: AppState.count-label; font-size: (18px * AppState.library-type-scale); color: Theme.text2; horizontal-alignment: right; }
-                    // A typo: the near spelling searched for stands in for the list's date.
-                    snapshot := Text {
-                        text: AppState.search-note != "" ? AppState.search-note : AppState.peer-snapshot-label;
-                        font-size: (16px * AppState.library-type-scale); color: AppState.search-note != "" ? Theme.warn : Theme.text3; horizontal-alignment: right;
-                    }
-                }
-            }
+        GlideRing {
+            on: AppState.zone == Zone.search && AppState.idx <= 1 && AppState.overlay == 0;
+            at-x: field-row.x + (AppState.idx == 1 ? library-sort.x : library-search.x); at-y: field-row.y;
+            w: AppState.idx == 1 ? library-sort.width : library-search.width; h: field-row.height; radius: self.h / 2;
         }
-        Rectangle {
-            visible: false;
-            x: (96px * S.k); y: (254px * S.k); width: AppState.win-w - (192px * S.k);
-            height: (52px * S.k);
-            Text { x: 0; y: 0; height: parent.height; text: @tr("Genre"); font-size: (17px * AppState.library-type-scale); font-weight: 500; color: Theme.hint; width: (76px * S.k); horizontal-alignment: left; vertical-alignment: center; }
-            Rectangle {
-                x: (80px * S.k); y: (6px * S.k); width: (36px * S.k); height: (36px * S.k);
-                border-radius: (18px * S.k); background: AppState.genres-x < 0 ? #ffffff14 : transparent;
-                Image { source: Icons.chevl; colorize: AppState.genres-x < 0 ? Theme.text : Theme.text3; width: (20px * S.k); height: (20px * S.k); }
-                TouchArea { enabled: AppState.genres-x < 0; mouse-cursor: pointer; clicked => { AppState.genres-scroll(-3); } }
-            }
-            Flickable {
-                x: (124px * S.k); width: parent.width - (168px * S.k); height: parent.height;
-                content-x: AppState.genres-x; interactive: false;
-                for g in AppState.genres: LibraryFilter {
-                    x: g.x; y: (4px * S.k); data: g; type-scale: AppState.library-type-scale;
-                    focused: AppState.zone == Zone.chips && AppState.idx == g.index && AppState.overlay == 0;
-                    clicked => { AppState.click(Zone.chips, g.index); }
-                }
-            }
-            // Chips scrolled past either edge fade out instead of being sliced off.
-            if AppState.genres-x < 0: Rectangle {
-                x: (124px * S.k); width: (48px * S.k); height: parent.height;
-                background: @linear-gradient(90deg, #070a14, #070a1400);
-            }
-            if AppState.genres-more-right: Rectangle {
-                x: parent.width - (92px * S.k); width: (48px * S.k); height: parent.height;
-                background: @linear-gradient(90deg, #070a1400, #070a14);
-            }
-            Rectangle {
-                x: parent.width - (36px * S.k); y: (6px * S.k); width: (36px * S.k); height: (36px * S.k);
-                border-radius: (18px * S.k); background: AppState.genres-more-right ? #ffffff14 : transparent;
-                Image { source: Icons.chevr; colorize: AppState.genres-more-right ? Theme.text : Theme.text3; width: (20px * S.k); height: (20px * S.k); }
-                TouchArea { enabled: AppState.genres-more-right; mouse-cursor: pointer; clicked => { AppState.genres-scroll(3); } }
-            }
+    }
+    // Typing on a keyboard, nothing typed yet: what was searched for last (Down reaches them).
+    if AppState.store-tab == 1 && AppState.recent-searches.length > 0: recents := Rectangle {
+        property <length> row-h: 54px * S.t;
+        property <bool> shown: false;
+        init => { self.shown = true; }
+        x: field-row.x + library-search.x; y: field-row.y + field-row.height + (12px * S.k) - (self.shown ? 0px : (10px * S.k));
+        width: library-search.width;
+        height: AppState.recent-searches.length * row-h + (44px * S.t) + (12px * S.k);
+        opacity: self.shown ? 1 : 0;
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+        animate y { duration: Motion.medium; easing: Motion.glide; }
+        border-radius: Shape.card;
+        background: Theme.sheet;
+        border-width: 1px; border-color: Theme.sheet-line;
+        TouchArea { }
+        Text { x: (24px * S.k); y: 0; height: (44px * S.t); text: @tr("Recent searches"); font-size: Type.small; font-weight: 600; color: Theme.hint; vertical-alignment: center; }
+        GlideRow {
+            x: (12px * S.k); width: parent.width - (24px * S.k);
+            on: AppState.zone == Zone.search && AppState.idx >= 10;
+            at-y: (44px * S.t) + max(0, AppState.idx - 10) * recents.row-h; h: recents.row-h;
         }
+        for q[i] in AppState.recent-searches: Rectangle {
+            x: (12px * S.k); y: (44px * S.t) + i * recents.row-h;
+            width: parent.width - (24px * S.k); height: recents.row-h;
+            RowFocus { hover: ta-q.has-hover; }
+            Image { x: (16px * S.k); source: Icons.search; colorize: Theme.hint; width: (20px * S.k); height: self.width; }
+            Text { x: (52px * S.k); width: parent.width - (68px * S.k); text: q; font-size: Type.sub; color: Theme.text; overflow: elide; vertical-alignment: center; }
+            ta-q := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.search, 10 + i); } }
+        }
+    }
+    // Browse's two ways out of a long list: search from anywhere, back to its top.
+    if AppState.store-tab == 1 && AppState.grid-empty == "": HintBar {
+        pad: AppState.pad-hints;
+        hints: AppState.pad-hints ? [{ k: "△", l: @tr("Search") }, { k: "○", l: @tr("Top") }] : [{ k: "/", l: @tr("Search") }, { k: "Esc", l: @tr("Top") }];
     }
     // Discover · Browse, where Browse's search starts (it moves right to make room).
     Tabs {

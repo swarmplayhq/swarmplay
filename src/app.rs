@@ -82,10 +82,16 @@ pub const Z_MEDIA: i32 = 41;
 pub const Z_PROFILE_PAGE: i32 = 42;
 /// The Game Hub's Activity cards (play time, captures, the game's files).
 pub const Z_HUB_ACTIVITY: i32 = 43;
+/// The Game Hub's Compatibility.
+pub const Z_HUB_COMPAT: i32 = 60;
 /// The Game Library's Sort and filter button, over its covers (src/game_library.rs).
 pub const Z_LIB_SORT: i32 = 50;
 /// The lines of the Game Library's Sort and filter (src/game_library.rs).
 pub const Z_LIB_FILTERS: i32 = 51;
+/// One game's settings; the hidden games (src/game_settings.rs).
+pub const Z_GAME_SETTINGS: i32 = 60;
+pub const Z_HIDDEN_GAMES: i32 = 61;
+pub const Z_PAD_TEST: i32 = 62;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Overlay {
@@ -135,6 +141,11 @@ pub enum Overlay {
     Profile = 27,
     /// The Game Library's Sort and filter panel (src/game_library.rs).
     LibFilters = 30,
+    /// Trying a controller's buttons (src/pad_ui.rs).
+    PadTest = 40,
+    /// One game's own settings, and the hidden games (src/game_settings.rs).
+    GameSettings = 33,
+    HiddenGames = 34,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -354,7 +365,6 @@ pub struct App {
     pub dl_sel: Option<String>,
     pub dl_filter: usize,
     pub dl_btn: i32,
-    pub dl_shelf: f32,
     pub dl_speeds: HashMap<String, std::collections::VecDeque<f32>>,
     /// The art the Downloads page asked for, so it's redrawn when that arrives.
     pub dl_keys: HashSet<String>,
@@ -417,6 +427,8 @@ pub struct App {
     /// capture of its game (the Captures card opens it).
     pub hub_activity: Vec<&'static str>,
     pub hub_capture: Option<String>,
+    /// What the Hub's cards read from disk (src/hub_page.rs).
+    pub hub_view: crate::hub_page::HubView,
     /// What the screenshot viewer pages through: the Game Hub's screenshots (URLs) or the Media
     /// gallery's (files, src/storage.rs), and the strip's picture keys.
     pub viewer_shots: Vec<String>,
@@ -424,7 +436,6 @@ pub struct App {
     /// Home: the screenshot on the Hub's Trailers & screenshots card, and which settling of the
     /// background art may start its slow drift (present.rs).
     pub peek_shot_key: String,
-    pub bg_drift_gen: u64,
     pub viewer_i: usize,
     pub menu_target: Option<Target>,
     pub menu_actions: Vec<ActionDef>,
@@ -497,6 +508,9 @@ pub struct App {
     pub bg_pending: Option<String>,
     pub bg_standin: Option<String>,
     pub bg_timer: slint::Timer,
+    /// When the art last changed, and the wait before the next may (src/present.rs bg_wait).
+    pub bg_flipped: Option<std::time::Instant>,
+    pub bg_settle: slint::Timer,
     pub rest_timer: slint::Timer,
     pub hero_flip: bool,
     pub row_flip: bool,
@@ -572,6 +586,7 @@ pub struct App {
     pub pick: Option<crate::folder_pick::Pick>,
     /// Installed games (src/games.rs): the list, what's picked, a move under way.
     pub games_view: crate::games::GamesView,
+    pub game_page: crate::game_settings::GamePage,
     /// Downloads' More menu is open for this download (its actions run on it, src/download_ui.rs).
     pub menu_download: Option<String>,
     /// The Game Library (src/game_library.rs): its tab and covers.
@@ -598,19 +613,25 @@ pub struct App {
     /// arriving or leaving moves alone), and the ones on their way out.
     pub toast_model: Rc<VecModel<crate::ToastData>>,
     pub popups_leaving: Vec<u64>,
-    /// The Control Center's Sound card is turning the volume (◂ ▸).
-    pub cc_vol_edit: bool,
-    /// The controller's battery and the network, as the Control Center last read them.
-    pub cc_pad: Option<crate::battery::Battery>,
+    /// Leaving a layer, a game's art over the screen (src/flow.rs).
+    pub flow: crate::flow::Flow,
+    /// The Control Center's own: its open card, an icon being moved (src/control_center.rs).
+    pub cc: crate::control_center::Cc,
+    /// Pop-ups that came while the start screen was up: they show once Home is in (src/toast.rs).
+    pub popups_held: Vec<u64>,
+    /// How many recent searches show under Browse's field (src/search_keys.rs).
+    pub recents_shown: usize,
     /// Something was downloading or installing as the Control Center opened: it has a card for it.
     pub cc_downloading: bool,
-    pub cc_net: Option<crate::os::system::Network>,
+    pub cc_net: Option<crate::os::net::Network>,
     /// F1 is down (which press): let go soon it's the Control Center, held it's Home.
     pub f1_held: Option<u64>,
     pub f1_seq: u64,
     pub watch_at: f64,
     pub pads_seen: Vec<String>,
     pub pad_low_told: bool,
+    /// Settings → Controllers, the test screen, and what a held direction did last (src/pad_ui.rs).
+    pub pad: crate::pad_ui::State,
     pub low_space_day: i64,
     pub dl_moved: HashMap<String, (u64, f64, bool)>,
     pub vpn_told: std::collections::HashSet<String>,
@@ -623,22 +644,20 @@ pub struct App {
     /// The music for what's on screen, and since when (src/sound.rs `music_update`).
     pub music_for: Option<(audio::Theme, std::time::Instant)>,
     /// The in-game overlay (src/overlay_ui.rs): its window, whether the panel is up, the item
-    /// chosen, "Close game" pressed once, the game it's over, paused or not, whether it can show
-    /// here, and the last screenshot's name.
+    /// chosen, the game it's over, paused or not, and whether it can show here.
     pub ov: Option<crate::OverlayWindow>,
     /// A notification's own little window, in the corner (the panel's window is full screen).
     pub ov_note: Option<crate::OverlayWindow>,
     pub ov_open: bool,
     pub ov_idx: i32,
-    pub ov_confirm: bool,
+    /// What it shows: its items, the card open on it, the Create menu's captures.
+    pub ov_panel: crate::overlay_ui::Panel,
     /// The panel shows the Create menu (Share), not the whole panel (PS).
     pub ov_create_menu: bool,
     /// A recording going on (src/media.rs).
     pub recording: Option<crate::media::Recording>,
     /// The Media gallery page (src/media.rs).
     pub media_view: crate::media::MediaView,
-    /// The overlay's Sound button was pressed: ◂ ▸ change the volume until ✕ or ○.
-    pub ov_vol_edit: bool,
     pub ov_game: Option<u32>,
     /// The game's processes stopped under the panel (Settings → Playing → Pause).
     pub ov_paused: Vec<u32>,
@@ -652,8 +671,9 @@ pub struct App {
     /// The notification over the game in Gamescope, and whether it shows.
     pub ov_toast_now: crate::overlay_host::Toast,
     pub ov_toast_shown: bool,
-    pub last_capture: Option<String>,
     pub power: crate::os::power::PowerAsk,
+    /// The sleep timer, and the profile, charge limit and brightness as last read (src/os/power_ui.rs).
+    pub energy: crate::os::power_ui::Energy,
     /// This PC's processor, memory and graphics (read in the background at start).
     pub pc: Option<crate::pc::Reading>,
     pub pc_checking: bool,
@@ -856,6 +876,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     { let mut c = cfg.lock().unwrap(); if crate::storage::follow_drives(&mut c, &crate::storage::mounted_drives(), std::path::Path::exists) { c.save(); } }
     // Before anything is written for the window: every text from here on is in this language.
     crate::i18n::set_lang(crate::i18n::Lang::from_config(&cfg.lock().unwrap().language));
+    crate::i18n::set_clock(&cfg.lock().unwrap().clock_format);
     audio::init();
     audio::set_volume(cfg.lock().unwrap().ui_volume());
 
@@ -896,7 +917,6 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         dl_sel: None,
         dl_filter: 0,
         dl_btn: -1,
-        dl_shelf: 0.0,
         dl_speeds: HashMap::new(),
         dl_keys: HashSet::new(),
         frost: Vec::new(),
@@ -939,10 +959,10 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         hub_shots: Vec::new(),
         hub_activity: Vec::new(),
         hub_capture: None,
+        hub_view: Default::default(),
         viewer_shots: Vec::new(),
         viewer_strip_keys: Vec::new(),
         peek_shot_key: String::new(),
-        bg_drift_gen: 0,
         viewer_i: 0,
         menu_target: None,
         menu_actions: Vec::new(),
@@ -982,6 +1002,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         bg_pending: None,
         bg_standin: None,
         bg_timer: slint::Timer::default(),
+        bg_flipped: None,
+        bg_settle: slint::Timer::default(),
         rest_timer: slint::Timer::default(),
         hero_flip: false,
         row_flip: false,
@@ -1026,6 +1048,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         notes: crate::toast::Store::load(),
         pick: None,
         games_view: Default::default(),
+        game_page: Default::default(),
         menu_download: None,
         lib_view: Default::default(),
         profile_view: Default::default(),
@@ -1044,8 +1067,10 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         popups: Vec::new(),
         toast_model: Rc::new(VecModel::default()),
         popups_leaving: Vec::new(),
-        cc_vol_edit: false,
-        cc_pad: None,
+        flow: Default::default(),
+        cc: Default::default(),
+        popups_held: Vec::new(),
+        recents_shown: 0,
         cc_downloading: false,
         cc_net: None,
         f1_held: None,
@@ -1053,6 +1078,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         watch_at: 0.0,
         pads_seen: Vec::new(),
         pad_low_told: false,
+        pad: Default::default(),
         low_space_day: 0,
         dl_moved: HashMap::new(),
         vpn_told: Default::default(),
@@ -1065,11 +1091,10 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         ov_note: None,
         ov_open: false,
         ov_idx: 0,
-        ov_confirm: false,
+        ov_panel: Default::default(),
         ov_create_menu: false,
         recording: None,
         media_view: Default::default(),
-        ov_vol_edit: false,
         ov_game: None,
         ov_paused: Vec::new(),
         ov_helper: crate::overlay::Helper::Unsupported,
@@ -1078,8 +1103,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         gs_skip: Default::default(),
         ov_toast_now: Default::default(),
         ov_toast_shown: false,
-        last_capture: None,
         power: Default::default(),
+        energy: Default::default(),
         pc: None,
         pc_checking: false,
         boot: Default::default(),
@@ -1134,6 +1159,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     let background = background && !app.needs_setup && !crate::os::system::on_os() && !crate::os::system::on_usb();
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(move |app| {
+        app.pad_kind_begin();
         if background { app.start_hidden(); } else { app.intro_begin(); }
         // From the SwarmPlayOS USB stick: first the choice to try SwarmPlayOS or install it. The launcher
         // sets itself up (catalog, artwork, emulators) only when it's tried.
@@ -1146,9 +1172,15 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     });
 
     wire_callbacks(&ui);
-    with_app(|app| { app.apply_theme(); app.ov_check_helper(); });
+    // (The sound too: whether there's a microphone, before the Control Center first opens.)
+    with_app(|app| { app.apply_theme(); app.ov_check_helper(); app.sound_poll(); });
     // What a capture left behind when SwarmPlay last closed during a game.
-    std::thread::spawn(crate::gamescope::sweep);
+    // And what the installed Gamescope takes, for Settings → Game picture.
+    std::thread::spawn(|| {
+        crate::gamescope::sweep();
+        crate::gamescope::probe();
+        post(|app| if app.overlay == Overlay::Settings { app.refresh_settings() });
+    });
     crate::ipc::listen(|command| post(move |app| match { crate::log!("command: {command}"); command.as_str() } {
         "overlay" => app.ov_ps(true),
         "home" => app.ov_home(),
@@ -1158,12 +1190,22 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         c if c.starts_with(crate::ipc::REMOTE_START) => app.stream_begin(c[crate::ipc::REMOTE_START.len()..].trim()),
         _ => app.ov_capture(),
     }));
-    crate::gamepad::spawn(|p| post(move |app| app.on_pad(p)));
+    crate::gamepad::spawn(|p| post(move |app| app.on_pad_press(p)), || post(|app| app.pad_test_live()));
+    // The launcher in front of the game again, or behind it (src/flow.rs).
+    {
+        use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+        ui.window().on_winit_window_event(|_, e| {
+            // (Later: it can arrive while the launcher is busy with something else.)
+            if let WindowEvent::Focused(on) = e { let on = *on; slint::Timer::single_shot(Duration::ZERO, move || with_app(move |app| app.window_focus(on))); }
+            EventResult::Propagate
+        });
+    }
 
     // Clock + session timers: one cheap tick per second (only changed text is pushed).
     let tick = slint::Timer::default();
     tick.start(slint::TimerMode::Repeated, Duration::from_secs(1), || with_app(|app| app.tick()));
-    with_app(|app| app.tick());
+    // The network and Bluetooth too, so Settings has their pages from the first time it opens.
+    with_app(|app| { app.tick(); app.sys_poll(); });
     // Under Gamescope (SwarmPlayOS) the launcher's window is only shown once it's tagged.
     for ms in [300, 1000, 3000] {
         slint::Timer::single_shot(Duration::from_millis(ms), || { std::thread::spawn(crate::sessions::claim_screen); });
@@ -1343,10 +1385,7 @@ fn wire_callbacks(ui: &AppWindow) {
     // The gallery's arrows and thumbnails (a thumbnail: how far from the one shown).
     ui.st().on_viewer_step(|d| with_app(move |app| {
         if app.overlay != Overlay::Viewer { return; }
-        let n = app.viewer_shots.len().max(1) as i32;
-        app.viewer_i = (app.viewer_i as i32 + d).rem_euclid(n) as usize;
-        app.push_viewer();
-        audio::play(Sound::Move);
+        if d != 0 { app.viewer_go(d); }
     }));
     ui.st().on_toast_click(|id| with_app(move |app| app.popup_clicked(id as u64)));
     ui.st().on_grid_scrolled(|| with_app(|app| app.push_grid_window()));
@@ -1355,6 +1394,7 @@ fn wire_callbacks(ui: &AppWindow) {
         app.update_scale();
         app.relayout();
         app.push_all();
+        app.push_shifts();
         app.set_grid_scroll(app.grid_scroll, 0);
         if app.view == 1 && app.zone == Z_GRID { app.ensure_grid_visible(); }
         if app.overlay == Overlay::Settings {
@@ -1364,6 +1404,7 @@ fn wire_callbacks(ui: &AppWindow) {
     ui.st().on_search_edited(|t| with_app(move |app| app.on_search(t.to_string())));
     ui.st().on_search_done(|_| with_app(|app| {
         app.stop_search_edit();
+        app.remember_search();
         if !app.filtered.is_empty() {
             app.set_focus(Z_GRID, 0);
             app.ensure_grid_visible();
@@ -1374,13 +1415,13 @@ fn wire_callbacks(ui: &AppWindow) {
     ui.st().on_download_confirm(|| with_app(|app| app.confirm_download()));
     ui.st().on_download_action(|key, action| with_app(move |app| app.download_action(&key, &action)));
     ui.st().on_trailer_action(|action| with_app(move |app| app.trailer_action(&action)));
-    ui.st().on_download_close(|| with_app(|app| app.back()));
+    ui.st().on_download_close(|| with_app(|app| app.back_soft()));
     ui.st().on_download_select(|i| with_app(move |app| app.select_download(i as usize, true)));
     ui.st().on_download_delete_choose(|i| with_app(move |app| app.delete_choose(i)));
     ui.st().on_download_filter_clicked(|i| with_app(move |app| app.filter_downloads(i as usize)));
     ui.st().on_setup_toggle(|i| with_app(move |app| app.setup_toggle(i)));
     ui.st().on_setup_go(|| with_app(|app| app.setup_go()));
-    ui.st().on_setup_cancel(|| with_app(|app| app.back()));
+    ui.st().on_setup_cancel(|| with_app(|app| app.back_soft()));
     ui.st().on_setup_change(|i| with_app(move |app| app.setup_change(i)));
     ui.st().on_setup_edit_done(|| with_app(|app| app.setup_edit_done()));
     ui.st().on_setup_edit_left(|which| with_app(move |app| app.setup_edit_left(which)));
@@ -1472,6 +1513,8 @@ impl App {
         }
         borrow_art(&mut out);
         self.games = out;
+        // Discover's shelves too: worked out again on the next push.
+        self.discover_forget();
         // The Library's list pointed into the old catalog.
         self.filtered.clear();
         let years: Vec<Option<i32>> = (0..self.games.len()).map(|i| self.release_year(i)).collect();
@@ -1572,7 +1615,7 @@ impl App {
             return self.build_media_row();
         }
         let prev = self.row.get(self.sel).copied();
-        let mut locals: Vec<usize> = (0..self.locals.len()).collect();
+        let mut locals = self.shown_locals();
         locals.sort_by(|a, b| {
             let (pa, pb) = (self.playtime(&self.locals[*a].l).last, self.playtime(&self.locals[*b].l).last);
             pb.partial_cmp(&pa).unwrap_or(std::cmp::Ordering::Equal).then_with(|| self.locals[*a].name.cmp(&self.locals[*b].name))
@@ -1600,7 +1643,8 @@ impl App {
         // Then the games on their way (not done, not stopped), newest first, as a console's row.
         let downloading = self.home_downloads();
         let lead = [RowItem::Store, RowItem::Welcome];
-        self.row = if row.is_empty() && repacks.is_empty() && downloading.is_empty() { row }
+        // Every game hidden is still games: the Store and the Library stay in reach.
+        self.row = if self.locals.is_empty() && repacks.is_empty() && downloading.is_empty() { row }
             else { lead.into_iter().chain(repacks).chain(downloading).chain(row).chain(std::iter::once(RowItem::All)).collect() };
         self.sel = prev.and_then(|p| self.row.iter().position(|r| *r == p))
             .unwrap_or(if first && self.row.len() > lead.len() { lead.len() } else { self.sel.min(self.row.len().saturating_sub(1)) });
@@ -1654,7 +1698,7 @@ impl App {
             self.hero_flip = true;
             self.push_row();
             self.push_hero();
-            self.show_row_background(self.sel, true);
+            self.show_row_background(self.sel);
             self.prefetch_neighbors();
         }
         if focus {
@@ -2051,7 +2095,8 @@ impl App {
                 first.extend(url(info.as_ref().and_then(|x| crate::present::req_url(&x.logo, 960, 0.0))));
             }
         }
-        first.extend((0..self.games.len()).filter_map(|gi| url(self.card_req(gi))));
+        // The square art the Store shows; the Game Hub's stand-in cover (`cover_req`) is asked for there.
+        first.extend((0..self.games.len()).filter_map(|gi| url(self.square_req(gi, self.card_w))));
         let mut rest: Vec<String> = Vec::new();
         // Screenshots of the games on the Home row (the ones most likely to be opened).
         for i in 0..self.row.len() {
@@ -2368,6 +2413,7 @@ impl App {
         let before: Vec<u32> = self.live.iter().map(|s| s.pid).collect();
         self.live = self.sessions.live();
         let after: Vec<u32> = self.live.iter().map(|s| s.pid).collect();
+        let mut over = None;
         for e in self.sessions.take_ended() {
             // Its Gamescope couldn't start it: again, without Gamescope (it stays without for this
             // game until SwarmPlay starts again).
@@ -2380,6 +2426,7 @@ impl App {
                 }
                 continue;
             }
+            over = Some(e.game_id.clone());
             let crashed = e.exit_code.filter(|c| *c != 0 && !e.stopped);
             // Exited cleanly but almost at once: most likely it couldn't start.
             let failed_to_start = crashed.is_none() && e.played < 5.0 && !e.stopped;
@@ -2434,6 +2481,10 @@ impl App {
             if self.overlay == Overlay::Hub {
                 self.push_hub();
             }
+            // The last game ended: Home on its tile, if it was what was on screen (src/flow.rs).
+            if let Some(id) = over.filter(|_| self.live.is_empty()) { self.game_over(&id); }
+            self.stop_ask_check();
+            if self.overlay == Overlay::ControlCenter { self.cc_push(); }
             // A game ended: its hours on your page.
             self.profile_page_push();
             self.tick();
@@ -2451,6 +2502,7 @@ impl App {
     }
 
     pub fn tick(&mut self) {
+        self.flow_tick();
         self.settle_chosen_dirs();
         self.remote_tick();
         self.settle_pending_uninstall();
@@ -2463,6 +2515,7 @@ impl App {
         self.record_check();
         self.gs_tick();
         if self.recording.is_some() && self.ov_open { self.ov_push(); }
+        self.energy_tick();
         self.push_installs();
         self.auto_install();
         self.push_downloads();
@@ -2486,14 +2539,18 @@ impl App {
             self.clock = clock;
         }
         self.battery_tick();
+        self.pad_tick();
         self.music_update();
         self.welcome_tick();
         self.notes_tick();
         self.notify_watch();
+        self.cc_tick();
         // The panel over the game: its clock, play time and downloads as they go.
+        // (The game over with the panel open: it goes too, there's nothing under it.)
+        if self.ov_open && self.ov_game.is_some() && self.live.is_empty() { self.ov_close(false); }
         if self.ov_open { self.ov_push(); }
         let running = match self.live.first() {
-            Some(s) => crate::RunningData { active: true, name: s.name.clone().into(), time: util::fmt_clock(util::now_secs() - s.since).into(), note: if util::now_secs() - self.running_note.1 < 8.0 { self.running_note.0.clone().into() } else { Default::default() } },
+            Some(s) => crate::RunningData { active: true, name: self.session_name(s).into(), time: util::fmt_clock(util::now_secs() - s.since).into(), note: if util::now_secs() - self.running_note.1 < 8.0 { self.running_note.0.clone().into() } else { Default::default() } },
             None => { self.running_note.0.clear(); crate::RunningData::default() }
         };
         if running.active || ui.st().get_running().active {
@@ -2523,14 +2580,16 @@ impl App {
             Pad::PsHold => return self.hold_home(),
             Pad::Share if self.ov_open || self.in_game() => return self.ov_create(),
             Pad::ShareHold if self.ov_open || self.in_game() => return self.ov_capture(),
-            Pad::Share if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
+            // Twice, as a console's: the last minutes of play, saved.
+            Pad::ShareDouble if self.ov_open || self.in_game() => return self.ov_save_recent(),
+            Pad::Share | Pad::ShareDouble if self.overlay == Overlay::None || self.overlay == Overlay::ControlCenter => return self.open_media(),
             _ => {}
         }
         // The panel over the game has the controller.
         if self.ov_open {
             let a = match p {
                 Pad::Up => Act::Up, Pad::Down => Act::Down, Pad::Left => Act::Left, Pad::Right => Act::Right,
-                Pad::Confirm => Act::Confirm, Pad::Back => Act::Back, _ => return,
+                Pad::Confirm => Act::Confirm, Pad::Back => Act::Back, Pad::Square => Act::Trailer, _ => return,
             };
             return self.ov_act(a);
         }
@@ -2557,7 +2616,7 @@ impl App {
             Pad::R1 => Act::TabNext,
             Pad::L2 => Act::PageUp,
             Pad::R2 => Act::PageDown,
-            Pad::Ps | Pad::PsHold | Pad::Share | Pad::ShareHold => return,
+            Pad::Ps | Pad::PsHold | Pad::PsDouble | Pad::Share | Pad::ShareHold | Pad::ShareDouble => return,
         };
         if self.search_editing || self.edit_index >= 0 {
             // Controller input ends text editing.
@@ -2584,7 +2643,8 @@ impl App {
     pub fn on_key(&mut self, text: &str, ctrl: bool, alt: bool, repeat: bool) -> bool {
         // Hidden in the background: keys are the desktop's.
         if self.hidden { return false; }
-        if self.pad_hints {
+        self.held_on(repeat);
+        if self.pad_hints && crate::pad_kind::forced().is_none() {
             self.pad_hints = false;
             self.ui().st().set_pad_hints(false);
             if self.overlay == Overlay::Settings { self.refresh_settings(); }
@@ -2602,17 +2662,19 @@ impl App {
             None
         };
 
-        if self.overlay == Overlay::WifiJoin {
+        // (A page on its way out types nothing: the press is `act`'s, for what's under it.)
+        let typing = !self.leaving();
+        if typing && self.overlay == Overlay::WifiJoin {
             return self.wifi_join_key(text, ctrl, alt);
         }
-        if self.overlay == Overlay::SearchKeys {
+        if typing && self.overlay == Overlay::SearchKeys {
             return self.search_keys_key(text, ctrl, alt);
         }
         // A real keyboard on the setup's name page just types.
         if self.overlay == Overlay::Onboard && !ctrl && !alt && self.onboard_key(text) {
             return true;
         }
-        if self.overlay == Overlay::Remote && !ctrl && !alt && self.remote_key(text) {
+        if typing && self.overlay == Overlay::Remote && !ctrl && !alt && self.remote_key(text) {
             return true;
         }
         // Text editing: the TextInput handles typing; we get what it doesn't use.
@@ -2636,14 +2698,18 @@ impl App {
             }
             return false;
         }
+        // The Control Center and Downloads open over the search too.
+        if self.search_editing && (k(Key::F1) || ctrl && text == "d") { self.stop_search_edit(); }
         if self.search_editing {
             if k(Key::Escape) {
                 self.stop_search_edit();
                 return true;
             }
             if let Some(d) = dir {
+                // Down from the empty field: the recent searches under it.
+                let recents = d == Act::Down && self.recents_shown > 0;
                 self.stop_search_edit();
-                self.act(d);
+                if recents { self.move_focus(Z_SEARCH, crate::search_keys::RECENT_IDX); } else { self.act(d); }
                 return true;
             }
             return false;
@@ -2705,9 +2771,9 @@ impl App {
             Act::Trailer
         } else if text == "/" {
             Act::Search
-        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media) && (text == "q" || text == "Q") {
+        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media | Overlay::Profile) && (text == "q" || text == "Q") {
             Act::TabPrev
-        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media) && (text == "e" || text == "E") {
+        } else if matches!(self.overlay, Overlay::Downloads | Overlay::GameLibrary | Overlay::Media | Overlay::Profile) && (text == "e" || text == "E") {
             Act::TabNext
         } else if (text == "s" || text == "S") && self.overlay == Overlay::None && self.view == 0 {
             Act::Settings
@@ -2758,6 +2824,8 @@ impl App {
             }
             return self.boot_confirm();
         }
+        // On a page that's going, or on the art of a game: not on what's under it.
+        if self.leaving() || self.uncover_pressed() { return; }
         if self.search_editing && zone != Z_SEARCH {
             self.stop_search_edit();
         }
@@ -2792,12 +2860,17 @@ impl App {
         if zone == Z_REMOTE && self.overlay == Overlay::Remote {
             return self.click_remote(idx);
         }
+        if zone == Z_PAD_TEST && self.overlay == Overlay::PadTest {
+            return self.click_pad_test(idx);
+        }
         if zone == Z_PICK && self.overlay == Overlay::Folders {
             return self.click_folder_pick(idx);
         }
         if zone == Z_GAMES && self.overlay == Overlay::Games {
             return self.click_games(idx);
         }
+        if zone == Z_GAME_SETTINGS && self.overlay == Overlay::GameSettings { return self.click_game_settings(idx); }
+        if zone == Z_HIDDEN_GAMES && self.overlay == Overlay::HiddenGames { return self.click_hidden_games(idx); }
         if zone == Z_PROFILE_CARD && self.overlay == Overlay::ProfileCard {
             return self.click_profile_card(idx);
         }
@@ -2838,6 +2911,9 @@ impl App {
             }
             return;
         }
+        if zone == Z_CONTROL_CENTER && self.overlay == Overlay::ControlCenter {
+            return self.click_control_center(idx);
+        }
         // Clicks on an overlay backdrop close it.
         if idx < 0 {
             self.back_soft();
@@ -2856,7 +2932,14 @@ impl App {
             }
             return;
         }
-        if zone == Z_SEARCH {
+        if zone == Z_SEARCH && idx >= crate::search_keys::RECENT_IDX {
+            return self.pick_recent((idx - crate::search_keys::RECENT_IDX) as usize);
+        }
+        if zone == Z_SEARCH && idx == 2 {
+            self.set_focus(Z_SEARCH, 2);
+            return self.grid_nothing_pressed();
+        }
+        if zone == Z_SEARCH && idx == 0 {
             self.set_focus(Z_SEARCH, 0);
             self.open_search();
             return;
@@ -2877,6 +2960,7 @@ impl App {
         self.set_grid_scroll(0.0, 0);
         self.push_grid();
         self.push_genres();
+        self.push_recents();
     }
 
     pub fn start_search_edit(&mut self) {
@@ -2892,6 +2976,7 @@ impl App {
 
     pub fn stop_search_edit(&mut self) {
         self.search_editing = false;
+        self.push_recents();
         self.ui().invoke_focus_root();
     }
 
@@ -2908,6 +2993,7 @@ impl App {
         let ui = self.ui();
         ui.st().set_zone(zone);
         ui.st().set_idx(idx);
+        if zone == Z_SEARCH || self.recents_shown > 0 { self.push_recents(); }
     }
 
     pub fn move_focus(&mut self, zone: i32, idx: i32) {
@@ -2938,10 +3024,10 @@ impl App {
         if self.intro.covering() {
             return self.intro_skip();
         }
-        // The Hub is going (a quarter second), or a page fading out: nothing lands on it meanwhile.
-        if (self.overlay == Overlay::Hub && self.ui().st().get_hub_leaving()) || self.ui().st().get_closing() != 0 {
-            return;
-        }
+        // A page on its way out: nothing lands on it, and what's pressed is done once it has gone.
+        if self.leaving() { return self.press_later(crate::flow::Press::Act(a)); }
+        // The game's art still over the screen: a press takes it away.
+        if self.uncover_pressed() { return; }
         let before = (audio::asked(), self.overlay, self.zone, self.idx);
         self.act_route(a);
         // A move that went nowhere and said nothing: the end of the list, heard as a soft bump
@@ -2952,7 +3038,7 @@ impl App {
             && !(self.boot.active && self.boot.first && !self.in_setup())
             && !matches!(self.overlay, Overlay::Launch | Overlay::Trailer);
         if edge {
-            audio::play(Sound::Boundary);
+            self.bump();
         }
         if audio::recording() && audio::asked() == before.0 && !edge {
             crate::log!("sound: none for {a:?} in {:?} (zone {}, item {}), now {:?}", before.1, before.2, before.3, self.overlay);
@@ -2991,6 +3077,7 @@ impl App {
                 _ => {}
             },
             Overlay::Menu => self.act_menu(a),
+            Overlay::PadTest => self.act_pad_test(a),
             Overlay::OsInstall => self.act_os_install(a),
             Overlay::WifiJoin => self.act_wifi_join(a),
             Overlay::SearchKeys => self.act_search_keys(a),
@@ -3000,6 +3087,8 @@ impl App {
             Overlay::Notifications => self.act_notifications(a),
             Overlay::Folders => self.act_folder_pick(a),
             Overlay::Games => self.act_games(a),
+            Overlay::GameSettings => self.act_game_settings(a),
+            Overlay::HiddenGames => self.act_hidden_games(a),
             Overlay::GameLibrary => self.act_game_library(a),
             Overlay::Media => self.act_media(a),
             Overlay::Filters => self.act_filters(a),
@@ -3029,6 +3118,7 @@ impl App {
                 self.focus_card_changed();
                 return;
             }
+            Act::Back if self.zone == Z_SEARCH && self.idx >= crate::search_keys::RECENT_IDX => { audio::play(Sound::Back); return self.set_focus(Z_SEARCH, 0); }
             Act::Back if self.view == 1 && self.zone == Z_GRID => { audio::play(Sound::Back); return self.move_focus(Z_SEARCH, 0); }
             Act::Back => return self.back(),
             Act::Search => return self.open_search(),
@@ -3044,7 +3134,8 @@ impl App {
             Act::Options => {
                 match self.focused_target() {
                     Some(t) => self.open_menu(t),
-                    None => self.open_settings(),
+                    // Nothing it could act on: the bump of a list's end.
+                    None => audio::play(Sound::Boundary),
                 }
                 return;
             }
@@ -3074,7 +3165,7 @@ impl App {
                     }
                     Act::Confirm => match self.idx {
                         0 => self.resume_game(None),
-                        1 => self.stop_game(None),
+                        1 => self.stop_ask(None),
                         // The ring's download (what stopped, or what's going) is the one shown.
                         4 => { let key = self.ring_key.clone(); self.open_downloads(key.as_deref()) }
                         5 => self.open_search(),
@@ -3125,7 +3216,12 @@ impl App {
                 _ => {}
             },
             // Browse's header: the search (0) and Sort and filter (1); the chips moved into its panel.
+            Z_SEARCH if self.idx >= crate::search_keys::RECENT_IDX => self.act_recents(a),
             Z_SEARCH => match a {
+                // Nothing found: the page's button (2), under the field.
+                Act::Down if self.filtered.is_empty() && self.idx < 2 && !self.ui().st().get_grid_empty_button().is_empty() => self.move_focus(Z_SEARCH, 2),
+                Act::Up if self.idx == 2 => self.move_focus(Z_SEARCH, 0),
+                Act::Confirm if self.idx == 2 => self.grid_nothing_pressed(),
                 Act::Right if self.idx == 0 => self.move_focus(Z_SEARCH, 1),
                 Act::Left if self.idx == 1 => self.move_focus(Z_SEARCH, 0),
                 Act::Up => self.move_focus(Z_TABS, 0),
@@ -3340,6 +3436,8 @@ impl App {
             Act::Confirm => {
                 if let Some(&gi) = self.filtered.get(i as usize) {
                     audio::play(Sound::Select);
+                    // Found by searching: that search is one to offer again.
+                    self.remember_search();
                     let local = self.games[gi].local;
                     self.open_hub(Target { game: Some(gi), local });
                 }
@@ -3357,7 +3455,7 @@ impl App {
 
     fn act_hub(&mut self, a: Act) {
         match a {
-            Act::Back => return self.back(),
+            Act::Back => return self.back_soft(),
             Act::Trailer => {
                 if let Some(t) = self.hub {
                     self.play_trailer(t);
@@ -3370,12 +3468,14 @@ impl App {
                 }
                 return;
             }
+            Act::PageUp if self.zone != Z_DESC && self.zone != Z_HUB => return self.hub_page(-1),
+            Act::PageDown if self.zone != Z_DESC => return self.hub_page(1),
             _ => {}
         }
-        let shots = self.hub_shots.len() as i32;
+        let shots = self.hub_shot_count();
         match (self.zone, a) {
             // A Hub scrolled into from Home: Up from its top scrolls back to the cards.
-            (Z_HUB, Act::Up) if self.ui().st().get_hub_scrolled() && self.stack.len() == 1 => self.back(),
+            (Z_HUB, Act::Up) if self.ui().st().get_hub_scrolled() && self.stack.len() == 1 => self.back_soft(),
             (Z_HUB, Act::Left) if self.idx > 0 => self.move_focus(Z_HUB, self.idx - 1),
             (Z_HUB, Act::Right) if (self.idx as usize) + 1 < self.hub_actions.len() => self.move_focus(Z_HUB, self.idx + 1),
             (Z_HUB_ACTIVITY, Act::Left) if self.idx > 0 => self.move_focus(Z_HUB_ACTIVITY, self.idx - 1),
@@ -3385,14 +3485,15 @@ impl App {
                 self.scroll_hub();
             }
             (Z_HUB_ACTIVITY, Act::Confirm) => self.hub_activity_pressed(),
-            (Z_HUB | Z_HUB_ACTIVITY | Z_VERSIONS | Z_RELEASES, Act::Down) => {
+            (Z_HUB | Z_HUB_ACTIVITY | Z_HUB_COMPAT | Z_VERSIONS | Z_RELEASES, Act::Down) => {
                 self.hub_step(1);
                 self.scroll_hub();
             }
+            (Z_HUB_COMPAT, Act::Confirm) => self.hub_open_details(),
             (Z_VERSIONS, Act::Left) if self.idx > 0 => self.move_focus(Z_VERSIONS, self.idx - 1),
             (Z_VERSIONS, Act::Right) if (self.idx as usize) + 1 < self.hub_version_count() => self.move_focus(Z_VERSIONS, self.idx + 1),
             (Z_VERSIONS, Act::Confirm) => self.switch_version(self.idx as usize),
-            (Z_VERSIONS | Z_RELEASES, Act::Up) => {
+            (Z_HUB_COMPAT | Z_VERSIONS | Z_RELEASES, Act::Up) => {
                 self.hub_step(-1);
                 self.scroll_hub();
             }
@@ -3430,8 +3531,12 @@ impl App {
                 self.hub_step(1);
                 self.scroll_hub();
             }
-            (Z_SHOTS, Act::Confirm) => self.open_viewer(self.idx as usize),
-            (Z_DESC, Act::Up) => {
+            // The trailer's card comes before the screenshots.
+            (Z_SHOTS, Act::Confirm) => match self.idx - self.hub_trailer_cards() {
+                i if i < 0 => if let Some(t) = self.hub { self.play_trailer(t); },
+                i => self.open_viewer(i as usize),
+            },
+            (Z_DESC, Act::Up | Act::PageUp) => {
                 if self.idx > 0 {
                     self.idx -= 1;
                 } else {
@@ -3448,21 +3553,13 @@ impl App {
     }
 
     fn act_viewer(&mut self, a: Act) {
-        let n = self.viewer_shots.len().max(1);
         match a {
-            Act::Left => {
-                self.viewer_i = (self.viewer_i + n - 1) % n;
-                self.push_viewer();
-                audio::play(Sound::Move);
-            }
-            Act::Right => {
-                self.viewer_i = (self.viewer_i + 1) % n;
-                self.push_viewer();
-                audio::play(Sound::Move);
-            }
+            Act::Left => self.viewer_go(-1),
+            Act::Right => self.viewer_go(1),
             // The gallery's: ✕ plays a recording, □ deletes (asked first).
             Act::Confirm if self.media_view.viewing && self.viewer_shots.get(self.viewer_i).is_some_and(|p| crate::media::is_video(p)) => self.play_capture(),
             Act::Trailer if self.media_view.viewing => self.viewer_delete(),
+            Act::Options if self.media_view.viewing => self.viewer_menu(),
             Act::Back | Act::Confirm => self.back_soft(),
             _ => {}
         }
@@ -3477,55 +3574,28 @@ impl App {
             Act::Confirm => {
                 let act = self.menu_actions.get(self.idx as usize).map(|a| a.id);
                 let t = self.menu_target;
-                self.back();
-                // Downloads' More menu: on the download it was opened for (src/download_ui.rs).
-                if let Some(key) = self.menu_download.take() {
-                    if let Some(act) = act { self.download_action(&key, act); }
-                    return;
-                }
-                // The Power card's (it's about no game).
-                if let (Some(act), None) = (act, t) { return self.power_choice(act); }
-                if let (Some(act), Some(t)) = (act, t) {
-                    self.library_press(t, act, |app| app.run_action(act, t));
-                }
+                let download = self.menu_download.take();
+                // The menu goes, then what was chosen on it.
+                self.leave_for(move |app| {
+                    let Some(act) = act else { return };
+                    match (download, t) {
+                        // Downloads' More menu: on the download it was opened for (src/download_ui.rs).
+                        (Some(key), _) => app.download_action(&key, act),
+                        // A capture's (src/media.rs).
+                        _ if act.starts_with("media_") => app.media_choice(act),
+                        // A network's or a device's (src/os/system_ui.rs).
+                        _ if act.starts_with("sys_") => app.sys_menu_choice(act),
+                        (None, Some(t)) => app.library_press(t, act, |app| app.run_action(act, t)),
+                        // The Power card's (it's about no game).
+                        (None, None) => app.power_choice(act),
+                    }
+                });
             }
             _ => {}
         }
     }
 
-    /// Back pressed (or a click outside) on a page or card that goes out with a fade: it fades for
-    /// a moment, then closes. Everything else closes at once. (Code that needs the page gone right
-    /// away calls `back`.)
-    pub fn back_soft(&mut self) {
-        const SOFT: [Overlay; 18] = [Overlay::SearchKeys, Overlay::WifiJoin, Overlay::Media, Overlay::Settings, Overlay::Menu, Overlay::Viewer, Overlay::Downloads, Overlay::Controls, Overlay::ControlCenter, Overlay::Notifications, Overlay::Folders, Overlay::Avatar, Overlay::Games, Overlay::GameLibrary, Overlay::Filters, Overlay::LibFilters, Overlay::ProfileCard, Overlay::Profile];
-        let ov = self.overlay;
-        if !SOFT.contains(&ov) || (ov == Overlay::Downloads && self.ui().st().get_download_consent()) {
-            return self.back();
-        }
-        if self.ui().st().get_closing() != 0 { return; }
-        audio::play(closing_sound(ov));
-        self.ui().st().set_closing(ov as i32);
-        slint::Timer::single_shot(Duration::from_millis(180), move || with_app(move |app| {
-            if app.overlay == ov && app.ui().st().get_closing() == ov as i32 { app.back(); }
-            app.ui().st().set_closing(0);
-        }));
-    }
-
     pub fn back(&mut self) {
-        // A Hub scrolled into from Home goes back down the way it came, then closes.
-        if self.overlay == Overlay::Hub && self.stack.len() == 1 && self.ui().st().get_hub_scrolled() {
-            if self.ui().st().get_hub_leaving() { return; }
-            audio::play(Sound::Back);
-            self.ui().st().set_hub_leaving(true);
-            slint::Timer::single_shot(Duration::from_millis(230), || with_app(|app| {
-                if app.overlay == Overlay::Hub && app.ui().st().get_hub_leaving() {
-                    app.ui().st().set_hub_scrolled(false);
-                    app.back();
-                    app.ui().st().set_hub_leaving(false);
-                }
-            }));
-            return;
-        }
         if self.overlay == Overlay::Trailer {
             crate::trailer::close();
             self.trailer_timer = None;
@@ -3544,6 +3614,9 @@ impl App {
             if self.overlay == Overlay::Remote {
                 self.remote_card_closed();
             }
+            if self.overlay == Overlay::PadTest {
+                self.pad_test_closed();
+            }
             // (A soft close played it when Back was pressed.)
             if self.ui().st().get_closing() == 0 { audio::play(closing_sound(self.overlay)); }
             if self.overlay == Overlay::Settings && self.edit_index >= 0 {
@@ -3560,34 +3633,31 @@ impl App {
             }
             let (ov, zone, idx) = self.stack.pop().unwrap_or((Overlay::None, if self.view == 0 { Z_ROW } else { Z_GRID }, 0));
             let from = std::mem::replace(&mut self.overlay, ov);
-            self.ui().st().set_overlay(ov as i32);
-            self.ui().st().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
-            self.ui().st().set_settings_open(ov == Overlay::Settings || self.stack.iter().any(|s| s.0 == Overlay::Settings));
-            self.ui().st().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
-            self.ui().st().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
-            self.ui().st().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
-            self.ui().st().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
+            if from == Overlay::Hub { self.ui().st().set_hub_scrolled(false); }
+            self.push_layers();
             self.set_focus(zone, idx);
             if ov == Overlay::None {
-                self.ui().st().set_hub_open(false);
                 self.hub = None;
                 self.push_hero();
                 self.push_row();
                 if self.view == 0 {
-                    self.show_row_background(self.sel, true);
+                    self.show_row_background(self.sel);
                 } else {
                     self.focus_card_changed();
                 }
             } else if ov == Overlay::Hub {
                 self.push_hub();
+            } else if ov == Overlay::Media {
+                // Back from the viewer, on the capture it was on.
+                self.media_push();
             } else if ov == Overlay::Onboard {
                 // Back from what it opened (the folder picker, a Wi-Fi password, the name's keyboard).
                 self.onboard_push();
             } else if ov == Overlay::Profile {
                 // Back from the avatar's or the name's page, or a game's menu.
                 self.profile_page_push();
-            } else if ov == Overlay::Settings && from == Overlay::ControlCenter {
-                // Its volume may have changed there.
+            } else if ov == Overlay::Settings && matches!(from, Overlay::ControlCenter | Overlay::HiddenGames) {
+                // Its volume, or how many are hidden, may have changed there.
                 self.refresh_settings();
             }
             self.music_update();
@@ -3613,15 +3683,7 @@ impl App {
     pub fn push_overlay(&mut self, ov: Overlay, zone: i32, idx: i32) {
         self.stack.push((self.overlay, self.zone, self.idx));
         self.overlay = ov;
-        let ui = self.ui();
-        ui.st().set_overlay(ov as i32);
-        ui.st().set_hub_open(self.hub.is_some() && (ov == Overlay::Hub || self.stack.iter().any(|s| s.0 == Overlay::Hub)));
-        ui.st().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
-        ui.st().set_settings_open(ov == Overlay::Settings || self.stack.iter().any(|s| s.0 == Overlay::Settings));
-        ui.st().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
-        ui.st().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
-        ui.st().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
-        ui.st().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
+        self.push_layers();
         self.set_focus(zone, idx);
         self.music_update();
     }
@@ -3633,6 +3695,11 @@ impl App {
             self.brief_note = None;
             self.library_waiting = None;
         }
+        self.show_view(v, focus);
+    }
+
+    /// The same without a word (`switch_view` is what a press does).
+    pub(crate) fn show_view(&mut self, v: i32, focus: bool) {
         self.view = v;
         let ui = self.ui();
         ui.st().set_view(v);
@@ -3657,7 +3724,7 @@ impl App {
             if self.art_pending {
                 self.apply_art();
             }
-            self.show_row_background(self.sel, true);
+            self.show_row_background(self.sel);
             if focus {
                 self.set_focus(self.home_zone(), 0);
             }
@@ -3680,7 +3747,10 @@ impl App {
         self.push_row_text();
         self.hero_flip = true;
         self.push_hero();
-        self.show_row_background(i, false);
+        // Its art a beat later: running along the row doesn't light up every game on the way.
+        self.bg_timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(110), || with_app(|app| {
+            if app.view == 0 { app.show_row_background(app.sel); }
+        }));
         self.prefetch_neighbors();
         self.schedule_rest_prefetch();
     }
@@ -3827,7 +3897,7 @@ impl App {
 
     pub fn run_action(&mut self, id: &str, t: Target) {
         // Information, Move, Delete (src/games.rs).
-        if self.game_care_action(id, t) { return; }
+        if self.game_care_action(id, t) || self.game_settings_action(id, t) { return; }
         match id {
             "play" => {
                 if let Some(l) = t.local {
@@ -3840,7 +3910,7 @@ impl App {
                 let key = self.game_key(t);
                 self.resume_game(Some(&key));
             }
-            "stop" => self.stop_game(t.local),
+            "stop" => self.stop_ask(t.local),
             "hub" => {
                 audio::play(Sound::Select);
                 self.open_hub(t);
@@ -3936,7 +4006,7 @@ impl App {
             return self.note_game_brief(&game.id, &tr!("It's moving to {}: wait for it, or cancel the move", drive), true);
         }
         if let Some(s) = self.live.first() {
-            let name = s.name.clone();
+            let name = self.session_name(s);
             self.note_game_brief(&game.id, &tr!("{name} is running: stop it first, or Resume it from Home", name), true);
             audio::play(Sound::Error);
             return;
@@ -3981,7 +4051,11 @@ impl App {
             Some(l) => self.session_for_local(l).cloned(),
             None => self.live.first().cloned(),
         };
-        if let Some(s) = s {
+        if let Some(s) = s { self.stop_session(s.pid); }
+    }
+
+    pub(crate) fn stop_session(&mut self, pid: u32) {
+        if let Some(s) = self.live.iter().find(|s| s.pid == pid).cloned() {
             audio::play(Sound::Back);
             let platform = self.local_platform(&s.game_id);
             let what = if platform == crate::platform::Platform::Pc { tr!("Closing it…") }
@@ -4000,13 +4074,13 @@ impl App {
                 std::thread::spawn(move || { crate::overlay::focus_game(pid); });
                 audio::play(Sound::Select);
                 self.running_note.0.clear();
-                return;
+                return self.cover_for_resume();
             }
         }
         if self.sessions.resume() {
             audio::play(Sound::Select);
             self.running_note.0.clear();
-            return;
+            return self.cover_for_resume();
         }
         audio::play(Sound::Error);
         self.running_note = (tr!("Couldn't switch to it"), util::now_secs());
@@ -4101,7 +4175,7 @@ impl App {
             Act::Left => crate::trailer::seek(-10.0, false),
             Act::Right => crate::trailer::seek(10.0, false),
             Act::Back | Act::Trailer => {
-                self.back();
+                self.back_soft();
                 return self.trailer_over();
             }
             _ => {}
@@ -4117,7 +4191,7 @@ impl App {
         }
         match action {
             "toggle" => crate::trailer::toggle_pause(),
-            "close" => return self.back(),
+            "close" => return self.back_soft(),
             _ => {
                 if let Some(fraction) = action.strip_prefix("seek:").and_then(|f| f.parse::<f64>().ok()) {
                     if let Some(status) = crate::trailer::poll().filter(|s| s.duration > 0.0) {
@@ -4148,7 +4222,7 @@ impl App {
         self.ui().st().set_hub_scrolled(true);
         match card {
             1 if self.hub_version_count() > 0 || self.hub.and_then(|t| t.game).is_some_and(|i| self.release_count(i) > 1) => self.hub_step(1),
-            2 if !self.hub_shots.is_empty() => { self.set_focus(Z_SHOTS, 0); self.prefetch_viewer(); }
+            2 if self.hub_shot_count() > 0 => { self.set_focus(Z_SHOTS, 0); self.prefetch_viewer(); }
             1..=3 => {
                 self.set_focus(Z_HUB_DETAILS, 0);
                 // Opened, as pressing it in the Hub does (Down then reads on, as there).
@@ -4172,7 +4246,6 @@ impl App {
         self.ui().st().set_hub_details_open(false);
         self.ui().st().set_hub_scrolled(false);
         self.ui().st().set_hub_ready(true);
-        self.ui().st().set_hub_leaving(false);
         self.ui().st().set_hub_glide(0);
         if *crate::images::DEBUG {
             let ui = self.ui();
@@ -4199,7 +4272,7 @@ impl App {
         }
         // The hub uses the game's hub art as its background.
         let (bg, cover) = (self.target_bg_url(t), self.cover_req(t));
-        self.want_background_or(bg, true, cover);
+        self.want_background_or(bg, cover);
         self.push_hub();
     }
 
@@ -4213,6 +4286,7 @@ impl App {
         let next = members[(position + delta).rem_euclid(members.len() as i32) as usize];
         self.open_hub(Target { game: Some(next), local: self.games[next].local.or(t.local) });
         self.set_focus(Z_RELEASES, 0);
+        self.scroll_hub(); // the page stays where the choice is made: opening it went to the top
     }
 
     fn open_viewer(&mut self, i: usize) {
@@ -4221,6 +4295,7 @@ impl App {
         }
         self.viewer_shots = self.hub_shots.clone();
         self.media_view.viewing = false;
+        self.media_view.shown = None;
         self.viewer_i = i;
         audio::play(Sound::Select);
         self.push_overlay(Overlay::Viewer, Z_SHOTS, i as i32);
@@ -4246,6 +4321,7 @@ impl App {
         if let Some(l) = t.local {
             // Where it is and how big, on SwarmPlay's own list (no file manager).
             items.push(mk("info", &tr!("Information"), "info"));
+            items.extend(self.game_settings_items(t));
             items.push(mk("log", &if pc { tr!("View game log") } else { tr!("View emulator log") }, "log"));
             if pc {
                 // When the launcher picked the wrong thing to start: the next candidate.
@@ -4298,7 +4374,9 @@ impl App {
         self.ui().st().set_launch_sub(if platform == crate::platform::Platform::Pc { tr!("Starting…").into() } else { tr!("Starting with {}…", platform.emulator()).into() });
         self.ui().st().set_launch_ps4(platform == crate::platform::Platform::Ps4);
         self.push_controller_status();
+        self.launch_from_here(l);
         self.push_overlay(Overlay::Launch, self.zone, self.idx);
+        let id = self.locals[l].l.id.clone();
         let Some(pid) = self.session_for_local(l).map(|s| s.pid) else {
             slint::Timer::single_shot(Duration::from_millis(2000), || with_app(|app| app.hide_launch_splash()));
             return;
@@ -4317,8 +4395,10 @@ impl App {
                         std::thread::sleep(Duration::from_millis(400));
                         // On a desktop the window manager already brought it up; Gamescope needs telling.
                         crate::sessions::activate_pid_window(pid);
+                        // In front by then: the art, still behind it, isn't seen going.
+                        std::thread::sleep(Duration::from_millis(600));
                     }
-                    post(|app| app.hide_launch_splash());
+                    post(move |app| app.launch_done(&id, shown));
                     return;
                 }
                 if !noted && el > Duration::from_secs(8) {
@@ -4327,21 +4407,6 @@ impl App {
                 }
             }
         });
-    }
-
-    pub fn hide_launch_splash(&mut self) {
-        if self.overlay == Overlay::Launch {
-            let (ov, z, i) = self.stack.pop().unwrap_or((Overlay::None, Z_ROW, 0));
-            self.overlay = ov;
-            self.ui().st().set_overlay(ov as i32);
-            self.ui().st().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
-            self.ui().st().set_settings_open(ov == Overlay::Settings || self.stack.iter().any(|s| s.0 == Overlay::Settings));
-            self.ui().st().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
-            self.ui().st().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
-            self.ui().st().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
-            self.ui().st().set_dl_open(ov == Overlay::Menu && self.stack.last().is_some_and(|s| s.0 == Overlay::Downloads));
-            self.set_focus(z, i);
-        }
     }
 
     // ------------------------------------------------------------------ settings

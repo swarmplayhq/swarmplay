@@ -22,6 +22,8 @@ const SUGGESTIONS: usize = 0;
 const ACTION_ROW: usize = ROWS.len() + 1;
 const MAX_SUGGESTIONS: usize = 3;
 const MAX_RECENT: usize = 8;
+/// Z_SEARCH's items from here on: the recent searches under Browse's field (typing on a keyboard).
+pub const RECENT_IDX: i32 = 10;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Action {
@@ -229,7 +231,7 @@ impl App {
     }
 
     /// Remember a search that found something, newest first.
-    fn remember_search(&mut self) {
+    pub(crate) fn remember_search(&mut self) {
         let q = self.query.trim().to_string();
         if q.is_empty() || self.filtered.is_empty() {
             return;
@@ -241,6 +243,65 @@ impl App {
         cfg.save();
     }
 
+    /// The recent searches under Browse's field, on a keyboard: while it's being typed in and still
+    /// empty, or while one of them is chosen. (With a controller they're on the on-screen keyboard.)
+    pub(crate) fn push_recents(&mut self) {
+        let typing = self.idx == 0 && self.search_editing && self.query.is_empty();
+        let on = self.overlay == Overlay::None && self.view == 1 && self.zone == Z_SEARCH && (typing || self.idx >= RECENT_IDX);
+        let rows: Vec<slint::SharedString> = if on { self.cfg.lock().unwrap().recent_searches.iter().map(|q| q.into()).collect() } else { Vec::new() };
+        if rows.len() == self.recents_shown { return; }
+        self.recents_shown = rows.len();
+        self.ui().st().set_recent_searches(model(rows));
+    }
+
+    pub(crate) fn act_recents(&mut self, a: Act) {
+        let i = (self.idx - RECENT_IDX) as usize;
+        match a {
+            // Up from the first: typing again.
+            Act::Up if i == 0 => { self.start_search_edit(); audio::play(Sound::Move); }
+            Act::Up => self.move_focus(Z_SEARCH, self.idx - 1),
+            Act::Down if i + 1 < self.recents_shown => self.move_focus(Z_SEARCH, self.idx + 1),
+            Act::Confirm => self.pick_recent(i),
+            _ => {}
+        }
+    }
+
+    /// A recent search, searched again: the highlight goes to what it finds.
+    pub(crate) fn pick_recent(&mut self, i: usize) {
+        let Some(q) = self.cfg.lock().unwrap().recent_searches.get(i).cloned() else { return };
+        if self.search_editing { self.stop_search_edit(); }
+        audio::play(Sound::Select);
+        self.ui().st().set_query(q.as_str().into());
+        self.on_search(q);
+        self.remember_search();
+        let zone = if self.filtered.is_empty() { Z_SEARCH } else { Z_GRID };
+        self.set_focus(zone, 0);
+        self.set_grid_scroll(0.0, 0);
+        if zone == Z_GRID { self.focus_card_changed(); }
+    }
+
+    /// The button on Browse with nothing to show (src/present.rs `grid_nothing`): the filters go
+    /// when they're what hides the games, else the search does, ready for another.
+    pub(crate) fn grid_nothing_pressed(&mut self) {
+        let hidden = self.hits.scores.iter().any(Option::is_some);
+        if self.searching() && !hidden {
+            self.ui().st().set_query("".into());
+            self.on_search(String::new());
+            return self.open_search();
+        }
+        audio::play(Sound::Select);
+        self.status_filter = "All".into();
+        self.platform_filter = None;
+        self.genre = "All".into();
+        self.remember_library_view();
+        self.apply_filter();
+        self.set_grid_scroll(0.0, 0);
+        self.push_library();
+        let zone = if self.filtered.is_empty() { Z_SEARCH } else { Z_GRID };
+        self.set_focus(zone, 0);
+        if zone == Z_GRID { self.focus_card_changed(); }
+    }
+
     /// Done typing: the keyboard goes and the highlight goes to the first result.
     fn sk_done(&mut self) {
         if let Some(name) = self.sk.name.take() {
@@ -250,18 +311,18 @@ impl App {
             if named { self.save_cfg(|c| c.user_name = name); }
             audio::play(Sound::Select);
             self.push_user();
-            self.back();
-            self.refresh_settings();
-            if named { self.onboard_named(); }
-            return;
+            return self.leave(true, move |app| {
+                app.refresh_settings();
+                if named { app.onboard_named(); }
+            });
         }
         self.remember_search();
-        self.back();
-        if !self.filtered.is_empty() {
-            self.set_focus(Z_GRID, 0);
-            self.set_grid_scroll(0.0, 0);
-            self.focus_card_changed();
-        }
+        audio::play(Sound::Close);
+        self.leave(true, |app| if !app.filtered.is_empty() {
+            app.set_focus(Z_GRID, 0);
+            app.set_grid_scroll(0.0, 0);
+            app.focus_card_changed();
+        });
     }
 
     /// A suggestion: a recent search searches again; a match opens its Game Hub.
@@ -274,10 +335,11 @@ impl App {
             Some(Suggestion::Game(id)) => {
                 let Some(at) = self.filtered.iter().position(|&g| self.games[g].g.id == id) else { return };
                 self.remember_search();
-                self.back();
-                self.set_focus(Z_GRID, at as i32);
-                self.ensure_grid_visible();
-                self.act(Act::Confirm);
+                self.leave_for(move |app| {
+                    app.set_focus(Z_GRID, at as i32);
+                    app.ensure_grid_visible();
+                    app.act(Act::Confirm);
+                });
             }
             None => {}
         }

@@ -19,7 +19,9 @@ impl App {
         let games = mine.len();
         let status = match playing { Some(name) => tr!("Playing {}", name), None => tr!("Online") };
         let played = if hours >= 1.0 { tr!("{} h played", hours.floor() as u64) } else { tr!("Under an hour played") };
-        let stats = format!("{} · {}", tr!("{n} game played" | "{n} games played" % games), played);
+        let mut stats = format!("{} · {}", tr!("{n} game played" | "{n} games played" % games), played);
+        let trophies: usize = crate::trophies::load(&crate::trophies::user_dir(), false).iter().map(|s| s.earned()).sum();
+        if trophies > 0 { stats = format!("{stats} · {}", tr!("{n} trophy" | "{n} trophies" % trophies)); }
         let labels = [tr!("Profile"), tr!("Switch user"), tr!("Media gallery"), tr!("Power")];
         let ui = self.ui();
         ui.st().set_profile_status(status.into());
@@ -47,12 +49,12 @@ impl App {
 
     fn profile_choose(&mut self, i: usize) {
         let Some(item) = ITEMS.get(i).copied() else { return };
-        self.back();
-        match item {
-            "profile" => self.open_profile_page(),
-            "switch" => { audio::play(Sound::Select); self.switch_user(); }
-            "gallery" => self.open_media(),
-            _ => self.open_power_menu(),
-        }
+        // The card goes, then what was chosen on it.
+        self.leave_for(move |app| match item {
+            "profile" => app.open_profile_page(),
+            "switch" => app.switch_user(),
+            "gallery" => app.open_media(),
+            _ => app.open_power_menu(),
+        });
     }
 }

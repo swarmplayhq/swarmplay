@@ -1,5 +1,5 @@
-import { Motion, S, Theme, Icons, Zone, OnboardData, SettingData } from "theme.slint";
-import { Btn, KeyCap, Switch, AvatarCircle } from "widgets.slint";
+import { Pads, Motion, S, Theme, Icons, Zone, OnboardData, SettingData } from "theme.slint";
+import { Btn, KeyCap, PadPulse, Switch, AvatarCircle } from "widgets.slint";
 
 // The first-run setup (src/onboard.rs, docs/ONBOARDING.md): one question a page, centred in the
 // light behind it (screens/onboard-screen.slint). The title always sits at the same height, so only
@@ -113,7 +113,7 @@ component OnboardRow inherits Rectangle {
             width: (24px * S.k); height: self.width;
         }
         if s.kind == 8 && s.on: Image { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.text; width: (28px * S.k); height: self.width; }
-        if s.kind == 4: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: #9ba6c0; width: (18px * S.k); height: self.width; }
+        if s.kind == 4 && !s.plain: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: #9ba6c0; width: (18px * S.k); height: self.width; }
     }
 }
 
@@ -171,15 +171,16 @@ export component OnboardPage inherits Rectangle {
                         width: parent.width * (1.25 + pulse * 0.2); height: self.width;
                         border-radius: self.width / 2;
                         border-width: (2px * S.k);
-                        border-color: #ffffff;
+                        border-color: Pads.tone;
                         opacity: 0.28 - pulse * 0.2;
                     }
+                    if Pads.pulse < 1.4: PadPulse { size: parent.width; }
                     Rectangle {
                         border-radius: self.width / 2;
                         background: root.data.has-pad ? #ffffff2e : #ffffff14;
                         border-width: (3px * S.k);
-                        border-color: #f5f7fbd9;
-                        animate background { duration: Motion.medium; easing: Motion.standard; }
+                        border-color: Pads.tone.with-alpha(0.85);
+                        animate background, border-color { duration: Motion.medium; easing: Motion.standard; }
                         Image { source: Icons.gamepad; colorize: Theme.text; width: parent.width * 0.46; height: self.width; }
                     }
                 }

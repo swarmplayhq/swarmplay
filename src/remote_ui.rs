@@ -803,7 +803,7 @@ impl App {
             self.save_cfg(|c| c.remote_away = true);
             self.remote_stop_login(false);
             self.remote.seen.ts_status = status.clone();
-            self.back();
+            self.back_soft();
             audio::play(Sound::Select);
             self.note_setting(SId::RemoteAway, &tr!("Signed in · now sign in on the device's Tailscale app with the same account"), 1);
             return self.remote_look();
@@ -956,7 +956,7 @@ impl App {
         if self.overlay == Overlay::Remote && self.remote.card.mode == CardMode::Pin && !self.remote.card.busy
             && !self.remote.seen.pending.iter().any(|p| p.id == self.remote.card.pending.id) {
             // It stopped waiting (cancelled on the device, or it timed out).
-            self.back();
+            self.back_soft();
             self.note_setting(SId::RemotePair, &tr!("{name} stopped waiting · choose this PC on it again", name = self.remote.card.pending.name), 0);
         }
         if changed { self.remote_rows_changed(); }
@@ -1127,7 +1127,7 @@ impl App {
         let c = &mut self.remote.card;
         if c.busy { return; }
         if c.mode != CardMode::Pin {
-            if matches!(a, Act::Back | Act::Confirm) { self.back(); }
+            if matches!(a, Act::Back | Act::Confirm) { self.back_soft(); }
             return;
         }
         match a {
@@ -1138,7 +1138,7 @@ impl App {
             Act::Confirm if c.digits.iter().all(Option::is_some) => return self.remote_pair(),
             // Not all typed: on to the next digit (✕ moves along, as on a console's PIN pad).
             Act::Confirm => { c.digits[c.pos].get_or_insert(0); c.pos = (c.pos + 1).min(3); }
-            Act::Back => return self.back(),
+            Act::Back => return self.back_soft(),
             _ => return,
         }
         c.error.clear();
@@ -1171,8 +1171,8 @@ impl App {
 
     /// Mouse: a digit's box (0–3) selects it, 10 pairs, negative closes.
     pub fn click_remote(&mut self, idx: i32) {
-        if idx < 0 { return self.back(); }
-        if self.remote.card.mode != CardMode::Pin { return self.back(); }
+        if idx < 0 { return self.back_soft(); }
+        if self.remote.card.mode != CardMode::Pin { return self.back_soft(); }
         match idx {
             0..=3 => { self.remote.card.pos = idx as usize; audio::play(Sound::Move); self.remote_card_push(); }
             10 => self.act_remote(Act::Confirm),
@@ -1210,7 +1210,7 @@ impl App {
                 self.remote_card_push();
                 let id = self.remote.card.pending.id.clone();
                 slint::Timer::single_shot(std::time::Duration::from_millis(1400), move || with_app(move |app| {
-                    if app.overlay == Overlay::Remote && app.remote.card.mode == CardMode::Paired && app.remote.card.pending.id == id { app.back(); }
+                    if app.overlay == Overlay::Remote && app.remote.card.mode == CardMode::Paired && app.remote.card.pending.id == id { app.back_soft(); }
                 }));
             }
             other => {

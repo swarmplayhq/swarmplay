@@ -11,14 +11,51 @@ use tr::tr;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SId {
     Header,
-    // System (SwarmPlayOS only; see os/system_ui.rs)
+    // The network (os/net_ui.rs) and Bluetooth (os/bt_ui.rs), where the system lets SwarmPlay change them
     Internet,
     WifiNet(u16),
     WifiMore,
+    /// Wi-Fi on or off, a network that hides its name, what this connection is (a line of it) and
+    /// whether it reaches the internet.
+    WifiRadio,
+    WifiHidden,
+    NetDetail(u8),
+    NetTest,
+    BtRadio,
     BtPair,
     BtFound(u16),
     BtDevice(u16),
-    SoundOutput,
+    // Power (src/os/power_ui.rs)
+    ScreenAwake,
+    AwakeDownload,
+    SleepTimer,
+    PowerProfile,
+    ChargeLimit,
+    Brightness,
+    // Clock, About, starting over (src/about.rs)
+    ClockFormat,
+    AboutLine(u8),
+    ResetSettings,
+    // Microphone and the output's test (src/mic_ui.rs)
+    MicInput,
+    MicLevel,
+    MicMute,
+    SoundTest,
+    // Controllers (src/pad_ui.rs): each one's battery, trying the buttons, vibration, the PS button's hold
+    PadBattery(u16),
+    PadTest,
+    PadRumble,
+    PsHold,
+    /// Which buttons the interface shows (src/pad_kind.rs).
+    PadIcons,
+    // The game's picture, through Gamescope (src/picture.rs)
+    GameVrr,
+    GameFps,
+    GameFilter,
+    GameSharp,
+    GameHdr,
+    /// Games hidden from Home and the Game Library (src/game_settings.rs).
+    HiddenGames,
     SystemUpdate,
     InstallOs,
     Restart,
@@ -110,6 +147,8 @@ pub enum SId {
     ReduceMotion,
     TextSize,
     BigFocus,
+    HighContrast,
+    BoldText,
     // Launcher
     Display,
     Language,
@@ -181,7 +220,9 @@ pub fn linux_only(id: SId) -> bool {
     matches!(id, SId::GameGamescope | SId::PerfHud | SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::FrameGenReset | SId::WineSdlPads | SId::PcPad | SId::OverlayHelper | SId::OverlayPause
         | SId::ReplayLength | SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway
         | SId::RemoteTailnet | SId::RemoteWake | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart
-        | SId::VpnOnly | SId::Vpn | SId::VpnAdd)
+        | SId::VpnOnly | SId::Vpn | SId::VpnAdd
+        | SId::GameVrr | SId::GameFps | SId::GameFilter | SId::GameSharp | SId::GameHdr
+        | SId::PowerProfile | SId::ChargeLimit | SId::Brightness | SId::MicInput | SId::MicLevel | SId::MicMute)
 }
 
 /// Drop the Linux-only rows, then any named section left with no rows under its header.
@@ -204,13 +245,11 @@ impl App {
         let mut rows: Vec<(SId, SettingData)> = Vec::new();
         let header = |rows: &mut Vec<(SId, SettingData)>, label: &str| rows.push((SId::Header, row(0, label)));
 
-        // SwarmPlayOS: Internet and Bluetooth (src/os/system_ui.rs), each in the section a player
-        // looks in: Network, Controllers, and the system's update in System.
+        // The system's (src/os/system_ui.rs), each in the section a player looks in: the internet in
+        // Network, Bluetooth in Controllers, and SwarmPlayOS's update in System.
         let system = self.system_rows();
-        let take = |ids: fn(&SId) -> bool| system.iter().filter(|(id, _)| ids(id)).cloned().collect::<Vec<_>>();
-        let network = take(|id| matches!(id, SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore));
-        let bluetooth = take(|id| matches!(id, SId::BtPair | SId::BtFound(_) | SId::BtDevice(_)));
-        let os_update = take(|id| matches!(id, SId::SystemUpdate));
+        let take = |section: &str| system.iter().filter(|(id, _)| place(*id).is_some_and(|p| p.0 == section)).cloned().collect::<Vec<_>>();
+        let (network, bluetooth, os_update) = (take("NETWORK"), take("CONTROLLERS"), take("SYSTEM"));
         if !network.is_empty() {
             header(&mut rows, "NETWORK");
             rows.extend(network);
@@ -218,6 +257,7 @@ impl App {
 
         header(&mut rows, "GAMES");
         rows.extend(self.game_folder_rows());
+        rows.extend(self.hidden_rows(&cfg));
         let mut r = row(2, &tr!("Return to SwarmPlay when a game closes"));
         r.on = cfg.return_on_exit;
         r.help = tr!("Off: SwarmPlay stays in the background after you play").into();
@@ -255,6 +295,7 @@ impl App {
         r.help = tr!("PS5 and PS4 games · off: they open in a window").into();
         rows.push((SId::Fullscreen, r));
         rows.extend(self.gamescope_row(&cfg));
+        rows.extend(self.picture_rows(&cfg));
         rows.extend(self.framegen_rows(&cfg));
         let mut r = row(3, &tr!("Resolution (PS5 games)"));
         r.value = format!("{} × {}", cfg.width, cfg.height).into();
@@ -267,9 +308,11 @@ impl App {
 
         header(&mut rows, "SOUND");
         rows.extend(self.sound_rows());
+        rows.extend(self.mic_rows(&cfg));
 
         header(&mut rows, "CONTROLLERS");
         rows.extend(bluetooth);
+        rows.extend(self.pad_rows(&cfg));
         let connected = !crate::gamepad::connected().is_empty();
         let mut r = row(4, &tr!("Controller & keyboard"));
         r.value = crate::gamepad::status().into();
@@ -310,6 +353,14 @@ impl App {
         r.on = cfg.big_focus;
         r.help = tr!("A thicker outline and a brighter glow around what's selected").into();
         rows.push((SId::BigFocus, r));
+        let mut r = row(2, &tr!("High contrast"));
+        r.on = cfg.high_contrast;
+        r.help = tr!("Solid panels, brighter words and stronger outlines").into();
+        rows.push((SId::HighContrast, r));
+        let mut r = row(2, &tr!("Bold text"));
+        r.on = cfg.bold_text;
+        r.help = tr!("Heavier letters on every screen and over your games").into();
+        rows.push((SId::BoldText, r));
 
         header(&mut rows, "USERS");
         let mut r = row(4, &tr!("Your name"));
@@ -340,12 +391,14 @@ impl App {
         rows.push((SId::Language, r));
         rows.extend(self.update_rows(&cfg));
         rows.extend(os_update);
+        rows.extend(self.energy_rows(&cfg));
         rows.push((SId::ThisPc, self.this_pc_row()));
+        rows.extend(self.about_rows(&cfg));
         // On a desktop only: SwarmPlayOS's session starts the launcher, and its window never closes.
         if !crate::os::system::on_os() {
             let mut r = row(2, &tr!("Start with the computer"));
             r.on = crate::background::autostart();
-            r.help = tr!("SwarmPlay starts in the background when you log in · the PS button brings it up").into();
+            r.help = crate::pad_kind::pick(tr!("SwarmPlay starts in the background when you log in · the PS button brings it up"), tr!("SwarmPlay starts in the background when you log in · the Xbox button brings it up")).into();
             rows.push((SId::StartWithPc, r));
             let mut r = row(2, &tr!("Keep running when closed"));
             r.on = cfg.keep_running;
@@ -355,6 +408,7 @@ impl App {
         let mut r = row(4, &tr!("Set up again"));
         r.help = tr!("The first-run setup: language, text size, where games go, your name and avatar").into();
         rows.push((SId::RunSetup, r));
+        rows.push(self.reset_row());
 
         // KytyPS5's own options: a page of Games.
         header(&mut rows, "ADVANCED");
@@ -644,6 +698,7 @@ impl App {
             }
             "SOUND" => if self.sound.muted { (tr!("Muted"), 2) } else { (self.sound.volume.map(|v| format!("{v}%")).unwrap_or_default(), 0) },
             "CONTROLLERS" => crate::gamepad::connected().first().map_or_else(none, |name| (name.clone(), 0)),
+            "NETWORK" => self.net_note(),
             "NOTIFICATIONS" => if cfg_dnd(self) { (tr!("Do not disturb"), 2) } else { none() },
             "USERS" => (self.player_name(), 0),
             // An update first (it's what needs you), else remote play's.
@@ -659,7 +714,10 @@ impl App {
             "SOUND" => "sound", "CONTROLLERS" => "gamepad", "OVERLAY" => "camera", "NOTIFICATIONS" => "bell",
             "THEME" => "palette", "ACCESSIBILITY" => "eye", "USERS" => "user", "SYSTEM" => "gear", _ => "info",
         };
-        SettingSection { label: section_title(header).into(), note: note.into(), note_kind, icon: icon.into() }
+        // Named for what people look for, where there is Bluetooth to set up.
+        let bluetooth = header == "CONTROLLERS" && matches!(self.sys.bt.radio, crate::os::bluetooth::Radio::On | crate::os::bluetooth::Radio::Off);
+        let label = if bluetooth { tr!("Controllers and Bluetooth") } else { section_title(header) };
+        SettingSection { label: label.into(), note: note.into(), note_kind, icon: icon.into() }
     }
 
     /// What a page says beside its name (ui: a dot, for what needs you).
@@ -1005,13 +1063,11 @@ impl App {
         let Some(id) = self.settings_ids.get(i).copied() else { return };
         // Pressed again: what it said last time goes.
         self.forget_setting_note(i);
-        if self.system_change(id, dir) {
-            return;
-        }
         if self.sound_change(id, dir) {
             return;
         }
-        if self.remote_change(id, dir) {
+        if self.remote_change(id, dir) || self.energy_change(id, dir) || self.about_change(id, dir) || self.mic_change(id, dir) || self.pad_change(id, dir)
+            || self.picture_change(id, dir) {
             return;
         }
         // A switch clicks on or off; a choice ticks.
@@ -1142,12 +1198,15 @@ impl App {
                     return self.note_setting(SId::StartWithPc, &tr!("Couldn't change it: {error}", error = e), 2);
                 }
             }
-            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus | SId::KeepRunning => {
+            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus | SId::KeepRunning
+                | SId::HighContrast | SId::BoldText => {
                 let on = dir > 0;
                 self.save_cfg(|c| match id {
                     SId::KeepRunning => c.keep_running = on,
                     SId::ReduceMotion => c.reduce_motion = on,
                     SId::BigFocus => c.big_focus = on,
+                    SId::HighContrast => c.high_contrast = on,
+                    SId::BoldText => c.bold_text = on,
                     SId::WineSdlPads => c.wine_xinput_pads = on,
                     SId::OverlayPause => c.overlay_pause = on,
                     SId::Fullscreen => c.fullscreen = on,
@@ -1156,7 +1215,7 @@ impl App {
                     SId::AutoUpdate => (c.app_auto_update, c.kyty_auto_update, c.shad_auto_update) = (on, on, on),
                     _ => {}
                 });
-                if matches!(id, SId::ReduceMotion | SId::BigFocus) { self.apply_access(); }
+                if matches!(id, SId::ReduceMotion | SId::BigFocus | SId::HighContrast | SId::BoldText) { self.apply_access(); }
                 if id == SId::AutoUpdate && on {
                     self.kyty_check(false);
                     self.shad_tick();
@@ -1172,10 +1231,11 @@ impl App {
         let Some(id) = self.settings_ids.get(i).copied() else { return };
         // Pressed again: what it said last time goes.
         self.forget_setting_note(i);
-        if self.system_activate(id, i) {
+        if self.system_activate(id) {
             return;
         }
-        if self.remote_activate(id, i) {
+        if self.remote_activate(id, i) || self.energy_activate(id) || self.about_activate(id) || self.mic_activate(id) || self.pad_activate(id)
+            || self.picture_activate(id) || self.hidden_activate(id) {
             return;
         }
         match id {
@@ -1219,7 +1279,7 @@ impl App {
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
                 | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus
-                | SId::StartWithPc | SId::KeepRunning => {
+                | SId::StartWithPc | SId::KeepRunning | SId::HighContrast | SId::BoldText => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
@@ -1334,6 +1394,9 @@ impl App {
                 self.kyty_refresh_version();
             }
             SId::Extra => self.save_cfg(|c| c.extra_args = t),
+            // Its name; its password next (src/os/wifi_join.rs).
+            SId::WifiHidden if t.is_empty() => {}
+            SId::WifiHidden => self.wifi_join_hidden(&t),
             // Left as it opened: nothing chosen.
             SId::ThemeImage if t == "~/Pictures/" => {}
             SId::ThemeImage => self.theme_image_typed(&t),
@@ -1374,11 +1437,13 @@ impl App {
         }
         .into();
         r.value_kind = if ps5 == Verdict::Good && ps4 == Verdict::Good { 1 } else if matches!((&ps5, &ps4), (Verdict::No(_), _) | (_, Verdict::No(_))) { 2 } else { 0 };
-        // The first thing holding it back, in words.
+        // The first thing holding it back, in words (the parts themselves are the lines under it).
+        r.hint = Default::default();
+        r.help = tr!("Press to check again, after a new driver for example").into();
         if let Some((v, p)) = [(&ps5, Platform::Ps5), (&ps4, Platform::Ps4)].into_iter().find(|(v, _)| matches!(v, Verdict::No(_)))
             .or_else(|| [(&ps5, Platform::Ps5), (&ps4, Platform::Ps4)].into_iter().find(|(v, _)| matches!(v, Verdict::Slow(_))))
         {
-            r.hint = format!("{} · {}", crate::pc_ui::explain(v, p), r.hint).into();
+            r.hint = crate::pc_ui::explain(v, p).into();
         }
         r
     }
@@ -1530,18 +1595,18 @@ fn note_row(noted: SId, noted_label: &str, id: SId, label: &str) -> bool {
     }
 }
 
-/// Settings' sections, in a console's order (Network's pages depend on the system: on a desktop it
-/// has the VPN, SwarmPlayOS its Internet too).
+/// Settings' sections, in a console's order (Network's pages depend on the system: its Internet page
+/// is there where NetworkManager runs).
 const SECTIONS: [&str; 13] = ["ACCESSIBILITY", "NETWORK", "USERS", "SYSTEM", "STORAGE", "DOWNLOADS", "SOUND", "SCREEN", "CONTROLLERS",
     "GAMES", "NOTIFICATIONS", "OVERLAY", "THEME"];
 
 /// The pages of the sections that have more than one, in order. A section's only page has no name.
-const PAGES: [(&str, &str); 23] = [
+const PAGES: [(&str, &str); 26] = [
     ("NETWORK", "INTERNET"), ("NETWORK", "VPN"),
     ("USERS", "PROFILE"), ("USERS", "PLAYERS"),
-    ("SYSTEM", "SOFTWARE"), ("SYSTEM", "LANGUAGE"), ("SYSTEM", "STARTUP"), ("SYSTEM", crate::remote_ui::SECTION), ("SYSTEM", "PC"),
-    ("SOUND", "VOLUME"), ("SOUND", "EFFECTS"),
-    ("SCREEN", "OUTPUT"), ("SCREEN", "PS5 GAMES"), ("SCREEN", "FRAMES"),
+    ("SYSTEM", "SOFTWARE"), ("SYSTEM", "LANGUAGE"), ("SYSTEM", "STARTUP"), ("SYSTEM", "POWER"), ("SYSTEM", crate::remote_ui::SECTION), ("SYSTEM", "PC"),
+    ("SOUND", "VOLUME"), ("SOUND", "MICROPHONE"), ("SOUND", "EFFECTS"),
+    ("SCREEN", "OUTPUT"), ("SCREEN", "PICTURE"), ("SCREEN", "PS5 GAMES"), ("SCREEN", "FRAMES"),
     ("CONTROLLERS", "GENERAL"), ("CONTROLLERS", "BLUETOOTH"),
     ("GAMES", "FOLDERS"), ("GAMES", "PLAYING"), ("GAMES", "EMULATOR"),
     ("NOTIFICATIONS", "POP-UPS"), ("NOTIFICATIONS", "KINDS"),
@@ -1552,24 +1617,27 @@ const PAGES: [(&str, &str); 23] = [
 /// section it was built under, on the page of the row before it.
 fn place(id: SId) -> Option<(&'static str, &'static str)> {
     Some(match id {
-        SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore => ("NETWORK", "INTERNET"),
+        SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore | SId::WifiRadio | SId::WifiHidden | SId::NetDetail(_) | SId::NetTest => ("NETWORK", "INTERNET"),
         SId::VpnOnly | SId::Vpn | SId::VpnAdd => ("NETWORK", "VPN"),
         SId::Name | SId::Avatar | SId::AvatarColor => ("USERS", "PROFILE"),
         SId::SwitchUser | SId::RemoveUser => ("USERS", "PLAYERS"),
         SId::AppUpdate | SId::KytyUpdate | SId::ShadUpdate | SId::AutoUpdate | SId::KytyRollback | SId::ShadRollback | SId::SystemUpdate => ("SYSTEM", "SOFTWARE"),
-        SId::Language => ("SYSTEM", "LANGUAGE"),
-        SId::StartWithPc | SId::KeepRunning | SId::RunSetup => ("SYSTEM", "STARTUP"),
+        SId::Language | SId::ClockFormat => ("SYSTEM", "LANGUAGE"),
+        SId::ScreenAwake | SId::AwakeDownload | SId::SleepTimer | SId::PowerProfile | SId::ChargeLimit => ("SYSTEM", "POWER"),
+        SId::StartWithPc | SId::KeepRunning | SId::RunSetup | SId::ResetSettings => ("SYSTEM", "STARTUP"),
         SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway | SId::RemoteTailnet | SId::RemoteWake
             | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart => ("SYSTEM", crate::remote_ui::SECTION),
-        SId::ThisPc => ("SYSTEM", "PC"),
-        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundOutput => ("SOUND", "VOLUME"),
+        SId::ThisPc | SId::AboutLine(_) => ("SYSTEM", "PC"),
+        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundTest => ("SOUND", "VOLUME"),
+        SId::MicInput | SId::MicLevel | SId::MicMute => ("SOUND", "MICROPHONE"),
         SId::Sounds | SId::HomeMusic => ("SOUND", "EFFECTS"),
-        SId::Display | SId::Fullscreen | SId::GameGamescope => ("SCREEN", "OUTPUT"),
+        SId::Display | SId::Fullscreen | SId::Brightness => ("SCREEN", "OUTPUT"),
+        SId::GameGamescope | SId::GameVrr | SId::GameFps | SId::GameFilter | SId::GameSharp | SId::GameHdr => ("SCREEN", "PICTURE"),
         SId::Resolution | SId::Present => ("SCREEN", "PS5 GAMES"),
         SId::FrameGen | SId::FrameGenQuality | SId::FrameGenPace | SId::FrameGenReset => ("SCREEN", "FRAMES"),
-        SId::Controls | SId::PcPad | SId::WineSdlPads => ("CONTROLLERS", "GENERAL"),
-        SId::BtPair | SId::BtFound(_) | SId::BtDevice(_) => ("CONTROLLERS", "BLUETOOTH"),
-        SId::InstalledGames | SId::GameDir(_) | SId::GameDirAdd | SId::Rescan => ("GAMES", "FOLDERS"),
+        SId::Controls | SId::PcPad | SId::WineSdlPads | SId::PadBattery(_) | SId::PadTest | SId::PadRumble | SId::PsHold | SId::PadIcons => ("CONTROLLERS", "GENERAL"),
+        SId::BtRadio | SId::BtPair | SId::BtFound(_) | SId::BtDevice(_) => ("CONTROLLERS", "BLUETOOTH"),
+        SId::InstalledGames | SId::GameDir(_) | SId::GameDirAdd | SId::Rescan | SId::HiddenGames => ("GAMES", "FOLDERS"),
         SId::ReturnOnExit | SId::Share => ("GAMES", "PLAYING"),
         SId::Emulator | SId::Amd | SId::Extra => ("GAMES", "EMULATOR"),
         SId::NotifCat(_) => ("NOTIFICATIONS", "KINDS"),
@@ -1638,6 +1706,9 @@ fn page_title((section, page): (&str, &str)) -> String {
         "STARTUP" => tr!("Start-up"),
         crate::remote_ui::SECTION => tr!("Remote play"),
         "PC" => tr!("About"),
+        "POWER" => tr!("Power saving"),
+        "MICROPHONE" => tr!("Microphone"),
+        "PICTURE" => tr!("Game picture"),
         "VOLUME" => tr!("Volume and output"),
         "EFFECTS" => tr!("SwarmPlay's sounds"),
         "OUTPUT" => tr!("Video output"),

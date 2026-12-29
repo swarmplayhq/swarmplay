@@ -243,7 +243,7 @@ export component WifiJoinScreen inherits Rectangle {
                     height: self.width;
                     border-radius: (16px * S.k);
                     background: Theme.accent.with-alpha(0.16);
-                    Image { source: AppState.wj-text ? Icons.folder : Icons.wifi; colorize: #8fb6ff; width: (30px * S.k); height: self.width; }
+                    Image { source: AppState.wj-text && !AppState.wj-network ? Icons.folder : Icons.wifi; colorize: #8fb6ff; width: (30px * S.k); height: self.width; }
                 }
                 VerticalLayout {
                     alignment: center;

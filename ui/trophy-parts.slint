@@ -1,0 +1,52 @@
+// What the profile page and the Game Hub both draw about trophies (src/trophies.rs).
+import { Motion, S, Theme } from "theme.slint";
+
+// A trophy's cup, filled with its grade's colour: 0 bronze, 1 silver, 2 gold, 3 platinum.
+export component TrophyCup inherits Path {
+    in property <int> grade;
+    viewbox-width: 24; viewbox-height: 24;
+    commands: "M 6 2 L 18 2 L 18 4 L 22 4 L 22 7 C 22 10 20 12 17.4 12.4 C 16.4 14.4 14.6 15.6 13 15.9 L 13 19 L 17 19 L 17 22 L 7 22 L 7 19 L 11 19 L 11 15.9 C 9.4 15.6 7.6 14.4 6.6 12.4 C 4 12 2 10 2 7 L 2 4 L 6 4 Z M 4 6 L 4 7 C 4 8.6 5 9.8 6.2 10.3 C 6 9.4 6 8.6 6 8 L 6 6 Z M 20 6 L 18 6 L 18 8 C 18 8.6 18 9.4 17.8 10.3 C 19 9.8 20 8.6 20 7 Z";
+    fill: grade == 3 ? @linear-gradient(135deg, #f2f6ff 0%, #9fb2d6 100%)
+        : grade == 2 ? @linear-gradient(135deg, #ffe08a 0%, #c8922a 100%)
+        : grade == 1 ? @linear-gradient(135deg, #f1f4f8 0%, #9aa3ae 100%)
+        : @linear-gradient(135deg, #f0b48a 0%, #9c5a2e 100%);
+}
+
+// Trophies on one line: each grade's cup and how many. `cup` sets the numbers' size too, so give it
+// a size that follows S.t.
+export component GradeCounts inherits Rectangle {
+    in property <int> platinum;
+    in property <int> gold;
+    in property <int> silver;
+    in property <int> bronze;
+    in property <color> fg: Theme.text2;
+    in property <length> cup: 20px * S.t;
+    // Its own size: a layout left to fill its parent put the numbers out of line with the cups.
+    width: grades.preferred-width;
+    height: root.cup * 1.3;
+    grades := HorizontalLayout {
+        spacing: root.cup * 0.7;
+        for g in [{ n: root.platinum, k: 3 }, { n: root.gold, k: 2 }, { n: root.silver, k: 1 }, { n: root.bronze, k: 0 }]: HorizontalLayout {
+            spacing: root.cup * 0.35;
+            TrophyCup { grade: g.k; width: root.cup; height: root.cup; y: root.cup * 0.15; }
+            Text { text: g.n; font-size: root.cup * 0.95; font-weight: 600; color: root.fg; vertical-alignment: center; }
+        }
+    }
+}
+
+// How far along, 0..1: a thin bar that fills as it shows.
+export component ProgressLine inherits Rectangle {
+    in property <float> value;
+    in property <bool> shown: true;
+    property <bool> came: false;
+    init => { self.came = true; }
+    height: (6px * S.k);
+    border-radius: self.height / 2;
+    background: #ffffff24;
+    Rectangle {
+        x: 0; height: parent.height; border-radius: parent.border-radius;
+        width: parent.width * (root.came && root.shown ? clamp(root.value, 0, 1) : 0);
+        background: Theme.accent.brighter(0.3);
+        animate width { duration: Motion.slow; easing: Motion.glide; }
+    }
+}
