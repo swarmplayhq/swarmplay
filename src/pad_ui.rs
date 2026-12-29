@@ -85,7 +85,8 @@ impl App {
         // Never while a game runs: the controller is the game's, even with SwarmPlay in front of it.
         let felt = self.live.is_empty() && !self.ov_open && self.cfg.lock().unwrap().pad_rumble && self.window_focused();
         haptics::during(felt, || self.on_pad(p));
-        self.held_on(false);
+        // Not `held_on(false)`: that would forget the bump, and the next step would bump again.
+        self.pad.again = false;
         gamepad::PACE.store(self.held_pace(), Ordering::Relaxed);
     }
 

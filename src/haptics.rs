@@ -320,15 +320,15 @@ mod motors {
                 assert!(r >= 0, "uinput ioctl {nr}: {}", std::io::Error::last_os_error());
             };
             for ev in [1, 3, EV_FF as libc::c_ulong] { ctl(100, 1, 4, ev); }   // UI_SET_EVBIT: keys, axes, force feedback
-            ctl(101, 1, 4, 0x120);                                             // UI_SET_KEYBIT: BTN_TRIGGER
-            for a in [0, 1] { ctl(103, 1, 4, a); }                             // UI_SET_ABSBIT: X, Y
+            for k in 0x120..0x12c { ctl(101, 1, 4, k); }                       // UI_SET_KEYBIT: a joystick's twelve
+            for a in [0, 1, 2, 5] { ctl(103, 1, 4, a); }                       // UI_SET_ABSBIT: two sticks
             ctl(107, 1, 4, FF_RUMBLE as libc::c_ulong);                        // UI_SET_FFBIT
             // struct uinput_user_dev, written whole.
             let mut dev = vec![0u8; 80 + 8 + 4 + 64 * 4 * 4];
             dev[..25].copy_from_slice(b"SwarmPlay vibration test\0");
             dev[80] = 0x06;                                                    // BUS_VIRTUAL
             dev[88] = 16;                                                      // ff_effects_max
-            for a in 0..2 { dev[92 + a * 4..96 + a * 4].copy_from_slice(&255i32.to_ne_bytes()); }
+            for a in [0, 1, 2, 5] { dev[92 + a * 4..96 + a * 4].copy_from_slice(&255i32.to_ne_bytes()); }
             assert_eq!(unsafe { libc::write(u, dev.as_ptr() as *const _, dev.len()) }, dev.len() as isize);
             ctl(1, 0, 0, 0);                                                   // UI_DEV_CREATE
             // Its event node, once udev let this user open it.
