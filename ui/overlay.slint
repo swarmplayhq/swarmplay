@@ -353,9 +353,10 @@ export component OverlayWindow inherits Window {
                 Text { text: root.sheet-title; font-size: (22px * S.k); font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
                 if root.sheet-count != "": Text { text: root.sheet-count; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
             }
-            if root.sheet-text != "": HorizontalLayout {
-                padding-left: (16px * S.k); padding-right: (16px * S.k); padding-bottom: (18px * S.k);
-                Text { text: root.sheet-text; font-size: (18px * S.k); color: Theme.text2; wrap: word-wrap; }
+            // (Its height from its own width: a layout asks a text's as if it were one line.)
+            if root.sheet-text != "": Rectangle {
+                height: words-t.preferred-height + (18px * S.k);
+                words-t := Text { x: (16px * S.k); y: 0; width: sheet.width - sheet-col.padding-left - sheet-col.padding-right - (32px * S.k); text: root.sheet-text; font-size: (18px * S.k); color: Theme.text2; wrap: word-wrap; }
             }
             Rectangle {
                 height: root.sheet-rows.length * sheet.row-h;
@@ -387,13 +388,13 @@ export component OverlayWindow inherits Window {
                             if r.sub != "": Text { text: r.sub; font-size: (16px * S.k); color: Theme.text2; overflow: elide; }
                         }
                         if r.bar >= 0: Rectangle {
-                            width: (220px * S.k); height: (8px * S.k); y: (parent.height - self.height) / 2;
+                            width: (r.steps ? 220px : 150px) * S.k; height: (8px * S.k); y: (parent.height - self.height) / 2;
                             border-radius: self.height / 2;
                             background: #ffffff2b;
                             Rectangle { x: 0; width: parent.width * clamp(r.bar, 0, 1); border-radius: parent.border-radius; background: #ffffff; animate width { duration: Motion.short; easing: Motion.standard; } }
                         }
                         if r.steps && f && r.bar < 0: Image { source: Icons.chevl; colorize: Theme.text; width: (18px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
-                        if r.value != "": Text { text: r.value; max-width: (280px * S.k); font-size: (18px * S.k); font-weight: r.steps ? 600 : 400; color: r.steps ? Theme.text : Theme.text2; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                        if r.value != "": Text { text: r.value; min-width: r.bar >= 0 ? (54px * S.k) : 0px; max-width: (280px * S.k); font-size: (18px * S.k); font-weight: r.steps ? 600 : 400; color: r.steps ? Theme.text : Theme.text2; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                         if r.steps && f && r.bar < 0: Image { source: Icons.chevr; colorize: Theme.text; width: (18px * S.k); height: self.width; y: (parent.height - self.height) / 2; }
                         if r.unread: Rectangle { width: (10px * S.k); height: self.width; y: (parent.height - self.height) / 2; border-radius: self.width / 2; background: Theme.accent; }
                     }

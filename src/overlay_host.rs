@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(round_cover(223, 125, 224, 126, 14.0), 0.0);
         assert_eq!(round_cover(112, 0, 224, 126, 14.0), 1.0, "the top edge is whole");
         assert_eq!(round_cover(0, 60, 224, 126, 14.0), 1.0);
-        let on_the_curve = round_cover(4, 4, 224, 126, 14.0);
+        let on_the_curve = round_cover(3, 4, 224, 126, 14.0);
         assert!(on_the_curve > 0.0 && on_the_curve < 1.0, "smooth, not in steps: {on_the_curve}");
     }
 
