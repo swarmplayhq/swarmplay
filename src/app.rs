@@ -602,6 +602,8 @@ pub struct App {
     pub cc_vol_edit: bool,
     /// The controller's battery and the network, as the Control Center last read them.
     pub cc_pad: Option<crate::battery::Battery>,
+    /// Something was downloading or installing as the Control Center opened: it has a card for it.
+    pub cc_downloading: bool,
     pub cc_net: Option<crate::os::system::Network>,
     /// F1 is down (which press): let go soon it's the Control Center, held it's Home.
     pub f1_held: Option<u64>,
@@ -1044,6 +1046,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         popups_leaving: Vec::new(),
         cc_vol_edit: false,
         cc_pad: None,
+        cc_downloading: false,
         cc_net: None,
         f1_held: None,
         f1_seq: 0,
@@ -3556,9 +3559,10 @@ impl App {
                 if self.brief_note.as_ref().is_some_and(|(k, _, _)| Some(k) == key.as_ref()) { self.brief_note = None; }
             }
             let (ov, zone, idx) = self.stack.pop().unwrap_or((Overlay::None, if self.view == 0 { Z_ROW } else { Z_GRID }, 0));
-            self.overlay = ov;
+            let from = std::mem::replace(&mut self.overlay, ov);
             self.ui().st().set_overlay(ov as i32);
             self.ui().st().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
+            self.ui().st().set_settings_open(ov == Overlay::Settings || self.stack.iter().any(|s| s.0 == Overlay::Settings));
             self.ui().st().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
             self.ui().st().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
             self.ui().st().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
@@ -3582,6 +3586,9 @@ impl App {
             } else if ov == Overlay::Profile {
                 // Back from the avatar's or the name's page, or a game's menu.
                 self.profile_page_push();
+            } else if ov == Overlay::Settings && from == Overlay::ControlCenter {
+                // Its volume may have changed there.
+                self.refresh_settings();
             }
             self.music_update();
             return;
@@ -3610,6 +3617,7 @@ impl App {
         ui.st().set_overlay(ov as i32);
         ui.st().set_hub_open(self.hub.is_some() && (ov == Overlay::Hub || self.stack.iter().any(|s| s.0 == Overlay::Hub)));
         ui.st().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
+        ui.st().set_settings_open(ov == Overlay::Settings || self.stack.iter().any(|s| s.0 == Overlay::Settings));
         ui.st().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
         ui.st().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
         ui.st().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
@@ -4327,6 +4335,7 @@ impl App {
             self.overlay = ov;
             self.ui().st().set_overlay(ov as i32);
             self.ui().st().set_games_open(ov == Overlay::Games || self.stack.iter().any(|s| s.0 == Overlay::Games));
+            self.ui().st().set_settings_open(ov == Overlay::Settings || self.stack.iter().any(|s| s.0 == Overlay::Settings));
             self.ui().st().set_lib_open(ov == Overlay::GameLibrary || self.stack.iter().any(|s| s.0 == Overlay::GameLibrary));
             self.ui().st().set_media_open(ov == Overlay::Media || self.stack.iter().any(|s| s.0 == Overlay::Media));
             self.ui().st().set_prof_open(ov == Overlay::Profile || self.stack.iter().any(|s| s.0 == Overlay::Profile));
