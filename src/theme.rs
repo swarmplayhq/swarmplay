@@ -176,6 +176,27 @@ impl App {
         self.save_theme(|c| c.theme_image = t);
     }
 
+    /// A picture of yours (a capture, src/media.rs) as the wallpaper: a copy of it, so it stays when the
+    /// picture goes. Earlier copies nobody who plays here uses any more are deleted.
+    pub fn wallpaper_from(&mut self, picture: &std::path::Path) -> Result<(), String> {
+        let dir = util::config_dir().join("wallpapers");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let ext = picture.extension().and_then(|e| e.to_str()).unwrap_or("png").to_ascii_lowercase();
+        let copy = dir.join(format!("{}.{ext}", (util::now_secs() * 1000.0) as u64));
+        std::fs::copy(picture, &copy).map_err(|e| e.to_string())?;
+        if let Err(e) = slint::Image::load_from_path(&copy) {
+            let _ = std::fs::remove_file(&copy);
+            return Err(e.to_string());
+        }
+        let path = copy.to_string_lossy().into_owned();
+        self.save_theme(|c| { c.theme_wallpaper = WALLPAPERS[YOUR_IMAGE].into(); c.theme_image = path; });
+        let used: Vec<String> = { let c = self.cfg.lock().unwrap(); c.profiles.iter().map(|p| p.theme_image.clone()).chain(std::iter::once(c.theme_image.clone())).collect() };
+        for f in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|f| f.path()) {
+            if !used.iter().any(|u| util::expand_home(u) == f) { let _ = std::fs::remove_file(f); }
+        }
+        Ok(())
+    }
+
     fn save_theme(&mut self, f: impl FnOnce(&mut crate::config::Config)) {
         {
             let mut c = self.cfg.lock().unwrap();

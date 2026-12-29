@@ -181,13 +181,21 @@ STEPS = [
     # (Up from anywhere on Home reaches the tabs).
     ("12c-media-home", HOME + ["Up", "Right", "Return", "sleep:1.5"]),
     ("12d-media-capture", ["Right", "sleep:1.2"]),
-    # The gallery itself, from the tile before it: its grid (the newest is a recording), a
-    # screenshot, full screen, □ once (asked first), Video clips only.
+    # The gallery itself, from the tile before it: its dates and grid (the newest is a recording),
+    # Options for a screenshot, two chosen to delete (asked on Cancel), then full screen: the next
+    # one, its Options, one deleted (the next takes its place), and Video clips only.
     ("12e-media-gallery", ["Left", "sleep:0.8", "Return", "sleep:1.6"]),
     ("12f-media-next", ["Right", "sleep:0.6"]),
-    ("12g-media-viewer", ["Return", "sleep:1.2"]),
-    ("12h-media-delete", ["t", "sleep:0.5"]),
-    ("12i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),
+    ("12f2-media-options", ["o", "sleep:0.8"]),
+    ("12f3-media-several", ["Down", "Return", "sleep:0.6", "Right", "Return", "sleep:0.6"]),
+    ("12f4-media-delete-several", ["t", "sleep:0.8"]),
+    ("12g-media-viewer", ["Escape", "sleep:0.5", "Escape", "sleep:0.5", "Return", "sleep:1.2"]),
+    ("12g2-viewer-next", ["Right", "sleep:1"]),
+    ("12g3-viewer-options", ["o", "sleep:0.8"]),
+    ("12h-media-delete", ["Escape", "sleep:0.5", "t", "sleep:0.8"]),
+    ("12h2-media-deleted", ["Left", "Return", "sleep:1.2"]),
+    ("12h3-media-back", ["Escape", "sleep:0.8"]),
+    ("12i-media-clips", ["e", "e", "sleep:0.8"]),
     # Games again: the steps after this look for a game on Home's row.
     ("12j-games-again", HOME + ["Up", "Left", "Return", "sleep:1"]),
     # Settings → System → Start-up: Keep running when closed (on unless turned off).
@@ -200,14 +208,26 @@ STEPS = [
     ("13-to-play", ["run:touch $HOME/.play"] + HOME + ["End", "Left", "sleep:0.8", "Down", "sleep:0.4"]),
     ("13-launch", ["Return", "sleep:0.9"]),   # Play: the game's art and logo while it starts
     ("13a-in-game", ["sleep:4"]),
-    ("13b-overlay", ["run:{bin} --overlay", "sleep:1.2"]),
+    ("13b-overlay", ["run:{bin} --overlay", "sleep:1.6"]),
+    # Its icons, as the Control Center's: Notifications opens over the row (a row down, one deleted),
+    # Sound with its level and output, Power, turning off asked on Cancel.
+    ("13b1-overlay-notes", ["win:SwarmPlay Overlay", "Down", "Right", "sleep:0.3", "Return", "sleep:0.4", "Down", "sleep:0.8"]),
+    ("13b2-overlay-sound", ["Escape", "Right", "Right", "sleep:0.3", "Return", "sleep:0.8"]),
+    ("13b3-overlay-downloads", ["Escape", "Left", "sleep:0.3", "Return", "sleep:0.8"]),
+    ("13b4-overlay-power", ["Escape"] + ["Right"] * 11 + ["Return", "sleep:0.8"]),
+    ("13b5-overlay-turn-off", ["Down", "Return", "sleep:0.8"]),
     # FPS, pressed twice: Detailed (keys to the panel's own window, then to the launcher's again).
-    ("13b2-overlay-fps", ["win:SwarmPlay Overlay", "Down", "Right", "Right", "Right", "Right", "sleep:0.3", "Return", "Return", "sleep:0.6", "win:"]),
+    ("13b6-overlay-fps", ["Escape", "Escape", "Left", "Left", "Left", "sleep:0.3", "Return", "Return", "sleep:0.8"]),
+    # Close game asks first, on Cancel.
+    ("13b7-overlay-close", ["Up", "Right", "Return", "sleep:0.8"]),
+    ("13b8-overlay-cards", ["Escape", "Right", "sleep:0.8", "win:"]),
     ("13c-screenshot-notice", ["run:{bin} --screenshot", "sleep:1.6"]),
-    # Create (the panel's Create card, as Share opens it): screenshot, recording, Media gallery.
-    ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Up", "Right", "Right", "Right", "Right", "Return", "sleep:0.9"]),
+    # Create (the panel's icon, as Share opens it): the captures, screenshot, recording, Media gallery.
+    ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Down"] + ["Right"] * 11 + ["Left"] * 4 + ["Return", "sleep:1.2"]),
+    ("13d2-create-captures", ["Up", "Right", "Right", "sleep:0.8"]),
+    ("13d3-create-back", ["Escape", "sleep:0.8"]),          # opened from the panel: back to it, on Create
     # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
-    ("13e-media-gallery", ["Right", "Right", "Right", "Return", "sleep:1.6", "win:"]),
+    ("13e-media-gallery", ["Return", "sleep:0.6", "Right", "Right", "Right", "Return", "sleep:1.6", "win:"]),
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to Home.

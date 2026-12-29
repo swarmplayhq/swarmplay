@@ -1,111 +1,211 @@
-import { Motion, S, Theme, Icons, Zone } from "../theme.slint";
-import { FocusRing, KeyCap, BackButton, HintBar, ScreenHeader, Tabs } from "../widgets.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, Type } from "../theme.slint";
+import { FocusRing, GlideRing, BackButton, HintBar, ScreenHeader, Tabs, Shimmer } from "../widgets.slint";
 import { Wallpaper } from "../parts.slint";
 import { AppState } from "../state.slint";
 
+// The Media gallery, as a console's: the filters as tabs, then every capture under the date it was
+// taken, newest first, its game and time under it. One ring glides from tile to tile.
 export component MediaScreen inherits Rectangle {
     property <bool> entered: false;
-    init => { entered = true; }
-    property <bool> on: entered && AppState.closing != 25;
+    init => { entered = true; root.follow(); }
+    property <bool> on: entered && AppState.closing != 26;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
     animate opacity { duration: Motion.base; easing: Motion.standard; }
     animate transform-scale { duration: Motion.long; easing: Motion.glide; }
     Wallpaper { kind: AppState.wallpaper-kind == 0 ? 1 : AppState.wallpaper-kind; image: AppState.wallpaper-image; }
-    Rectangle { background: @linear-gradient(180deg, #04060ebb 0%, #04060ee6 45%, #04060ef5 100%); }
+    Rectangle { background: @linear-gradient(180deg, #04060ebb 0%, #04060ee0 45%, #04060ef2 100%); }
     TouchArea {}
     ScreenHeader { back: true; title: @tr("Media Gallery"); clicked => { AppState.click(Zone.media, -1); } }
-    // The filters, as every screen's tabs; the focused one's game and date at the right.
     Tabs { pad: AppState.pad-hints; tabs: AppState.media-tabs; current: AppState.media-tab; clicked(i) => { AppState.click(Zone.media, -2 - i); } }
-    Text {
-        x: AppState.win-w - self.width - (96px * S.k); y: (128px * S.k);
-        width: min(self.preferred-width, AppState.win-w * 0.38); height: (44px * S.k);
-        text: AppState.media-caption;
-        font-size: (18px * S.k); color: Theme.text2; vertical-alignment: center; horizontal-alignment: right; overflow: elide;
+    // Choosing several: how many are, at the right.
+    Rectangle {
+        x: AppState.win-w - self.width - Shape.margin; y: (122px * S.k);
+        width: picked-t.preferred-width + (44px * S.k); height: (52px * S.k);
+        border-radius: self.height / 2;
+        background: #ffffff1a;
+        opacity: AppState.media-picking ? 1 : 0;
+        animate opacity { duration: Motion.short; easing: Motion.standard; }
+        picked-t := Text { text: AppState.media-picked; font-size: Type.hint; font-weight: 600; color: Theme.text; }
     }
-    property <length> gw: AppState.win-w - (192px * S.k);
-    property <length> gap: (20px * S.k);
+    property <length> gw: AppState.win-w - 2 * Shape.margin;
+    property <length> gap: (24px * S.k);
     property <length> tw: (gw - 4 * gap) / 5;
     property <length> th: tw * 9 / 16;
-    if AppState.media-tiles.length == 0: VerticalLayout {
-        x: (96px * S.k); y: (230px * S.k);
-        width: root.gw;
-        spacing: (14px * S.k);
-        alignment: start;
-        Image { source: Icons.gallery; colorize: Theme.hint; width: (64px * S.k); height: self.width; }
-        Text {
-            text: AppState.media-tab == 2 ? @tr("No video clips yet") : AppState.media-tab == 1 ? @tr("No screenshots yet") : @tr("No captures yet");
-            font-size: (26px * S.k); font-weight: 600; color: Theme.text; horizontal-alignment: center;
-        }
-        Text {
-            text: AppState.pad-hints ? @tr("In a game, press Create for screenshots and recordings · hold it for a screenshot at once")
-                : @tr("In a game: swarmplay --screenshot and swarmplay --record, bound to keys in your desktop's settings");
-            font-size: (18px * S.k); color: Theme.hint; horizontal-alignment: center; wrap: word-wrap;
+    // A row: the tiles, their words, the gap to the next. And a date's heading.
+    property <length> cell: th + (76px * S.k);
+    property <length> head: (56px * S.k);
+    property <length> pad: (20px * S.k);
+    pure function tile-x(col: int) -> length { return root.pad + col * (root.tw + root.gap); }
+    pure function tile-y(row: int, heads: int) -> length { return root.pad + row * root.cell + heads * root.head; }
+
+    // Nothing yet: how to take one, as the Game Library's empty page.
+    if AppState.media-tiles.length == 0: Rectangle {
+        property <bool> shown: false;
+        init => { self.shown = true; }
+        y: (200px * S.k) + (self.shown ? 0 : (24px * S.k));
+        height: AppState.win-h - (280px * S.k);
+        opacity: self.shown ? 1 : 0;
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
+        animate y { duration: Motion.page; easing: Motion.glide; }
+        VerticalLayout {
+            alignment: center; spacing: (14px * S.k);
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: (120px * S.k); height: self.width;
+                    border-radius: self.width / 2;
+                    background: #ffffff10;
+                    border-width: 1px; border-color: #ffffff1f;
+                    Image { source: AppState.media-tab == 2 ? Icons.film : Icons.gallery; colorize: Theme.text2; width: (54px * S.k); height: self.width; }
+                }
+            }
+            Rectangle { height: (10px * S.k); }
+            Text {
+                text: AppState.media-tab == 2 ? @tr("No video clips yet") : AppState.media-tab == 1 ? @tr("No screenshots yet") : @tr("No captures yet");
+                font-size: (30px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Text {
+                    width: min(root.gw, (900px * S.k));
+                    text: AppState.pad-hints ? @tr("In a game, press Create for screenshots and recordings · hold it for a screenshot at once")
+                        : @tr("In a game: swarmplay --screenshot and swarmplay --record, bound to keys in your desktop's settings");
+                    font-size: (19px * S.k); color: Theme.text2; horizontal-alignment: center; wrap: word-wrap;
+                }
+            }
         }
     }
-    Flickable {
+
+    // The ring's tile: the focused one, and the last that was while something is open over the page.
+    property <int> at: 0;
+    property <int> focused: AppState.zone == Zone.media ? AppState.idx : -1;
+    changed focused => { if root.focused >= 0 { root.at = root.focused; } root.follow(); }
+    changed tiles-n => { root.follow(); }
+    property <int> tiles-n: AppState.media-tiles.length;
+    // The page holds still until the chosen tile (with a date over it) would be out of view.
+    property <length> scroll: 0px;
+    function follow() {
+        if root.focused >= 0 { root.at = root.focused; }
+        if root.at < AppState.media-tiles.length {
+            if root.top-edge < root.scroll { root.scroll = root.top-edge; }
+            if root.bottom-edge > root.scroll + grid.height { root.scroll = root.bottom-edge - grid.height; }
+            root.scroll = max(0px, min(root.scroll, grid.content-height - grid.height));
+        }
+    }
+    property <length> at-y: root.tile-y(AppState.media-tiles[root.at].row, AppState.media-tiles[root.at].heads);
+    property <length> top-edge: max(0px, root.at-y - root.head - root.pad);
+    property <length> bottom-edge: root.at-y + root.cell;
+    grid := Flickable {
         // Room round the tiles, so the ring of one at an edge isn't cut.
-        x: (96px * S.k) - (24px * S.k);
-        y: (180px * S.k);
-        width: root.gw + (48px * S.k);
-        height: AppState.win-h - self.y - (80px * S.k);
+        x: Shape.margin - root.pad;
+        y: (188px * S.k);
+        width: root.gw + 2 * root.pad;
+        height: AppState.win-h - self.y - (84px * S.k);
         interactive: false;
-        content-height: (floor((AppState.media-tiles.length + 4) / 5) * (root.th + root.gap)) + (48px * S.k);
-        // Only as far as needed to show the selected row whole.
-        content-y: -max(0px, min(floor(AppState.idx / 5) * (root.th + root.gap) - (self.height - root.th - 2 * root.gap), self.content-height - self.height));
-        animate content-y { duration: Motion.medium; easing: Motion.standard; }
+        content-height: root.tile-y(AppState.media-rows, AppState.media-heads.length) + root.pad;
+        content-y: -root.scroll;
+        animate content-y { duration: Motion.medium; easing: Motion.row; }
+        for h in AppState.media-heads: HorizontalLayout {
+            x: root.pad; y: root.tile-y(h.row, h.heads);
+            width: root.gw; height: root.head - (12px * S.k);
+            spacing: (12px * S.k);
+            alignment: start;
+            Text { text: h.label; font-size: Type.label; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+            Text { text: h.count; font-size: Type.hint; color: Theme.hint; vertical-alignment: center; }
+        }
         for t[i] in AppState.media-tiles: Rectangle {
             property <bool> f: AppState.zone == Zone.media && AppState.idx == i;
             property <bool> shown: false;
             init => { self.shown = true; }
-            x: (24px * S.k) + mod(i, 5) * (root.tw + root.gap);
-            y: (24px * S.k) + floor(i / 5) * (root.th + root.gap);
+            x: root.tile-x(t.col);
+            y: root.tile-y(t.row, t.heads);
             width: root.tw;
             height: root.th;
             opacity: self.shown ? 1 : 0;
-            animate opacity { duration: Motion.base; delay: min(i, 15) * 16ms; easing: Motion.standard; }
-            mcover := Rectangle {
-                border-radius: (12px * S.k);
+            animate opacity { duration: Motion.medium; delay: min(i, 12) * Motion.step; easing: Motion.standard; }
+            Rectangle {
+                y: 0; height: root.th;
+                border-radius: (14px * S.k);
                 clip: true;
                 background: #ffffff12;
                 transform-scale: f ? 1.04 : 1.0;
-                animate transform-scale { duration: Motion.medium; easing: Motion.pop; }
+                animate transform-scale { duration: Motion.medium; easing: Motion.row; }
+                Shimmer { active: t.waiting; }
                 Image { source: t.image; width: parent.width; height: parent.height; image-fit: cover; opacity: t.loaded ? 1 : 0; animate opacity { duration: Motion.base; easing: Motion.standard; } }
-                if !t.loaded: Image { source: t.video ? Icons.film : Icons.gallery; colorize: Theme.hint; width: (40px * S.k); height: self.width; }
+                if !t.loaded && !t.waiting: Image { source: t.video ? Icons.film : Icons.gallery; colorize: Theme.hint; width: (40px * S.k); height: self.width; }
                 // A recording: the clip mark and its length, bottom right.
                 if t.video: Rectangle {
-                    x: parent.width - self.width - (10px * S.k); y: parent.height - self.height - (10px * S.k);
-                    width: mvl.preferred-width + (t.length != "" ? (40px * S.k) : (28px * S.k)); height: (28px * S.k);
+                    x: parent.width - self.width - (12px * S.k); y: parent.height - self.height - (12px * S.k);
+                    width: mvl.preferred-width + (t.length != "" ? (40px * S.k) : (30px * S.k)); height: (30px * S.k);
                     border-radius: (8px * S.k);
                     background: #000000b3;
                     HorizontalLayout {
                         padding-left: (8px * S.k); padding-right: (8px * S.k);
-                        spacing: (6px * S.k);
+                        spacing: t.length != "" ? (6px * S.k) : 0px;
                         alignment: center;
-                        Image { source: Icons.play; colorize: #ffffff; width: (14px * S.k); height: self.width; y: (7px * S.k); }
-                        mvl := Text { text: t.length; font-size: (14px * S.k); font-weight: 600; color: #ffffff; vertical-alignment: center; }
+                        Image { source: Icons.play; colorize: #ffffff; width: (14px * S.k); height: self.width; y: (8px * S.k); }
+                        mvl := Text { text: t.length; font-size: (15px * S.k); font-weight: 600; color: #ffffff; vertical-alignment: center; }
                     }
                 }
-                // □ pressed once: the next deletes it.
-                if f && AppState.media-confirm: Rectangle {
-                    background: #000000a6;
-                    Text { text: @tr("Delete?"); font-size: (20px * S.k); font-weight: 600; color: Theme.danger.brighter(0.4); }
+                // Choosing several: a circle on each, ticked on those chosen.
+                if AppState.media-picking: Rectangle {
+                    background: t.picked ? #0000004d : transparent;
+                    Rectangle {
+                        x: (12px * S.k); y: (12px * S.k);
+                        width: (34px * S.k); height: self.width;
+                        border-radius: self.width / 2;
+                        background: t.picked ? Theme.accent : #00000080;
+                        border-width: (2px * S.k); border-color: #ffffff;
+                        if t.picked: Image { source: Icons.check; colorize: #ffffff; width: (20px * S.k); height: self.width; }
+                    }
                 }
             }
-            // The ring, as on Home, round the still at its full size.
-            Rectangle {
-                width: mcover.width * 1.04; height: mcover.height * 1.04;
-                FocusRing { w: parent.width; h: parent.height; on: f; radius: (13px * S.k); glow: false; }
+            // Its game, and when.
+            HorizontalLayout {
+                y: root.th + (f ? (18px * S.k) : (10px * S.k)); height: (26px * S.k);
+                animate y { duration: Motion.medium; easing: Motion.row; }
+                spacing: (12px * S.k);
+                Text { text: t.label; font-size: (17px * S.k); font-weight: 600; color: f ? Theme.text : Theme.text2; overflow: elide; horizontal-stretch: 1; vertical-alignment: center;
+                    animate color { duration: Motion.short; easing: Motion.standard; } }
+                Text { text: t.when; font-size: (16px * S.k); color: Theme.hint; vertical-alignment: center; }
             }
             TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.media, i); } }
+        }
+        GlideRing {
+            property <length> grow: root.tw * 0.02;
+            on: root.focused >= 0 && AppState.media-tiles.length > 0;
+            at-x: root.tile-x(AppState.media-tiles[root.at].col) - self.grow;
+            at-y: root.at-y - self.grow * 9 / 16;
+            w: root.tw + 2 * self.grow;
+            h: root.th + 2 * self.grow * 9 / 16;
+            radius: (14px * S.k);
         }
     }
     HintBar {
         pad: AppState.pad-hints;
-        hints: AppState.pad-hints
-            ? [{ k: "✕", l: @tr("View") }, { k: "□", l: AppState.media-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "L1 R1", l: @tr("Filter") }, { k: "○", l: @tr("Back") }]
-            : [{ k: "Enter", l: @tr("View") }, { k: "T", l: AppState.media-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "Q E", l: @tr("Filter") }, { k: "Esc", l: @tr("Back") }];
+        hints: AppState.media-tiles.length == 0
+                ? (AppState.pad-hints ? [{ k: "L1 R1", l: @tr("Filter") }, { k: "○", l: @tr("Back") }] : [{ k: "Q E", l: @tr("Filter") }, { k: "Esc", l: @tr("Back") }])
+            : AppState.media-picking
+                ? (AppState.pad-hints ? [{ k: "✕", l: @tr("Select") }, { k: "△", l: @tr("Select all") }, { k: "□", l: @tr("Delete") }, { k: "○", l: @tr("Cancel") }]
+                    : [{ k: "Enter", l: @tr("Select") }, { k: "/", l: @tr("Select all") }, { k: "T", l: @tr("Delete") }, { k: "Esc", l: @tr("Cancel") }])
+            : (AppState.pad-hints ? [{ k: "✕", l: @tr("View") }, { k: "☰", l: @tr("Options") }, { k: "□", l: @tr("Delete") }, { k: "L1 R1", l: @tr("Filter") }, { k: "○", l: @tr("Back") }]
+                : [{ k: "Enter", l: @tr("View") }, { k: "O", l: @tr("Options") }, { k: "T", l: @tr("Delete") }, { k: "Q E", l: @tr("Filter") }, { k: "Esc", l: @tr("Back") }]);
     }
+}
+
+// One of the viewer's two layers: a picture fading over the other, coming in a little from the side
+// it's on and going out to the other. Its place follows its own fade, so it's always where it should be.
+component ViewerLayer inherits Rectangle {
+    in property <image> source;
+    in property <bool> front;
+    property <float> seen: root.front ? 1 : 0;
+    animate seen { duration: Motion.short; easing: Motion.fade; }
+    width: AppState.win-w; height: AppState.win-h;
+    x: (1 - self.seen) * AppState.viewer-dir * (root.front ? 1 : -1) * (56px * S.k);
+    opacity: self.seen;
+    visible: self.seen > 0.001;
+    Image { width: parent.width; height: parent.height; source: root.source; image-fit: contain; }
 }
 
 export component ViewerScreen inherits Rectangle {
@@ -117,13 +217,11 @@ export component ViewerScreen inherits Rectangle {
     animate opacity { duration: Motion.short; easing: Motion.standard; }
     background: #000000;
     TouchArea { clicked => { AppState.click(Zone.shots, -1); } }
-    Image {
-        width: AppState.win-w;
-        height: AppState.win-h;
-        source: AppState.viewer-image;
-        image-fit: contain;
+    Rectangle {
         transform-scale: on ? 1 : 1.03;
         animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+        ViewerLayer { source: AppState.viewer-one; front: !AppState.viewer-second; }
+        ViewerLayer { source: AppState.viewer-two; front: AppState.viewer-second; }
     }
     Rectangle { height: (150px * S.k); y: 0; background: @linear-gradient(180deg, #000000b3 0%, #00000000 100%); }
     Rectangle { height: (230px * S.k); y: AppState.win-h - self.height; background: @linear-gradient(0deg, #000000d9 0%, #00000000 100%); }
@@ -153,18 +251,13 @@ export component ViewerScreen inherits Rectangle {
         Image { source: Icons.play; colorize: #ffffff; width: (52px * S.k); height: self.width; x: (36px * S.k); }
         ta-vplay := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.shots, -2); } }
     }
-    if AppState.viewer-media: HorizontalLayout {
-        x: AppState.win-w - self.width - (56px * S.k); y: (92px * S.k);
-        width: self.preferred-width; height: (26px * S.k);
-        spacing: (22px * S.k);
-        for h in AppState.pad-hints
-            ? [{ k: "✕", l: AppState.viewer-video ? @tr("Trailer" => "Play") : "" }, { k: "□", l: AppState.viewer-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "○", l: @tr("Back") }]
-            : [{ k: "Enter", l: AppState.viewer-video ? @tr("Trailer" => "Play") : "" }, { k: "T", l: AppState.viewer-confirm ? @tr("Press again to delete") : @tr("Delete") }, { k: "Esc", l: @tr("Back") }]: HorizontalLayout {
-            visible: h.l != "";
-            spacing: (8px * S.k);
-            KeyCap { text: h.k; round: AppState.pad-hints && h.k.character-count == 1; }
-            Text { text: h.l; font-size: (16px * S.k); color: h.k == "□" || h.k == "T" ? (AppState.viewer-confirm ? Theme.danger.brighter(0.4) : Theme.text2) : Theme.text2; vertical-alignment: center; }
-        }
+    if AppState.viewer-media: HintBar {
+        x: AppState.win-w - self.width - (56px * S.k); y: (88px * S.k);
+        pad: AppState.pad-hints;
+        property <string> open: AppState.viewer-video ? @tr("Trailer" => "Play") : "";
+        hints: AppState.viewer-video
+            ? (AppState.pad-hints ? [{ k: "✕", l: self.open }, { k: "☰", l: @tr("Options") }, { k: "□", l: @tr("Delete") }] : [{ k: "Enter", l: self.open }, { k: "O", l: @tr("Options") }, { k: "T", l: @tr("Delete") }])
+            : (AppState.pad-hints ? [{ k: "☰", l: @tr("Options") }, { k: "□", l: @tr("Delete") }] : [{ k: "O", l: @tr("Options") }, { k: "T", l: @tr("Delete") }]);
     }
     // Arrows at the sides.
     for d[k] in [-1, 1]: Rectangle {
@@ -188,7 +281,7 @@ export component ViewerScreen inherits Rectangle {
         clip: false;
         Rectangle {
             x: AppState.win-w / 2 - strip.tw / 2 - AppState.viewer-index * (strip.tw + strip.gap);
-            animate x { duration: Motion.medium; easing: Motion.standard; }
+            animate x { duration: Motion.medium; easing: Motion.row; }
             for s[i] in AppState.viewer-strip: Rectangle {
                 property <bool> cur: i == AppState.viewer-index;
                 x: i * (strip.tw + strip.gap);
@@ -197,7 +290,6 @@ export component ViewerScreen inherits Rectangle {
                 height: strip.th;
                 opacity: cur ? 1 : 0.55;
                 animate opacity { duration: Motion.short; easing: Motion.standard; }
-                FocusRing { w: parent.width; h: parent.height; on: parent.cur; radius: (10px * S.k); glow: false; }
                 Rectangle {
                     border-radius: (10px * S.k);
                     clip: true;
@@ -212,6 +304,12 @@ export component ViewerScreen inherits Rectangle {
                 }
                 TouchArea { mouse-cursor: pointer; clicked => { AppState.viewer-step(i - AppState.viewer-index); } }
             }
+        }
+        // The chosen one is always in the middle: the ring stays, the strip glides under it.
+        Rectangle {
+            x: AppState.win-w / 2 - strip.tw / 2; y: (4px * S.k);
+            width: strip.tw; height: strip.th;
+            FocusRing { w: parent.width; h: parent.height; on: true; radius: (10px * S.k); glow: false; }
         }
     }
 }

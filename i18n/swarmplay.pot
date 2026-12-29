@@ -7246,3 +7246,83 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Close {game}?"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Controller settings"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Progress you haven't saved in the game is lost."
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Saving recent gameplay…"
+msgstr ""
+
+#: src/media.rs
+msgid "Avatar changed"
+msgstr ""
+
+#: src/media.rs
+msgid "Delete {n} capture?"
+msgid_plural "Delete {n} captures?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/media.rs
+msgid "Delete this screenshot?"
+msgstr ""
+
+#: src/media.rs
+msgid "Delete this video clip?"
+msgstr ""
+
+#: src/media.rs
+msgid "It can't be brought back."
+msgstr ""
+
+#: src/media.rs
+msgid "They can't be brought back."
+msgstr ""
+
+#: src/media.rs
+msgid "{month} {day}"
+msgstr ""
+
+#: src/media.rs
+msgid "{month} {year}"
+msgstr ""
+
+#: src/media.rs
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/media.rs
+msgid "On Welcome and behind Settings"
+msgstr ""
+
+#: src/media.rs
+msgid "Select several"
+msgstr ""
+
+#: src/media.rs
+msgid "Show in folder"
+msgstr ""
+
+#: src/media.rs
+msgid "Use as wallpaper"
+msgstr ""
+
+#: src/media.rs
+msgid "Use as your avatar"
+msgstr ""
+
+#: src/media.rs
+msgid "Wallpaper changed"
+msgstr ""

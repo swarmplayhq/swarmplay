@@ -25,6 +25,8 @@ pub enum Power {
     /// Not the PC's: delete installed games (src/games.rs, what `games_view.doomed` holds). The
     /// same card asks, on Cancel first.
     Delete,
+    /// Delete captures (src/media.rs, what `media_view.doomed` holds): the same.
+    DeleteMedia,
     /// Not the PC's either: SwarmPlay closes and opens again (into the update it installed). The
     /// card says what stops meanwhile.
     App,
@@ -39,7 +41,7 @@ fn power_row(what: Power) -> SId {
         Power::Restart | Power::Rest => SId::Restart,
         Power::ShutDown => SId::ShutDown,
         Power::Update => SId::SystemUpdate,
-        Power::Delete => SId::Rescan,
+        Power::Delete | Power::DeleteMedia => SId::Rescan,
         Power::App => SId::AppUpdate,
         Power::Repack => SId::Rescan,
     }
@@ -85,6 +87,13 @@ impl App {
         self.power_push();
     }
 
+    /// Asked already, over the game (src/overlay_ui.rs): it happens now, as from the card's button.
+    pub fn power_now(&mut self, what: Power) {
+        self.power = PowerAsk { what: Some(what), ..Default::default() };
+        self.push_overlay(Overlay::Power, Z_POWER, 0);
+        self.power_choose(0);
+    }
+
     pub fn act_power(&mut self, a: Act) {
         if self.power.busy {
             return;
@@ -127,6 +136,10 @@ impl App {
         if what == Power::Delete {
             self.back();
             return self.delete_games();
+        }
+        if what == Power::DeleteMedia {
+            self.back();
+            return self.media_delete();
         }
         audio::play(if what == Power::App { Sound::Select } else { Sound::PowerOff });
         self.power.busy = true;
@@ -222,6 +235,7 @@ impl App {
         let pc = p.what.and_then(|w| pc_words(w, p.busy, system::on_os(), !self.live.is_empty()));
         let (title, text, yes) = if let Some(words) = pc { words } else { match (p.what, p.busy) {
             (Some(Power::Delete), _) => { let (t, x) = delete.unwrap_or_default(); (t, x, tr!("Delete")) }
+            (Some(Power::DeleteMedia), _) => { let (t, x) = self.media_delete_words(); (t, x, tr!("Delete")) }
             (Some(Power::Repack), _) => { let (t, x) = self.repack_card_words(); (t, x, String::new()) }
             (Some(Power::App), false) => (tr!("Restart SwarmPlay?"), self.app_restart_words(), tr!("Restart")),
             (Some(Power::App), true) => (tr!("Restarting SwarmPlay…"), tr!("It's back in a moment."), String::new()),
@@ -239,8 +253,8 @@ impl App {
         ui.st().set_power_buttons(std::rc::Rc::new(slint::VecModel::from(buttons)).into());
         ui.st().set_power_stack(p.what == Some(Power::Repack));
         let installing = p.what == Some(Power::App) && self.installer.snapshot().iter().any(|r| r.state.active());
-        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete)) || installing);
-        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
+        ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete | Power::DeleteMedia)) || installing);
+        ui.st().set_power_icon(match p.what { Some(Power::Delete | Power::DeleteMedia) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
         ui.st().set_power_sel(p.sel as i32);
         ui.st().set_power_busy(p.busy);
     }
@@ -248,7 +262,7 @@ impl App {
 
 /// A desktop's restart and turn off, and rest mode anywhere: the card's title, words and button.
 /// None: the card's other words (SwarmPlayOS's restart and shut down, the others).
-fn pc_words(what: Power, busy: bool, on_os: bool, game: bool) -> Option<(String, String, String)> {
+pub(crate) fn pc_words(what: Power, busy: bool, on_os: bool, game: bool) -> Option<(String, String, String)> {
     let first = if game && !busy { format!(" {}", tr!("The game closes first, so its progress is saved.")) } else { String::new() };
     Some(match (what, busy) {
         (Power::Rest, false) => (tr!("Enter rest mode?"), tr!("The PC sleeps. Its power button wakes it.") + &first, tr!("Enter rest mode")),
