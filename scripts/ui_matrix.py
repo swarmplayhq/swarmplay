@@ -73,7 +73,8 @@ def settings_steps():
               ("09cd-net-hidden-joined", [*"letmein123", "Return", "sleep:4.5"])]
     # Forgotten; then Wi-Fi off, asked first while a device plays remotely.
     page("09ce-net-forgotten", "network", 0, ["sleep:1", "Down", "Down", "Down", "Return", "sleep:0.6", "Down", "Return", "sleep:3"])
-    steps.append(("09cf-net-back", ["Return", "sleep:0.8", "Return", "sleep:3.5"]))          # another saved one, connected
+    # A saved one, connected again.
+    page("09cf-net-back", "network", 0, ["sleep:1", "Down", "Down", "Down", "Return", "sleep:0.8", "Return", "sleep:3.5"])
     page("09cg-net-off-asked", "network", 0, ["sleep:1", "Down", "Down", "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote", "sleep:1.5", "Return", "sleep:0.8"])
     steps.append(("09ch-net-off", ["Left", "Return", "sleep:3", "run:SUNSHINE_CLIENT_NAME=iPhone {bin} --remote-end", "sleep:0.5"]))
     # How it looks elsewhere: nothing around, a cable and Wi-Fi, a cable and no Wi-Fi hardware, no internet.
@@ -260,11 +261,11 @@ STEPS = [
 ONBOARD_STEPS = [
     ("o00-press", ["sleep:5"]),                            # after the start-up animation
     ("o01-controller", ["Return", "sleep:1.4"]),           # pairing over Bluetooth
-    ("o01b-found", ["Return", "sleep:9"]),                 # searched: what's near
+    ("o01b-found", ["Return", "sleep:22"]),                 # searched: what's near
     ("o01c-paired", ["Down", "Return", "sleep:4"]),
     ("o02-language", ["Next", "sleep:1.4"]),
     ("o03-internet", ["Return", "sleep:1.4"]),             # the language in use, chosen: on
-    ("o03b-wifi-password", ["Down", "Return", "sleep:1", *"letmein123", "sleep:0.3"]),   # the neighbour's
+    ("o03b-wifi-password", ["Return", "sleep:1.5", *"letmein123", "sleep:0.3"]),
     ("o03c-wifi-joined", ["Return", "sleep:4.5"]),
     ("o04-text-size", ["Next", "sleep:1.4"]),
     ("o04b-text-largest", ["Down", "Down", "sleep:0.8"]),  # shown as it's highlighted, not kept

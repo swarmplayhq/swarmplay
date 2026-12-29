@@ -347,6 +347,7 @@ impl App {
         let w = &self.wj;
         ui.st().set_wj_ssid(w.ssid.clone().into());
         ui.st().set_wj_text(w.field.is_some());
+        ui.st().set_wj_network(w.field == Some(crate::settings::SId::WifiHidden));
         ui.st().set_wj_sub(w.sub.clone().into());
         ui.st().set_wj_field(if w.show { w.text.clone() } else { "●".repeat(w.text.chars().count()) }.into());
         ui.st().set_wj_show(w.show);

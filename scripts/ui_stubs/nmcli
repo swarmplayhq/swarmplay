@@ -23,6 +23,8 @@ while :; do
 done
 networks() {
     has nothing && return
+    # A hidden one has its name in the list once it's joined.
+    [ "$joined" = Attic ] && echo "*:Attic:71:WPA2:5200 MHz"
     while IFS='|' read -r ssid rest; do
         [ "$ssid" = "$joined" ] && echo "*:$ssid:$rest" || echo " :$ssid:$rest"
     done <<EOF
