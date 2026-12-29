@@ -1,0 +1,9 @@
+// What the Control Center shows beyond the shared structs (src/control_center.rs).
+
+// A round icon: its number (always the same one), its place on the row, its name, picture
+// (Icons.get), how it stands, and whether that's something to look at.
+export struct CcIcon { id: int, at: int, label: string, icon: string, sub: string, warn: bool }
+
+// A line of the card over an icon. kind: 0 pressed, 1 a bar (◂ ▸), 2 a choice (◂ ▸), 3 only told
+// (bar 0..1: its battery; below 0 none).
+export struct CcRow { id: int, kind: int, icon: string, label: string, value: string, bar: float }

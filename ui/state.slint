@@ -1,6 +1,7 @@
 import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
 import { Motion } from "intro.slint";
 import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
+import { CcIcon, CcRow } from "cc-types.slint";
 
 // Everything the window shows, set from Rust (`ui.st().set_…`), and what it reports back. The
 // screens (ui/screens/) read it from here, so each can live in its own file.
@@ -141,11 +142,13 @@ export global AppState {
     in property <bool> hub-open;
     // The Hub was opened from Home's cards: it rises from under Home, as the page scrolling on.
     in property <bool> hub-scrolled;
-    // The overlay fading out before it closes (src/app.rs back_soft), by its number; 0 none.
+    // The layer going out before it closes (src/flow.rs), by its number; 0 none. And everything
+    // open going at once, down to Home (the PS button held, the Control Center's icons).
     in property <int> closing;
+    in property <bool> all-leaving;
     // The Hub waits to come in until it's at the section it opens on; it goes out before closing.
     in property <bool> hub-ready: true;
-    in property <bool> hub-leaving;
+    out property <bool> hub-leaving: AppState.closing == 1;
     // How long the Hub's page glides to where it's scrolled (0: follows a touchpad as it moves).
     in property <duration> hub-glide: 420ms;
     callback hub-wheel(float);
@@ -256,6 +259,11 @@ export global AppState {
     in property <bool> launch-has-logo;
     in property <length> launch-logo-w;
     in property <length> launch-logo-h;
+    // The game's art over the screen without its splash: behind the game, and on its way back
+    // (src/flow.rs); whether it comes from the game's tile on Home, and goes back there.
+    in property <bool> launch-cover;
+    in property <bool> launch-back;
+    in property <bool> launch-at-tile;
     in property <string> launch-sub: @tr("Starting with KytyPS5…");
     // Which controller the game will get; without one, the keyboard layout is shown.
     in property <string> launch-controller;
@@ -385,23 +393,24 @@ export global AppState {
     in property <bool> games-open;
     // Downloads open under its More menu (src/download_ui.rs).
     in property <bool> dl-open;
+    // The notifications' list, perhaps under the Control Center.
+    in property <bool> notes-open;
     // The Control Center's Downloads card (src/download_ui.rs): what's true now, its bar (-1 none).
     in property <bool> cc-dl-on;
     in property <string> cc-dl-title;
     in property <string> cc-dl-sub;
     in property <float> cc-dl-frac: -1;
     in property <int> cc-dl-kind;
-    // Its Sound card (cc-vol-edit: ◂ ▸ turning it), the controller's battery ("" when it doesn't
-    // say) and the network (src/control_center.rs).
-    in property <string> cc-volume;
-    in property <float> cc-vol-level;
-    in property <bool> cc-vol-edit;
-    in property <string> cc-pad;
-    in property <float> cc-pad-level;
-    in property <bool> cc-pad-charging;
-    in property <string> cc-net-title;
-    in property <string> cc-net-sub;
-    in property <bool> cc-net-on: true;
+    // Its icons (src/control_center.rs), the chosen one being moved, and the card open over one:
+    // its title, the place of its icon, its lines and the one chosen.
+    in property <[CcIcon]> cc-icons;
+    in property <int> cc-icon-count: 1;
+    in property <bool> cc-moving;
+    in property <bool> cc-card-on;
+    in property <string> cc-card-title;
+    in property <int> cc-card-at;
+    in property <[CcRow]> cc-rows;
+    in property <int> cc-row;
     // The Game Library (src/game_library.rs): open (perhaps under its Options menu), its tab, covers.
     in property <bool> lib-open;
     // Your profile page (src/profile_page.rs): open (perhaps under the avatar's page or a game's
@@ -515,6 +524,12 @@ export global AppState {
     public function start-home-in() { AppState.home-in-t0 = animation-tick(); AppState.home-in-on = true; }
     // How far a part has come in: starts at `at` ms, settles over `dur` ms.
     public pure function hin(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(AppState.home-in, at, at + dur)); }
+    // Home coming back after a game, around its tile (src/flow.rs): 0.4 s, not the start's.
+    in-out property <bool> home-back-on;
+    in-out property <duration> home-back-t0;
+    out property <float> home-back: !AppState.home-back-on ? 100000 : (animation-tick() - AppState.home-back-t0) / (1ms * max(Motion.k, 0.01));
+    public function start-home-back() { AppState.home-back-t0 = animation-tick(); AppState.home-back-on = true; }
+    public pure function back-in(at: float, dur: float) -> float { return Motion.settle(Motion.ramp(AppState.home-back, at, at + dur)); }
     // Another game chosen on Home (hero-front-b flips): ms since, so its details and the Hub's
     // cards wait a beat and rise in. The clock runs only for a second after each change.
     in-out property <bool> swap-on;

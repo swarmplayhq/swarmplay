@@ -134,8 +134,9 @@ export component OptionsMenu inherits Rectangle {
 
 export component PowerCard inherits Rectangle {
     property <float> t: animation-tick() / 1ms / 1000;
-    property <bool> entered: false;
-    init => { entered = true; }
+    property <bool> came: false;
+    init => { came = true; }
+    property <bool> entered: came && AppState.closing != 13;
     background: entered ? #03050cd9 : #03050c00;
     animate background { duration: Motion.short; easing: Motion.standard; }
     TouchArea { clicked => { AppState.click(Zone.power, -1); } }

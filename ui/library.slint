@@ -45,8 +45,14 @@ export component LibrarySortPicker inherits Rectangle {
     in property <int> current;
     in property <float> type-scale;
     in property <length> anchor-x;
+    // On its way out (AppState.closing).
+    in property <bool> leaving;
     callback choose(int);
     callback close();
+    property <bool> entered: false;
+    init => { self.entered = true; }
+    opacity: self.entered && !self.leaving ? 1 : 0;
+    animate opacity { duration: Motion.short; easing: Motion.standard; }
     background: #05070f65;
     TouchArea { clicked => { root.close(); } }
     Rectangle {

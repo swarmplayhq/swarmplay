@@ -46,11 +46,23 @@ Durations: `micro` 120 · `short` 180 · `base` 240 · `medium` 300 · `long` 42
 `spring`, `exit` (leaving). Don't write raw milliseconds in a new `animate`.
 
 A panel that opens and closes follows the existing pattern: `property <bool> entered; init => { entered = true; }`
-and `on: entered && AppState.closing != <its Overlay number>`; Rust's `back_soft` sets `closing` for the
-fade out.
+and `on: entered && AppState.closing != <its Overlay number>`. Leaving is Rust's (src/flow.rs): `back_soft`
+(Back), `leave_for(then)` (something on it was chosen: it goes, then `then`) and `leave_all` (down to Home,
+`all-leaving`) set `closing`, wait as long as `Motion.k` says, then close it. What's pressed meanwhile waits
+for it. Plain `back` closes in one frame: only for what isn't seen.
+
+The same kind of move looks the same everywhere:
+
+- **Into a page** (the Store, a library, Settings, Downloads, the Hub…): it fades in (`base`) from 98.5% to
+  its size (`long`, `glide`), and out the same way.
+- **On down a page** (the Hub from Home's cards): it rises from below, and goes back down.
+- **A panel** slides from its side; **a menu or a card** rises a little where it was called from.
+- **Into a game**: its art grows out of its tile (`LaunchSplash`), stays behind the game (`launch-cover`), and
+  goes back into the tile as SwarmPlay returns, with Home closing in around it in 0.4 s (`back-in`).
 
 ## Checking a change
 
 `scripts/check.sh` builds, tests and shoots every screen. `UI_MATRIX_STEPS=00-boot,01-home` runs only
 those steps; `UI_MATRIX_VIDEO=1` also records the run (`run.mp4`) and logs frame times
-(`SWARMPLAY_FRAME_STATS=1`, in `launcher.log`).
+(`SWARMPLAY_FRAME_STATS=1`, in `launcher.log`). `SWARMPLAY_SLOW_MOTION=4` makes every move four times as
+long, to look at one frame by frame.

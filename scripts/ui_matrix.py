@@ -168,11 +168,11 @@ STEPS = [
     ("11f-cc-remote", ["F1", "sleep:1.4"]),
     ("11g-cc-remote-menu", ["Return", "sleep:0.8"]),
     ("11h-remote-ended", ["Return", "sleep:1.2"]),
-    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6"]),  # Control Center → Power
+    ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down"] + ["Right"] * 11 + ["Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
     ("12a-restart-card", ["Down", "Down", "Down", "Return", "sleep:0.7"]),      # Restart SwarmPlay (after rest mode and the PC's own)
     # Turn off the PC: the card, on Cancel (systemctl is a stand-in here anyway).
-    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.7"]),
+    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 11 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.7"]),
     ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Right", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
     ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
     # F1 held: Home, from the list.
@@ -208,6 +208,46 @@ STEPS = [
     ("13d-create-menu", ["run:{bin} --overlay", "sleep:1.2", "win:SwarmPlay Overlay", "Up", "Right", "Right", "Right", "Right", "Return", "sleep:0.9"]),
     # Its Media gallery: SwarmPlay in front, the page open (the seeded captures and the one just taken).
     ("13e-media-gallery", ["Right", "Right", "Right", "Return", "sleep:1.6", "win:"]),
+    # The moves between screens, one after another: for a video (UI_MATRIX_VIDEO=1) more than for stills.
+    ("20a-to-store", HOME + ["Return", "sleep:1.2"]),
+    ("20b-store-back", ["Escape", "sleep:1"]),
+    ("20c-to-library", ["End", "sleep:0.8", "Return", "sleep:1.2"]),
+    ("20d-library-back", ["Escape", "sleep:1"]),
+    ("20e-to-settings", ["s", "sleep:1.2"]),
+    ("20f-settings-back", ["Escape", "sleep:1"]),
+    ("20g-to-hub", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.6", "Down", "Return", "sleep:1.5"]),
+    ("20h-hub-back", ["Escape", "sleep:1"]),
+    ("20i-to-downloads", ["ctrl+d", "sleep:1.2"]),
+    ("20j-cc-over-downloads", ["F1", "sleep:1.2"]),        # Downloads stays behind it
+    ("20k-back-in-downloads", ["Escape", "sleep:1"]),
+    # Back pressed twice at once: the Control Center and the Game Library under it both close.
+    ("20l-double-back", HOME + ["End", "sleep:0.8", "Return", "sleep:1.2", "F1", "sleep:1.2", "keys:Escape Escape", "sleep:1"]),
+    ("20m-options-nothing", HOME + ["o", "sleep:0.6"]),     # Options on the Store's tile: nothing opens
+    # The Control Center's Sound card, its Accessories card, an icon's Options, moving it.
+    ("21a-cc-sound-card", HOME + ["F1", "sleep:1.4", "Down"] + ["Right"] * 5 + ["sleep:0.5", "Return", "sleep:0.8"]),
+    ("21b-cc-sound-output", ["Down", "sleep:0.6"]),
+    ("21c-cc-mic-muted", ["Escape", "sleep:0.4", "Right", "Return", "sleep:0.8"]),
+    ("21d-cc-accessories", ["Right", "Return", "sleep:0.8"]),
+    ("21e-cc-icon-options", ["Escape", "sleep:0.4", "Left", "Left", "o", "sleep:0.8"]),
+    ("21f-cc-moving", ["Return", "Left", "Left", "sleep:0.8"]),
+    ("21g-cc-moved", ["Return", "sleep:0.8"]),
+    ("21h-cc-hidden", ["Right", "o", "sleep:0.4", "Down", "Return", "sleep:0.8"]),
+    ("21i-cc-show-again", ["o", "sleep:0.8"]),
+    ("21j-cc-closed", ["Escape", "sleep:0.4", "Escape", "sleep:1"]),
+    # The trailer, and a menu's choice: in and out. The power card in and out.
+    ("21k-power-menu", ["F1", "sleep:1.2", "Down"] + ["Right"] * 11 + ["Return", "sleep:1"]),
+    ("21l-power-card", ["Down", "Return", "sleep:1"]),
+    ("21m-power-card-gone", ["Escape", "sleep:1"]),
+    # A game started, and its end: back at its tile.
+    ("22a-to-play", ["run:touch $HOME/.play"] + HOME + ["End", "Left", "sleep:0.8"]),
+    ("22b-launch", ["Return", "sleep:1"]),
+    ("22c-in-game", ["sleep:4"]),
+    # (Its Gamescope gone too soon, it's started again without; ended then, it has ended.)
+    ("22d-game-ended", ['run:pkill -f "$PWD/game.png"', "sleep:5", 'run:pkill -f "$PWD/game.png"', "sleep:2.5"]),
+    # Started again: Back while it starts, then the Control Center's Close game, asked first.
+    ("22e-back-from-splash", ["Escape", "sleep:0.8"] + HOME + ["End", "Left", "sleep:0.8", "Return", "sleep:0.8", "Escape", "sleep:1"]),
+    ("22f-close-card", ["sleep:3"] + HOME + ["F1", "sleep:1.2", "Right", "Return", "sleep:1"]),
+    ("22g-close-cancelled", ["Return", "sleep:0.8"]),
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to Home.
@@ -349,6 +389,8 @@ case "$*" in
   "get-sink-volume @DEFAULT_SINK@") echo "Volume: front-left: 40632 /  62% / -12.4 dB,   front-right: 40632 /  62% / -12.4 dB" ;;
   "get-sink-mute @DEFAULT_SINK@") echo "Mute: no" ;;
   "get-default-sink") echo "alsa_output.speakers" ;;
+  "get-default-source") echo "alsa_input.microphone" ;;
+  "get-source-mute @DEFAULT_SOURCE@") echo "Mute: no" ;;
   "-f json list sinks") echo '[{"name":"alsa_output.speakers","description":"Built-in Audio Analog Stereo","active_port":"analog-output-speaker"},{"name":"alsa_output.hdmi","description":"HDMI","active_port":"hdmi-output-0"}]' ;;
 esac
 exit 0
@@ -411,11 +453,17 @@ exit 0
                                     "-i", disp, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-threads", "2",
                                     "-pix_fmt", "yuv420p", str(d / "run.mp4")], env=env, stdin=subprocess.PIPE)
             procs.append(rec)
+            rec_from = time.time()
+            (d / "steps.txt").write_text("")
         # UI_MATRIX_STEPS=00-boot,01-home,12-power: only these steps (to look at one screen quickly).
         only = set(filter(None, os.environ.get("UI_MATRIX_STEPS", "").split(",")))
         for name, keys in (ONBOARD_STEPS if onboard else STEPS):
             if only and name not in only:
                 continue
+            # Where each step starts in the video, in seconds.
+            if video:
+                with open(d / "steps.txt", "a") as f:
+                    f.write(f"{time.time() - rec_from:.2f} {name}\n")
             for k in keys:
                 if k.startswith("sleep:"):
                     time.sleep(float(k[6:]))
@@ -425,6 +473,11 @@ exit 0
                 if k.startswith("win:"):
                     found = run(["xdotool", "search", "--name", k[4:]], env=env, capture_output=True, text=True).stdout.split() if k[4:] else []
                     win = found[-1] if found else ids[-1]
+                    continue
+                # Several keys at once, faster than a layer closes ("keys:Escape Escape").
+                if k.startswith("keys:"):
+                    run(["xdotool", "windowfocus", win], env=env)
+                    run(["xdotool", "key", "--delay", "40", "--window", win, *k[5:].split()], env=env)
                     continue
                 if k.startswith("run:"):
                     run(["sh", "-c", k[4:].replace("{bin}", str(binary))], env=env, cwd=work)

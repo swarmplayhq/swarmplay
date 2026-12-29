@@ -372,7 +372,7 @@ impl App {
             }
             Act::Confirm if i < n => {
                 let action = self.notes.notes[i].action.clone();
-                if action != Action::None { self.back(); self.run_note_action(&action); }
+                if action != Action::None { self.leave_for(move |app| app.run_note_action(&action)); }
             }
             _ => {}
         }

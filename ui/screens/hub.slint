@@ -11,7 +11,10 @@ export component HubScreen inherits Rectangle {
     opacity: shown ? 1 : 0;
     // From Home's cards it rises from below, as the page scrolling on.
     y: shown || !AppState.hub-scrolled ? 0 : AppState.win-h * 0.4;
-    animate opacity { duration: AppState.hub-leaving ? Motion.short : Motion.medium; easing: Motion.standard; }
+    // From anywhere else, as every other page.
+    transform-scale: shown || AppState.hub-scrolled ? 1 : 0.985;
+    animate transform-scale { duration: Motion.long; easing: Motion.glide; }
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
     animate y { duration: AppState.hub-leaving ? Motion.base : Motion.page; easing: Motion.glide; }
     // The game's art pushes in a little as the page comes, as a console's game page does.
     Image {

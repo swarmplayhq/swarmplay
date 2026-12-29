@@ -291,9 +291,10 @@ impl App {
         audio::play(Sound::Select);
         if let Some(id) = self.wj.field {
             let text = std::mem::take(&mut self.wj.text);
-            if self.overlay == Overlay::WifiJoin { self.back(); }
-            if let Some(i) = self.settings_ids.iter().position(|s| *s == id) { self.settings_commit_text(i, text); }
-            return self.refresh_settings();
+            return self.leave(true, move |app| {
+                if let Some(i) = app.settings_ids.iter().position(|s| *s == id) { app.settings_commit_text(i, text); }
+                app.refresh_settings();
+            });
         }
         self.wj.busy = true;
         self.wj.error.clear();
@@ -305,10 +306,7 @@ impl App {
                 app.wj.busy = false;
                 match result {
                     Ok(()) => {
-                        if app.overlay == Overlay::WifiJoin {
-                            app.back();
-                        }
-                        app.wifi_joined(&ssid);
+                        if app.overlay == Overlay::WifiJoin { app.leave(true, move |app| app.wifi_joined(&ssid)); } else { app.wifi_joined(&ssid); }
                     }
                     Err(e) => {
                         audio::play(Sound::Error);

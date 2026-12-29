@@ -90,6 +90,12 @@ fn step<'a>(list: &[&'a str], cur: &str, dir: i32) -> &'a str {
     list[(pos + dir).rem_euclid(list.len() as i32) as usize]
 }
 
+/// SWARMPLAY_SLOW_MOTION=4: every move four times as long, to look at one in a recording (a virtual
+/// display without a GPU draws too few frames of it otherwise). 1 without it.
+fn slow_motion() -> f32 {
+    std::env::var("SWARMPLAY_SLOW_MOTION").ok().and_then(|v| v.parse().ok()).filter(|k: &f32| (1.0..=20.0).contains(k)).unwrap_or(1.0)
+}
+
 impl App {
     /// Show the chosen theme: the accent and the wallpaper. The focus halo stays white in every one.
     pub fn apply_theme(&self) {
@@ -116,7 +122,7 @@ impl App {
     pub fn apply_access(&self) {
         let (reduce, big) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus) };
         let ui = self.ui();
-        ui.global::<crate::MotionPrefs>().set_k(if reduce { 0.0 } else { 1.0 });
+        ui.global::<crate::MotionPrefs>().set_k(if reduce { 0.0 } else { slow_motion() });
         ui.global::<crate::FocusPrefs>().set_big(big);
         ui.global::<crate::S>().set_t(self.scale.max(crate::present::TEXT_SCALE_MIN) * self.text_k());
         self.ov_style();

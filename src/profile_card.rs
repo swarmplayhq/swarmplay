@@ -47,12 +47,12 @@ impl App {
 
     fn profile_choose(&mut self, i: usize) {
         let Some(item) = ITEMS.get(i).copied() else { return };
-        self.back();
-        match item {
-            "profile" => self.open_profile_page(),
-            "switch" => { audio::play(Sound::Select); self.switch_user(); }
-            "gallery" => self.open_media(),
-            _ => self.open_power_menu(),
-        }
+        // The card goes, then what was chosen on it.
+        self.leave_for(move |app| match item {
+            "profile" => app.open_profile_page(),
+            "switch" => app.switch_user(),
+            "gallery" => app.open_media(),
+            _ => app.open_power_menu(),
+        });
     }
 }

@@ -6,7 +6,7 @@ import { AppState } from "../state.slint";
 export component MediaScreen inherits Rectangle {
     property <bool> entered: false;
     init => { entered = true; }
-    property <bool> on: entered && AppState.closing != 25;
+    property <bool> on: entered && AppState.closing != 26;
     opacity: on ? 1 : 0;
     transform-scale: on ? 1 : 0.985;
     animate opacity { duration: Motion.base; easing: Motion.standard; }

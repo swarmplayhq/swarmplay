@@ -250,18 +250,18 @@ impl App {
             if named { self.save_cfg(|c| c.user_name = name); }
             audio::play(Sound::Select);
             self.push_user();
-            self.back();
-            self.refresh_settings();
-            if named { self.onboard_named(); }
-            return;
+            return self.leave(true, move |app| {
+                app.refresh_settings();
+                if named { app.onboard_named(); }
+            });
         }
         self.remember_search();
-        self.back();
-        if !self.filtered.is_empty() {
-            self.set_focus(Z_GRID, 0);
-            self.set_grid_scroll(0.0, 0);
-            self.focus_card_changed();
-        }
+        audio::play(Sound::Close);
+        self.leave(true, |app| if !app.filtered.is_empty() {
+            app.set_focus(Z_GRID, 0);
+            app.set_grid_scroll(0.0, 0);
+            app.focus_card_changed();
+        });
     }
 
     /// A suggestion: a recent search searches again; a match opens its Game Hub.
@@ -274,10 +274,11 @@ impl App {
             Some(Suggestion::Game(id)) => {
                 let Some(at) = self.filtered.iter().position(|&g| self.games[g].g.id == id) else { return };
                 self.remember_search();
-                self.back();
-                self.set_focus(Z_GRID, at as i32);
-                self.ensure_grid_visible();
-                self.act(Act::Confirm);
+                self.leave_for(move |app| {
+                    app.set_focus(Z_GRID, at as i32);
+                    app.ensure_grid_visible();
+                    app.act(Act::Confirm);
+                });
             }
             None => {}
         }

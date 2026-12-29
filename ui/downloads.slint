@@ -433,10 +433,16 @@ export component DownloadConsent inherits Rectangle {
     /// This PC can't run the game, or may run it slowly.
     in property <string> warning;
     in-out property <string> destination;
+    // On its way out (AppState.closing).
+    in property <bool> leaving;
     callback confirm();
     callback close();
     callback edit-done();
     callback editing(bool);
+    property <bool> entered: false;
+    init => { self.entered = true; }
+    opacity: self.entered && !self.leaving ? 1 : 0;
+    animate opacity { duration: Motion.base; easing: Motion.standard; }
     background: #050914f7;
     TouchArea { }
     Rectangle {
@@ -588,8 +594,11 @@ export component DownloadPanel inherits Rectangle {
     callback left(int);
     callback edit-done();
     property <length> row-h: (53px * S.k);
-    property <bool> entered: false;
-    init => { entered = true; }
+    // On its way out (AppState.closing).
+    in property <bool> leaving;
+    property <bool> came: false;
+    init => { came = true; }
+    property <bool> entered: came && !leaving;
     changed focus-row => {
         if root.focus-row >= 0 {
             list.content-y = max(min(0px, list.height - root.files.length * root.row-h),

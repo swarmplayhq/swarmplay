@@ -41,6 +41,7 @@ mod toast;
 mod tray;
 mod sound;
 mod storage;
+mod flow;
 mod folder_pick;
 mod framegen;
 mod games;

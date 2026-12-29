@@ -6,10 +6,8 @@ import { AppState } from "../state.slint";
 export component HomeScreen inherits Rectangle {
     opacity: AppState.view == 0 ? 1 : 0;
     visible: self.opacity > 0;
-    x: AppState.view == 0 ? 0 : -(40px * S.k);
     y: -AppState.home-lift;
     animate opacity { duration: Motion.base; easing: Motion.standard; }
-    animate x { duration: Motion.long; easing: Motion.glide; }
     animate y { duration: Motion.long; easing: Motion.glide; }
 
     // The wheel scrolls Home like a page (down to the cards, then into the Hub). Under
@@ -24,14 +22,14 @@ export component HomeScreen inherits Rectangle {
     // Tile row, as a console's: the selected game big and anchored left, the small ones straight
     // after it, level with its top, and its name under them, beside its foot. The one before it stays
     // half in sight at the screen's edge: the row slides past, nothing pops in or out.
-    property <length> big: (196px * S.k);
+    property <length> big: Shape.tile;
     property <length> small: (112px * S.k);
     property <length> gap: (16px * S.k);
     property <length> x0: Shape.margin;
     property <length> after: x0 + big + (28px * S.k);
 
     Rectangle {
-        y: (128px * S.k);
+        y: Shape.tile-y;
         height: (236px * S.k);
         // Scrolled off under the tabs while Home is scrolled down.
         opacity: AppState.home-lift > 0 ? 0 : 1;
@@ -47,9 +45,11 @@ export component HomeScreen inherits Rectangle {
             animate x, width { duration: Motion.medium; easing: Motion.row; }
             // Home coming in: the chosen game slides in from the right, the rest after it
             // one by one, further.
-            property <float> come: i == AppState.sel ? AppState.hin(360, 620) : AppState.hin(420 + max(0, i - AppState.sel - 1) * 55, 650);
+            // Back from a game: the chosen one is there already (its art goes into it), the rest close in.
+            property <float> come: i == AppState.sel ? AppState.hin(360, 620)
+                : min(AppState.hin(420 + max(0, i - AppState.sel - 1) * 55, 650), AppState.back-in(40 + min(abs(i - AppState.sel), 6) * 20, 240));
             Rectangle {
-            x: (1 - self.come) * (i == AppState.sel ? (90px * S.k) : (160px * S.k));
+            x: (1 - self.come) * (i == AppState.sel ? (90px * S.k) : AppState.home-back-on ? (i < AppState.sel ? -(48px * S.k) : (48px * S.k)) : (160px * S.k));
             property <float> come: parent.come;
             width: parent.width;
             height: parent.height;
@@ -189,8 +189,9 @@ export component HomeScreen inherits Rectangle {
             // Gone at once, in once the row has nearly stopped.
             animate opacity { duration: front ? Motion.base : Motion.micro; delay: front ? Motion.micro : 0ms; easing: Motion.standard; }
             Rectangle {
-            x: -(1 - AppState.hin(520, 520)) * (24px * S.k);
-            opacity: AppState.hin(520, 520);
+            property <float> come: min(AppState.hin(520, 520), AppState.back-in(120, 260));
+            x: -(1 - self.come) * (24px * S.k);
+            opacity: self.come;
             VerticalLayout {
                 alignment: end;
                 spacing: (2px * S.k);
@@ -264,8 +265,8 @@ export component HomeScreen inherits Rectangle {
         data: slot == 0 ? AppState.hero : AppState.hero-b;
         front: (slot == 1) == AppState.hero-front-b;
         focus-idx: AppState.zone == Zone.actions && AppState.overlay == 0 ? AppState.idx : -1;
-        rise: AppState.hin(660, 620);
-        rise-btn: min(AppState.hin(800, 580), AppState.sw(300, 360));
+        rise: min(AppState.hin(660, 620), AppState.back-in(80, 300));
+        rise-btn: min(AppState.hin(800, 580), AppState.sw(300, 360), AppState.back-in(140, 260));
         swap: AppState.sw(200, 420);
         action(i) => { AppState.click(Zone.actions, i); }
     }
@@ -361,7 +362,7 @@ export component HomeScreen inherits Rectangle {
             // Home coming in: the cards rise one after another.
             // Another game chosen: they wait a beat and rise in, one after another.
             Rectangle {
-            property <float> come: min(AppState.hin(920 + i * 70, 640), AppState.sw(300 + i * 40, 400));
+            property <float> come: min(AppState.hin(920 + i * 70, 640), AppState.sw(300 + i * 40, 400), AppState.back-in(140 + i * 20, 220));
             y: (1 - self.come) * (AppState.home-in < 1600 ? (60px * S.k) : (20px * S.k));
             opacity: self.come;
             // Glass over the game's art: lighter when chosen, with the ring (no halo, which

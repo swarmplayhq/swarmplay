@@ -7246,3 +7246,37 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/control_center.rs
+msgid "Accessories"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Controller settings"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Sound settings"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Show {}"
+msgstr ""
+
+#: src/control_center.rs
+msgid "Restore the default order"
+msgstr ""
+
+#: src/control_center.rs
+msgid "{n} controller connected"
+msgid_plural "{n} controllers connected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/os/power.rs
+msgid "Close {}?"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Progress you haven't saved will be lost."
+msgstr ""
