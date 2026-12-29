@@ -89,8 +89,13 @@ export component GameLibraryScreen inherits Rectangle {
                 transform-scale: ta-l.pressed ? 1.02 : f ? 1.06 : 1.0;
                 animate transform-scale { duration: Motion.page; easing: Motion.spring; }
                 // Art not in yet: the tile shimmers, its size already final (nothing moves when it comes).
-                Shimmer { active: !t.loaded; }
+                Shimmer { active: !t.loaded && !t.no-art; }
                 Cover { source: t.image; loaded: t.loaded; }
+                // None to be had: the game's name.
+                if t.no-art: Rectangle {
+                    background: @linear-gradient(160deg, #26304f 0%, #0e1222 100%);
+                    Text { x: parent.width * 0.1; width: parent.width * 0.8; text: t.label; font-size: max((15px * S.k), parent.width * 0.095); font-weight: 700; color: #e8ecf6; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+                }
                 Badge { x: (10px * S.k); y: (10px * S.k); text: t.badge; size: (13px * S.k); }
                 if t.bar >= 0: Rectangle {
                     x: (14px * S.k); y: parent.height - (20px * S.k);

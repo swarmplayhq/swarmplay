@@ -2648,6 +2648,8 @@ impl App {
             }
             return false;
         }
+        // The Control Center and Downloads open over the search too.
+        if self.search_editing && (k(Key::F1) || ctrl && text == "d") { self.stop_search_edit(); }
         if self.search_editing {
             if k(Key::Escape) {
                 self.stop_search_edit();

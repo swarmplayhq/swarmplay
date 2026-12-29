@@ -189,7 +189,8 @@ impl App {
             };
             keys.push(req.as_ref().map(|r| r.key.clone()).unwrap_or_default());
             let img = self.get_img(&req, crate::images::prio::TILE);
-            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: label.into(), sub: sub.into(), badge: badge.into(), kind, bar });
+            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: label.into(), sub: sub.into(), badge: badge.into(), kind, bar,
+                no_art: img.is_none() && req.as_ref().is_none_or(|r| self.images.has_failed(&r.key)) });
         }
         self.lib_view.keys = keys;
         let installed = self.locals.len();
@@ -232,6 +233,14 @@ impl App {
 
     /// Art for a tile came in.
     pub fn lib_image(&mut self, key: &str) {
+        // One that couldn't be had: its tile says the name (asked for no more).
+        if self.images.has_failed(key) {
+            let shown = self.ui().st().get_lib_tiles();
+            for (i, k) in self.lib_view.keys.iter().enumerate() {
+                if k == key { if let Some(mut t) = shown.row_data(i) { t.no_art = true; shown.set_row_data(i, t); } }
+            }
+            return;
+        }
         if self.images.get(key).is_some() && self.lib_view.keys.iter().any(|k| k == key) { self.lib_push(); }
     }
 

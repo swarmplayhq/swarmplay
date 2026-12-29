@@ -457,7 +457,7 @@ export struct GameRowData { image: image, loaded: bool, label: string, sub: stri
 
 // A cover of the Game Library (src/game_library.rs): badge over it (kind 0 the platform, 1 a call
 // to act like Install, 2 under way with `bar`, 3 stopped or paused), its name and where it stands.
-export struct LibTile { image: image, loaded: bool, label: string, sub: string, badge: string, kind: int, bar: float }
+export struct LibTile { image: image, loaded: bool, label: string, sub: string, badge: string, kind: int, bar: float, no-art: bool }
 
 // The Store's Discover (src/store.rs): a cover in a row (badge kind 1 Installed/Install, 2 a
 // download's %), a row, and the featured game.

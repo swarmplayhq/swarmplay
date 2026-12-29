@@ -334,6 +334,7 @@ export component LibraryScreen inherits Rectangle {
         }
         // Scrolled: the shelves go under the tabs.
         Rectangle {
+            y: 0;
             height: (186px * S.k);
             background: @linear-gradient(180deg, #070a14 0%, #070a14 86%, #070a1400 100%);
             opacity: front.scroll > 0 ? 1 : 0;
@@ -369,6 +370,14 @@ export component LibraryScreen inherits Rectangle {
                     text <=> AppState.query;
                     single-line: true;
                     edited => { AppState.search-edited(self.text); }
+                    // The field would keep these to itself: ▴ ▾ leave it for what's around it, and
+                    // the Control Center and Downloads open from anywhere.
+                    key-pressed(e) => {
+                        if e.text == Key.UpArrow || e.text == Key.DownArrow || e.text == Key.F1 || (e.modifiers.control && e.text == "d") {
+                            return AppState.key(e.text, e.modifiers.control, e.modifiers.alt, e.repeat) ? EventResult.accept : EventResult.reject;
+                        }
+                        return EventResult.reject;
+                    }
                     accepted => { AppState.search-done(true); }
                 }
                 if AppState.query == "": Text {

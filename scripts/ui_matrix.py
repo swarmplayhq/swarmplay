@@ -75,7 +75,7 @@ def settings_steps():
     steps += [("09m2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),       # Add a place: the drives
               ("09m3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),  # Home folder: its folders
               ("09m4-storage-back", ["Escape", "sleep:0.4", "Escape", "sleep:0.8"])]  # Up, closed: Storage again
-    page("09m5-installed-games", "storage", None, ["Return", "sleep:1"])             # a drive's games: what each takes
+    page("09m5-installed-games", "storage", None, ["Down", "Return", "sleep:1"])             # a drive's games: what each takes
     page("09n-downloads", "downloads", None, ["Down"])
     page("09o-sound", "sound", 0)
     page("09o2-sound-effects", "sound", 1)
