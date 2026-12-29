@@ -98,6 +98,9 @@ def settings_steps():
 
 
 # (screen name, keys to press before the shot)
+# SwarmPlay's window over the stand-in game (no window manager here to do it).
+RAISE = "run:xdotool search --name '^SwarmPlay$' windowraise windowfocus"
+
 STEPS = [
     ("00a-intro", []),                                     # the start-up animation: the dot logo
     ("00-boot", ["sleep:3.5"]),                            # the start screen: "Press the button"
@@ -244,10 +247,12 @@ STEPS = [
     ("22c-in-game", ["sleep:4"]),
     # (Its Gamescope gone too soon, it's started again without; ended then, it has ended.)
     ("22d-game-ended", ['run:pkill -f "$PWD/game.png"', "sleep:5", 'run:pkill -f "$PWD/game.png"', "sleep:2.5"]),
-    # Started again: Back while it starts, then the Control Center's Close game, asked first.
-    ("22e-back-from-splash", ["Escape", "sleep:0.8"] + HOME + ["End", "Left", "sleep:0.8", "Return", "sleep:0.8", "Escape", "sleep:1"]),
-    ("22f-close-card", ["sleep:3"] + HOME + ["F1", "sleep:1.2", "Right", "Return", "sleep:1"]),
-    ("22g-close-cancelled", ["Return", "sleep:0.8"]),
+    # Started again: Back while it starts, then (SwarmPlay in front of it) the Control Center's
+    # Close game, asked first; confirmed, it closes.
+    ("22e-back-from-splash", ["Escape", "sleep:1.2", "Return", "sleep:0.3", "Escape", "sleep:0.9"]),
+    ("22f-close-card", ["sleep:4", RAISE, "sleep:2", "F1", "sleep:1.2", "Right", "Return", "sleep:1.2"]),
+    ("22g-close-cancelled", ["Return", "sleep:1"]),
+    ("22h-game-closed", ["F1", "sleep:1.2", "Right", "Return", "sleep:1", "Left", "Return", "sleep:3"]),
 ]
 
 # The first-run setup (--onboard: SWARMPLAY_ONBOARD=all, every page), through to Home.
