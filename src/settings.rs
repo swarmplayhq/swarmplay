@@ -1,5 +1,5 @@
-//! Settings sheet: sections on the left, the chosen one's rows on the right; controller-friendly
-//! editing, instant save.
+//! Settings, as a console's: one list of sections, then a section's own pages on the left and the
+//! chosen page's rows on the right; controller-friendly editing, instant save.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
@@ -197,9 +197,8 @@ fn hide_linux_only(rows: &mut Vec<(SId, SettingData)>) {
 }
 
 impl App {
-    /// Sections in the order a player looks for them (as a console's: games and storage first,
-    /// the system near the end); expert options folded under Advanced. Each row shows its value;
-    /// `help` says what it's for (under the row while it's selected), `hint` how it stands now.
+    /// Every row, as it stands now; `place` puts each on its page. Each row shows its value; `help`
+    /// says what it's for (under the row while it's selected), `hint` how it stands now.
     pub fn build_settings(&mut self) {
         let cfg = self.cfg.lock().unwrap().clone();
         let mut rows: Vec<(SId, SettingData)> = Vec::new();
@@ -357,7 +356,7 @@ impl App {
         r.help = tr!("The first-run setup: language, text size, where games go, your name and avatar").into();
         rows.push((SId::RunSetup, r));
 
-        // Its own section: out of the way without a switch to show it.
+        // KytyPS5's own options: a page of Games.
         header(&mut rows, "ADVANCED");
         let ok = cfg.emulator_ok();
         let mut r = row(1, &tr!("KytyPS5 location"));
@@ -393,20 +392,26 @@ impl App {
         // Windows: what only works on Linux goes, and a section it leaves empty with it.
         if cfg!(windows) { hide_linux_only(&mut rows); }
 
-        // Each header starts a section (the left column); the last, unnamed one holds Quit (or
-        // Restart and Shut down), under the sections.
-        let mut titles: Vec<String> = Vec::new();
-        let mut cur = -1;
-        for (_, r) in rows.iter_mut() {
-            if r.kind == 0 {
-                cur = if r.label.is_empty() { -1 } else { titles.push(r.label.to_string()); titles.len() as i32 - 1 };
-            }
-            r.section = cur;
+        // Onto their pages, in a console's order (`place`); Quit (or Restart and Shut down) goes
+        // under the sections. The page shown stays the one shown, though others come and go
+        // (Bluetooth, once a controller is paired).
+        let shown = self.settings_pages.get(self.settings_page).copied();
+        let mut rows = arrange(rows);
+        let mut pages: Vec<(&'static str, &'static str)> = Vec::new();
+        let mut sections: Vec<&'static str> = Vec::new();
+        for (at, _, r) in rows.iter_mut() {
+            let Some(at) = *at else { (r.section, r.page) = (-1, -1); continue };
+            if pages.last() != Some(&at) { pages.push(at); }
+            if sections.last() != Some(&at.0) { sections.push(at.0); }
+            (r.section, r.page) = (sections.len() as i32 - 1, pages.len() as i32 - 1);
         }
-        self.settings_about = titles.iter().position(|t| t == "SYSTEM").map_or(-1, |i| i as i32);
-        self.settings_sections = titles.iter().map(|t| self.section_info(t)).collect();
-        self.settings_headers = titles;
-        self.settings_section = self.settings_section.min(self.settings_sections.len() - 1);
+        let mut rows: Vec<(SId, SettingData)> = rows.into_iter().map(|(_, id, r)| (id, r)).collect();
+        self.settings_page = shown.and_then(|s| pages.iter().position(|p| *p == s).or_else(|| pages.iter().position(|p| p.0 == s.0))).unwrap_or(0);
+        self.settings_section = sections.iter().position(|s| *s == pages[self.settings_page].0).unwrap_or(0);
+        self.settings_about = pages.iter().position(|p| *p == ("SYSTEM", "PC")).map_or(-1, |i| i as i32);
+        self.settings_sections = sections.iter().map(|t| self.section_info(t)).collect();
+        self.settings_headers = sections;
+        self.settings_pages = pages;
         // What a row just did, in place of its hint (see App::note_setting): on the row of that
         // name in a list (a network, a device). What just happened (good or bad) covers a problem
         // the row shows itself; a passing remark doesn't.
@@ -624,50 +629,63 @@ impl App {
         self.setting_notes.retain(|nid, (_, _, l)| !note_row(*nid, l, id, &label));
     }
 
-    /// A section's name in the left column, what it's for, and a note beside it (what needs you).
+    /// A section's name and icon on the first page, and a note at its right (what needs you, or how
+    /// it stands).
     fn section_info(&self, header: &str) -> SettingSection {
-        let label = section_title(header);
         let none = || (String::new(), 0);
-        let (sub, (note, note_kind)) = match header {
-            "NETWORK" => (tr!("Internet and Wi-Fi"), none()),
-            "GAMES" => (tr!("Your games, game folders and ratings"), none()),
-            "STORAGE" => (tr!("Where games download and install, and the room left"), match self.storage_places().into_iter().find(|p| p.default) {
+        let (note, note_kind) = match header {
+            "STORAGE" => match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
                 _ => none(),
-            }),
-            "DOWNLOADS" => (tr!("How games download and share, and your VPN"), {
+            },
+            "DOWNLOADS" => {
                 let active = self.downloads.snapshot().iter().filter(|j| j.state.active()).count();
                 if active > 0 { (tr!("{active} active", active), 1) } else { none() }
-            }),
-            "SCREEN" => (tr!("Which display, fullscreen and the picture of PS5 games"), none()),
-            "SOUND" => (tr!("Volume and where sound goes"), if self.sound.muted { (tr!("Muted"), 2) } else { (self.sound.volume.map(|v| format!("{v}%")).unwrap_or_default(), 0) }),
-            "CONTROLLERS" => (tr!("Your controller, its buttons and controllers in PC games"), match crate::gamepad::connected().first() {
-                Some(name) => (name.clone(), 0),
-                None => none(),
-            }),
-            "OVERLAY" => (tr!("The panel over your game, recent gameplay and the frame rate"), none()),
-            "REMOTE PLAY" => (tr!("Play on your phone, TV or another PC, at home or away"), self.remote_section_note()),
-            "NOTIFICATIONS" => (tr!("What lets you know, and when"), if cfg_dnd(self) { (tr!("Do not disturb"), 2) } else { none() }),
-            "THEME" => (tr!("Wallpaper and accent colour"), none()),
-            "ACCESSIBILITY" => (tr!("Motion, text size and the focus highlight"), none()),
-            "USERS" => (tr!("Your name, avatar and who's playing"), (self.player_name(), 0)),
-            "SYSTEM" => (tr!("Language, updates and this PC"), {
+            }
+            "SOUND" => if self.sound.muted { (tr!("Muted"), 2) } else { (self.sound.volume.map(|v| format!("{v}%")).unwrap_or_default(), 0) },
+            "CONTROLLERS" => crate::gamepad::connected().first().map_or_else(none, |name| (name.clone(), 0)),
+            "NOTIFICATIONS" => if cfg_dnd(self) { (tr!("Do not disturb"), 2) } else { none() },
+            "USERS" => (self.player_name(), 0),
+            // An update first (it's what needs you), else remote play's.
+            "SYSTEM" => match self.page_note(("SYSTEM", "SOFTWARE")) {
+                (note, _) if note.is_empty() => self.remote_section_note(),
+                note => note,
+            },
+            _ => none(),
+        };
+        // Its icon (ui/theme.slint Icons.get).
+        let icon = match header {
+            "NETWORK" => "wifi", "GAMES" => "grid", "STORAGE" => "disk", "DOWNLOADS" => "download", "SCREEN" => "tv",
+            "SOUND" => "sound", "CONTROLLERS" => "gamepad", "OVERLAY" => "camera", "NOTIFICATIONS" => "bell",
+            "THEME" => "palette", "ACCESSIBILITY" => "eye", "USERS" => "user", "SYSTEM" => "gear", _ => "info",
+        };
+        SettingSection { label: section_title(header).into(), note: note.into(), note_kind, icon: icon.into() }
+    }
+
+    /// What a page says beside its name (ui: a dot, for what needs you).
+    fn page_note(&self, page: (&str, &str)) -> (String, i32) {
+        match page {
+            ("SYSTEM", "SOFTWARE") => {
                 let ready = [self.app_update_available(), self.kyty_update_available()].iter().filter(|r| **r).count();
                 let os_staged = self.sys.update.as_ref().is_some_and(|u| u.staged.is_some());
                 // Installed and waiting: a restart is what's needed.
                 if self.upd.installed.is_some() || os_staged { (tr!("Restart"), 2) }
-                else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { none() }
-            }),
-            "ADVANCED" => (tr!("KytyPS5's own options, for PS5 games that need a hand"), none()),
-            _ => (String::new(), none()),
-        };
-        // Its icon on the first page (ui/theme.slint Icons.get).
-        let icon = match header {
-            "NETWORK" => "wifi", "GAMES" => "grid", "STORAGE" => "disk", "DOWNLOADS" => "download", "SCREEN" => "tv",
-            "SOUND" => "sound", "CONTROLLERS" => "gamepad", "OVERLAY" => "camera", "REMOTE PLAY" => "cast", "NOTIFICATIONS" => "bell",
-            "THEME" => "palette", "ACCESSIBILITY" => "eye", "USERS" => "user", "SYSTEM" => "gear", "ADVANCED" => "log", _ => "info",
-        };
-        SettingSection { label: label.into(), sub: sub.into(), note: note.into(), note_kind, icon: icon.into() }
+                else if ready > 0 { (tr!("{ready} ready", ready), 2) } else { (String::new(), 0) }
+            }
+            ("SYSTEM", crate::remote_ui::SECTION) => self.remote_section_note(),
+            _ => (String::new(), 0),
+        }
+    }
+
+    /// The pages of the section shown, by page number.
+    fn section_pages(&self) -> Vec<usize> {
+        let Some(section) = self.settings_headers.get(self.settings_section) else { return Vec::new() };
+        self.settings_pages.iter().enumerate().filter(|(_, p)| p.0 == *section).map(|(i, _)| i).collect()
+    }
+
+    /// The page shown is this one ("REMOTE PLAY"), with its section open.
+    pub fn on_settings_page(&self, key: &str) -> bool {
+        self.overlay == Overlay::Settings && !self.settings_root && self.settings_pages.get(self.settings_page).is_some_and(|p| p.1 == key)
     }
 
     /// The launcher's version and whether it's up to date, under the sections.
@@ -684,37 +702,50 @@ impl App {
         self.settings_rows.iter().enumerate().filter(|(_, r)| r.kind != 0 && r.section < 0).map(|(i, _)| i).collect()
     }
 
-    /// The rows of the chosen section that can have focus, by row number.
+    /// The rows of the page shown that can have focus, by row number.
     fn section_rows(&self) -> Vec<usize> {
-        let s = self.settings_section as i32;
-        self.settings_rows.iter().enumerate().filter(|(_, r)| r.kind != 0 && r.section == s).map(|(i, _)| i).collect()
+        let p = self.settings_page as i32;
+        self.settings_rows.iter().enumerate().filter(|(_, r)| r.kind != 0 && r.page == p).map(|(i, _)| i).collect()
     }
 
-    /// A section by its key (or one an older version saved: see section_key).
-    pub fn settings_section_of(&self, key: &str) -> Option<usize> {
-        let key = section_key(key);
-        self.settings_headers.iter().position(|h| h == key)
+    /// Open Settings at a section or one of its pages, by key (or one an older version saved: see
+    /// place_of); just Settings when this PC hasn't got it.
+    pub fn open_settings_at(&mut self, key: &str) {
+        self.open_settings();
+        let (section, page) = place_of(key);
+        let Some(p) = self.settings_pages.iter().position(|p| *p == (section, page)).or_else(|| self.settings_pages.iter().position(|p| p.0 == section)) else { return };
+        self.show_settings_page(p);
+        self.enter_settings_section();
     }
 
-    /// Focus a row, showing its section.
+    /// Show page `p`, and the section it's in.
+    fn show_settings_page(&mut self, p: usize) {
+        if p != self.settings_page { self.ui().st().set_settings_y(0.0); }
+        self.settings_page = p;
+        self.settings_section = self.settings_headers.iter().position(|h| *h == self.settings_pages[p].0).unwrap_or(0);
+    }
+
+    /// Focus a row, showing its page.
     pub fn focus_setting_row(&mut self, i: usize) {
-        if let Some(s) = self.settings_rows.get(i).map(|r| r.section).filter(|s| *s >= 0) {
+        if let Some(p) = self.settings_rows.get(i).map(|r| r.page).filter(|p| *p >= 0) {
             self.set_settings_root(false);
-            self.settings_section = s as usize;
+            self.show_settings_page(p as usize);
             self.set_focus(Z_SETTINGS, i as i32);
             self.push_settings_nav();
             self.scroll_settings();
         }
     }
 
-    /// The left column: section `i`, or a row under them (Quit) past the last section. Silent:
-    /// callers play the sound that fits (Move, or Back from the rows).
+    /// On the first page: section `i`, or a row under them (Quit) past the last one. In a section:
+    /// its page `i`, in the left column. Silent: callers play the sound that fits (Move, or Back
+    /// from the rows).
     pub fn focus_settings_nav(&mut self, i: usize) {
         self.settings_direct = false;
-        let n = self.settings_sections.len();
-        if i < n && i != self.settings_section {
-            self.settings_section = i;
-            self.ui().st().set_settings_y(0.0);
+        if self.settings_root {
+            // The section's first page is the one it opens on.
+            if let Some(p) = self.settings_headers.get(i).and_then(|h| self.settings_pages.iter().position(|p| p.0 == *h)) { self.show_settings_page(p); }
+        } else if let Some(&p) = self.section_pages().get(i) {
+            self.show_settings_page(p);
         }
         self.set_focus(Z_SETTINGS_NAV, i as i32);
         self.push_settings_nav();
@@ -726,6 +757,7 @@ impl App {
         if sections != self.settings_sections {
             self.settings_sections = sections;
             self.ui().st().set_settings_sections(model(self.settings_sections.clone()));
+            self.push_settings_nav();
         }
     }
 
@@ -746,56 +778,60 @@ impl App {
     }
 
     pub fn act_settings_nav(&mut self, a: Act) {
+        let i = self.idx.max(0) as usize;
         let n = self.settings_sections.len();
         let footer = self.settings_footer();
-        let i = self.idx.max(0) as usize;
-        // The first page is a grid of tiles with Quit under it; a section's page lists the
-        // sections in a column.
-        let to = if self.settings_root { grid_step(i, n, footer.len(), a) } else {
-            match a {
-                Act::Up if i > 0 => Some(i - 1),
-                Act::Down if i + 1 < n => Some(i + 1),
-                _ => None,
-            }
-        };
-        if let Some(to) = to {
-            audio::play(Sound::Move);
-            return self.focus_settings_nav(to);
-        }
+        // The first page: the sections, then Quit. A section's page: its own pages.
+        let len = if self.settings_root { n + footer.len() } else { self.section_pages().len() };
         match a {
-            // Back from a section's page is its first page; from there it closes.
-            Act::Back if !self.settings_root => { audio::play(Sound::Back); self.set_settings_root(true); }
+            Act::Up if i > 0 => { audio::play(Sound::Move); self.focus_settings_nav(i - 1); }
+            Act::Down if i + 1 < len => { audio::play(Sound::Move); self.focus_settings_nav(i + 1); }
+            Act::Back if !self.settings_root => { audio::play(Sound::Back); self.leave_settings_section(); }
             Act::Back => self.back_soft(),
-            Act::Confirm if i < n => self.open_settings_section(),
-            Act::Right if i < n && !self.settings_root => self.open_settings_section(),
-            Act::Confirm => {
+            Act::Confirm if self.settings_root && i >= n => {
                 if let Some(&j) = footer.get(i - n) { self.settings_activate(j); }
+            }
+            Act::Confirm if self.settings_root => { audio::play(Sound::Select); self.enter_settings_section(); }
+            Act::Confirm | Act::Right if !self.settings_root => {
+                // A page with nothing to choose on it keeps the focus in the column.
+                if let Some(&j) = self.section_rows().first() { audio::play(Sound::Select); self.focus_setting_row(j); }
             }
             _ => {}
         }
     }
 
-    /// The chosen section's page, its first row selected.
-    fn open_settings_section(&mut self) {
-        audio::play(Sound::Select);
+    /// Into the section shown: its pages, in the left column; with one page only, its first row.
+    fn enter_settings_section(&mut self) {
+        self.set_settings_root(false);
+        let pages = self.section_pages();
         match self.section_rows().first() {
-            Some(&j) => self.focus_setting_row(j),
-            // About: its page, nothing to choose on it.
-            None => self.set_settings_root(false),
+            Some(&j) if pages.len() < 2 => self.focus_setting_row(j),
+            _ => { let at = pages.iter().position(|p| *p == self.settings_page).unwrap_or(0); self.focus_settings_nav(at) }
         }
+    }
+
+    /// Back to the first page, on the section that was open.
+    fn leave_settings_section(&mut self) {
+        let section = self.settings_section;
+        self.set_settings_root(true);
+        self.focus_settings_nav(section);
     }
 
     pub fn act_settings_rows(&mut self, a: Act) {
         let rows = self.section_rows();
         let pos = rows.iter().position(|&j| j as i32 == self.idx);
         let kind = self.settings_rows.get(self.idx.max(0) as usize).map_or(0, |r| r.kind);
-        let to_nav = |app: &mut App| { audio::play(Sound::Back); let s = app.settings_section; app.focus_settings_nav(s); };
+        let pages = self.section_pages();
+        let page = pages.iter().position(|p| *p == self.settings_page).filter(|_| pages.len() > 1);
         match a {
-            // Back leaves a section's page for the first page; Back there closes Settings.
-            // Opened onto a row from elsewhere (VPN settings on Downloads), Back goes straight
-            // back there.
+            // Back goes to the section's pages, from there to the first page, and there closes
+            // Settings; a section with one page has no column to stop at. Opened onto a row from
+            // elsewhere (VPN settings on Downloads), Back goes straight back there.
             Act::Back if self.settings_direct => self.back_soft(),
-            Act::Back => { to_nav(self); self.set_settings_root(true); }
+            Act::Back => {
+                audio::play(Sound::Back);
+                match page { Some(at) => self.focus_settings_nav(at), None => self.leave_settings_section() }
+            }
             Act::Up | Act::Down => {
                 let next = match (pos, a) {
                     (Some(p), Act::Up) => p.checked_sub(1),
@@ -808,9 +844,9 @@ impl App {
                 }
             }
             // Left and Right step a choice (its ‹ › show it); anywhere else Left goes back to the
-            // sections. A switch changes with ✕ only (Left never turns one off by surprise).
+            // section's pages. A switch changes with ✕ only (Left never turns one off by surprise).
             Act::Left | Act::Right if kind == 3 => self.settings_change(self.idx as usize, if a == Act::Left { -1 } else { 1 }),
-            Act::Left => to_nav(self),
+            Act::Left => if let Some(at) = page { audio::play(Sound::Back); self.focus_settings_nav(at); },
             Act::Confirm => self.settings_activate(self.idx as usize),
             // □ on a place that was added, or a game folder: off the list.
             Act::Trailer => match self.settings_ids.get(self.idx.max(0) as usize).copied() {
@@ -823,13 +859,19 @@ impl App {
         }
     }
 
-    /// The left column's state (which section, its title, the rows under the sections).
+    /// The section's title, its pages (the left column) and which one is shown.
     pub fn push_settings_nav(&mut self) {
         let ui = self.ui();
-        let s = self.settings_sections.get(self.settings_section).cloned().unwrap_or_default();
-        ui.st().set_settings_section(self.settings_section as i32);
-        ui.st().set_settings_title(s.label);
-        ui.st().set_settings_sub(s.sub);
+        let pages = self.section_pages();
+        let list: Vec<SettingSection> = pages.iter().map(|&p| {
+            let page = self.settings_pages[p];
+            let (note, note_kind) = self.page_note(page);
+            SettingSection { label: page_title(page).into(), note: note.into(), note_kind, icon: "".into() }
+        }).collect();
+        ui.st().set_settings_pages(model(list));
+        ui.st().set_settings_page(self.settings_page as i32);
+        ui.st().set_settings_page_at(pages.iter().position(|p| *p == self.settings_page).unwrap_or(0) as i32);
+        ui.st().set_settings_title(self.settings_sections.get(self.settings_section).cloned().unwrap_or_default().label);
     }
 
     /// Open Settings with this row selected.
@@ -865,13 +907,13 @@ impl App {
                 target = y;
             }
             let row = &self.settings_rows[i];
-            // Hints wrap at about 95 characters (the column's width at 17 px), or about 55 beside
+            // Hints wrap at about 80 characters (the column's width at 18 px), or about 46 beside
             // a long value (a folder takes up to half the row).
             // Text grows faster than the column on small windows (r), so fewer fit on a line.
-            let per_line = (if row.kind == 1 || row.value.chars().count() > 24 { 55.0 } else { 95.0 } / r).max(10.0) as usize;
+            let per_line = (if row.kind == 1 || row.value.chars().count() > 24 { 46.0 } else { 80.0 } / r).max(10.0) as usize;
             let hint_lines = row.hint.chars().count().div_ceil(per_line) as f32;
             // A drive (its bar) and its legend's lines have heights of their own (storage.rs).
-            if row.kind == 5 { y += 80.0 + 48.0 * r + 4.0; continue; }
+            if row.kind == 5 { y += 72.0 + 51.0 * r + 4.0; continue; }
             if row.kind == 6 { y += if row.hint.is_empty() { 62.0 } else { 46.0 + 42.0 * r } + 4.0; continue; }
             // A group's heading above the row (Remote play's Devices, Outside home…).
             if !row.group.is_empty() { y += 26.0 + 22.0 * r; }
@@ -880,15 +922,15 @@ impl App {
             // What the row is for shows under it while it's selected (one line, mostly).
             let help_lines = if i as i32 == self.idx { row.help.chars().count().div_ceil(per_line) as f32 } else { 0.0 };
             let lines = |n: f32| if n > 0.0 { 5.0 + n * 22.0 * r } else { 0.0 };
-            let h = 32.0 + 26.0 * r + lines(hint_lines) + lines(help_lines) + if self.edit_index == i as i32 { 60.0 * r } else { 0.0 };
-            y += f32::max(h, 84.0) + 10.0;
+            let h = 32.0 + 29.0 * r + lines(hint_lines) + lines(help_lines) + if self.edit_index == i as i32 { 60.0 * r } else { 0.0 };
+            y += f32::max(h, 80.0) + 4.0;
         }
-        // System's page ends with About (its card).
-        if self.settings_section as i32 == self.settings_about { y += 130.0 + 3.0 * 22.0 * r; }
-        // The rows' window on the sheet (as tall as the window allows): under the title, above
-        // the button hints. A little room to spare at the end, as the heights are estimates.
+        // The page About is at the end of (its card).
+        if self.settings_page as i32 == self.settings_about { y += 130.0 + 3.0 * 22.0 * r; }
+        // The rows' window: under the title, above the button hints (ui/screens/settings.slint).
+        // A little room to spare at the end, as the heights are estimates.
         let (_, h) = self.logical_size();
-        let view = f32::min(960.0, h - 40.0) - 48.0 - (42.0 + 24.0) * r - 8.0 - 26.0 - 26.0 * r - 48.0;
+        let view = h - 226.0;
         let max = (y + 24.0 - view).max(0.0);
         self.ui().st().set_settings_y(-(target - view * 0.35).clamp(0.0, max) * self.scale);
     }
@@ -1436,90 +1478,45 @@ mod tests {
     }
 
     #[test]
-    fn the_first_page_moves_as_a_grid_with_quit_under_it() {
-        // 14 tiles (5, 5, 4) and Restart, Shut down.
-        let step = |i, a| grid_step(i, 14, 2, a);
-        assert_eq!(step(0, Act::Right), Some(1));
-        assert_eq!(step(4, Act::Right), None, "the row's end");
-        assert_eq!(step(5, Act::Left), None, "no wrapping to the row above");
-        assert_eq!(step(2, Act::Down), Some(7));
-        assert_eq!(step(7, Act::Up), Some(2));
-        assert_eq!(step(13, Act::Right), None);
-        // Nothing under the fifth tile of the second row: the last tile.
-        assert_eq!(step(9, Act::Down), Some(13));
-        // From the last row down to the buttons, and back up.
-        assert_eq!(step(10, Act::Down), Some(14));
-        assert_eq!(step(13, Act::Down), Some(15));
-        assert_eq!(step(15, Act::Up), Some(11));
-        assert_eq!(step(14, Act::Right), Some(15));
-        assert_eq!(step(15, Act::Right), None);
-        assert_eq!(step(15, Act::Down), None);
-        // Quit alone.
-        assert_eq!(grid_step(12, 14, 1, Act::Down), Some(14));
-        assert_eq!(grid_step(0, 14, 0, Act::Up), None);
+    fn rows_land_on_a_consoles_pages_whatever_order_they_are_built_in() {
+        let h = |label: &str| (SId::Header, row(0, label));
+        let r = |id: SId| (id, row(2, "x"));
+        let built = vec![h("GAMES"), r(SId::GameDir(0)), r(SId::ReturnOnExit), h("DOWNLOADS"), r(SId::Downloads), r(SId::VpnOnly), r(SId::SeedCompleted),
+            h("ACCESSIBILITY"), r(SId::ReduceMotion), h(crate::remote_ui::SECTION), r(SId::RemotePlay), h("SYSTEM"), r(SId::Language), r(SId::AppUpdate),
+            h("ADVANCED"), r(SId::Extra), h(""), r(SId::Quit)];
+        let at: Vec<String> = arrange(built).iter().map(|(at, id, _)| format!("{} {id:?}", at.map_or("under".into(), |(s, p)| format!("{s}/{p}")))).collect();
+        assert_eq!(at, ["ACCESSIBILITY/ ReduceMotion", "NETWORK/VPN VpnOnly", "SYSTEM/SOFTWARE AppUpdate", "SYSTEM/LANGUAGE Language",
+            "SYSTEM/REMOTE PLAY RemotePlay", "DOWNLOADS/ Downloads", "DOWNLOADS/ SeedCompleted", "GAMES/FOLDERS GameDir(0)", "GAMES/PLAYING ReturnOnExit",
+            "GAMES/EMULATOR Extra", "under Quit"]);
     }
 
     #[test]
-    fn every_section_has_a_title() {
-        for key in SECTIONS {
-            let t = section_title(key);
-            assert!(!t.is_empty());
-            // In English the title is the key, written as a title (two keys are shorter).
-            match key {
-                "SCREEN" => assert_eq!(t, "Screen and video"),
-                "OVERLAY" => assert_eq!(t, "Overlay and captures"),
-                _ => assert_eq!(t.to_uppercase(), key),
-            }
+    fn a_row_with_no_place_of_its_own_stays_beside_the_one_before_it() {
+        // Frame generation's further rows are built after it: they belong on its page.
+        let built = vec![(SId::Header, row(0, "SCREEN")), (SId::FrameGen, row(3, "a")), (SId::DownloadDir, row(3, "b")), (SId::Resolution, row(3, "c"))];
+        let at: Vec<_> = arrange(built).into_iter().map(|(at, _, r)| (at.unwrap().1, r.label.to_string())).collect();
+        assert_eq!(at, [("PS5 GAMES", "c".to_string()), ("FRAMES", "a".into()), ("FRAMES", "b".into())]);
+    }
+
+    #[test]
+    fn every_section_and_page_has_a_title() {
+        for key in SECTIONS { assert_ne!(section_title(key), key, "a title, not the key"); }
+        for page in PAGES {
+            assert!(SECTIONS.contains(&page.0), "{page:?} is in a section there is");
+            assert_ne!(page_title(page), section_title(page.0), "{page:?} has a name of its own");
         }
+        assert_eq!(page_title(("STORAGE", "")), "Storage", "a section's only page goes by its name");
     }
 
     #[test]
     fn old_section_names_still_lead_somewhere() {
         // Notifications saved by an older version name sections that were merged since.
-        assert_eq!(section_key("UPDATES"), "SYSTEM");
-        assert_eq!(section_key("LAUNCHER"), "SYSTEM");
-        assert_eq!(section_key("ABOUT"), "SYSTEM");
-        assert_eq!(section_key("PLAYING"), "CONTROLLERS");
-        assert_eq!(section_key("STORAGE"), "STORAGE");
-        for key in SECTIONS { assert_eq!(section_key(key), key); }
-    }
-
-    #[test]
-    fn the_first_page_fits_three_rows_of_tiles() {
-        // 14 tiles, 15 on SwarmPlayOS (Network): never a fourth row under the third.
-        assert!(SECTIONS.len() <= 3 * SETTINGS_COLS);
-        assert_eq!(SECTIONS.iter().collect::<std::collections::HashSet<_>>().len(), SECTIONS.len(), "no section twice");
-    }
-}
-
-/// Tiles a row on Settings' first page (ui/screens/settings.slint root-page.cols).
-pub const SETTINGS_COLS: usize = 5;
-
-/// Where a move goes on Settings' first page: `n` section tiles, SETTINGS_COLS a row, then the
-/// `footer` buttons (Quit, or Restart and Shut down) in a row under them, numbered after the
-/// tiles. None at an edge.
-fn grid_step(i: usize, n: usize, footer: usize, a: Act) -> Option<usize> {
-    let c = SETTINGS_COLS;
-    let last_row = n.saturating_sub(1) / c;
-    if i >= n {
-        let k = i - n;
-        return match a {
-            Act::Left if k > 0 => Some(i - 1),
-            Act::Right if k + 1 < footer => Some(i + 1),
-            // Up to the last row, under which it sits.
-            Act::Up if n > 0 => Some((last_row * c + k).min(n - 1)),
-            _ => None,
-        };
-    }
-    match a {
-        Act::Left if i % c > 0 => Some(i - 1),
-        Act::Right if i % c + 1 < c && i + 1 < n => Some(i + 1),
-        Act::Up if i >= c => Some(i - c),
-        Act::Down if i + c < n => Some(i + c),
-        // Nothing right under it in the last, shorter row: its last tile.
-        Act::Down if i / c < last_row => Some(n - 1),
-        Act::Down if footer > 0 => Some(n + (i % c).min(footer - 1)),
-        _ => None,
+        for (key, to) in [("UPDATES", ("SYSTEM", "SOFTWARE")), ("LAUNCHER", ("SYSTEM", "SOFTWARE")), ("ABOUT", ("SYSTEM", "PC")), ("PLAYING", ("CONTROLLERS", "GENERAL")),
+            ("REMOTE PLAY", ("SYSTEM", "REMOTE PLAY")), ("ADVANCED", ("GAMES", "EMULATOR"))] {
+            assert_eq!(place_of(key), to);
+            assert!(PAGES.contains(&to), "{to:?} is a page there is");
+        }
+        for key in SECTIONS { assert_eq!(place_of(key), (key, "")); }
     }
 }
 
@@ -1533,8 +1530,83 @@ fn note_row(noted: SId, noted_label: &str, id: SId, label: &str) -> bool {
     }
 }
 
-/// A section's title in the left column, from its key (the key stays English: it's what
-/// section_info, the icons and deep links match on).
+/// Settings' sections, in a console's order (Network's pages depend on the system: on a desktop it
+/// has the VPN, SwarmPlayOS its Internet too).
+const SECTIONS: [&str; 13] = ["ACCESSIBILITY", "NETWORK", "USERS", "SYSTEM", "STORAGE", "DOWNLOADS", "SOUND", "SCREEN", "CONTROLLERS",
+    "GAMES", "NOTIFICATIONS", "OVERLAY", "THEME"];
+
+/// The pages of the sections that have more than one, in order. A section's only page has no name.
+const PAGES: [(&str, &str); 23] = [
+    ("NETWORK", "INTERNET"), ("NETWORK", "VPN"),
+    ("USERS", "PROFILE"), ("USERS", "PLAYERS"),
+    ("SYSTEM", "SOFTWARE"), ("SYSTEM", "LANGUAGE"), ("SYSTEM", "STARTUP"), ("SYSTEM", crate::remote_ui::SECTION), ("SYSTEM", "PC"),
+    ("SOUND", "VOLUME"), ("SOUND", "EFFECTS"),
+    ("SCREEN", "OUTPUT"), ("SCREEN", "PS5 GAMES"), ("SCREEN", "FRAMES"),
+    ("CONTROLLERS", "GENERAL"), ("CONTROLLERS", "BLUETOOTH"),
+    ("GAMES", "FOLDERS"), ("GAMES", "PLAYING"), ("GAMES", "EMULATOR"),
+    ("NOTIFICATIONS", "POP-UPS"), ("NOTIFICATIONS", "KINDS"),
+    ("OVERLAY", "PANEL"), ("OVERLAY", "CAPTURES"),
+];
+
+/// The page a row is on: a console's structure, in one table. None: a row that stays in the
+/// section it was built under, on the page of the row before it.
+fn place(id: SId) -> Option<(&'static str, &'static str)> {
+    Some(match id {
+        SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore => ("NETWORK", "INTERNET"),
+        SId::VpnOnly | SId::Vpn | SId::VpnAdd => ("NETWORK", "VPN"),
+        SId::Name | SId::Avatar | SId::AvatarColor => ("USERS", "PROFILE"),
+        SId::SwitchUser | SId::RemoveUser => ("USERS", "PLAYERS"),
+        SId::AppUpdate | SId::KytyUpdate | SId::ShadUpdate | SId::AutoUpdate | SId::KytyRollback | SId::ShadRollback | SId::SystemUpdate => ("SYSTEM", "SOFTWARE"),
+        SId::Language => ("SYSTEM", "LANGUAGE"),
+        SId::StartWithPc | SId::KeepRunning | SId::RunSetup => ("SYSTEM", "STARTUP"),
+        SId::RemotePlay | SId::RemoteFix | SId::RemotePair | SId::RemoteDevice(_) | SId::RemoteAway | SId::RemoteTailnet | SId::RemoteWake
+            | SId::RemoteAdvanced | SId::RemoteAddress | SId::RemoteWeb | SId::RemoteRestart => ("SYSTEM", crate::remote_ui::SECTION),
+        SId::ThisPc => ("SYSTEM", "PC"),
+        SId::SoundVolume | SId::SoundMute | SId::SoundOut | SId::SoundOutput => ("SOUND", "VOLUME"),
+        SId::Sounds | SId::HomeMusic => ("SOUND", "EFFECTS"),
+        SId::Display | SId::Fullscreen | SId::GameGamescope => ("SCREEN", "OUTPUT"),
+        SId::Resolution | SId::Present => ("SCREEN", "PS5 GAMES"),
+        SId::FrameGen | SId::FrameGenQuality => ("SCREEN", "FRAMES"),
+        SId::Controls | SId::PcPad | SId::WineSdlPads => ("CONTROLLERS", "GENERAL"),
+        SId::BtPair | SId::BtFound(_) | SId::BtDevice(_) => ("CONTROLLERS", "BLUETOOTH"),
+        SId::InstalledGames | SId::GameDir(_) | SId::GameDirAdd | SId::Rescan => ("GAMES", "FOLDERS"),
+        SId::ReturnOnExit | SId::Share => ("GAMES", "PLAYING"),
+        SId::Emulator | SId::Amd | SId::Extra => ("GAMES", "EMULATOR"),
+        SId::NotifCat(_) => ("NOTIFICATIONS", "KINDS"),
+        SId::NotifPopups | SId::NotifSecs | SId::NotifSound | SId::NotifGames | SId::NotifDesktop | SId::NotifDnd => ("NOTIFICATIONS", "POP-UPS"),
+        SId::OverlayHelper | SId::OverlayPause | SId::PerfHud => ("OVERLAY", "PANEL"),
+        SId::ReplayLength => ("OVERLAY", "CAPTURES"),
+        SId::Downloads | SId::SeedCompleted | SId::UploadLimit | SId::Refresh => ("DOWNLOADS", ""),
+        _ => return None,
+    })
+}
+
+/// The rows, each with its page, in the order of SECTIONS and PAGES (as they were built within a
+/// page); the headers they were built under go. No page: under the sections (Quit).
+fn arrange(rows: Vec<(SId, SettingData)>) -> Vec<(Option<(&'static str, &'static str)>, SId, SettingData)> {
+    let mut under: Option<&'static str> = None;
+    let mut last = None;
+    let mut out = Vec::new();
+    for (id, r) in rows {
+        if id == SId::Header {
+            under = SECTIONS.iter().find(|s| **s == r.label.as_str()).copied();
+            last = None;
+            continue;
+        }
+        let at = place(id).or_else(|| under.map(|s| last.filter(|l: &(&str, &str)| l.0 == s).unwrap_or((s, ""))));
+        last = at;
+        out.push((at, id, r));
+    }
+    // Stable: a page's rows keep the order they were built in.
+    out.sort_by_key(|(at, _, _)| match at {
+        Some((s, p)) => (SECTIONS.iter().position(|x| x == s).unwrap_or(SECTIONS.len()), PAGES.iter().position(|x| x == &(*s, *p)).unwrap_or(0)),
+        None => (usize::MAX, 0),
+    });
+    out
+}
+
+/// A section's title, from its key (the key stays English: it's what section_info, the icons and
+/// deep links match on).
 fn section_title(key: &str) -> String {
     match key {
         "NETWORK" => tr!("Network"),
@@ -1544,33 +1616,56 @@ fn section_title(key: &str) -> String {
         "SCREEN" => tr!("Screen and video"),
         "SOUND" => tr!("Sound"),
         "CONTROLLERS" => tr!("Controllers"),
-        "OVERLAY" => tr!("Overlay and captures"),
-        "REMOTE PLAY" => tr!("Remote play"),
+        "OVERLAY" => tr!("Captures and overlay"),
         "NOTIFICATIONS" => tr!("Notifications"),
         "THEME" => tr!("Theme"),
         "ACCESSIBILITY" => tr!("Accessibility"),
         "USERS" => tr!("Users"),
         "SYSTEM" => tr!("System"),
-        "ADVANCED" => tr!("Advanced"),
-        other => {
-            let mut chars = other.chars();
-            chars.next().into_iter().chain(chars.flat_map(|c| c.to_lowercase())).collect()
-        }
+        other => other.to_string(),
     }
 }
 
-/// Every section, in the order of the first page (Network only on SwarmPlayOS).
-#[cfg(test)]
-const SECTIONS: [&str; 15] = ["NETWORK", "GAMES", "STORAGE", "DOWNLOADS", "SCREEN", "SOUND", "CONTROLLERS", "OVERLAY",
-    crate::remote_ui::SECTION, "NOTIFICATIONS", "THEME", "ACCESSIBILITY", "USERS", "SYSTEM", "ADVANCED"];
+/// A page's name in the left column; a section's only page goes by the section's.
+fn page_title((section, page): (&str, &str)) -> String {
+    match page {
+        "INTERNET" => tr!("Internet"),
+        "VPN" => tr!("VPN"),
+        "PROFILE" => tr!("Profile"),
+        "PLAYERS" => tr!("Who plays here"),
+        "SOFTWARE" => tr!("Software and updates"),
+        "LANGUAGE" => tr!("Language"),
+        "STARTUP" => tr!("Start-up"),
+        crate::remote_ui::SECTION => tr!("Remote play"),
+        "PC" => tr!("About"),
+        "VOLUME" => tr!("Volume and output"),
+        "EFFECTS" => tr!("SwarmPlay's sounds"),
+        "OUTPUT" => tr!("Video output"),
+        "PS5 GAMES" => tr!("PS5 games"),
+        "FRAMES" => tr!("Frame generation"),
+        "GENERAL" => tr!("General"),
+        "BLUETOOTH" => tr!("Bluetooth"),
+        "FOLDERS" => tr!("Your games"),
+        "PLAYING" => tr!("Playing"),
+        "EMULATOR" => tr!("PS5 emulator"),
+        "POP-UPS" => tr!("Pop-ups"),
+        "KINDS" => tr!("What lets you know"),
+        "PANEL" => tr!("In-game overlay"),
+        "CAPTURES" => tr!("Captures"),
+        _ => section_title(section),
+    }
+}
 
-/// A section's key as it is now, from one an older version saved in a notification ("UPDATES"
-/// went into System).
-pub fn section_key(key: &str) -> &str {
+/// Where a key leads now: a section, one of its pages, or a name an older version saved in a
+/// notification ("UPDATES", or Remote play when it was a section of its own).
+fn place_of(key: &str) -> (&str, &str) {
     match key {
-        "UPDATES" | "LAUNCHER" | "ABOUT" => "SYSTEM",
-        "PLAYING" => "CONTROLLERS",
-        other => other,
+        "UPDATES" | "LAUNCHER" => ("SYSTEM", "SOFTWARE"),
+        "ABOUT" => ("SYSTEM", "PC"),
+        "PLAYING" => ("CONTROLLERS", "GENERAL"),
+        "ADVANCED" => ("GAMES", "EMULATOR"),
+        crate::remote_ui::SECTION => ("SYSTEM", crate::remote_ui::SECTION),
+        other => (other, ""),
     }
 }
 

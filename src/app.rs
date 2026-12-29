@@ -501,16 +501,19 @@ pub struct App {
     pub hero_flip: bool,
     pub row_flip: bool,
     pub settings_ids: Vec<crate::settings::SId>,
-    /// Settings' sections (the left column), and the one shown.
+    /// Settings' sections (its first page), and the one open.
     pub settings_sections: Vec<crate::SettingSection>,
     pub settings_section: usize,
+    /// Every section's pages (section, page: src/settings.rs PAGES), and the one shown.
+    pub settings_pages: Vec<(&'static str, &'static str)>,
+    pub settings_page: usize,
     /// Settings was opened onto a row from elsewhere, and the player hasn't moved to the sections.
     pub settings_direct: bool,
     /// Settings shows its first page, the list of sections (a section's page otherwise).
     pub settings_root: bool,
     /// Each section's header (GAMES, DOWNLOADS…): what its notes are worked out from.
-    pub settings_headers: Vec<String>,
-    /// The section whose page ends with About (System), or -1.
+    pub settings_headers: Vec<&'static str>,
+    /// The page that ends with About, or -1.
     pub settings_about: i32,
     /// Downloads and installs going on at the last look, and those that finished since (with
     /// Downloads closed): the ring says they're ready until Downloads is opened.
@@ -983,6 +986,8 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         settings_ids: Vec::new(),
         settings_sections: Vec::new(),
         settings_section: 0,
+        settings_pages: Vec::new(),
+        settings_page: 0,
         settings_direct: false,
         settings_root: true,
         settings_headers: Vec::new(),
@@ -2765,13 +2770,11 @@ impl App {
             }
         }
         if zone == Z_SETTINGS_NAV && self.overlay == Overlay::Settings && idx >= 0 {
-            // Back from the rows to their own section (the hint clicked) sounds like Back.
-            let back = self.zone == Z_SETTINGS && idx as usize == self.settings_section;
-            audio::play(if back { Sound::Back } else { Sound::Move });
-            // On the first page a section opens; on a section's page it shows its rows.
+            // On the first page a section opens; in a section, one of its pages shows its rows.
+            audio::play(Sound::Move);
             let enter = self.settings_root;
             self.focus_settings_nav(idx as usize);
-            if enter || idx as usize >= self.settings_sections.len() { self.act(Act::Confirm); }
+            if enter { self.act(Act::Confirm); }
             return;
         }
         if zone == Z_WIFI_JOIN && self.overlay == Overlay::WifiJoin {
@@ -4338,7 +4341,7 @@ impl App {
         audio::play(Sound::Select);
         self.sys_poll();
         // The first section, with the sections in focus.
-        self.settings_section = 0;
+        (self.settings_section, self.settings_page) = (0, 0);
         self.set_settings_root(true);
         // The volume as it is now (it can change from elsewhere).
         self.sound_polled = 0.0;
@@ -4349,7 +4352,7 @@ impl App {
         // No glass from the last time it was open (other art) until this art's is ready.
         self.ui().st().set_settings_has_glass(false);
         self.ui().st().set_settings_y(0.0);
-        // Already open under what's shown (Settings → Downloads → VPN settings): back to it, not
+        // Already open under what's shown (Settings → Network → VPN): back to it, not
         // a second one on top (the first would come back in the second's state).
         while self.overlay != Overlay::Settings && self.stack.iter().any(|(overlay, _, _)| *overlay == Overlay::Settings) {
             self.back();

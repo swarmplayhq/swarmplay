@@ -261,7 +261,7 @@ impl Default for Policy {
 
 enum Command { Prepare(Job), Begin { key: String, base: PathBuf, selected: Vec<usize>, install_to: Option<PathBuf> }, Discard(Job), Start(String), Pause(String), Cancel(String), Remove(String), Delete(String), Save, Reseed, StopSeed(String), Seed(String), Release(String), Resume(String), SetSeedAfterDownload(bool), SetVpn(Option<String>), SetUpload(Option<NonZeroU32>), Shutdown }
 
-const VPN_WAIT: &str = "Waiting for your VPN: downloads only run through it (Settings → Downloads)";
+const VPN_WAIT: &str = "Waiting for your VPN: downloads only run through it (Settings → Network)";
 const FILES_CHANGED: &str = "The downloaded files were moved, changed or deleted, so this download can't seed. Remove it, or download it again.";
 
 pub struct Manager {
@@ -797,7 +797,7 @@ pub const NOT_DELETED: &str = "Not deleted: ";
 /// saved with the download and matched later) are kept in English and said here in the player's
 /// language; the others were written in it already.
 pub fn error_text(error: &str) -> String {
-    if error == VPN_WAIT { return tr!("Waiting for your VPN: downloads only run through it (Settings → Downloads)"); }
+    if error == VPN_WAIT { return tr!("Waiting for your VPN: downloads only run through it (Settings → Network)"); }
     if error == FILES_CHANGED { return tr!("The downloaded files were moved, changed or deleted, so this download can't seed. Remove it, or download it again."); }
     if error == NOTHING_ALLOWED { return tr!("Nothing in this release can be downloaded: it only holds programs a console game never needs."); }
     if error == MISSING_LIST { return tr!("Its file list is missing. Retry looks it up again."); }

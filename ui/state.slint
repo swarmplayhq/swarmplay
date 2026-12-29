@@ -218,6 +218,9 @@ export global AppState {
     in-out property <length> settings-y;
     // Settings' left column: its sections, the one shown, and the rows under them (Quit).
     in property <[SettingSection]> settings-sections;
+    in property <[SettingSection]> settings-pages;
+    in property <int> settings-page-at;
+    in property <int> settings-page;
     // Updates wants you (an update ready, a restart to finish one): a dot on the top bar's gear.
     in property <bool> settings-dot;
     // A new SwarmPlay (src/update.rs `push_update`): 0 none, 1 out, 2 being got (the ring), 3 ready
@@ -230,12 +233,10 @@ export global AppState {
     // ring shows while closed.
     in property <bool> ring-open;
     in property <string> ring-pct;
-    in property <int> settings-section;
     in property <string> settings-title;
-    in property <string> settings-sub;
     in property <[SettingData]> settings-footer;
     in property <string> settings-version;
-    // The section whose page ends with About (System; -1 none).
+    // The page that ends with About (-1 none).
     in property <int> settings-about: -1;
     // The art behind the sheet, blurred, for its glass.
     in property <image> settings-glass;

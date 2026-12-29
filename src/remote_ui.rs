@@ -940,7 +940,7 @@ impl App {
         self.remote.log_seen = Some(seen.streaming);
         self.remote.seen = seen;
         if on && !demo() { self.remote_revive(); }
-        let in_section = self.overlay == Overlay::Settings && self.settings_headers.get(self.settings_section).map(String::as_str) == Some(SECTION);
+        let in_section = self.on_settings_page(SECTION);
         let ask = self.remote.seen.pending.iter().find(|p| !self.remote.dismissed.contains(&p.id)).cloned();
         if let Some(p) = ask {
             let on_card = self.overlay == Overlay::Remote && self.remote.card.mode == CardMode::Waiting;

@@ -411,13 +411,7 @@ impl App {
             }
             Action::Media(path) => { self.open_gallery_at(Some(path)); }
             Action::Restart => self.power_ask(crate::os::power::Power::App),
-            Action::Settings(header) => {
-                self.open_settings();
-                if let Some(i) = self.settings_section_of(header) {
-                    self.set_settings_root(false);
-                    self.focus_settings_nav(i);
-                }
-            }
+            Action::Settings(key) => self.open_settings_at(key),
             Action::Library => self.switch_view(1, true),
         }
     }
