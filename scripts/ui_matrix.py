@@ -177,6 +177,8 @@ STEPS = [
     ("12g-media-viewer", ["Return", "sleep:1.2"]),
     ("12h-media-delete", ["t", "sleep:0.5"]),
     ("12i-media-clips", ["Escape", "sleep:0.6", "e", "e", "sleep:0.8"]),
+    # Games again: the steps after this look for a game on Home's row.
+    ("12j-games-again", HOME + ["Up", "Left", "Return", "sleep:1"]),
     # Settings → System → Start-up: Keep running when closed (on unless turned off).
     ("14b-keep-running", ["Escape"] + HOME + ["s", "sleep:0.8"] + ["Down"] * 3 + ["Return", "sleep:0.6", "Down", "Down", "Return", "sleep:0.4", "Down", "sleep:0.8"]),
     # Ctrl+W with Keep running on: the window goes, SwarmPlay stays; a second start brings it up (Home coming in).

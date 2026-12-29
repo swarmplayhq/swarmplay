@@ -715,6 +715,8 @@ impl App {
         // (a logo arriving, the play timer) updates the visible layer in place.
         let ui = self.ui();
         ui.st().set_home_has_game(!self.row.is_empty());
+        let on = self.row_target(self.sel);
+        ui.st().set_home_on_game(on.game.is_some() || on.local.is_some());
         let front_b = ui.st().get_hero_front_b();
         if std::mem::take(&mut self.hero_flip) {
             if front_b { ui.st().set_hero(h) } else { ui.st().set_hero_b(h) }

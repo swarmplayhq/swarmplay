@@ -153,6 +153,9 @@ export component AppWindow inherits Window {
             // Only keys that do something on the current screen.
             hints: AppState.overlay == 0 && (!AppState.home-has-game || AppState.home-welcome)
                 ? [{ k: "Enter", l: @tr("Select") }]
+                // The Store, a library, a capture: no trailer and no options.
+                : AppState.overlay == 0 && !AppState.home-on-game
+                ? [{ k: "Enter", l: @tr("Select") }, { k: "/", l: @tr("Search") }, { k: "F1", l: @tr("Control Center") }]
                 : AppState.overlay == 0
                 ? [{ k: "Enter", l: @tr("Select") }, { k: "T", l: @tr("Trailer") }, { k: "/", l: @tr("Search") }, { k: "O", l: @tr("Options") }, { k: "F1", l: @tr("Control Center") }]
                 : AppState.pad-hints

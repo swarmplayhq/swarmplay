@@ -165,6 +165,8 @@ export global AppState {
         : AppState.hub-open && AppState.hub-scrolled ? (AppState.hub-leaving ? (92px * S.k) : AppState.win-h * 0.4)
         : 0;
     in property <bool> home-has-game: true;
+    // The chosen tile is a game (Trailer and Options do something there).
+    in property <bool> home-on-game;
     in-out property <length> hub-content-h;
     out property <length> hub-text-w: min((1560px * S.k), AppState.win-w - (192px * S.k));
     // Where the Hub's sections start in its page (they report it; Rust scrolls to them).
