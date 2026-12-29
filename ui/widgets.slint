@@ -1,6 +1,7 @@
-import { Motion, S, Theme, Icons, Ring, ChipData, ActionData, WjKey } from "theme.slint";
+import { Motion, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData } from "theme.slint";
+import { AppState } from "state.slint";
 
-// White focus ring with a soft blue halo, drawn around its parent.
+// White focus ring with a faint halo, drawn around its parent with a little room between.
 export component FocusRing inherits Rectangle {
     in property <length> radius: (16px * S.k);
     in property <bool> on;
@@ -8,18 +9,94 @@ export component FocusRing inherits Rectangle {
     in property <length> h;
     // The halo is a shadow, which fills the ring's shape: off over see-through cards.
     in property <bool> glow: true;
-    // Just outside its parent, however thick (Bigger focus highlight).
-    x: -Ring.ring;
-    y: -Ring.ring;
-    width: w + Ring.ring * 2;
-    height: h + Ring.ring * 2;
-    border-radius: self.radius + Ring.ring;
+    // Outside its parent, however thick (Bigger focus highlight).
+    property <length> out: Ring.ring + Ring.gap;
+    x: -self.out;
+    y: -self.out;
+    width: w + self.out * 2;
+    height: h + self.out * 2;
+    border-radius: self.radius + self.out;
     border-width: Ring.ring;
     border-color: Theme.ring;
     opacity: self.on ? 1 : 0;
     drop-shadow-blur: self.on && self.glow ? Ring.glow : 0;
     drop-shadow-color: Theme.glow;
     animate opacity { duration: Motion.short; easing: Motion.standard; }
+}
+
+// The row chosen in a list, under its words: an outline and a light fill (red for what can't be
+// undone). Every list uses this one, so what's chosen looks the same everywhere.
+export component RowFocus inherits Rectangle {
+    in property <bool> on;
+    in property <bool> hover;
+    in property <bool> danger;
+    width: 100%;
+    height: 100%;
+    border-radius: Shape.row;
+    background: !on ? (hover ? Theme.row-hover : transparent) : danger ? #ff5a6a33 : Theme.row-on;
+    border-width: Ring.w;
+    border-color: !on ? #ffffff00 : danger ? #ff8a9a : Theme.ring;
+    animate background, border-color { duration: Motion.short; easing: Motion.standard; }
+}
+
+// What the buttons do here, at the bottom right of a screen, as plain as they come: the key in a
+// circle (a controller's) or a cap (a keyboard's), then the word.
+export component HintBar inherits Rectangle {
+    in property <[HintData]> hints;
+    in property <bool> pad;
+    // The key whose hint can be clicked too (Back).
+    in property <string> press;
+    callback pressed();
+    width: hint-row.preferred-width;
+    height: 30px * S.t;
+    x: AppState.win-w - self.width - Shape.margin;
+    y: AppState.win-h - self.height - (38px * S.k);
+    hint-row := HorizontalLayout {
+        spacing: (26px * S.k);
+        for h in root.hints: HorizontalLayout {
+            spacing: (10px * S.k);
+            Rectangle {
+                width: max(parent.height, cap.preferred-width + (root.pad && h.k.character-count == 1 ? 0px : 16px * S.t));
+                height: 30px * S.t;
+                border-radius: root.pad ? self.height / 2 : (7px * S.t);
+                background: #ffffff1f;
+                cap := Text { text: h.k; font-size: Type.small; font-weight: 600; color: Theme.text; }
+            }
+            hint-word := Text { text: h.l; font-size: Type.hint; color: ta-hint.has-hover ? Theme.text : Theme.text2; vertical-alignment: center;
+                ta-hint := TouchArea { enabled: h.k == root.press && root.press != ""; mouse-cursor: self.enabled ? pointer : default; clicked => { root.pressed(); } }
+            }
+        }
+    }
+}
+
+// A screen's name at its top left: an icon or a way back, the title, and a line beside it.
+export component ScreenHeader inherits Rectangle {
+    in property <image> icon;
+    in property <bool> back;
+    in property <string> title;
+    in property <string> sub;
+    callback clicked();
+    x: Shape.margin;
+    y: (40px * S.k);
+    width: AppState.win-w - Shape.margin * 2;
+    height: (64px * S.k);
+    HorizontalLayout {
+        alignment: start;
+        spacing: (18px * S.k);
+        Rectangle {
+            width: (52px * S.k);
+            if root.back: Rectangle {
+                width: (52px * S.k); height: self.width;
+                border-radius: self.width / 2;
+                background: ta-back.has-hover ? #ffffff2e : #ffffff17;
+                Image { source: Icons.chevl; colorize: Theme.text; width: (24px * S.k); height: self.width; }
+                ta-back := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+            }
+            if !root.back: Image { source: root.icon; colorize: Theme.text; width: (38px * S.k); height: self.width; }
+        }
+        Text { text: root.title; font-size: Type.title; font-weight: 500; color: Theme.text; vertical-alignment: center; }
+        if root.sub != "": Text { text: root.sub; font-size: Type.sub; color: Theme.text2; vertical-alignment: center; }
+    }
 }
 
 // Five stars filled to `score` (e.g. 3.74 → three full stars and most of the fourth).
@@ -55,6 +132,46 @@ export component KeyCap inherits Rectangle {
     t := Text { text: root.text; font-size: (15px * S.k); font-weight: 700; color: root.fg; }
 }
 
+// A screen's tabs: words, the chosen one bright with a line under it, L1 and R1 either side.
+export component Tabs inherits Rectangle {
+    in property <[string]> tabs;
+    in property <int> current;
+    in property <bool> pad;
+    // L1 and R1 step through them here.
+    in property <bool> keys: true;
+    callback clicked(int);
+    x: Shape.margin; y: (122px * S.k);
+    width: tab-row.preferred-width; height: (52px * S.k);
+    tab-row := HorizontalLayout {
+        spacing: (30px * S.k);
+        if root.keys: KeyCap { text: root.pad ? "L1" : "Q"; round: false; y: (8px * S.k); }
+        for t[i] in root.tabs: Rectangle {
+            property <bool> cur: i == root.current;
+            // As wide as when it's chosen (bolder), so the others stay put.
+            width: wide.preferred-width;
+            wide := Text { visible: false; text: t; font-size: Type.label; font-weight: 600; }
+            Text {
+                y: 0; height: (40px * S.k);
+                text: t; font-size: Type.label; font-weight: parent.cur ? 600 : 500;
+                color: parent.cur ? Theme.text : ta-tab.has-hover ? Theme.text2 : Theme.hint;
+                vertical-alignment: center;
+                animate color { duration: Motion.short; easing: Motion.standard; }
+            }
+            // The line grows out from the middle as the tab is chosen.
+            Rectangle {
+                y: (44px * S.k); height: (3px * S.k);
+                width: parent.cur ? parent.width : 0;
+                x: (parent.width - self.width) / 2;
+                border-radius: self.height / 2;
+                background: Theme.text;
+                animate width { duration: Motion.medium; easing: Motion.glide; }
+            }
+            ta-tab := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(i); } }
+        }
+        if root.keys: KeyCap { text: root.pad ? "R1" : "E"; round: false; y: (8px * S.k); }
+    }
+}
+
 // A key of an on-screen keyboard (the Wi-Fi password, the Library's search), `w` keys wide.
 // White is the highlight only; a switch that's on is filled blue and lit. A long label (a
 // game's name) can take two lines. With `glide` the keyboard draws one highlight that moves
@@ -73,7 +190,7 @@ export component KeyboardKey inherits Rectangle {
     border-width: k.focused && root.glide ? 0 : 1px;
     border-color: k.on && !k.focused ? #8fb6ff66 : #ffffff12;
     drop-shadow-blur: k.focused && !root.glide ? (22px * S.k) : 0;
-    drop-shadow-color: k.accent ? #0a6cffaa : #8cb9ff99;
+    drop-shadow-color: k.accent ? #0a6cffaa : Theme.glow;
     transform-scale: k.focused ? 1.06 : 1.0;
     animate background, transform-scale { duration: Motion.micro; easing: Motion.standard; }
     HorizontalLayout {
@@ -197,18 +314,19 @@ export component Btn inherits Rectangle {
     property <bool> open: !compact && (!data.round || focused || ta.has-hover);
     height: h;
     width: !open ? h : max(data.primary ? (240px * S.k) : (0px * S.k), row.preferred-width);
-    clip: true;
-    transform-scale: focused ? 1.05 : 1.0;
+    transform-scale: focused ? 1.04 : 1.0;
     animate width { duration: Motion.medium; easing: Motion.glide; }
     animate transform-scale { duration: Motion.base; easing: Motion.pop; }
+    FocusRing { w: parent.width; h: parent.height; on: root.focused; radius: root.h / 2; glow: false; }
+    // The ring is outside, so only the button itself cuts off the label it opens over.
+    Rectangle {
+    clip: true;
     border-radius: h / 2;
     background: focused ? (data.danger ? Theme.danger : #ffffff)
         : data.primary && !dim ? #ffffffeb : data.danger ? #ff5a6a2e : data.primary ? #ffffff38 : #ffffff24;
     border-width: 1px;
     border-color: data.danger && !focused ? #ff5a6a5a : #ffffff1a;
-    drop-shadow-blur: focused ? (28px * S.k) : 0;
-    drop-shadow-color: focused ? #8cb9ffaa : transparent;
-    animate background, drop-shadow-blur { duration: Motion.short; easing: Motion.standard; }
+    animate background { duration: Motion.short; easing: Motion.standard; }
     row := HorizontalLayout {
         alignment: center;
         padding-left: !open ? 0 : data.round ? (22px * S.k) : (36px * S.k);
@@ -233,6 +351,7 @@ export component Btn inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
     }
 }
 

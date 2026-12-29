@@ -273,7 +273,7 @@ export component OsInstallScreen inherits Rectangle {
                 border-width: danger ? (2px * S.k) : 1px;
                 border-color: danger ? Theme.danger : #ffffff2e;
                 drop-shadow-blur: f ? (26px * S.k) + (6px * S.k) * sin(root.t * 150deg) : 0;
-                drop-shadow-color: danger ? #ff5a6a88 : #8cb9ffaa;
+                drop-shadow-color: danger ? #ff5a6a88 : Theme.glow;
                 transform-scale: f ? 1.0 : 0.97;
                 animate background { duration: Motion.short; easing: Motion.standard; }
                 animate transform-scale { duration: Motion.medium; easing: Motion.pop; }

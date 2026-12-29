@@ -35,9 +35,33 @@ export global Ring {
     // A row's or a tile's outline (Settings, lists).
     out property <length> w: (FocusPrefs.big ? 6px : 3px) * S.k;
     // FocusRing's, round cards and tiles.
-    out property <length> ring: (FocusPrefs.big ? 8px : 4px) * S.k;
-    out property <length> glow: (FocusPrefs.big ? 44px : 28px) * S.k;
+    out property <length> ring: (FocusPrefs.big ? 7px : 3px) * S.k;
+    out property <length> glow: (FocusPrefs.big ? 36px : 22px) * S.k;
+    // The room between an item and its ring, as on a console: the art is never touched.
+    out property <length> gap: 4px * S.k;
 }
+
+// The type scale of the console screens (Settings, the Control Center, lists, menus, headers):
+// new texts take one of these, not a size of their own. They follow S.t, so they stay readable.
+export global Type {
+    out property <length> title: 40px * S.t;   // a screen's name
+    out property <length> head: 28px * S.t;    // a page's or a card's
+    out property <length> body: 24px * S.t;    // a row's words
+    out property <length> label: 22px * S.t;   // its value, a menu's lines
+    out property <length> sub: 19px * S.t;     // the line under them
+    out property <length> hint: 18px * S.t;    // button hints, notes
+    out property <length> small: 15px * S.t;   // group names, badges
+}
+
+// Corners and margins the console screens share.
+export global Shape {
+    out property <length> margin: 96px * S.k;  // from the screen's sides
+    out property <length> card: 20px * S.k;    // cards, menus, dialogs
+    out property <length> row: 12px * S.k;     // rows in a list
+}
+
+// A key and what it does, for HintBar.
+export struct HintData { k: string, l: string }
 
 export global Motion {
     out property <float> k: MotionPrefs.k;
@@ -85,8 +109,14 @@ export global Theme {
     out property <color> danger: #ff5a6a;
     out property <color> line: #ffffff1c;
     out property <color> ring: #ffffff;
-    // The focus halo: a lighter blue than the accent, so it shows over dark blue art too.
-    in-out property <color> glow: #4d9bffc7;
+    // The focus halo: faint and white, whatever the theme's accent (the ring marks what's chosen).
+    in-out property <color> glow: #ffffff47;
+    // Menus, cards and dialogs over a screen: one neutral dark, one line round it.
+    out property <color> sheet: #1b1d25;
+    out property <color> sheet-line: #ffffff17;
+    // The row chosen in a list: a light fill inside its outline.
+    out property <color> row-on: #ffffff1c;
+    out property <color> row-hover: #ffffff0d;
     out property <duration> fast: 160ms;
 
     // KytyPS5 compatibility colours: in-game, menus, boots, doesn't boot, untested.
