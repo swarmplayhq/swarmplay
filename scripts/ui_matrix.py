@@ -146,7 +146,6 @@ def settings_steps():
     page("09p1c-screen-picture", "screen", 1, ["Down", "Right", "Down", "Right", "Down", "Right"])
     steps.append(("09p1d-screen-picture-hdr", ["Down", "Return", "Down", "Return", "sleep:0.8"]))
     page("09p2-screen-ps5", "screen", 2)
-    page("09p2-screen-ps5", "screen", 2)
     page("09p3-screen-frames", "screen", 3)
     page("09q-controllers", "controllers", 0)
     # Whose buttons are shown, and what the buttons are on the keyboard (and on an Xbox controller).
