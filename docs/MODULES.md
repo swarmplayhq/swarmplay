@@ -27,6 +27,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | onboard.rs | first-run setup | P |
 | boot.rs, intro.rs, welcome.rs | start screen, the arrival after the setup (docs/ONBOARDING.md), power-on animation, Home first tile | P |
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
+| wishlist.rs | games to download later: the heart (Game Hub, Options menu), the Store's third tab, one list per profile | P |
 | library.rs, library_layout.rs | installed-game scan, Library geometry | P |
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |
 | hub_page.rs | the Game Hub's Activity cards (trophies, play time, captures, files), the trailer's card, the technical details in groups, L2/R2 there (present.rs `push_hub` builds the rest) | P |

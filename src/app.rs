@@ -599,8 +599,13 @@ pub struct App {
     pub lib_view: crate::game_library::LibView,
     /// Your profile page (src/profile_page.rs): its games and edit rows.
     pub profile_view: crate::profile_page::ProfileView,
-    /// The Store (src/store.rs): 0 Discover, 1 Browse; Discover's rows, art keys, featured game.
+    /// The Store (src/store.rs): 0 Discover, 1 Browse, 2 the wishlist; Discover's rows, art keys, featured game.
     pub store_tab: i32,
+    /// Where the other of Browse and the wishlist is scrolled to (they share the grid).
+    pub other_scroll: f32,
+    /// The wishlist (src/wishlist.rs): its cards, newest first, and every release that counts as wanted.
+    pub wishes: Vec<usize>,
+    pub wished: std::collections::HashSet<usize>,
     pub discover: Vec<(String, Vec<usize>)>,
     pub discover_keys: Vec<String>,
     pub discover_hero: Option<usize>,
@@ -1062,6 +1067,9 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         lib_view: Default::default(),
         profile_view: Default::default(),
         store_tab: 0,
+        other_scroll: 0.0,
+        wishes: Vec::new(),
+        wished: Default::default(),
         home_tab: 0,
         media_recent: Vec::new(),
         games_pick: None,
@@ -1599,6 +1607,7 @@ impl App {
                     .or_else(|| previous_id.as_ref().and_then(|id| self.locals.iter().position(|l| &l.l.id == id)));
             }
         }
+        self.wish_prune();
         self.build_row();
         self.build_genres();
         // An install, an uninstall or a folder change can re-pick and re-sort cards: the focused
@@ -1777,6 +1786,13 @@ impl App {
     }
 
     pub fn apply_filter(&mut self) {
+        self.wish_refresh();
+        // The wishlist is a list of its own, whatever Browse searches and filters.
+        if self.store_tab == crate::wishlist::TAB {
+            self.filtered = self.wishes.clone();
+            self.search_note.clear();
+            return;
+        }
         let query = crate::search::Query::new(&self.query);
         let hits = self.search_hits();
         let genre = self.genre.as_str();
@@ -2203,7 +2219,7 @@ impl App {
     }
 
     /// The game's releases for release `index`'s platform.
-    fn platform_releases(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn platform_releases(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
         let platform = self.games[index].g.platform;
         self.groups.releases(index).iter().copied().filter(move |&i| self.games[i].g.platform == platform)
     }
@@ -2910,7 +2926,7 @@ impl App {
         if zone == Z_SHOTS && idx == -2 && self.overlay == Overlay::Viewer {
             return self.play_capture();
         }
-        // The Store's tabs (-2 Discover, -3 Browse), and Discover's covers.
+        // The Store's tabs (-2 Discover, -3 Browse, -4 the wishlist), and Discover's covers.
         if zone == Z_DISCOVER && self.overlay == Overlay::None {
             return if idx < 0 { self.store_switch(-idx - 2) } else { self.click_discover(idx) };
         }
@@ -2982,7 +2998,7 @@ impl App {
 
     pub fn start_search_edit(&mut self) {
         // Searching is Browse's.
-        if self.store_tab != 1 { self.store_tab = 1; self.ui().st().set_store_tab(1); }
+        self.show_store_tab(1);
         if self.view != 1 {
             self.switch_view(1, false);
         }
@@ -3005,6 +3021,11 @@ impl App {
     }
 
     pub fn set_focus(&mut self, zone: i32, idx: i32) {
+        // The wishlist has no search field: its page's button when it's empty, else the tabs above.
+        let (zone, idx) = match zone {
+            Z_SEARCH if self.store_tab == crate::wishlist::TAB && idx < 2 => if self.wish_button() { (Z_SEARCH, 2) } else { (Z_TABS, 0) },
+            _ => (zone, idx),
+        };
         self.zone = zone;
         self.idx = idx;
         let ui = self.ui();
@@ -3140,7 +3161,7 @@ impl App {
             Act::Back => return self.back(),
             Act::Search => return self.open_search(),
             Act::Settings => return self.open_settings(),
-            // Home ← Discover ↔ Browse (src/store.rs).
+            // Home ← Discover ↔ Browse ↔ the wishlist (src/store.rs).
             Act::TabPrev | Act::TabNext => return self.store_tab_key(a == Act::TabNext),
             Act::Trailer => {
                 if let Some(t) = self.focused_target() {
@@ -3165,7 +3186,7 @@ impl App {
                 Act::Right if self.idx < 1 => self.move_focus(Z_TABS, self.idx + 1),
                 Act::Right => self.move_focus(Z_TOP, self.top_items()[0]),
                 Act::Down => {
-                    if self.view == 0 { self.move_focus(self.home_zone(), 0) } else if self.store_tab == 0 { self.move_focus(Z_DISCOVER, 0) } else { self.move_focus(Z_SEARCH, 0) }
+                    if self.view == 0 { self.move_focus(self.home_zone(), 0) } else { self.store_enter() }
                 }
                 Act::Confirm => self.switch_home_tab(self.idx, true),
                 _ => {}
@@ -3178,7 +3199,7 @@ impl App {
                     Act::Left => self.move_focus(Z_TABS, 1),
                     Act::Right if pos + 1 < items.len() => self.move_focus(Z_TOP, items[pos + 1]),
                     Act::Down => {
-                        if self.view == 0 { self.move_focus(self.home_zone(), 0) } else if self.store_tab == 0 { self.move_focus(Z_DISCOVER, 0) } else { self.move_focus(Z_SEARCH, 0) }
+                        if self.view == 0 { self.move_focus(self.home_zone(), 0) } else { self.store_enter() }
                     }
                     Act::Confirm => match self.idx {
                         0 => self.resume_game(None),
@@ -3237,6 +3258,7 @@ impl App {
             Z_SEARCH => match a {
                 // Nothing found: the page's button (2), under the field.
                 Act::Down if self.filtered.is_empty() && self.idx < 2 && !self.ui().st().get_grid_empty_button().is_empty() => self.move_focus(Z_SEARCH, 2),
+                Act::Up if self.idx == 2 && self.store_tab == crate::wishlist::TAB => self.move_focus(Z_TABS, 0),
                 Act::Up if self.idx == 2 => self.move_focus(Z_SEARCH, 0),
                 Act::Confirm if self.idx == 2 => self.grid_nothing_pressed(),
                 Act::Right if self.idx == 0 => self.move_focus(Z_SEARCH, 1),
@@ -3790,6 +3812,11 @@ impl App {
                 let g = *self.filtered.get(self.idx as usize)?;
                 Target { game: Some(g), local: self.games[g].local }
             }
+            // Discover's covers too, and its featured game.
+            (1, Z_DISCOVER) => {
+                let g = self.discover_at((self.idx / 100) as usize, (self.idx % 100) as usize)?;
+                Target { game: Some(g), local: self.games[g].local }
+            }
             _ => return None,
         };
         (t.game.is_some() || t.local.is_some()).then_some(t)
@@ -3886,6 +3913,7 @@ impl App {
             let at = if discouraged { a.iter().position(|x| x.id == "download").unwrap_or(a.len()) } else { a.len() };
             a.insert(at, mk("trailer", &tr!("Trailer"), "film", false));
         }
+        if in_hub { a.extend(self.wish_action(t)); }
         // Its store page: Steam for PC games, the PlayStation Store for console ones. (The forum
         // topic said nothing the Game Hub doesn't.)
         if in_hub && t.local.is_none() && info.as_ref().is_some_and(|i| !i.store.is_empty()) {
@@ -3935,6 +3963,7 @@ impl App {
             "options" => self.open_menu(t),
             "trailer" => self.play_trailer(t),
             "download" => self.prepare_download(t),
+            "wish" => self.wish_toggle(t),
             "pkg_info" => {
                 let others = t.game.map(|g| self.platform_releases(g).filter(|&i| !self.games[i].g.is_pkg()).count()).unwrap_or(0);
                 let tip = if others > 0 { tr!("This game has another release that isn't a PKG: switch to it with the release selector.") } else { tr!("Look for a release of this game that is a folder, an archive or an exFAT image.") };

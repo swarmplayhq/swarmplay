@@ -106,6 +106,7 @@ mod windesk;
 mod winsys;
 mod util;
 mod versions;
+mod wishlist;
 mod words;
 
 slint::include_modules!();

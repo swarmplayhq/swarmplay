@@ -1083,7 +1083,7 @@ impl App {
         let ui = self.ui();
         ui.st().set_grid_h((rows as f32 * self.row_h + 60.0) * self.scale);
         ui.st().set_filter_summary(self.filter_summary().into());
-        ui.st().set_count_label(if self.filtered.len() == self.library_total {
+        ui.st().set_count_label(if self.store_tab == crate::wishlist::TAB || self.filtered.len() == self.library_total {
             tr!("{n} game" | "{n} games" % self.filtered.len())
         } else { tr!("{0} of {n} game" | "{0} of {n} games" % self.library_total, self.filtered.len()) }.into());
         let (title, tip, button) = self.grid_nothing();
@@ -1113,6 +1113,8 @@ impl App {
         } else if self.games.is_empty() {
             if self.syncing { (tr!("Loading catalog…"), tr!("The first time takes a moment. After that it opens at once."), none()) }
             else { (tr!("Catalog is empty"), tr!("SwarmPlay couldn't get the list of games. Check your internet connection, then open SwarmPlay again."), none()) }
+        } else if self.store_tab == crate::wishlist::TAB {
+            (tr!("Your wishlist is empty"), tr!("Found a game to download later? Press the heart on its page, or Options on its cover, and it waits for you here."), tr!("Discover games"))
         } else if !self.searching() {
             if self.filters_on() { (tr!("No games with these filters"), tr!("Clear them to see every game, or choose others in Sort and filter."), tr!("Clear filters")) }
             else { (tr!("No games to show yet"), none(), none()) }
@@ -1278,6 +1280,8 @@ impl App {
                     }.into()
                 },
                 console: if self.mixed_consoles { g.g.platform.label().into() } else { "".into() },
+                // (On the wishlist itself they all are.)
+                wished: self.store_tab != crate::wishlist::TAB && self.card_wished(gi),
                 compat: compat.into(),
                 compat_level,
                 loaded: img.is_some(),

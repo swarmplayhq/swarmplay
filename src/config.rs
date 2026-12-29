@@ -109,6 +109,8 @@ pub struct Config {
     /// Games hidden from Home and the Game Library, by game key, and what one game has of its own
     /// over the settings above (src/game_settings.rs).
     pub hidden_games: Vec<String>,
+    /// The one playing's games to download later, oldest first (src/wishlist.rs).
+    pub wishlist: Vec<crate::wishlist::Wish>,
     pub per_game: std::collections::BTreeMap<String, crate::game_settings::GameOverrides>,
     /// The performance overlay over games (src/perf_hud.rs): "Off", "Simple", "Detailed", "Full".
     pub perf_hud: String,
@@ -178,6 +180,7 @@ pub struct Profile {
     pub theme_image: String,
     pub theme_accent: String,
     pub language: String,
+    pub wishlist: Vec<crate::wishlist::Wish>,
 }
 
 /// A drive SwarmPlay keeps folders on: its filesystem's UUID, and where it was last mounted.
@@ -247,6 +250,7 @@ impl Default for Config {
             game_sharp: 10,
             game_hdr: false,
             hidden_games: Vec::new(),
+            wishlist: Vec::new(),
             per_game: Default::default(),
             perf_hud: "Off".into(),
             game_gamescope: true,
@@ -405,6 +409,7 @@ impl Config {
             theme_image: self.theme_image.clone(),
             theme_accent: self.theme_accent.clone(),
             language: self.language.clone(),
+            wishlist: self.wishlist.clone(),
         }
     }
 
@@ -444,13 +449,14 @@ impl Config {
         self.theme_image = p.theme_image;
         self.theme_accent = p.theme_accent;
         self.language = p.language;
+        self.wishlist = p.wishlist;
     }
 
     /// A new profile, with the one playing's theme and language to start from; it plays now.
     pub fn add_profile(&mut self, name: &str) -> usize {
         self.keep_profile();
         let id = (self.profiles.len()..).map(|n| format!("p{n}")).find(|id| !self.profiles.iter().any(|p| p.id == *id)).unwrap_or_default();
-        let p = Profile { id, user_name: name.to_string(), avatar_color: String::new(), avatar_image: String::new(), ..self.profile_now() };
+        let p = Profile { id, user_name: name.to_string(), avatar_color: String::new(), avatar_image: String::new(), wishlist: Vec::new(), ..self.profile_now() };
         self.profiles.push(p);
         let i = self.profiles.len() - 1;
         self.use_profile(i);
@@ -478,6 +484,7 @@ impl Config {
         self.theme_image = p.theme_image;
         self.theme_accent = p.theme_accent;
         self.language = p.language;
+        self.wishlist = p.wishlist;
     }
 
     /// "Download only through a VPN": `Some(preferred interface)` ("" = any connected VPN).
@@ -524,6 +531,19 @@ mod tests {
         assert_eq!((c.profiles.len(), c.profile, c.user_name.as_str()), (1, 0, "Ana"));
         c.remove_profile(0);
         assert_eq!(c.profiles.len(), 1, "never the last one");
+    }
+
+    #[test]
+    fn every_profile_has_a_wishlist_of_its_own() {
+        let hades = crate::wishlist::Wish { topic: 7, name: "Hades".into(), console: "PC".into() };
+        let mut c = Config { wishlist: vec![hades.clone()], ..Default::default() };
+        c.add_profile("Bia");
+        assert!(c.wishlist.is_empty(), "a new one starts empty");
+        c.use_profile(0);
+        assert_eq!(c.wishlist, [hades]);
+        c.use_profile(1);
+        c.remove_profile(1);
+        assert_eq!(c.wishlist.len(), 1, "back to the first one's");
     }
 
     #[test]

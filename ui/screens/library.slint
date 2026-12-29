@@ -1,5 +1,5 @@
 import { Motion, S, Theme, Icons, Zone, Ring, Shape, Type } from "../theme.slint";
-import { GlideRing, GlideRow, RowFocus, EmptyState, Badge, KeyCap, HintBar, Tabs, Shimmer, Cover } from "../widgets.slint";
+import { GlideRing, GlideRow, RowFocus, EmptyState, Badge, WishMark, KeyCap, HintBar, Tabs, Shimmer, Cover } from "../widgets.slint";
 import { AppState } from "../state.slint";
 
 // A fact on the chosen card: a dot in its colour, then the words.
@@ -32,7 +32,7 @@ export component LibraryScreen inherits Rectangle {
     // Scrolling is driven from Rust (wheel, touchpad, keyboard, controller) so each input
     // gets the right step and a short glide; only rows near the viewport exist.
     grid := Rectangle {
-        visible: AppState.store-tab == 1;
+        visible: AppState.store-tab >= 1;
         y: AppState.library-top;
         height: AppState.win-h - AppState.library-top;
         width: AppState.win-w;
@@ -84,6 +84,7 @@ export component LibraryScreen inherits Rectangle {
                             }
                         }
                         Badge { x: (10px * S.k); y: (10px * S.k); text: c.badge; size: (13px * S.k); }
+                        if c.wished: WishMark { x: parent.width - self.width - (10px * S.k); }
                         // What helps choosing it, on the one chosen only (or under the pointer): how
                         // it runs here, how easy it is to get, its rating. The others stay clean.
                         Rectangle {
@@ -158,13 +159,13 @@ export component LibraryScreen inherits Rectangle {
     }
     property <int> grid-idx: AppState.zone == Zone.grid ? AppState.idx : -1;
     changed grid-idx => { if root.grid-idx >= 0 { ring.at = root.grid-idx; } }
-    // Nothing to show in Browse: what happened, what to try and a button for it; or the catalog
+    // Nothing to show in Browse or on the wishlist: what happened, what to try and a button for it; or the catalog
     // on its way. Over the on-screen keyboard while that's up.
-    if AppState.store-tab == 1 && AppState.grid-empty != "": EmptyState {
+    if AppState.store-tab >= 1 && AppState.grid-empty != "": EmptyState {
         y: AppState.library-top;
         height: AppState.overlay == 14 ? (270px * S.k) : AppState.win-h - self.y - (90px * S.k);
         compact: AppState.overlay == 14;
-        icon: Icons.search; busy: AppState.catalog-busy;
+        icon: AppState.store-tab == 2 ? Icons.heart-outline : Icons.search; busy: AppState.catalog-busy;
         title: AppState.grid-empty; text: AppState.grid-empty-tip; button: AppState.grid-empty-button;
         button-on: AppState.zone == Zone.search && AppState.idx == 2 && AppState.overlay == 0;
         clicked => { AppState.click(Zone.search, 2); }
@@ -304,6 +305,7 @@ export component LibraryScreen inherits Rectangle {
                                 Text { x: parent.width * 0.1; width: parent.width * 0.8; text: t.label; font-size: (22px * S.k); font-weight: 700; color: #e8ecf6; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
                             }
                             Badge { x: (10px * S.k); y: (10px * S.k); text: t.badge; size: (13px * S.k); }
+                            if t.wished: WishMark { x: parent.width - self.width - (10px * S.k); }
                         }
                         // Its name and what it is, under the chosen one only (its neighbours have
                         // none, so a long name runs on under them, up to the page's edge).
@@ -343,16 +345,17 @@ export component LibraryScreen inherits Rectangle {
             animate opacity { duration: Motion.base; easing: Motion.standard; }
         }
     }
-    // Header: search, sort, count, genre chips (Browse only).
+    // Header: search, sort, count (Browse), or what the wishlist is.
     Rectangle {
-        visible: AppState.store-tab == 1;
+        visible: AppState.store-tab >= 1;
         y: 0;
         height: AppState.library-top;
         background: @linear-gradient(180deg, #070a14 0%, #070a14 88%, #070a1400 100%);
         field-row := HorizontalLayout {
-            x: (96px * S.k) + (312px * S.k);
+            visible: AppState.store-tab == 1;
+            x: store-tabs.x + store-tabs.width + (56px * S.k);
             y: (112px * S.k);
-            width: AppState.win-w - (192px * S.k) - (312px * S.k);
+            width: AppState.win-w - (96px * S.k) - self.x;
             height: (62px * S.k);
             spacing: (18px * S.k);
             library-search := Rectangle {
@@ -412,10 +415,11 @@ export component LibraryScreen inherits Rectangle {
         Text {
             x: (96px * S.k); y: (188px * S.k); width: (AppState.win-w - (192px * S.k)) * 0.36; height: (32px * S.k);
             // A typo: the near spelling searched for says so here.
-            text: AppState.search-note != "" ? AppState.search-note : AppState.filter-summary; font-size: (18px * AppState.library-type-scale); color: AppState.search-note != "" ? Theme.warn : Theme.text2; overflow: elide; vertical-alignment: center;
+            text: AppState.store-tab == 2 ? (AppState.grid-empty == "" ? @tr("Games to download later") : "") : AppState.search-note != "" ? AppState.search-note : AppState.filter-summary; font-size: (18px * AppState.library-type-scale); color: AppState.search-note != "" ? Theme.warn : Theme.text2; overflow: elide; vertical-alignment: center;
         }
         Text {
             x: AppState.win-w - (96px * S.k) - self.width; y: (188px * S.k); width: (AppState.win-w - (192px * S.k)) * 0.3; height: (32px * S.k);
+            visible: AppState.store-tab == 1 || AppState.grid-empty == "";
             text: AppState.count-label; font-size: (18px * AppState.library-type-scale); color: Theme.hint; horizontal-alignment: right; overflow: elide; vertical-alignment: center;
         }
         GlideRing {
@@ -454,16 +458,21 @@ export component LibraryScreen inherits Rectangle {
             ta-q := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.search, 10 + i); } }
         }
     }
+    // The wishlist's: what can be done with a game on it, and back to the top.
+    if AppState.store-tab == 2 && AppState.grid-empty == "": HintBar {
+        pad: AppState.pad-hints;
+        hints: AppState.pad-hints ? [{ k: "✕", l: @tr("View Game") }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Top") }] : [{ k: "Enter", l: @tr("View Game") }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Top") }];
+    }
     // Browse's two ways out of a long list: search from anywhere, back to its top.
     if AppState.store-tab == 1 && AppState.grid-empty == "": HintBar {
         pad: AppState.pad-hints;
         hints: AppState.pad-hints ? [{ k: "△", l: @tr("Search") }, { k: "○", l: @tr("Top") }] : [{ k: "/", l: @tr("Search") }, { k: "Esc", l: @tr("Top") }];
     }
-    // Discover · Browse, where Browse's search starts (it moves right to make room).
-    Tabs {
+    // Discover · Browse · Wishlist, where Browse's search starts (it moves right to make room).
+    store-tabs := Tabs {
         y: (116px * S.k);
         pad: AppState.pad-hints; keys: false;
-        tabs: [@tr("Discover"), @tr("Browse")]; current: AppState.store-tab;
+        tabs: [@tr("Discover"), @tr("Browse"), @tr("Wishlist")]; current: AppState.store-tab;
         clicked(i) => { AppState.click(Zone.discover, -2 - i); }
     }
 }

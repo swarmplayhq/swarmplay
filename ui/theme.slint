@@ -195,6 +195,8 @@ export global Icons {
     out property <image> tag: @image-url("../assets/icons/tag.svg");
     out property <image> stop: @image-url("../assets/icons/stop.svg");
     out property <image> star: @image-url("../assets/icons/star.svg");
+    out property <image> heart: @image-url("../assets/icons/heart.svg");
+    out property <image> heart-outline: @image-url("../assets/icons/heart-outline.svg");
     out property <image> bag: @image-url("../assets/icons/bag.svg");
     out property <image> power: @image-url("../assets/icons/power.svg");
     out property <image> chevl: @image-url("../assets/icons/chevl.svg");
@@ -244,7 +246,7 @@ export global Icons {
     public pure function get(name: string) -> image {
         return name == "play" ? play : name == "stop" ? stop : name == "film" ? film : name == "camera" ? camera : name == "tv" ? tv : name == "record" ? record : name == "gallery" ? gallery : name == "info" ? info
             : name == "grid" ? grid : name == "web" ? web : name == "disk" ? disk : name == "cal" ? cal
-            : name == "user" ? user : name == "tag" ? tag : name == "star" ? star : name == "bag" ? bag
+            : name == "user" ? user : name == "tag" ? tag : name == "star" ? star : name == "heart" ? heart : name == "heart-outline" ? heart-outline : name == "bag" ? bag
             : name == "power" ? power : name == "search" ? search : name == "gear" ? gear
             : name == "check" ? check : name == "folder" ? folder : name == "log" ? log
             : name == "lock" ? lock : name == "shift" ? shift : name == "eye" ? eye : name == "eye-off" ? eye-off
@@ -411,6 +413,8 @@ export struct CardData {
     loaded: bool,
     // Nothing to load (no artwork found, or its download failed): a placeholder with the name.
     no-art: bool,
+    // On the wishlist (src/wishlist.rs): a heart on its cover.
+    wished: bool,
 }
 
 export struct CardRow { index: int, cards: [CardData] }
@@ -541,7 +545,7 @@ export struct LibTile { image: image, loaded: bool, label: string, sub: string, 
 
 // The Store's Discover (src/store.rs): a cover in a row (badge kind 1 Installed/Install, 2 a
 // download's %), a row, and the featured game.
-export struct DiscoverTile { image: image, loaded: bool, label: string, badge: string, kind: int, no-art: bool, meta: string }
+export struct DiscoverTile { image: image, loaded: bool, label: string, badge: string, kind: int, no-art: bool, meta: string, wished: bool }
 export struct DiscoverRow { title: string, tiles: [DiscoverTile] }
 export struct DiscoverHero { image: image, loaded: bool, kicker: string, title: string, sub: string, text: string, tint: color }
 

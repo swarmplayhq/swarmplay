@@ -2,11 +2,13 @@
 //! featured games (it moves on by itself every few seconds, crossfading, and holds still while
 //! you move around) over rows by theme the catalog already has the facts for (new, most shared,
 //! plays on this PC, the biggest genres, FitGirl's repacks, by console), and Browse, the grid with
-//! its search, sort and filters. L1/R1 go Home ← Discover ↔ Browse, as a console's Store tabs do.
+//! its search, sort and filters. L1/R1 go Home ← Discover ↔ Browse ↔ the wishlist (src/wishlist.rs),
+//! as a console's Store tabs do.
 
 use crate::app::*;
 use crate::audio::{self, Sound};
 use crate::platform::Platform;
+use crate::wishlist;
 use crate::{DiscoverHero, DiscoverRow, DiscoverTile};
 use slint::Model;
 use std::time::{Duration, Instant};
@@ -153,11 +155,43 @@ impl App {
         rows.into_iter().filter(|(_, v)| !v.is_empty()).collect()
     }
 
-    /// Discover or Browse (0, 1), as L1/R1 or a click chose.
-    pub fn store_switch(&mut self, tab: i32) {
-        if self.store_tab != tab { audio::play(Sound::Tab); }
+    /// The Store on this tab, the focus left alone. Browse and the wishlist share the grid: what's
+    /// in it changes between them, and each keeps where it was scrolled to.
+    pub fn show_store_tab(&mut self, tab: i32) {
+        if self.store_tab == tab { return; }
+        let other_list = (self.store_tab == wishlist::TAB) != (tab == wishlist::TAB);
         self.store_tab = tab;
         self.ui().st().set_store_tab(tab);
+        if other_list {
+            std::mem::swap(&mut self.grid_scroll, &mut self.other_scroll);
+            self.apply_filter();
+            self.set_grid_scroll(self.grid_scroll, 0);
+            self.push_grid();
+        }
+    }
+
+    /// The wishlist's page shows its button: nothing in it (and the catalog is here).
+    pub fn wish_button(&self) -> bool {
+        self.filtered.is_empty() && !self.ui().st().get_grid_empty_button().is_empty()
+    }
+
+    /// Down from the top bar into the Store's page.
+    pub fn store_enter(&mut self) {
+        match self.store_tab {
+            0 => self.move_focus(Z_DISCOVER, 0),
+            wishlist::TAB if !self.filtered.is_empty() => {
+                let first = self.first_visible_card();
+                self.move_focus(Z_GRID, first as i32);
+                self.focus_card_changed();
+            }
+            _ => self.move_focus(Z_SEARCH, 0),
+        }
+    }
+
+    /// Discover, Browse or the wishlist (0, 1, 2), as L1/R1 or a click chose.
+    pub fn store_switch(&mut self, tab: i32) {
+        if self.store_tab != tab { audio::play(Sound::Tab); }
+        self.show_store_tab(tab);
         if tab == 0 {
             self.refresh_discover();
             self.set_focus(Z_DISCOVER, 0);
@@ -170,12 +204,14 @@ impl App {
         }
     }
 
-    /// L1/R1: on Home, Games ↔ Media (as its top left); in the Store, Home ← Discover ↔ Browse.
+    /// L1/R1: on Home, Games ↔ Media (as its top left); in the Store, Home ← Discover ↔ Browse ↔ wishlist.
     pub fn store_tab_key(&mut self, next: bool) {
         match (self.view, self.store_tab, next) {
             (0, _, _) => self.switch_home_tab(if next { 1 } else { 0 }, true),
             (1, 0, true) => self.store_switch(1),
             (1, 1, false) => self.store_switch(0),
+            (1, 1, true) => self.store_switch(wishlist::TAB),
+            (1, wishlist::TAB, false) => self.store_switch(1),
             (1, 0, false) => self.switch_view(0, true),
             _ => {}
         }
@@ -224,7 +260,7 @@ impl App {
                         _ => (String::new(), 0),
                     }
                 };
-                tiles.push(DiscoverTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: self.game_title(g).into(), badge: badge.into(), kind,
+                tiles.push(DiscoverTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: self.game_title(g).into(), badge: badge.into(), kind, wished: self.card_wished(g),
                     no_art: img.is_none() && r.as_ref().is_none_or(|r| self.images.has_failed(&r.key)),
                     meta: [self.games[g].g.platform.label().to_string(), crate::present::size_label(&self.games[g].g).unwrap_or_default()]
                         .into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ").into() });
@@ -388,7 +424,7 @@ impl App {
     }
 
     /// The game at a place on Discover: the featured one (row 0), or a shelf's.
-    fn discover_at(&self, row: usize, col: usize) -> Option<usize> {
+    pub(crate) fn discover_at(&self, row: usize, col: usize) -> Option<usize> {
         if row == 0 { self.discover_hero } else { self.discover.get(row - 1).and_then(|(_, v)| v.get(col).copied()) }
     }
 
