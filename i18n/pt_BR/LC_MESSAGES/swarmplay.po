@@ -7178,8 +7178,8 @@ msgid "{} is hidden"
 msgstr "{} foi ocultado"
 
 #: src/game_settings.rs
-msgid "Bring it back in Settings → Games → Hidden games"
-msgstr "Traga de volta em Configurações → Jogos → Jogos ocultos"
+msgid "Settings → Games → Hidden games"
+msgstr "Configurações → Jogos → Jogos ocultos"
 
 #: src/game_settings.rs
 msgid "{} shows again"
@@ -7238,6 +7238,14 @@ msgstr "Instalados, mas fora do Início e da Biblioteca de jogos. A pesquisa ain
 #: src/present.rs src/store.rs
 msgid "Hidden"
 msgstr "Oculto"
+
+#: ui/screens/game-library.slint
+msgid "Your games are hidden"
+msgstr "Seus jogos estão ocultos"
+
+#: ui/screens/game-library.slint
+msgid "Bring them back in Settings → Games → Hidden games."
+msgstr "Traga-os de volta em Configurações → Jogos → Jogos ocultos."
 
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"

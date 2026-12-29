@@ -69,11 +69,11 @@ export component GameLibraryScreen inherits Rectangle {
             }
             Rectangle { height: (10px * S.k); }
             Text {
-                text: AppState.lib-filtered ? @tr("No games match these filters") : AppState.lib-tab == 0 ? @tr("No games installed yet") : @tr("Nothing in your collection yet");
+                text: AppState.lib-filtered ? @tr("No games match these filters") : AppState.lib-all-hidden ? @tr("Your games are hidden") : AppState.lib-tab == 0 ? @tr("No games installed yet") : @tr("Nothing in your collection yet");
                 font-size: (30px * S.k); font-weight: 700; color: Theme.text; horizontal-alignment: center;
             }
             Text {
-                text: AppState.lib-filtered ? @tr("Change Sort and filter to see the rest of your games.") : @tr("Games you download from the Store show up here, ready to play.");
+                text: AppState.lib-filtered ? @tr("Change Sort and filter to see the rest of your games.") : AppState.lib-all-hidden ? @tr("Bring them back in Settings → Games → Hidden games.") : @tr("Games you download from the Store show up here, ready to play.");
                 font-size: (19px * S.k); color: Theme.text2; horizontal-alignment: center;
             }
             Rectangle { height: (18px * S.k); }

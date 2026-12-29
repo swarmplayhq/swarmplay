@@ -165,7 +165,8 @@ STEPS = [
     # Hidden from Home: gone from its row and the Library; Settings → Games lists it, and ✕ there brings it back.
     ("08e-hidden", ["Down", "Return", "sleep:1.2"]),
     ("08e2-hidden-library", HOME + ["End", "Return", "sleep:1.2"]),
-    ("08e3-hidden-row", ["Escape", "sleep:0.6"] + HOME + ["s", "sleep:0.8"] + ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Return", "sleep:0.4", "End", "sleep:0.8"]),
+    ("08e2b-hidden-search", ["Escape", "sleep:0.6"] + HOME + ["Home", "sleep:0.8", "Return", "sleep:1.5", "Tab", "sleep:2", "slash", "a", "s", "t", "r", "o", "sleep:1.5"]),
+    ("08e3-hidden-row", ["Escape", "Escape", "sleep:0.5", "Escape", "sleep:0.6", "Escape", "sleep:0.6"] + HOME + ["s", "sleep:0.8"] + ["Up"] * 13 + ["Down"] * 9 + ["Return", "sleep:0.6", "Return", "sleep:0.4"] + ["Down"] * 4 + ["sleep:0.8"]),
     ("08e4-hidden-list", ["Return", "sleep:1.2"]),
     ("08e5-shown-again", ["Return", "sleep:1.2"]),
     ("08c-downloads", HOME + ["ctrl+d", "sleep:1.5"]),

@@ -215,7 +215,7 @@ impl App {
                 let (key, name) = (self.locals[l].l.id.clone(), self.locals[l].name.clone());
                 self.hide_game(&key, id == "game_hide");
                 audio::play(Sound::Select);
-                if id == "game_hide" { self.toast(&tr!("{} is hidden", name), &tr!("Bring it back in Settings → Games → Hidden games"), "eye-off", crate::toast::INFO); }
+                if id == "game_hide" { self.toast(&tr!("{} is hidden", name), &tr!("Settings → Games → Hidden games"), "eye-off", crate::toast::INFO); }
                 else { self.toast(&tr!("{} shows again", name), &tr!("On Home and in Game Library"), "eye", crate::toast::DONE); }
             }
             _ => return false,

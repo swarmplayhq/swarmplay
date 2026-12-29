@@ -439,6 +439,8 @@ export global AppState {
     in property <string> lib-filter-count;
     // Nothing shows only because of a filter (the empty page says so).
     in property <bool> lib-filtered;
+    // Games are installed, and every one is hidden (src/game_settings.rs).
+    in property <bool> lib-all-hidden;
     in property <[GameRowData]> games-rows;
     // One game's settings, open perhaps under the Control Center, and the hidden games (src/game_settings.rs).
     in property <bool> gset-open;
