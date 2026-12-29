@@ -3,7 +3,7 @@ import { FocusRing, HintBar, GlideRing, RowFocus } from "widgets.slint";
 
 // The in-game overlay (src/overlay_ui.rs): a see-through window the size of the screen over a running
 // game, with the game itself playing behind the panel. In a game's Gamescope it is a window of
-// Gamescope's own, drawn by `swarmplay --overlay-host` (src/overlay_host.rs), the game blurred behind
+// Gamescope's own, drawn by `swarmplay --overlay-host` (src/overlay_host.rs), the game dimmed behind
 // it; elsewhere a second window of SwarmPlay's, raised over the game by the desktop.
 //
 // The PS button brings the panel up: the launcher's Control Center (ui/screens/control-center.slint),
@@ -105,8 +105,6 @@ export component OverlayWindow inherits Window {
     in property <string> clock;
     in property <ToastData> toast;
     in property <bool> toast-shown;
-    // Gamescope blurs the game behind the panel: less scrim needed over it.
-    in property <bool> blurred;
     // An item (its idx), 100 + one of the Create menu's, 200 + a row of the open card; -1 outside.
     callback click(int);
     callback key(string);
@@ -123,14 +121,12 @@ export component OverlayWindow inherits Window {
     property <bool> panel-up: root.open && !root.create;
     property <bool> cards-up: root.panel-up && !root.sheet-on;
     property <bool> create-up: root.open && root.create;
-    property <duration> shade: root.blurred ? 0ms : Motion.medium;
 
-    // The game behind the panel, dimmed (and blurred by Gamescope): the window is see-through, so
-    // this is what keeps the panel readable over whatever the game is showing.
+    // The game behind the panel, dimmed: the window is see-through, so this is what keeps the panel readable over whatever the game is showing.
     Rectangle {
         background: #03050c;
-        opacity: root.open ? (LookPrefs.contrast ? Theme.shade : root.blurred ? 0.3 : 0.4) : 0;
-        animate opacity { duration: root.shade; easing: Motion.standard; }
+        opacity: root.open ? (LookPrefs.contrast ? Theme.shade : 0.5) : 0;
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
         TouchArea { enabled: root.open; clicked => { root.click(-1); } }
     }
     // Darker towards the bottom, under the panel. Two halves: the software renderer draws a
@@ -140,14 +136,14 @@ export component OverlayWindow inherits Window {
         height: (410px * S.k);
         background: @linear-gradient(180deg, #03050c00 0%, #03050ce0 100%);
         opacity: root.open ? 1 : 0;
-        animate opacity { duration: root.shade; easing: Motion.standard; }
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
     }
     lower := Rectangle {
         y: root.height - self.height;
         height: (410px * S.k);
         background: @linear-gradient(180deg, #03050ce0 0%, #03050cfa 100%);
         opacity: root.open ? 1 : 0;
-        animate opacity { duration: root.shade; easing: Motion.standard; }
+        animate opacity { duration: Motion.medium; easing: Motion.standard; }
     }
 
     // The clock where Home has it, the controller's battery before it.
@@ -281,8 +277,9 @@ export component OverlayWindow inherits Window {
         width: root.disc; height: self.width;
         border-radius: self.width / 2;
         background: #f5f7fb;
-        // (Travelling only once it shows: from the cards it appears in place.)
-        animate x { duration: self.seen > 0.05 ? Motion.long : 0ms; easing: Motion.glide; }
+        // (Travelling only once it shows: from the cards it appears in place. Short: over a game the
+        // disc has to be there as soon as the press.)
+        animate x { duration: self.seen > 0.05 ? Motion.base : 0ms; easing: Motion.glide; }
         opacity: self.seen;
     }
     for b[j] in root.items: Rise {

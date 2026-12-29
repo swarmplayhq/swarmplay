@@ -8451,3 +8451,47 @@ msgstr ""
 #: ui/screens/game-library.slint
 msgid "Bring them back in Settings → Games → Hidden games."
 msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Frames and picture"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "The game draws {game} fps · {shown} show · this screen's most is {most}"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Frame generation doesn't work in this game"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Frames made between the game's"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Quality of the frames made"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Quality takes more of the graphics card"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Pace"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Can slow the game down"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Only what fits the screen"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "Fewer, but steady and cooler"
+msgstr ""
+
+#: src/overlay_ui.rs
+msgid "For a game drawn smaller"
+msgstr ""

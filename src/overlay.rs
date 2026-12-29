@@ -266,17 +266,16 @@ pub fn focus_game(pid: u32) -> bool {
     }
 }
 
-/// The launcher's own window to the front (Home, and what opens from there).
+/// The launcher's own window to the front (Home, and what opens from there). False: this desktop
+/// has no way to ask for it (GNOME without the helper); `App::to_front` has another.
 pub fn focus_main() -> bool {
     // Windows: whether its window really came to the front (it may not, over a game).
     if cfg!(windows) { return crate::sessions::activate_pid_window(std::process::id()); }
     match desktop() {
-        Desktop::Gnome => gnome("Focus", &[&format!("'{MAIN_TITLE}'")]).is_some(),
+        Desktop::Gnome => gnome("Focus", &[&format!("'{MAIN_TITLE}'")]).is_some_and(|a| a.contains("true")),
         Desktop::Kde => kwin(&format!("for (const w of workspace.windowList()) {{ if (w.caption === {t}) {{ workspace.activeWindow = w; }} }}", t = js_str(MAIN_TITLE))),
-        _ => {
-            crate::sessions::show_launcher();
-            true
-        }
+        // (False without xdotool, or on a Wayland desktop with no way of its own.)
+        _ => crate::sessions::activate_pid_window(std::process::id()),
     }
 }
 

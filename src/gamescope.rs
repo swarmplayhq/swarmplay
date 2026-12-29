@@ -3,7 +3,7 @@
 //! monitor. Gamescope then does what a desktop can't do well for a game:
 //!
 //! - The in-game overlay is a window of Gamescope's own (src/overlay_host.rs), drawn over the game
-//!   by Gamescope with the game blurred behind it, and given the input only while the panel is up.
+//!   by Gamescope with the game dimmed behind it, and given the input only while the panel is up.
 //!   The desktop sees one window the whole time, so nothing fights over the focus, and nothing
 //!   paints black behind the panel (Mutter does behind a full-screen Wayland window).
 //! - The game's picture is a PipeWire stream (Gamescope's `gamescope` node): screenshots, recordings
@@ -187,6 +187,12 @@ impl Pace {
         Some(Pace { fps, refresh: fps * steps })
     }
 
+    /// The game held to `fps` in a Gamescope already running at `hz`: only a whole share of it holds
+    /// evenly. None: nothing to hold, or it has to wait for the next start.
+    pub fn live(fps: u32, hz: u32) -> Option<Pace> {
+        (fps > 0 && fps < hz && hz % fps == 0).then_some(Pace { fps, refresh: hz })
+    }
+
     /// How many are shown for each of the game's when `frames` are asked for: as many as fall
     /// evenly on the screen's refreshes (3x on a 60 Hz screen at 30 is 2x).
     pub fn frames(self, frames: u32) -> u32 {
@@ -287,6 +293,25 @@ pub fn set_prop(title: Option<&str>, name: &str, value: u32) -> bool {
     };
     c.args(["-f", name, "32c", "-set", name, &value.to_string()]);
     c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
+/// What Gamescope's root window is told for a filter: its scaler (0: fill the screen, 1: whole
+/// multiples) and its filter (0 linear, 1 nearest, 2 FSR, 3 NIS, 4 pixel).
+fn filter_props(filter: &str) -> (u32, u32) {
+    match filter { "FSR" => (0, 2), "NIS" => (0, 3), "Integer" => (1, 1), "Pixel" => (0, 4), _ => (0, 0) }
+}
+
+/// The running game's picture, in the Gamescope of `info`: the filter that fills the screen and how
+/// sharp it is, at once.
+pub fn set_filter(info: &Path, filter: &str, sharp: u32) {
+    let Some(display) = read_display(info) else { return };
+    let (scaler, filter) = filter_props(filter);
+    // (Gamescope counts sharpness the other way: 0 is the sharpest.)
+    let props = [("GAMESCOPE_NEW_SCALING_SCALER", scaler), ("GAMESCOPE_NEW_SCALING_FILTER", filter), ("GAMESCOPE_SHARPNESS", 20 - sharp.min(20))];
+    std::thread::spawn(move || for (name, value) in props {
+        let _ = Command::new("xprop").env("DISPLAY", &display).args(["-root", "-f", name, "32c", "-set", name, &value.to_string()])
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    });
 }
 
 /// Ask the game in Gamescope's X `display` to close, as its window's close button does
@@ -827,6 +852,23 @@ mod tests {
         assert!(n >= 8.0, "the recent play holds the whole session so far: {n}");
         assert!((1.5..6.0).contains(&a), "{a}");
         assert!(pieces_dir().read_dir().map_or(true, |mut d| d.next().is_none()), "no pieces left");
+    }
+
+    #[test]
+    fn a_limit_changes_in_a_running_gamescope_only_where_it_holds_evenly() {
+        assert_eq!(Pace::live(30, 60), Some(Pace { fps: 30, refresh: 60 }));
+        assert_eq!(Pace::live(0, 60), None, "no limit");
+        assert_eq!(Pace::live(60, 60), None, "nothing to hold");
+        assert_eq!(Pace::live(48, 60), None, "waits for the next start, at a rate that fits it");
+        let p = Pace::live(30, 60).unwrap();
+        assert_eq!((p.shown(1), p.shown(2), p.shown(4)), (30, 60, 60), "generated frames count on top, no more than fit");
+    }
+
+    #[test]
+    fn every_filter_has_its_own_picture_in_a_running_gamescope() {
+        let all: std::collections::HashSet<_> = FILTERS.into_iter().map(filter_props).collect();
+        assert_eq!(all.len(), FILTERS.len());
+        assert_eq!(filter_props("nonsense"), filter_props("Linear"));
     }
 
     #[test]

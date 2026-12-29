@@ -7,8 +7,10 @@
 //!
 //! Its window is the size of Gamescope's screen, marked as Gamescope's overlay (STEAM_OVERLAY) and
 //! never taken down: it is shown and hidden with its opacity, so the panel is up at once. While the
-//! panel is up it also takes the keyboard and mouse (STEAM_INPUT_FOCUS) and Gamescope blurs the
-//! game behind it (GAMESCOPE_BLUR_MODE); a notification alone leaves the input with the game.
+//! panel is up it also takes the keyboard and mouse (STEAM_INPUT_FOCUS); a notification alone
+//! leaves the input with the game. The game behind it is dimmed, not blurred: Gamescope's blur
+//! covers the whole screen on every frame, and on a graphics card a game already fills the panel
+//! then moved at 30 frames a second, with stalls of 50 ms (60 without it).
 
 use crate::gamescope::{self, OPAQUE};
 use crate::{OverlayWindow, ToastData};
@@ -45,8 +47,6 @@ pub struct OvState {
     pub clock: String,
     pub toast: Toast,
     pub toast_shown: bool,
-    /// Gamescope blurs the game behind the panel: the scrim over it can be lighter.
-    pub blurred: bool,
     /// The theme's colours (ARGB), the same as the launcher's.
     pub accent: u32,
     pub glow: u32,
@@ -161,7 +161,6 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     w.set_toast(ToastData { title: s.toast.title.as_str().into(), sub: s.toast.sub.as_str().into(), icon: s.toast.icon.as_str().into(),
         kind: s.toast.kind, id: s.toast.id, time: s.toast.time.as_str().into(), leaving: false });
     w.set_toast_shown(s.toast_shown);
-    w.set_blurred(s.blurred);
     let theme = w.global::<crate::Theme>();
     if s.accent != 0 { theme.set_accent(slint::Color::from_argb_encoded(s.accent)); }
     if s.glow != 0 { theme.set_glow(slint::Color::from_argb_encoded(s.glow)); }
@@ -322,8 +321,8 @@ thread_local! {
 enum Prop {
     /// Shown (opaque) or not.
     Shown(bool),
-    /// The keyboard and mouse to the panel, the game blurred behind it.
-    Panel(bool, bool),
+    /// The keyboard and mouse to the panel, or back to the game.
+    Input(bool),
 }
 
 fn say(e: &Event) {
@@ -366,19 +365,11 @@ pub fn run() {
         }
         gamescope::set_prop(title, "_NET_WM_WINDOW_OPACITY", 0);
         gamescope::set_prop(title, "STEAM_INPUT_FOCUS", 0);
-        // The game behind the panel as blurred as Gamescope goes (34 px: its largest radius),
-        // easing in and out with the panel's slide.
-        gamescope::set_prop(None, "GAMESCOPE_BLUR_RADIUS", 34);
-        gamescope::set_prop(None, "GAMESCOPE_BLUR_FADE_DURATION", 250);
         if marked { say(&Event::Ready); } else { eprintln!("overlay helper: Gamescope didn't take the window"); }
         for p in rx {
             match p {
                 Prop::Shown(on) => { gamescope::set_prop(title, "_NET_WM_WINDOW_OPACITY", if on { OPAQUE } else { 0 }); }
-                Prop::Panel(input, blur) => {
-                    gamescope::set_prop(title, "STEAM_INPUT_FOCUS", input as u32);
-                    // 1: blur the game when something is over it.
-                    gamescope::set_prop(None, "GAMESCOPE_BLUR_MODE", blur as u32);
-                }
+                Prop::Input(on) => { gamescope::set_prop(title, "STEAM_INPUT_FOCUS", on as u32); }
             }
         }
     });
@@ -406,11 +397,10 @@ pub fn run() {
 
     // SwarmPlay's lines: the state to show. Its input closing (SwarmPlay gone) ends the helper.
     std::thread::spawn(move || {
-        let mut last_panel: Option<(bool, bool)> = None;
+        let mut last_open: Option<bool> = None;
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
             let Ok(s) = serde_json::from_str::<OvState>(&line) else { continue };
-            let panel = (s.open, s.open && s.blurred);
-            if last_panel != Some(panel) { let _ = props.send(Prop::Panel(panel.0, panel.1)); last_panel = Some(panel); }
+            if last_open != Some(s.open) { let _ = props.send(Prop::Input(s.open)); last_open = Some(s.open); }
             let props = props.clone();
             let _ = slint::invoke_from_event_loop(move || show(&s, &props));
         }

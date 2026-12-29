@@ -12,7 +12,7 @@ Lossless Scaling, no lsfg-vk) and copies nothing from them.
 | How many frames, and which moments (tested against a simulated game and screen) | `framegen/src/pace.rs` |
 | The shaders (WGSL, compiled to SPIR-V by naga in `framegen/build.rs`) | `framegen/shaders/` |
 | Putting the layer in place, turning it on for a game, its config file | `src/framegen.rs` |
-| Settings → Screen and video; PS in a game → Frames | `src/overlay_ui.rs`, `src/settings.rs`, `ui/overlay.slint` |
+| Settings → Screen and video; PS in a game → Frames (a card with every choice, the frame limit and the upscaling too) | `src/overlay_ui.rs`, `src/settings.rs`, `ui/overlay.slint` |
 
 - The layer is **embedded in the `swarmplay` binary** (`build.rs`), because self-update replaces only
   that file. It's written to `~/.local/share/swarmplay/framegen/` when a game starts.
@@ -58,7 +58,10 @@ too: 30 with 2x on would leave the game 15. So (src/gamescope.rs `Pace`):
   runs at a multiple of it: 60 with 2x on a 144 Hz screen is `-r 120 --framerate-limit 120`.
 - The layer is told that rate as `hz=`, in even steps.
 - Changed during the game (PS → Frames), the limit changes too: `gamescopectl debug_set_fps_limit`.
-  Its `GAMESCOPE_FPS_LIMIT` property on the root window doesn't limit anything there.
+  Its `GAMESCOPE_FPS_LIMIT` property on the root window doesn't limit anything there. A limit turned
+  on in the game itself holds only if it's a whole share of the rate Gamescope already runs at: the
+  panel offers those. Upscaling and sharpness change live by the root window's
+  `GAMESCOPE_NEW_SCALING_SCALER`, `GAMESCOPE_NEW_SCALING_FILTER` and `GAMESCOPE_SHARPNESS`.
 
 Measured with vkcube in a headless Gamescope 3.17: 30 with 2x showed 60 from the game's 30; 4x
 turned on live at 120 Hz, 119 from 30. A game the layer can't work on (OpenGL) gets the whole shown
@@ -67,7 +70,7 @@ limit: with 2x on, 60 instead of 30.
 ## Limits
 
 - It adds up to one of the game's frames of delay (33 ms at 30 fps), as any interpolation does.
-- It can't go over the screen's refresh rate: at 60 Hz it does nothing for a game already at 60. In
+- It can't go over the screen's refresh rate (35–40 fps at 60 Hz shows 60, not 70–80): at 60 Hz it does nothing for a game already at 60. In
   even steps such a game is held to 30, so the panel says so when it's turned on there.
 - The graphics card does the work: a game already taking all of it draws somewhat fewer frames.
 - Some games tie their speed to their frame rate and play in slow motion when held back. Storm
