@@ -31,6 +31,9 @@ pub enum Power {
     /// Install a repack (src/repack_ui.rs): a button per drive (`power_choices`), then Cancel. It
     /// opens on the first drive: nothing is lost by pressing it.
     Repack,
+    /// Leaving a network or turning Bluetooth off, when someone would be cut off (os/system_ui.rs says
+    /// what `sys.ask` holds, and does it).
+    Net,
 }
 
 /// The Settings row that asks for it.
@@ -42,6 +45,7 @@ fn power_row(what: Power) -> SId {
         Power::Delete => SId::Rescan,
         Power::App => SId::AppUpdate,
         Power::Repack => SId::Rescan,
+        Power::Net => SId::Internet,
     }
 }
 
@@ -127,6 +131,10 @@ impl App {
         if what == Power::Delete {
             self.back();
             return self.delete_games();
+        }
+        if what == Power::Net {
+            self.back();
+            return self.sys_ask_go();
         }
         audio::play(if what == Power::App { Sound::Select } else { Sound::PowerOff });
         self.power.busy = true;
@@ -222,6 +230,7 @@ impl App {
         let pc = p.what.and_then(|w| pc_words(w, p.busy, system::on_os(), !self.live.is_empty()));
         let (title, text, yes) = if let Some(words) = pc { words } else { match (p.what, p.busy) {
             (Some(Power::Delete), _) => { let (t, x) = delete.unwrap_or_default(); (t, x, tr!("Delete")) }
+            (Some(Power::Net), _) => self.sys_ask_words(),
             (Some(Power::Repack), _) => { let (t, x) = self.repack_card_words(); (t, x, String::new()) }
             (Some(Power::App), false) => (tr!("Restart SwarmPlay?"), self.app_restart_words(), tr!("Restart")),
             (Some(Power::App), true) => (tr!("Restarting SwarmPlay…"), tr!("It's back in a moment."), String::new()),
@@ -240,7 +249,8 @@ impl App {
         ui.st().set_power_stack(p.what == Some(Power::Repack));
         let installing = p.what == Some(Power::App) && self.installer.snapshot().iter().any(|r| r.state.active());
         ui.st().set_power_danger(matches!(p.what, Some(Power::ShutDown | Power::Delete)) || installing);
-        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download", _ => "" }.into());
+        ui.st().set_power_icon(match p.what { Some(Power::Delete) => "trash", Some(Power::App) => "retry", Some(Power::Repack) => "download",
+            Some(Power::Net) => if self.sys.ask == Some(crate::os::system_ui::NetAsk::BluetoothOff) { "bluetooth" } else { "wifi" }, _ => "" }.into());
         ui.st().set_power_sel(p.sel as i32);
         ui.st().set_power_busy(p.busy);
     }

@@ -252,7 +252,8 @@ export component SettingsScreen inherits Rectangle {
                                         color: s.hint-kind == 2 ? Theme.warn : #b4bdd2;
                                     }
                                 }
-                                VerticalLayout { alignment: center; Switch { on: s.on; } }
+                                if !s.plain: VerticalLayout { alignment: center; Switch { on: s.on; } }
+                                if s.plain && s.value-kind != 0: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: Theme.hint; width: (22px * S.k); height: self.width; }
                             }
                         }
                         if shown && s.kind < 5: row := Rectangle {
@@ -266,7 +267,7 @@ export component SettingsScreen inherits Rectangle {
                             ta-row := TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.settings, i); } }
                             words := VerticalLayout {
                                 x: 0; y: 0; width: parent.width; height: parent.height;
-                                padding-left: (24px * S.k);
+                                padding-left: (24px * S.k) + (s.lead != "" ? (48px * S.k) : 0);
                                 padding-right: (24px * S.k) + (row.has-right ? aside.width + (20px * S.k) : 0);
                                 padding-top: (16px * S.k); padding-bottom: (16px * S.k);
                                 spacing: (5px * S.k);
@@ -321,6 +322,12 @@ export component SettingsScreen inherits Rectangle {
                                         accepted => { AppState.edit-done(self.text, true); }
                                     }
                                 }
+                            }
+                            if s.lead != "": Image {
+                                x: (24px * S.k); y: (parent.height - self.height) / 2;
+                                source: Icons.get(s.lead);
+                                colorize: s.value-kind == 1 ? Theme.text : Theme.text2;
+                                width: (30px * S.k); height: self.width;
                             }
                             aside := HorizontalLayout {
                                 visible: row.has-right;
@@ -382,7 +389,7 @@ export component SettingsScreen inherits Rectangle {
                                     colorize: s.signal >= 3 ? Theme.text : s.signal == 2 ? Theme.text2 : Theme.warn;
                                     width: (24px * S.k); height: self.width;
                                 }
-                                if s.kind == 1 || s.kind == 4: Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: Theme.hint; width: (18px * S.k); height: self.width; }
+                                if s.kind == 1 || (s.kind == 4 && !s.plain): Image { y: (parent.height - self.height) / 2; source: Icons.chevr; colorize: Theme.hint; width: (18px * S.k); height: self.width; }
                             }
                         }
                         // A drive, as a console's storage screen: its name and size, a bar in
@@ -488,6 +495,8 @@ export component SettingsScreen inherits Rectangle {
         hints: AppState.settings-root ? [{ k: self.ok, l: @tr("Select") }, { k: self.no, l: @tr("Close") }]
             : !in-rows ? [{ k: self.ok, l: @tr("Open") }, { k: self.no, l: @tr("Back") }]
             : AppState.settings[AppState.idx].removable ? [{ k: self.ok, l: @tr("Select") }, { k: AppState.pad-hints ? "□" : "T", l: @tr("Remove") }, { k: self.no, l: @tr("Back") }]
-            : [{ k: self.ok, l: AppState.settings[AppState.idx].kind >= 4 && AppState.settings[AppState.idx].kind != 7 ? @tr("Select") : @tr("Change") }, { k: self.no, l: @tr("Back") }];
+            // A row that only says something.
+            : AppState.settings[AppState.idx].kind == 4 && AppState.settings[AppState.idx].plain ? [{ k: self.no, l: @tr("Back") }]
+            : [{ k: self.ok, l: AppState.settings[AppState.idx].kind >= 4 && (AppState.settings[AppState.idx].kind != 7 || AppState.settings[AppState.idx].plain) ? @tr("Select") : @tr("Change") }, { k: self.no, l: @tr("Back") }];
     }
 }

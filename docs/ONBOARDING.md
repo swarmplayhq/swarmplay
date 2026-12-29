@@ -34,7 +34,7 @@ crossfades) is a design decision made here, in SwarmPlay's own style, and not a 
 | Start-up graphic | The dot logo coming together (`src/intro.rs`, unchanged) |
 | Connect your controller, press its button | **Press**: the same, live: it says so when one connects |
 | Select your language | **Language** |
-| Set up the internet connection | **Internet**, only when offline (always on SwarmPlayOS, which joins Wi-Fi itself) |
+| Set up the internet connection | **Internet**, only when offline (always on SwarmPlayOS): the Wi-Fi networks, with the on-screen keyboard for the password |
 | Adjust display settings (area, HDR) | **Text size**, shown live: what a launcher can adjust; area and HDR are the desktop's |
 | Power options for Rest Mode (two presets) | **When you're not playing**: keep ready in the background, or only while open |
 | User agreement | Left out: SwarmPlay has none |
@@ -52,9 +52,11 @@ first. No page numbers.
 
 1. **Press.** "Connect your controller", with how; once there's one, its name and "Press the button on
    your controller". Any button (the PS button too), Enter or a click goes on.
-2. **Controller.** SwarmPlayOS only: pairing over Bluetooth, which a desktop does in its own settings.
+2. **Controller.** Pairing over Bluetooth: always on SwarmPlayOS; on a desktop only when it has Bluetooth
+   and no controller is connected yet. It can be skipped.
 3. **Language.** ✕ on a language chooses it and goes on; the next page is already in it.
-4. **Internet.** Only when needed. Connecting is noticed; it can be skipped.
+4. **Internet.** Only when needed: the networks around, their password typed here. Connecting is noticed
+   (a cable too); it can be skipped. Without NetworkManager it points to the system's own settings.
 5. **Text size.** Normal, Large, Largest: the page itself changes as the highlight moves.
 6. **When you're not playing.** *Always ready* (closing the window keeps downloads going, updates come by
    themselves) or *Only while it's open*. Not on SwarmPlayOS, whose launcher never closes.

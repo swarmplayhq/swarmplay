@@ -1,7 +1,6 @@
-//! The console side of SwarmPlayOS: there is no desktop to fall back to, so the launcher
-//! itself connects to Wi-Fi, pairs controllers, picks the sound output, restarts, shuts down and
-//! reports system updates. Everything goes through the standard tools (NetworkManager, BlueZ,
-//! PipeWire, systemd, rpm-ostree); on an ordinary desktop none of it is shown.
+//! The system's tools, run off the UI thread and never waited on forever: the sound outputs
+//! (PipeWire), power (systemd), SwarmPlayOS's updates (rpm-ostree) and its installer. The network is in
+//! net.rs and Bluetooth in bluetooth.rs, on SwarmPlayOS and on any Linux desktop that has them.
 
 use std::path::Path;
 use std::process::Command;
@@ -26,173 +25,57 @@ pub fn on_os() -> bool {
 
 /// Run a system tool and wait at most `seconds` (some wait forever for missing hardware, e.g.
 /// bluetoothctl without a Bluetooth adapter).
-fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String> {
+pub(super) fn run_for(seconds: u64, program: &str, args: &[&str]) -> Result<String, String> {
+    run_with(seconds, program, args, None)
+}
+
+/// The same, with `input` typed into it: every process on the PC can read another's arguments, so a
+/// password never goes there.
+pub(super) fn run_with(seconds: u64, program: &str, args: &[&str], input: Option<&str>) -> Result<String, String> {
+    use std::io::{Read, Write};
     use std::process::Stdio;
     let mut cmd = Command::new(program);
     // Windows: console tools (shutdown.exe) without a console window flashing up.
     #[cfg(windows)]
     crate::winsys::no_console(&mut cmd);
-    let mut child = cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+    // Their answers are read here: always the same words, whatever the PC's language (LANGUAGE
+    // would still win over C.UTF-8).
+    cmd.env("LC_ALL", "C.UTF-8").env_remove("LANGUAGE");
+    let mut child = cmd.args(args).stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|_| tr!("{program} isn't installed", program))?;
+    // Closed once written, so a tool that asks again gets an end instead of waiting.
+    if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) { let _ = pipe.write_all(text.as_bytes()); }
+    // Read as it comes: a long answer (every sound output, as JSON) would fill the pipe and stop it.
+    fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || { let mut all = Vec::new(); if let Some(mut p) = pipe { let _ = p.read_to_end(&mut all); } all })
+    }
+    let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
-    while child.try_wait().map_err(|e| e.to_string())?.is_none() {
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? { break status; }
         if std::time::Instant::now() > deadline {
+            // Killed, not asked: nmcli waiting for a password ignores being asked.
             let _ = child.kill();
             let _ = child.wait();
             return Err(tr!("{program} didn't answer", program));
         }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    if out.status.success() {
-        Ok(text)
-    } else {
-        let err = String::from_utf8_lossy(&out.stderr);
-        Err(err.lines().chain(text.lines()).map(str::trim).find(|l| !l.is_empty())
-            .map(|l| l.trim_start_matches("Error: ").to_string()).unwrap_or_else(|| tr!("failed")))
-    }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    };
+    let text = |t: std::thread::JoinHandle<Vec<u8>>| String::from_utf8_lossy(&t.join().unwrap_or_default()).into_owned();
+    let (out, err) = (text(out), text(err));
+    if status.success() { Ok(out) } else { Err(error_line(&err, &out)) }
 }
 
-/// Split one line of `nmcli -t` output: fields are ':'-separated, with '\:' inside a field.
-fn nm_fields(line: &str) -> Vec<String> {
-    let mut fields = vec![String::new()];
-    let mut chars = line.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => fields.last_mut().unwrap().extend(chars.next()),
-            ':' => fields.push(String::new()),
-            c => fields.last_mut().unwrap().push(c),
-        }
-    }
-    fields
+/// Why it failed, in the tool's words: the line that says so (bluetoothctl says what it's trying
+/// first, nmcli that a password is needed), else the first there is.
+fn error_line(err: &str, out: &str) -> String {
+    let lines = || err.lines().chain(out.lines()).map(str::trim).filter(|l| !l.is_empty());
+    lines().find(|l| l.starts_with("Error: ") || l.starts_with("Failed to ") || l.contains("org.bluez.Error")).or_else(|| lines().next())
+        .map(|l| l.trim_start_matches("Error: ").to_string()).unwrap_or_else(|| tr!("failed"))
 }
 
-fn run(program: &str, args: &[&str]) -> Result<String, String> {
+pub(super) fn run(program: &str, args: &[&str]) -> Result<String, String> {
     run_for(10, program, args)
-}
-
-// ------------------------------------------------------------------ network
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Network {
-    /// "Wi-Fi", "Cable" or empty for none.
-    pub kind: &'static str,
-    /// The Wi-Fi network's name (or the cable's connection).
-    pub name: String,
-    /// The Wi-Fi network connected too, even when a cable is the one in use.
-    pub wifi: String,
-}
-
-pub fn network() -> Network {
-    run("nmcli", &["-t", "-f", "TYPE,STATE,CONNECTION", "device"]).map(|t| parse_network(&t)).unwrap_or_default()
-}
-
-fn parse_network(text: &str) -> Network {
-    let rows: Vec<Vec<String>> = text.lines().map(nm_fields).collect();
-    let connected = |kind: &str| rows.iter().find(|f| f.len() >= 3 && f[0] == kind && f[1] == "connected");
-    let wifi = connected("wifi").map(|f| f[2].clone()).unwrap_or_default();
-    if let Some(f) = connected("ethernet") {
-        return Network { kind: "Cable", name: f[2].clone(), wifi };
-    }
-    if wifi.is_empty() { Network::default() } else { Network { kind: "Wi-Fi", name: wifi.clone(), wifi } }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Wifi {
-    pub ssid: String,
-    pub signal: u8,
-    pub secured: bool,
-    /// The old WEP security, whose passwords can be as short as 5 characters.
-    pub wep: bool,
-    pub in_use: bool,
-}
-
-/// Nearby Wi-Fi networks, strongest first, one entry per name.
-pub fn wifi_list() -> Result<Vec<Wifi>, String> {
-    run_for(30, "nmcli", &["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"]).map(|t| parse_wifi(&t))
-}
-
-fn parse_wifi(text: &str) -> Vec<Wifi> {
-    let mut list: Vec<Wifi> = text.lines().map(nm_fields).filter(|f| f.len() >= 4 && !f[1].is_empty()).map(|f| Wifi {
-        in_use: f[0] == "*",
-        ssid: f[1].clone(),
-        signal: f[2].parse().unwrap_or(0),
-        secured: !f[3].is_empty() && f[3] != "--",
-        wep: f[3].contains("WEP"),
-    }).collect();
-    list.sort_by(|a, b| b.in_use.cmp(&a.in_use).then(b.signal.cmp(&a.signal)));
-    let mut seen = std::collections::HashSet::new();
-    list.retain(|w| seen.insert(w.ssid.clone()));
-    list
-}
-
-/// Join a Wi-Fi network (a saved one needs no password).
-pub fn wifi_connect(ssid: &str, password: Option<&str>) -> Result<(), String> {
-    let mut args = vec!["device", "wifi", "connect", ssid];
-    if let Some(p) = password.filter(|p| !p.is_empty()) {
-        args.extend(["password", p]);
-    }
-    run_for(60, "nmcli", &args).map(|_| ())
-}
-
-// ------------------------------------------------------------------ Bluetooth
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Device {
-    pub address: String,
-    pub name: String,
-}
-
-fn parse_devices(text: &str) -> Vec<Device> {
-    text.lines().filter_map(|l| {
-        let rest = l.trim().strip_prefix("Device ")?;
-        let (address, name) = rest.split_once(' ').unwrap_or((rest, ""));
-        // Unnamed devices show their address again (with dashes): not worth listing.
-        (address.len() == 17 && !name.is_empty() && name.replace('-', ":") != address)
-            .then(|| Device { address: address.into(), name: name.trim().into() })
-    }).collect()
-}
-
-/// This PC has a Bluetooth adapter.
-pub fn bt_available() -> bool {
-    std::fs::read_dir("/sys/class/bluetooth").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("hci")))
-}
-
-/// Paired controllers and headsets, and which are connected.
-pub fn bt_paired() -> Vec<(Device, bool)> {
-    if !bt_available() {
-        return vec![];
-    }
-    let connected: Vec<Device> = run("bluetoothctl", &["devices", "Connected"]).map(|t| parse_devices(&t)).unwrap_or_default();
-    run("bluetoothctl", &["devices", "Paired"]).map(|t| parse_devices(&t)).unwrap_or_default().into_iter()
-        .map(|d| { let on = connected.contains(&d); (d, on) }).collect()
-}
-
-/// Look for devices in pairing mode for `seconds`, then list the new ones.
-pub fn bt_scan(seconds: u32) -> Vec<Device> {
-    let _ = run("bluetoothctl", &["power", "on"]);
-    let _ = run_for(seconds as u64 + 5, "bluetoothctl", &["--timeout", &seconds.to_string(), "scan", "on"]);
-    let paired: Vec<Device> = bt_paired().into_iter().map(|(d, _)| d).collect();
-    run("bluetoothctl", &["devices"]).map(|t| parse_devices(&t)).unwrap_or_default()
-        .into_iter().filter(|d| !paired.contains(d)).collect()
-}
-
-/// Pair, trust (so it reconnects by itself) and connect.
-pub fn bt_pair(address: &str) -> Result<(), String> {
-    run_for(30, "bluetoothctl", &["--timeout", "25", "pair", address])?;
-    run("bluetoothctl", &["trust", address])?;
-    run_for(20, "bluetoothctl", &["--timeout", "15", "connect", address]).map(|_| ())
-}
-
-/// Connect a paired device that's on (a controller turned on reconnects by itself; this is for
-/// one that didn't, e.g. a headset).
-pub fn bt_connect(address: &str) -> Result<(), String> {
-    run_for(20, "bluetoothctl", &["--timeout", "15", "connect", address]).map(|_| ())
-}
-
-pub fn bt_remove(address: &str) -> Result<(), String> {
-    run("bluetoothctl", &["remove", address]).map(|_| ())
 }
 
 // ------------------------------------------------------------------ sound
@@ -500,23 +383,24 @@ mod tests {
     }
 
     #[test]
-    fn reads_networkmanager() {
-        assert_eq!(parse_network("ethernet:unavailable:\nwifi:connected:Home\\: 5G\nloopback:connected (externally):lo\n"),
-            Network { kind: "Wi-Fi", name: "Home: 5G".into(), wifi: "Home: 5G".into() });
-        // A cable is used before Wi-Fi; the Wi-Fi network stays connected as a backup.
-        assert_eq!(parse_network("ethernet:connected:Wired connection 1\nwifi:connected:Home\n"),
-            Network { kind: "Cable", name: "Wired connection 1".into(), wifi: "Home".into() });
-        assert_eq!(parse_network("wifi:disconnected:\n"), Network::default());
-        let list = parse_wifi(":Cafe:40:\n*:Home\\: 5G:78:WPA2\n:Neighbour:90:WPA1 WPA2\n:Neighbour:30:WPA2\n::70:WPA2\n:Old:20:WEP\n");
-        let names: Vec<_> = list.iter().map(|w| (w.ssid.as_str(), w.signal, w.secured, w.in_use)).collect();
-        assert_eq!(names, vec![("Home: 5G", 78, true, true), ("Neighbour", 90, true, false), ("Cafe", 40, false, false), ("Old", 20, true, false)]);
-        assert_eq!(list.iter().map(|w| w.wep).collect::<Vec<_>>(), vec![false, false, false, true]);
+    #[cfg(unix)]
+    fn a_tool_answers_in_english_whatever_the_language_and_is_typed_into_unseen() {
+        assert_eq!(run("sh", &["-c", "echo $LC_ALL${LANGUAGE-unset}"]).unwrap().trim(), "C.UTF-8unset");
+        // What's typed arrives whole, and then there's an end: a second question isn't waited on.
+        let echo = run_with(5, "sh", &["-c", "read -r a; echo \"[$a]\"; read -r b || echo end"], Some("p\\9 a:s\n")).unwrap();
+        assert_eq!(echo, "[p\\9 a:s]\nend\n");
+        // More than a pipe holds.
+        assert_eq!(run("sh", &["-c", "head -c 300000 /dev/zero | tr '\\0' x"]).unwrap().len(), 300_000);
+        assert!(run_for(0, "sleep", &["5"]).is_err());
     }
 
     #[test]
-    fn reads_bluetooth_devices() {
-        let text = "Device 70:5A:6F:6D:EF:70 EarFun Wave Pro\nDevice A0:5A:5C:11:22:33 DualSense Wireless Controller\nDevice 4C:11:22:33:44:55 4C-11-22-33-44-55\n";
-        assert_eq!(parse_devices(text).iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), vec!["EarFun Wave Pro", "DualSense Wireless Controller"]);
+    fn a_failure_is_told_by_the_line_that_says_it() {
+        assert_eq!(error_line("", "Attempting to connect to A0:5A\nFailed to connect: org.bluez.Error.Failed br-connection-page-timeout\n"),
+            "Failed to connect: org.bluez.Error.Failed br-connection-page-timeout");
+        assert_eq!(error_line("Error: No network with SSID 'x' found.\n", "Passwords or encryption keys are required\n"), "No network with SSID 'x' found.");
+        assert_eq!(error_line("", "No default controller available\n"), "No default controller available");
+        assert_eq!(error_line("", ""), "failed");
     }
 
     #[test]

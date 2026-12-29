@@ -186,6 +186,11 @@ export global Icons {
     out property <image> cast: @image-url("../assets/icons/cast.svg");
     out property <image> mic: @image-url("../assets/icons/mic.svg");
     out property <image> mic-off: @image-url("../assets/icons/mic-off.svg");
+    out property <image> bluetooth: @image-url("../assets/icons/bluetooth.svg");
+    out property <image> headphones: @image-url("../assets/icons/headphones.svg");
+    out property <image> keyboard: @image-url("../assets/icons/keyboard.svg");
+    out property <image> mouse: @image-url("../assets/icons/mouse.svg");
+    out property <image> cable: @image-url("../assets/icons/cable.svg");
     out property <image> none;
 
     public pure function get(name: string) -> image {
@@ -197,7 +202,8 @@ export global Icons {
             : name == "lock" ? lock : name == "shift" ? shift : name == "eye" ? eye : name == "eye-off" ? eye-off
             : name == "pause" ? pause : name == "close" ? close : name == "trash" ? trash : name == "retry" ? retry
             : name == "unshare" ? unshare : name == "share" ? share : name == "more" ? more
-            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast : none;
+            : name == "alert" ? alert : name == "gamepad" ? gamepad : name == "sparkle" ? sparkle : name == "palette" ? palette : name == "sound" ? sound : name == "download" ? download : name == "bell" ? bell : name == "wifi" ? wifi : name == "cast" ? cast
+            : name == "bluetooth" ? bluetooth : name == "headphones" ? headphones : name == "keyboard" ? keyboard : name == "mouse" ? mouse : name == "cable" ? cable : none;
     }
 }
 
@@ -446,6 +452,9 @@ export struct SettingData {
     // 1 good, 2 needs you), `label` big, `hint` under it, a switch (`on`), `busy` a spinner.
     // The first-run setup's own: kind 8 a choice (`on`: the one in use, ticked), kind 9 the name's
     // field (`label` shows while `value` is empty).
+    lead: string,     // a drawing before the label (Icons.get), e.g. what a paired device is
+    // Kind 4: only to read (no chevron, and dim). Kind 7: it opens something instead of switching.
+    plain: bool,
     group: string,    // a heading above the row, starting a group (Remote play's Devices…)
 }
 

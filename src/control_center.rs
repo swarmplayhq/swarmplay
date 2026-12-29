@@ -107,7 +107,7 @@ impl App {
     fn cc_read(&mut self) {
         self.sound_poll();
         std::thread::spawn(|| {
-            let net = crate::os::system::network();
+            let net = crate::os::net::network();
             let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
                 app.cc_net = Some(net);
                 if app.overlay == Overlay::ControlCenter { app.cc_push(); }

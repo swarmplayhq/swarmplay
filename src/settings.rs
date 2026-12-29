@@ -11,7 +11,7 @@ use tr::tr;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SId {
     Header,
-    // System (SwarmPlayOS only; see os/system_ui.rs)
+    // The network (os/net_ui.rs) and Bluetooth (os/bt_ui.rs), where the system lets SwarmPlay change them
     Internet,
     WifiNet(u16),
     WifiMore,
@@ -246,13 +246,11 @@ impl App {
         let mut rows: Vec<(SId, SettingData)> = Vec::new();
         let header = |rows: &mut Vec<(SId, SettingData)>, label: &str| rows.push((SId::Header, row(0, label)));
 
-        // SwarmPlayOS: Internet and Bluetooth (src/os/system_ui.rs), each in the section a player
-        // looks in: Network, Controllers, and the system's update in System.
+        // The system's (src/os/system_ui.rs), each in the section a player looks in: the internet in
+        // Network, Bluetooth in Controllers, and SwarmPlayOS's update in System.
         let system = self.system_rows();
-        let take = |ids: fn(&SId) -> bool| system.iter().filter(|(id, _)| ids(id)).cloned().collect::<Vec<_>>();
-        let network = take(|id| matches!(id, SId::InstallOs | SId::Internet | SId::WifiNet(_) | SId::WifiMore));
-        let bluetooth = take(|id| matches!(id, SId::BtPair | SId::BtFound(_) | SId::BtDevice(_)));
-        let os_update = take(|id| matches!(id, SId::SystemUpdate));
+        let take = |section: &str| system.iter().filter(|(id, _)| place(*id).is_some_and(|p| p.0 == section)).cloned().collect::<Vec<_>>();
+        let (network, bluetooth, os_update) = (take("NETWORK"), take("CONTROLLERS"), take("SYSTEM"));
         if !network.is_empty() {
             header(&mut rows, "NETWORK");
             rows.extend(network);
@@ -693,6 +691,7 @@ impl App {
             }
             "SOUND" => if self.sound.muted { (tr!("Muted"), 2) } else { (self.sound.volume.map(|v| format!("{v}%")).unwrap_or_default(), 0) },
             "CONTROLLERS" => crate::gamepad::connected().first().map_or_else(none, |name| (name.clone(), 0)),
+            "NETWORK" => self.net_note(),
             "NOTIFICATIONS" => if cfg_dnd(self) { (tr!("Do not disturb"), 2) } else { none() },
             "USERS" => (self.player_name(), 0),
             // An update first (it's what needs you), else remote play's.
@@ -708,7 +707,10 @@ impl App {
             "SOUND" => "sound", "CONTROLLERS" => "gamepad", "OVERLAY" => "camera", "NOTIFICATIONS" => "bell",
             "THEME" => "palette", "ACCESSIBILITY" => "eye", "USERS" => "user", "SYSTEM" => "gear", _ => "info",
         };
-        SettingSection { label: section_title(header).into(), note: note.into(), note_kind, icon: icon.into() }
+        // Named for what people look for, where there is Bluetooth to set up.
+        let bluetooth = header == "CONTROLLERS" && matches!(self.sys.bt.radio, crate::os::bluetooth::Radio::On | crate::os::bluetooth::Radio::Off);
+        let label = if bluetooth { tr!("Controllers and Bluetooth") } else { section_title(header) };
+        SettingSection { label: label.into(), note: note.into(), note_kind, icon: icon.into() }
     }
 
     /// What a page says beside its name (ui: a dot, for what needs you).
@@ -1054,9 +1056,6 @@ impl App {
         let Some(id) = self.settings_ids.get(i).copied() else { return };
         // Pressed again: what it said last time goes.
         self.forget_setting_note(i);
-        if self.system_change(id, dir) {
-            return;
-        }
         if self.sound_change(id, dir) {
             return;
         }
@@ -1222,7 +1221,7 @@ impl App {
         let Some(id) = self.settings_ids.get(i).copied() else { return };
         // Pressed again: what it said last time goes.
         self.forget_setting_note(i);
-        if self.system_activate(id, i) {
+        if self.system_activate(id) {
             return;
         }
         if self.remote_activate(id, i) || self.energy_activate(id) || self.about_activate(id) || self.mic_activate(id) || self.pad_activate(id)
@@ -1385,6 +1384,9 @@ impl App {
                 self.kyty_refresh_version();
             }
             SId::Extra => self.save_cfg(|c| c.extra_args = t),
+            // Its name; its password next (src/os/wifi_join.rs).
+            SId::WifiHidden if t.is_empty() => {}
+            SId::WifiHidden => self.wifi_join_hidden(&t),
             // Left as it opened: nothing chosen.
             SId::ThemeImage if t == "~/Pictures/" => {}
             SId::ThemeImage => self.theme_image_typed(&t),
@@ -1581,8 +1583,8 @@ fn note_row(noted: SId, noted_label: &str, id: SId, label: &str) -> bool {
     }
 }
 
-/// Settings' sections, in a console's order (Network's pages depend on the system: on a desktop it
-/// has the VPN, SwarmPlayOS its Internet too).
+/// Settings' sections, in a console's order (Network's pages depend on the system: its Internet page
+/// is there where NetworkManager runs).
 const SECTIONS: [&str; 13] = ["ACCESSIBILITY", "NETWORK", "USERS", "SYSTEM", "STORAGE", "DOWNLOADS", "SOUND", "SCREEN", "CONTROLLERS",
     "GAMES", "NOTIFICATIONS", "OVERLAY", "THEME"];
 

@@ -590,9 +590,9 @@ SWARMPLAY_SOUND_FILE=/tmp/session.wav scripts/ui_matrix.py 1280x720
 ## On SwarmPlayOS
 
 On SwarmPlayOS the launcher is the whole screen, so it also has the OS's own screens: Settings →
-SYSTEM (internet with an on-screen keyboard for Wi-Fi passwords, controllers, sound, updates,
-power) and, on the SwarmPlayOS USB stick, "Install SwarmPlayOS on this PC". That code is in
-[src/os/](../src/os/) and shows only on SwarmPlayOS. What it expects from the OS, and what the OS
+SYSTEM (updates, power) and, on the SwarmPlayOS USB stick, "Install SwarmPlayOS on this PC". That code
+is in [src/os/](../src/os/), with the Internet and Bluetooth pages, which show on any Linux with
+NetworkManager and BlueZ. What it expects from the OS, and what the OS
 checks with `swarmplay --supports FEATURE`, is in [SWARMPLAYOS.md](SWARMPLAYOS.md).
 
 ## Where things are stored
@@ -651,6 +651,9 @@ scripts/record_demo.py --game /path/to/an/installed/game   # writes dist/demo/
 
 It runs the real launcher on a hidden virtual display with a throwaway home folder, drives it
 with key presses and captions each step, so nothing personal appears in the recording.
+
+The network and Bluetooth in all three are stand-ins ([scripts/ui_stubs/](../scripts/ui_stubs/)): a key
+that lands on the Wi-Fi switch never turns off your own.
 
 All three share [scripts/ui_fixture.py](../scripts/ui_fixture.py): the throwaway home gets your
 cached catalogs and artwork (not logs or the collector's browser profiles), automatic updates

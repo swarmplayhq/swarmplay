@@ -27,7 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from ui_fixture import NO_UPDATES, install_game, seed_cache
+from ui_fixture import NO_UPDATES, install_game, seed_cache, stand_in_network
 
 import numpy as np
 from PIL import Image
@@ -148,6 +148,7 @@ def audit(size: str, n: int, out: Path, binary: Path, game: Path | None, lang: s
         (stubs / tool).write_text("#!/bin/sh\nexit 0\n")
         (stubs / tool).chmod(0o755)
     env = {**os.environ, "DISPLAY": disp, "HOME": str(home), "SWARMPLAY_NO_ART": "1",
+           "SWARMPLAY_BLUETOOTH": str(stand_in_network(ROOT / "scripts/ui_stubs", stubs, home)),
            "PATH": f"{stubs}:{os.environ['PATH']}"}
     # Software rendering (no GPU on the virtual display) takes every core it's given: two
     # threads are plenty for screenshots, and leave the desktop alone.
