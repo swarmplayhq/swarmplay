@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { LICENSE_TEXT, applicableUpstreamFiles, localDocuments, normalizeExpression, safeRelative, selectPackages } from './package-licenses.mjs';
+import { LICENSE_TEXT, applicableUpstreamFiles, fetchPatiently, localDocuments, normalizeExpression, safeRelative, selectPackages } from './package-licenses.mjs';
 
 test('retain SPDX AND; normalize only legacy Cargo alternatives', () => {
   assert.equal(normalizeExpression('MIT/Apache-2.0'), 'MIT OR Apache-2.0');
@@ -68,4 +68,18 @@ test('the Unlicense\'s own file counts as the license text', async () => {
     assert.ok(LICENSE_TEXT.test('UNLICENSE') && LICENSE_TEXT.test('LICENSE-MIT') && LICENSE_TEXT.test('COPYING'));
     assert.ok(!LICENSE_TEXT.test('NOTICE'));
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('a source that is briefly down is asked again, a refusal is final', async () => {
+  const answers = list => { let n = 0; return Object.assign(async () => { const a = list[Math.min(n++, list.length - 1)]; if (a === 'drop') throw new Error('connection reset'); return { ok: a === 200, status: a }; }, { asked: () => n }); };
+  const noWait = async () => {};
+  const recovers = answers([503, 'drop', 200]);
+  assert.equal((await fetchPatiently('u', {}, recovers, noWait)).status, 200);
+  assert.equal(recovers.asked(), 3);
+  const down = answers([503]);
+  await assert.rejects(fetchPatiently('u', {}, down, noWait), /HTTP 503/);
+  assert.equal(down.asked(), 4);
+  const refused = answers([404]);
+  await assert.rejects(fetchPatiently('u', {}, refused, noWait), /HTTP 404/);
+  assert.equal(refused.asked(), 1);
 });
