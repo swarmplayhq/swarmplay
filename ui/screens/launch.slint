@@ -245,7 +245,7 @@ export component ControlsScreen inherits Rectangle {
                     for row in column: HorizontalLayout {
                         height: (30px * S.k);
                         spacing: (16px * S.k);
-                        Text { text: row.what; width: (196px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        Text { text: row.what; width: (240px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
                         // An Xbox controller's own name for it: the game shows the PlayStation one.
                         if Pads.xbox: Rectangle { width: (74px * S.k); if row.b != "": KeyCap { x: 0; text: row.b; round: row.b.character-count == 1; bg: Pads.tone.with-alpha(0.22); } }
                         KeyCap { text: row.keys; }
@@ -264,7 +264,7 @@ export component ControlsScreen inherits Rectangle {
                     for row in column: HorizontalLayout {
                         height: (30px * S.k);
                         spacing: (16px * S.k);
-                        Text { text: row.what; width: (196px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
+                        Text { text: row.what; width: (240px * S.k); font-size: (19px * S.k); color: Theme.text2; vertical-alignment: center; }
                         // An Xbox controller's own name for it: the game shows the PlayStation one.
                         if Pads.xbox: Rectangle { width: (74px * S.k); if row.b != "": KeyCap { x: 0; text: row.b; round: row.b.character-count == 1; bg: Pads.tone.with-alpha(0.22); } }
                         KeyCap { text: row.keys; }
