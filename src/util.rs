@@ -3,8 +3,8 @@
 use crate::sys::libc;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const APP_NAME: &str = "swarmplay";
 /// The folders' name before SwarmPlay went its own way (Azrak Launcher's): moved on the first start,
@@ -269,14 +269,43 @@ pub fn sha1_hex(s: &str) -> String {
 
 // ------------------------------------------------------------------ HTTP
 
-pub static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
-    ureq::AgentBuilder::new()
-        .user_agent(USER_AGENT)
-        .timeout_connect(Duration::from_secs(10))
-        .timeout(Duration::from_secs(40))
-        .max_idle_connections_per_host(8)
-        .build()
-});
+/// The agent everything is fetched with. It keeps connections open to use again, but never closes
+/// one its server has closed (a game's pictures come from dozens of sites, visited once): after
+/// `IDLE_SECS` without a request it's replaced (`close_idle`), and its connections go with it.
+struct Http(Mutex<(ureq::Agent, Instant)>);
+
+const IDLE_SECS: u64 = 30;
+
+static HTTP: LazyLock<Http> = LazyLock::new(Http::new);
+
+impl Http {
+    fn new() -> Http { Http(Mutex::new((Http::fresh(), Instant::now()))) }
+
+    fn fresh() -> ureq::Agent {
+        ureq::AgentBuilder::new()
+            .user_agent(USER_AGENT)
+            .timeout_connect(Duration::from_secs(10))
+            .timeout(Duration::from_secs(40))
+            .max_idle_connections(24)
+            .max_idle_connections_per_host(8)
+            .build()
+    }
+
+    fn agent(&self) -> ureq::Agent {
+        let mut kept = self.0.lock().unwrap();
+        kept.1 = Instant::now();
+        kept.0.clone()
+    }
+
+    /// A request still going keeps the old agent until it ends.
+    fn close_idle(&self, after: Duration) {
+        let mut kept = self.0.lock().unwrap();
+        if kept.1.elapsed() >= after { *kept = (Http::fresh(), Instant::now()); }
+    }
+}
+
+/// Close the connections nothing has used for a while (from the tick).
+pub fn close_idle_http() { HTTP.close_idle(Duration::from_secs(IDLE_SECS)); }
 
 /// Percent-encode characters that are not valid in a URL (e.g. en dashes in file names).
 pub fn iri_to_uri(url: &str) -> String {
@@ -298,7 +327,7 @@ pub fn network_up() -> bool {
 }
 
 pub fn http_get(url: &str) -> Result<Vec<u8>, String> {
-    let resp = AGENT.get(&iri_to_uri(url)).call().map_err(|e| match e {
+    let resp = HTTP.agent().get(&iri_to_uri(url)).call().map_err(|e| match e {
         ureq::Error::Status(code, _) => format!("HTTP {code}"),
         other => other.to_string(),
     })?;
@@ -309,7 +338,7 @@ pub fn http_get(url: &str) -> Result<Vec<u8>, String> {
 
 /// Where a URL ends up after its redirects (the answer itself is left unread).
 pub fn http_final_url(url: &str) -> Result<String, String> {
-    let resp = AGENT.get(&iri_to_uri(url)).call().map_err(|e| match e {
+    let resp = HTTP.agent().get(&iri_to_uri(url)).call().map_err(|e| match e {
         ureq::Error::Status(code, _) => format!("HTTP {code}"),
         other => other.to_string(),
     })?;
@@ -505,6 +534,42 @@ pub fn civil_from_days(z: i64) -> (i32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn connections_nothing_uses_are_closed_and_a_request_still_going_is_left_alone() {
+        use std::io::Write;
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", server.local_addr().unwrap());
+        let http = Http::new();
+        // Answers with "ok", its last byte only once `rest` is called, and keeps the connection open.
+        let accept = || {
+            let (mut to, _) = server.accept().unwrap();
+            to.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+            let mut asked = Vec::new();
+            while !asked.ends_with(b"\r\n\r\n") { let mut b = [0]; to.read_exact(&mut b).unwrap(); asked.push(b[0]); }
+            to.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\no").unwrap();
+            to
+        };
+        let ask = || { let (agent, url) = (http.agent(), url.clone()); std::thread::spawn(move || agent.get(&url).call().unwrap().into_string().unwrap()) };
+        let open = |to: &mut std::net::TcpStream| to.read(&mut [0]).is_err_and(|e| matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut));
+
+        let asking = ask();
+        let mut first = accept();
+        first.write_all(b"k").unwrap();
+        assert_eq!(asking.join().unwrap(), "ok");
+        http.close_idle(Duration::from_secs(60));
+        assert!(open(&mut first), "used a moment ago: kept for the next request");
+        http.close_idle(Duration::ZERO);
+        assert_eq!(first.read(&mut [0]).unwrap(), 0, "closed");
+
+        let asking = ask();
+        let mut second = accept();
+        http.close_idle(Duration::ZERO);
+        assert!(open(&mut second), "still being answered");
+        second.write_all(b"k").unwrap();
+        assert_eq!(asking.join().unwrap(), "ok");
+        assert_eq!(second.read(&mut [0]).unwrap(), 0, "closed once it ended");
+    }
 
     #[test]
     #[cfg(unix)]

@@ -8613,3 +8613,28 @@ msgstr ""
 #: src/storage.rs
 msgid "Connect it to use it · {}"
 msgstr ""
+
+#: src/words.rs
+msgctxt "Availability"
+msgid "Great"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "Sending to you now"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "Your Wi-Fi may be slowing downloads"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "{name} is {band}, usually faster"
+msgstr ""
+
+#: src/download_ui.rs
+msgid "You're on 2.4 GHz Wi-Fi, which may be slowing your downloads · {name} is {band}, usually faster"
+msgstr ""
+
+#: ui/downloads.slint
+msgid "Change network"
+msgstr ""

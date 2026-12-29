@@ -8,7 +8,9 @@ use tr::tr;
 /// catalog counted them. The counts aren't live, so this is a hint, not a promise.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Availability {
-    /// Many people share it (`GOOD_SEEDERS` or more): it should download steadily.
+    /// A crowd shares it (`GREAT_SEEDERS` or more): this PC's connection is likely the limit.
+    Great,
+    /// Enough people share it (`GOOD_SEEDERS` or more) for it to download steadily, not always fast.
     Good,
     /// A few: it may download slowly (most of them can't be reached from behind a router), or
     /// stall when they're away.
@@ -21,6 +23,9 @@ pub enum Availability {
 
 /// From how many seeders a release counts as easy to download.
 pub const GOOD_SEEDERS: u64 = 10;
+/// From how many it should be fast too: most of those counted can't be reached or are busy, so a
+/// few dozen can still mean a slow download.
+pub const GREAT_SEEDERS: u64 = 100;
 
 impl Availability {
     pub fn of(seeders: Option<u64>) -> Availability {
@@ -28,7 +33,8 @@ impl Availability {
             None => Availability::Unknown,
             Some(0) => Availability::None,
             Some(n) if n < GOOD_SEEDERS => Availability::Low,
-            Some(_) => Availability::Good,
+            Some(n) if n < GREAT_SEEDERS => Availability::Good,
+            Some(_) => Availability::Great,
         }
     }
 
@@ -43,6 +49,7 @@ impl Availability {
 
     pub fn label(self) -> String {
         match self {
+            Availability::Great => tr!("Availability" => "Great"),
             Availability::Good => tr!("Availability" => "Good"),
             Availability::Low => tr!("Availability" => "Low"),
             Availability::None => tr!("Availability" => "None"),
@@ -50,10 +57,10 @@ impl Availability {
         }
     }
 
-    /// 1 good (green), 2 low (amber), 4 none or unknown (grey): the Fact colours.
+    /// 1 great or good (green), 2 low (amber), 4 none or unknown (grey): the Fact colours.
     pub fn kind(self) -> i32 {
         match self {
-            Availability::Good => 1,
+            Availability::Great | Availability::Good => 1,
             Availability::Low => 2,
             Availability::None | Availability::Unknown => 4,
         }
@@ -115,6 +122,8 @@ mod tests {
     fn availability_from_seeders() {
         assert_eq!(Availability::of(Some(46)), Availability::Good);
         assert_eq!(Availability::of(Some(10)), Availability::Good);
+        assert_eq!((Availability::of(Some(99)), Availability::of(Some(100))), (Availability::Good, Availability::Great), "a crowd is told apart from enough");
+        assert_eq!(Availability::with_count(Some(260)), "Great · 260 sharing");
         assert_eq!(Availability::of(Some(9)), Availability::Low, "a few seeders download slowly");
         assert_eq!(Availability::of(Some(2)), Availability::Low);
         assert_eq!(Availability::of(Some(1)), Availability::Low);

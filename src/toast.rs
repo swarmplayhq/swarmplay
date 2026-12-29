@@ -520,7 +520,10 @@ impl App {
             }
         }
         // Downloads that stopped moving for 10 minutes, or wait for the VPN.
-        for j in self.downloads.snapshot() {
+        let jobs = self.downloads.snapshot();
+        self.wifi_watch(now, &jobs);
+        crate::util::close_idle_http();
+        for j in jobs {
             if j.state == crate::downloads::State::Downloading {
                 let e = self.dl_moved.entry(j.key.clone()).or_insert((j.done, now, false));
                 if e.0 != j.done { *e = (j.done, now, false); }

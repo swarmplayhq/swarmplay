@@ -119,6 +119,7 @@ fn platform_preference(p: Platform) -> u8 {
 
 fn availability_rank(a: Availability) -> u8 {
     match a {
+        Availability::Great => 4,
         Availability::Good => 3,
         Availability::Low => 2,
         Availability::Unknown => 1,

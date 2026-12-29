@@ -97,7 +97,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | remote.rs | Sunshine (flatpak/AppImage, systemctl) | W: Sunshine Windows install/service, `GetComputerNameW` |
 | remote_wake.rs | Wake-on-LAN via nmcli | L for v1 (hide) |
 | tailnet.rs | Tailscale tgz + systemd | W: detect `tailscale.exe` (installed service) |
-| os/net.rs, net_ui.rs, wifi_join.rs | Settings → Network → Internet, on any Linux with NetworkManager (`nmcli`): status, Wi-Fi, passwords, hidden networks, details, test | L (keep wifi_join's text `field` component) |
+| os/net.rs, net_ui.rs, wifi_join.rs | Settings → Network → Internet, on any Linux with NetworkManager (`nmcli`): status, Wi-Fi, passwords, hidden networks, details, test; Downloads asks it for a faster network of the same home when they're slow on 2.4 GHz (`faster_band`) | L (keep wifi_join's text `field` component) |
 | os/bluetooth.rs, bt_ui.rs | Settings → Controllers → Bluetooth, on any Linux with BlueZ (`bluetoothctl`): switch, paired devices, search, pair | L |
 | os/system_ui.rs | what those two pages share: reading the system while they're open, one task at a time, the menu of a row, the questions before a loss | L |
 | os/ (mod, install, system) | SwarmPlayOS only, but for running a tool with a time limit (system.rs) | L |

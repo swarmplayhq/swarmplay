@@ -112,6 +112,9 @@ export component DownloadsPage inherits Rectangle {
     // What happened to a download whose row is gone (its game couldn't be deleted), in place of
     // the hint at the bottom.
     in property <string> note;
+    // A faster Wi-Fi network in range while downloads are slow: said once, above the list.
+    in property <string> wifi;
+    in property <bool> wifi-focus;
     // Delete: what to delete, the choice with focus.
     in property <bool> delete-open;
     in property <string> delete-title;
@@ -171,9 +174,27 @@ export component DownloadsPage inherits Rectangle {
         text: root.has-any ? (root.pad && Pads.xbox ? @tr("Switch filters with LB and RB.") : root.pad ? @tr("Switch filters with L1 and R1.") : @tr("Switch filters with Q and E.")) : @tr("Pick a game in the Store and press Download. It installs by itself when it's done.");
     }
 
+    property <bool> wifi-shown: root.wifi != "" && root.any;
+    if root.wifi-shown: Rectangle {
+        x: (root.width - self.width) / 2; y: (194px * S.k);
+        width: min((1480px * S.k), root.width - Shape.margin * 2); height: (72px * S.k);
+        border-radius: Shape.row; background: #ffffff0f;
+        if root.wifi-focus && !root.delete-open: RowFocus { on: true; }
+        Image { x: (24px * S.k); y: (parent.height - self.height) / 2; width: (26px * S.k); height: self.width; source: Icons.wifi; colorize: Theme.warn; }
+        Text { x: (68px * S.k); width: parent.width - self.x - wifi-go.width - (44px * S.k); height: parent.height; text: root.wifi; font-size: Type.hint; color: Theme.text; vertical-alignment: center; overflow: elide; }
+        wifi-go := Rectangle {
+            x: parent.width - self.width - (12px * S.k); y: (parent.height - self.height) / 2;
+            width: wifi-label.preferred-width + (44px * S.k); height: (48px * S.k); border-radius: self.height / 2;
+            background: root.wifi-focus ? #ffffff : wifi-ta.has-hover ? #ffffff38 : #ffffff1f;
+            animate background { duration: Motion.short; easing: Motion.standard; }
+            wifi-label := Text { text: @tr("Change network"); font-size: (19px * S.k); font-weight: 600; color: root.wifi-focus ? #0a0d18 : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+            wifi-ta := TouchArea { mouse-cursor: pointer; clicked => { root.action("", "wifi"); } }
+        }
+    }
+
     if root.any: view := Flickable {
         property <length> w: min((1480px * S.k), root.width - Shape.margin * 2);
-        x: 0; y: (186px * S.k);
+        x: 0; y: root.wifi-shown ? (274px * S.k) : (186px * S.k);
         width: root.width; height: root.height - self.y - (92px * S.k);
         interactive: false;
         property <DownloadData> end: root.data[root.data.length - 1];
@@ -189,11 +210,11 @@ export component DownloadsPage inherits Rectangle {
         }
         GlideRow {
             x: (view.width - view.w) / 2; width: view.w;
-            on: !root.delete-open;
+            on: !root.delete-open && !root.wifi-focus;
             at-y: root.s.row-y * 1px * S.k; h: root.s.row-h * 1px * S.k;
         }
         for t[i] in root.data: Rectangle {
-            property <bool> chosen: root.sel == i;
+            property <bool> chosen: root.sel == i && !root.wifi-focus;
             property <length> cover: t.lead ? (188px * S.k) : (84px * S.k);
             property <length> pad: t.lead ? (24px * S.k) : (16px * S.k);
             property <length> tx: cover + pad * 2 + (t.lead ? 0px : (4px * S.k));
@@ -342,6 +363,7 @@ export component DownloadsPage inherits Rectangle {
         pad: root.pad;
         hints: !root.any || root.delete-open
             ? (root.pad ? [{ k: "○", l: @tr("Back") }] : [{ k: "Esc", l: @tr("Back") }])
+            : root.wifi-focus ? (root.pad ? [{ k: "✕", l: @tr("Change network") }, { k: "○", l: @tr("Back") }] : [{ k: "Enter", l: @tr("Change network") }, { k: "Esc", l: @tr("Back") }])
             : root.focus-btn < 0 && root.s.actions.length > 0
             ? (root.pad ? [{ k: "✕", l: root.s.actions[0].label }, { k: "☰", l: @tr("Options") }, { k: "○", l: @tr("Back") }]
                 : [{ k: "Enter", l: root.s.actions[0].label }, { k: "O", l: @tr("Options") }, { k: "Esc", l: @tr("Back") }])

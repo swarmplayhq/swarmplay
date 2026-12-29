@@ -170,6 +170,8 @@ pub struct Job {
     #[serde(skip)] pub speed: f64,
     #[serde(skip)] pub eta: String,
     #[serde(skip)] pub peers: usize,
+    /// Of those, how many sent something in the last `SENDING_SECS`.
+    #[serde(skip)] pub senders: usize,
     #[serde(skip)] pub seeding: bool,
     #[serde(skip)] pub upload_speed: f64,
     /// Checking a completed download's files before it seeds again.
@@ -222,7 +224,7 @@ pub struct Entry {
 
 impl Job {
     fn clear_runtime(&mut self) {
-        self.speed = 0.0; self.peers = 0; self.eta.clear(); self.seeding = false; self.upload_speed = 0.0; self.verifying = false; self.checked = 0; self.check_total = 0;
+        self.speed = 0.0; self.peers = 0; self.senders = 0; self.eta.clear(); self.seeding = false; self.upload_speed = 0.0; self.verifying = false; self.checked = 0; self.check_total = 0;
     }
     pub fn progress(&self) -> f32 {
         if self.state == State::Complete { return 1.0; }
@@ -373,7 +375,7 @@ impl Manager {
             folder: base.join(format!("torrent-{key}")), key: key.clone(), topic,
             name: name.chars().filter(|c| !c.is_control()).take(200).collect(), magnet,
             state: State::Resolving, done: 0, total: 0, file_count: 0, files: vec![], error: String::new(),
-            speed: 0.0, eta: String::new(), peers: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, waiting_drive: false, shared_by_hand: false, problem: Problem::Other,
+            speed: 0.0, eta: String::new(), peers: 0, senders: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, waiting_drive: false, shared_by_hand: false, problem: Problem::Other,
             platform: Some(platform), entries: vec![], selected: None, install_to: None, added: crate::util::now_secs() as u64,
         };
         self.tx.try_send(Command::Prepare(job.clone())).with_context(|| tr!("Download worker is busy or unavailable"))?;
@@ -1090,14 +1092,33 @@ struct Worker {
     /// Transfers an error stopped, and when: a drive pulled out fails them moments before it's
     /// seen to be gone (drive_check).
     dropped: HashMap<String, std::time::Instant>,
+    /// What each person had sent of each running download (see `sending`).
+    sent: HashMap<String, Sent>,
 }
 
 /// How long after an error a drive found gone is taken for its cause.
 const DROPPED_SECS: u64 = 30;
 
+/// Who counts as sending now: something came from them this recently (a slow one sends a block
+/// every few seconds).
+const SENDING_SECS: u64 = 10;
+
+/// By address: the bytes received so far, and when they last grew.
+type Sent = HashMap<String, (u64, Option<std::time::Instant>)>;
+
+/// How many of those connected are sending: being connected isn't enough, most make others wait
+/// their turn. Someone just met isn't counted until more comes (their total can be from before).
+fn sending(seen: &mut Sent, now: std::time::Instant, connected: impl IntoIterator<Item = (String, u64)>) -> usize {
+    *seen = connected.into_iter().map(|(who, bytes)| {
+        let last = match seen.get(&who) { Some(&(before, _)) if bytes > before => Some(now), Some(&(_, last)) => last, None => None };
+        (who, (bytes, last))
+    }).collect();
+    seen.values().filter(|(_, last)| last.is_some_and(|at| now.duration_since(at).as_secs() < SENDING_SECS)).count()
+}
+
 impl Worker {
     fn new(store: PathBuf, jobs: Arc<Mutex<Vec<Job>>>, policy: Policy) -> Self {
-        Self { store, jobs, policy, session: None, handles: HashMap::new(), peers: HashMap::new(), resolving: HashMap::new(), task_keys: HashMap::new(), tasks: JoinSet::new(), reseeding: Default::default(), seed_queue: Default::default(), bound: None, dropped: HashMap::new() }
+        Self { store, jobs, policy, session: None, handles: HashMap::new(), peers: HashMap::new(), resolving: HashMap::new(), task_keys: HashMap::new(), tasks: JoinSet::new(), reseeding: Default::default(), seed_queue: Default::default(), bound: None, dropped: HashMap::new(), sent: HashMap::new() }
     }
     /// A copy of one download, without its file list (begin reads that in place).
     fn job(&self, key: &str) -> Option<Job> { self.jobs.lock().unwrap().iter_mut().find(|job| job.key == key).map(light) }
@@ -1662,6 +1683,7 @@ impl Worker {
 
     async fn tick(&mut self) {
         let handles: Vec<_> = self.handles.iter().map(|(key, handle)| (key.clone(), handle.clone())).collect();
+        self.sent.retain(|key, _| self.handles.contains_key(key));
         for (key, handle) in handles {
             if self.reseeding.contains(&key) {
                 self.reseed_checked(&key, &handle).await;
@@ -1681,6 +1703,11 @@ impl Worker {
                 let peers = live.snapshot.peer_stats.live as usize;
                 (live.download_speed.mbps, live.upload_speed.mbps, peers, live.time_remaining.as_ref().map(ToString::to_string).unwrap_or_default())
             }).unwrap_or_default();
+            let senders = match handle.live().filter(|_| state == State::Downloading) {
+                Some(live) => sending(self.sent.entry(key.clone()).or_default(), std::time::Instant::now(),
+                    live.per_peer_stats_snapshot(Default::default()).peers.into_iter().map(|(who, peer)| (who, peer.counters.fetched_bytes))),
+                None => { self.sent.remove(&key); 0 }
+            };
             let newly_complete = stats.finished && !was_complete;
             self.update(&key, |job| {
                 // Right after a check (paused mid-way), the numbers are still the check's.
@@ -1689,7 +1716,7 @@ impl Worker {
                 let checking = matches!(stats.state, TorrentStatsState::Initializing { .. });
                 (job.checked, job.check_total) = if checking { (stats.progress_bytes, stats.total_bytes) } else { (0, 0) };
                 job.state = state;
-                job.speed = if complete { 0.0 } else { speed }; job.peers = peers;
+                job.speed = if complete { 0.0 } else { speed }; job.peers = peers; job.senders = senders;
                 job.eta = if complete { String::new() } else { eta };
                 job.seeding = seeding; job.upload_speed = if seeding { upload_speed } else { 0.0 };
             });
@@ -1911,7 +1938,7 @@ mod tests {
             key: key.into(), topic: 0, name: "Generated public-domain fixture".into(),
             magnet: format!("magnet:?xt=urn:btih:{key}"), folder: base.join(format!("torrent-{key}")),
             state: State::Resolving, done: 0, total: 0, file_count: 0, files: vec![], error: String::new(),
-            speed: 0.0, eta: String::new(), peers: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, waiting_drive: false, shared_by_hand: false, problem: Problem::Other,
+            speed: 0.0, eta: String::new(), peers: 0, senders: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, waiting_drive: false, shared_by_hand: false, problem: Problem::Other,
             platform: None, entries: vec![], selected: None, install_to: None, added: 0,
         }
     }
@@ -2582,13 +2609,26 @@ mod tests {
     }
 
     #[test]
+    fn only_those_who_sent_something_lately_count_as_sending() {
+        let (mut seen, start) = (Sent::new(), std::time::Instant::now());
+        let at = |secs| start + Duration::from_secs(secs);
+        let people = |a: u64, b: u64| [("a".to_string(), a), ("b".to_string(), b)];
+        assert_eq!(sending(&mut seen, at(0), people(0, 500)), 0, "just met: what b had sent is from before");
+        assert_eq!(sending(&mut seen, at(1), people(16, 500)), 1);
+        assert_eq!(sending(&mut seen, at(5), people(16, 516)), 2, "a sent 4 seconds ago");
+        assert_eq!(sending(&mut seen, at(12), people(16, 516)), 1, "a has gone quiet");
+        assert_eq!(sending(&mut seen, at(13), [("a".to_string(), 16)]), 0, "b left");
+        assert_eq!(seen.len(), 1);
+    }
+
+    #[test]
     fn seeding_flags_are_never_persisted_or_restored_and_settings_commands_are_bounded() {
         let temp = tempfile::tempdir().unwrap();
         let mut job = job(temp.path(), "0123456789abcdef0123456789abcdef01234567");
         job.state = State::Complete; job.done = 65536; job.total = 65536;
-        job.seeding = true; job.upload_speed = 0.125; job.speed = 1.0; job.peers = 5; job.eta = "old ETA".into();
+        job.seeding = true; job.upload_speed = 0.125; job.speed = 1.0; job.peers = 5; job.senders = 2; job.eta = "old ETA".into();
         let mut json = serde_json::to_value(&Manifest { schema: 1, jobs: vec![job] }).unwrap();
-        for field in ["seeding", "upload_speed", "speed", "peers", "eta"] {
+        for field in ["seeding", "upload_speed", "speed", "peers", "senders", "eta"] {
             assert!(json["jobs"][0].get(field).is_none(), "runtime field {field} leaked to manifest");
         }
         // Even an old/external manifest containing runtime fields cannot advertise a stale seed.
@@ -2633,6 +2673,7 @@ mod tests {
         let partial = rt.block_on(wait_job(&manager, &key, |job| job.state == State::Downloading && job.done > 0 && job.done < job.total));
         assert_eq!(partial.peers, 1, "typed live count reports the loopback seeder");
         assert!(partial.progress() > 0.0 && partial.progress() < 1.0);
+        rt.block_on(wait_job(&manager, &key, |job| job.state == State::Downloading && job.senders == 1));
         let payload = partial.folder.join("public-domain-fixture.bin");
         manager.action(&key, "pause").unwrap();
         let paused = rt.block_on(wait_job(&manager, &key, |job| job.state == State::Paused));

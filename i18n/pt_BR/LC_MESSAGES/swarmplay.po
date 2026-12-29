@@ -8434,6 +8434,31 @@ msgstr "Esperando a unidade · {}%"
 msgid "Connect it to use it · {}"
 msgstr "Conecte para usar · {}"
 
+#: src/words.rs
+msgctxt "Availability"
+msgid "Great"
+msgstr "Ótima"
+
+#: src/download_ui.rs
+msgid "Sending to you now"
+msgstr "Enviando para você agora"
+
+#: src/download_ui.rs
+msgid "Your Wi-Fi may be slowing downloads"
+msgstr "O Wi-Fi pode estar deixando os downloads lentos"
+
+#: src/download_ui.rs
+msgid "{name} is {band}, usually faster"
+msgstr "{name} é de {band}, normalmente mais rápida"
+
+#: src/download_ui.rs
+msgid "You're on 2.4 GHz Wi-Fi, which may be slowing your downloads · {name} is {band}, usually faster"
+msgstr "Você está no Wi-Fi de 2,4 GHz, que pode estar deixando os downloads lentos · {name} é de {band}, normalmente mais rápida"
+
+#: ui/downloads.slint
+msgid "Change network"
+msgstr "Trocar de rede"
+
 #: src/wishlist.rs
 msgid "Removed from your wishlist."
 msgstr "Removido da sua lista de desejos."

@@ -73,6 +73,11 @@ fn icon_of(id: &str) -> &'static str {
 /// another version of the game that more people share.
 const SLOW_MBPS: f32 = 2.0;
 const SLOW_SAMPLES: usize = 30;
+/// All the downloads together this slow (MB/s) may be held back by 2.4 GHz Wi-Fi, which gives about
+/// that much where many networks share it.
+const SLOW_WIFI_MBPS: f32 = 4.0;
+/// How often the Wi-Fi is looked at while they are (s).
+const WIFI_EVERY: f64 = 30.0;
 
 /// Of a game's other versions (index, how well it plays here, seeders), one worth switching a
 /// slow download to: one that plays at least as well, shared by many (`GOOD_SEEDERS`) and by at
@@ -179,6 +184,8 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
                 if !job.eta.is_empty() { d.stats.push((job.eta.clone(), tr!("Time left"))); }
             }
             d.stats.push((tr!("{} of {}", size_label(job.done), size), tr!("Downloaded")));
+            // Who's really sending: the catalog's count is of another day, and most of them are busy.
+            if job.state == State::Downloading { d.stats.push((tr!("{n} player" | "{n} players" % job.senders), tr!("Sending to you now"))); }
             d.line = if verifying { tr!("Verifying · {}%", pct(checked)) }
                 else if job.eta.is_empty() { format!("{}%", pct(job.progress())) } else { tr!("{}% · {} left", pct(job.progress()), job.eta) };
             d.actions = vec![("pause", tr!("Pause"), "pause"), ("cancel", tr!("Cancel"), "close")];
@@ -356,27 +363,62 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
 }
 
 /// SWARMPLAY_DL_DEMO: the page as it looks with one coming down and one ready to install
-/// (scripts/ui_matrix.py; nothing is downloaded, only what's shown changes).
+/// (scripts/ui_matrix.py; nothing is downloaded, only what's shown changes). "slow": a slow one.
 fn demo() -> bool { std::env::var_os("SWARMPLAY_DL_DEMO").is_some() }
 
 fn stage(jobs: &mut [Job]) {
     jobs.sort_by_key(|j| std::cmp::Reverse(j.added));
     let t = crate::util::now_secs();
     if let Some(j) = jobs.first_mut() {
-        (j.state, j.speed, j.eta, j.peers) = (State::Downloading, 38.0 + 6.0 * (t / 3.0).sin(), "12 min".into(), 41);
+        let speed = if std::env::var_os("SWARMPLAY_DL_DEMO").is_some_and(|v| v == "slow") { 0.7 } else { 38.0 };
+        (j.state, j.speed, j.eta, j.peers, j.senders) = (State::Downloading, speed * (1.0 + 0.15 * (t / 3.0).sin()), "12 min".into(), 41, 18);
         j.done = j.total / 100 * 61;
     }
     if let Some(j) = jobs.get_mut(2) { (j.state, j.done) = (State::Complete, j.total); }
 }
 
 impl App {
+    /// A running download's speed over the last `SLOW_SAMPLES` seconds, once there are that many.
+    fn average_speed(&self, key: &str) -> Option<f32> {
+        let speeds = self.dl_speeds.get(key).filter(|s| s.len() >= SLOW_SAMPLES)?;
+        Some(speeds.iter().rev().take(SLOW_SAMPLES).sum::<f32>() / SLOW_SAMPLES as f32)
+    }
+
+    /// Slow though enough people share it: it may be this PC's connection.
+    fn slow_but_shared(&self, job: &Job) -> bool {
+        self.average_speed(&job.key).is_some_and(|speed| speed < SLOW_MBPS)
+            && self.games.iter().any(|game| game.g.id == job.topic && game.g.seeders.unwrap_or(0) >= crate::words::GOOD_SEEDERS)
+    }
+
+    /// While well-shared downloads go slowly, whether this PC is on 2.4 GHz with a faster network of
+    /// the same home in range (from `notify_watch`; read in the background, Linux only).
+    pub(crate) fn wifi_watch(&mut self, now: f64, jobs: &[Job]) {
+        if !cfg!(unix) { return; }
+        let total: f32 = jobs.iter().filter_map(|job| self.average_speed(&job.key)).sum();
+        if total >= SLOW_WIFI_MBPS || !jobs.iter().any(|job| self.slow_but_shared(job)) { self.faster_wifi = None; return; }
+        if now - self.wifi_looked < WIFI_EVERY { return; }
+        self.wifi_looked = now;
+        std::thread::spawn(|| {
+            use crate::os::net;
+            let (net, list) = net::read();
+            // On a cable, the Wi-Fi isn't what's slow.
+            let found = if net.link.kind == "Wi-Fi" { net::faster_band(&list, &net::saved().unwrap_or_default()) } else { None };
+            let _ = slint::invoke_from_event_loop(move || with_app(move |app| {
+                if let Some(w) = found.as_ref().filter(|_| !std::mem::replace(&mut app.wifi_told, true)) {
+                    app.notify(crate::toast::Cat::Downloads, crate::toast::INFO, "wifi", &tr!("Your Wi-Fi may be slowing downloads"),
+                        &tr!("{name} is {band}, usually faster", name = w.ssid, band = w.band()), crate::toast::Action::Settings("INTERNET".into()), "slow-wifi", false);
+                }
+                app.faster_wifi = found;
+                if app.overlay == Overlay::Downloads { app.push_downloads(); }
+            }));
+        });
+    }
+
     /// The catalog release a slow download could switch to (see `better_shared`): only while it
     /// downloads slowly, with most of it still to come.
     fn faster_version(&self, job: &Job) -> Option<usize> {
         if job.state != State::Downloading || job.progress() > 0.5 { return None; }
-        let speeds = self.dl_speeds.get(&job.key).filter(|s| s.len() >= SLOW_SAMPLES)?;
-        let average = speeds.iter().rev().take(SLOW_SAMPLES).sum::<f32>() / SLOW_SAMPLES as f32;
-        if average >= SLOW_MBPS { return None; }
+        if self.average_speed(&job.key)? >= SLOW_MBPS { return None; }
         let game = self.games.iter().position(|game| game.g.id == job.topic)?;
         let others = self.groups.releases(game).iter().copied()
             .filter(|&i| i != game && self.games[i].local.is_none() && !self.games[i].g.magnet.is_empty())
@@ -455,6 +497,8 @@ impl App {
 
     pub fn download_action(&mut self, key: &str, action: &str) {
         if self.overlay != Overlay::Downloads || self.ui().st().get_download_consent() { return; }
+        // The page's own line about the Wi-Fi: of every download, not of one.
+        if action == "wifi" { return self.open_setting(crate::settings::SId::Internet); }
         // The row's ··· (a click).
         if action == "more" {
             if let Some(sel) = self.shelf_keys().iter().position(|k| k == key) { self.select_download(sel, true); self.download_more(key, sel); }
@@ -613,6 +657,8 @@ impl App {
         self.dl_sel = rows.get(sel).map(|(i, _)| jobs[*i].key.clone());
         let actions = rows.get(sel).map_or(0, |(_, d)| d.actions.len() + 1) as i32;
         if self.dl_btn >= 0 && actions <= 1 { self.dl_btn = -1; }
+        // The line about the Wi-Fi went away (or there's no list under it).
+        if self.faster_wifi.is_none() || rows.is_empty() { self.dl_wifi = false; }
 
         self.dl_keys.clear();
         let mut data = Vec::with_capacity(rows.len());
@@ -703,6 +749,10 @@ impl App {
         if !ui.st().get_download_delete_choices().iter().eq(choices.iter().cloned()) { ui.st().set_download_delete_choices(ModelRc::new(VecModel::from(choices))); }
         ui.st().set_download_delete_sel(self.dl_delete_sel as i32);
         ui.st().set_download_has_any(!jobs.is_empty());
+        ui.st().set_download_wifi(self.faster_wifi.as_ref()
+            .map(|w| tr!("You're on 2.4 GHz Wi-Fi, which may be slowing your downloads · {name} is {band}, usually faster", name = w.ssid, band = w.band()))
+            .unwrap_or_default().into());
+        ui.st().set_download_wifi_focus(self.dl_wifi);
         ui.st().set_download_page_note(self.dl_page_note.as_str().into());
         ui.st().set_download_empty_title(match self.dl_filter { 0 => tr!("Nothing downloading"), 1 => tr!("Nothing in progress"), 2 => tr!("Nothing needs you"), _ => tr!("Nothing ready to play yet") }.into());
         ui.st().set_download_vpn(vpn_text.into());
@@ -720,6 +770,7 @@ impl App {
         let Some(key) = keys.get(index) else { return };
         if self.dl_sel.as_deref() != Some(key.as_str()) { audio::play(Sound::Move); }
         self.dl_sel = Some(key.clone());
+        self.dl_wifi = false;
         if mouse || self.dl_btn >= 0 { self.dl_btn = -1; }
         self.push_downloads();
     }
@@ -728,6 +779,7 @@ impl App {
         if filter > 3 { return; }
         if filter != self.dl_filter { audio::play(Sound::Tab); }
         self.dl_filter = filter;
+        self.dl_wifi = false;
         self.dl_btn = -1;
         self.push_downloads();
     }
@@ -1064,6 +1116,11 @@ impl App {
             Act::TabPrev => return self.filter_downloads((self.dl_filter + 3) % 4),
             Act::TabNext => return self.filter_downloads((self.dl_filter + 1) % 4),
             _ if keys.is_empty() => return,
+            // The line about the Wi-Fi, above the list.
+            Act::Confirm if self.dl_wifi => return self.download_action("", "wifi"),
+            Act::Down if self.dl_wifi => { self.dl_wifi = false; audio::play(Sound::Move); }
+            Act::Up | Act::Left | Act::Right | Act::Options if self.dl_wifi => return,
+            Act::Up if sel == 0 && self.faster_wifi.is_some() => { (self.dl_wifi, self.dl_btn) = (true, -1); audio::play(Sound::Move); }
             // As a console's: ▴ ▾ go through the list, ✕ does what matters now, ▸ goes to the row's
             // ··· (or the Options button straight away), which has everything else.
             Act::Up => return self.select_download(sel.saturating_sub(1), false),

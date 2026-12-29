@@ -178,6 +178,8 @@ static DOWNLOADER: std::sync::LazyLock<ureq::Agent> = std::sync::LazyLock::new(|
         .user_agent(crate::util::USER_AGENT)
         .timeout_connect(std::time::Duration::from_secs(15))
         .timeout_read(std::time::Duration::from_secs(60))
+        // Used now and then: a connection kept for the next time would only be found closed.
+        .max_idle_connections(0)
         .build()
 });
 
