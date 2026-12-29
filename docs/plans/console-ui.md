@@ -16,7 +16,7 @@ ring's weight or the durations of its motion, so all of those are [J].
 
 | Token | Today | Change |
 |---|---|---|
-| Type | 30 different sizes, 11 to 104 px | `Type`: title 40, head 28, body 24, label 22, sub 19, hint 17, small 15. New and reworked screens use only these [J] |
+| Type | 30 different sizes, 11 to 104 px | `Type`: title 40, head 28, body 24, label 22, sub 19, hint 18, small 15. New and reworked screens use only these [J] |
 | Focus, tiles | white ring touching the art, wide blue halo | thin white ring with a gap round the item, faint white glow [J] |
 | Focus, rows | three looks: outline, solid white, blue tint | one: outline and a light fill, everywhere a list is [J] |
 | Focus, buttons | white fill, blue halo | white fill, ring with a gap [J] |
@@ -57,17 +57,17 @@ Order and names after [S1]; what doesn't apply to a launcher on a PC is left out
 | Guide, health, other information | not present: nothing to show | |
 | Accessibility [S2] | Accessibility | one: reduce motion, text size, bigger focus |
 | Network | Network | Internet (SwarmPlayOS), VPN (was inside Downloads) |
-| Users and accounts | Users | Profile, Who's playing |
+| Users and accounts | Users | Profile, Who plays here |
 | Family and parental controls | not present: no accounts to enforce it | |
-| System | System | Software and updates, Language, Start-up, Remote play (was a category; it is under System on the console too), This PC |
+| System | System | Software and updates, Language, Start-up, Remote play (was a category; it is under System on the console too), About |
 | Storage | Storage | one |
 | Sound | Sound | Volume and output, SwarmPlay's sounds |
 | Screen and video | Screen and video | Video output, PS5 games, Frame generation |
-| Accessories | Controllers | Bluetooth (SwarmPlayOS), General |
-| Saved data and game settings | Games | Game folders, Playing, Emulator (was "Advanced") |
+| Accessories | Controllers | General, Bluetooth (SwarmPlayOS) |
+| Saved data and game settings | Games | Your games, Playing, PS5 emulator (was "Advanced") |
 | Voice command | not present: nothing to command | |
 | Notifications | Notifications | Pop-ups, What lets you know |
-| Captures and broadcasts | Captures and overlay | one |
+| Captures and broadcasts | Captures and overlay | In-game overlay, Captures |
 | - | Downloads, Theme | SwarmPlay's own; one page each |
 
 Console settings that are missing and would need a feature behind them, so no row is added for them:
