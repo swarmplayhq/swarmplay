@@ -152,14 +152,22 @@ fn num_in(lang: Lang, x: f64, places: usize) -> String {
     }
 }
 
-/// The clock: "9:05 PM" in English, "21:05" in Portuguese.
-pub fn clock(h: u32, m: u32) -> String { clock_in(current(), h, m) }
+/// Settings → System → Language → Clock: "Automatic" (the language's), "12" or "24", as the config
+/// keeps it. Every time shown goes through `clock`, so it's set once, here.
+pub const CLOCKS: [&str; 3] = ["Automatic", "12", "24"];
+static CLOCK: AtomicU8 = AtomicU8::new(0);
 
-fn clock_in(lang: Lang, h: u32, m: u32) -> String {
-    match lang {
-        Lang::En => format!("{}:{m:02} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "AM" } else { "PM" }),
-        Lang::PtBr => format!("{h:02}:{m:02}"),
-    }
+pub fn set_clock(format: &str) {
+    CLOCK.store(CLOCKS.iter().position(|c| *c == format).unwrap_or(0) as u8, Ordering::Relaxed);
+}
+
+/// The time of day: "9:05 PM" in English, "21:05" in Portuguese, or as Settings says.
+pub fn clock(h: u32, m: u32) -> String { clock_in(current(), CLOCK.load(Ordering::Relaxed), h, m) }
+
+fn clock_in(lang: Lang, format: u8, h: u32, m: u32) -> String {
+    if format == 1 || (format == 0 && lang == Lang::En) {
+        format!("{}:{m:02} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "AM" } else { "PM" })
+    } else { format!("{h:02}:{m:02}") }
 }
 
 /// A month's short name (1–12), as dates show it.
@@ -240,13 +248,23 @@ mod tests {
     }
 
     #[test]
+    fn the_clock_someone_chose_wins_over_the_languages() {
+        for lang in Lang::ALL {
+            assert_eq!(clock_in(lang, 1, 21, 5), "9:05 PM");
+            assert_eq!(clock_in(lang, 1, 12, 0), "12:00 PM");
+            assert_eq!(clock_in(lang, 2, 21, 5), "21:05");
+            assert_eq!(clock_in(lang, 2, 0, 0), "00:00");
+        }
+    }
+
+    #[test]
     fn formats_follow_each_language() {
         assert_eq!(num_in(Lang::En, 21.64, 1), "21.6");
         assert_eq!(num_in(Lang::PtBr, 21.64, 1), "21,6");
-        assert_eq!(clock_in(Lang::En, 21, 5), "9:05 PM");
-        assert_eq!(clock_in(Lang::En, 0, 0), "12:00 AM");
-        assert_eq!(clock_in(Lang::PtBr, 21, 5), "21:05");
-        assert_eq!(clock_in(Lang::PtBr, 7, 30), "07:30");
+        assert_eq!(clock_in(Lang::En, 0, 21, 5), "9:05 PM");
+        assert_eq!(clock_in(Lang::En, 0, 0, 0), "12:00 AM");
+        assert_eq!(clock_in(Lang::PtBr, 0, 21, 5), "21:05");
+        assert_eq!(clock_in(Lang::PtBr, 0, 7, 30), "07:30");
         assert_eq!(date_in(Lang::En, 2026, "Oct", 30), "Oct 30, 2026");
         assert_eq!(date_in(Lang::PtBr, 2026, &pt().translate("Oct", None), 30), "30 de out. de 2026");
     }

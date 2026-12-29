@@ -54,6 +54,18 @@ def settings_steps():
     # Text size up to Largest, Bigger focus highlight on; then both back.
     steps.append(("09b2-access-bigger", ["Down", "Return", "Return", "Down", "Return", "sleep:1"]))
     steps.append(("09b3-access-back", ["Return", "Up", "Return", "sleep:0.6"]))
+    # High contrast and Bold text on, and what they do to Settings, Home, a game, the Control Center,
+    # the Store and Downloads; then both back.
+    page("09b4-contrast", "accessibility", None, ["Down", "Down", "Down", "Return", "Down", "Return"])
+    steps += [("09b5-contrast-settings", HOME + ["s", "sleep:1"]),
+              ("09b6-contrast-home", HOME + ["End", "Left", "sleep:1.2"]),
+              ("09b6b-contrast-welcome", HOME + ["Right", "sleep:0.4", "Left", "Down", "sleep:1"]),
+              ("09b7-contrast-hub", HOME + ["End", "Left", "sleep:0.8", "Down", "Down", "Return", "sleep:1.5"]),
+              ("09b8-contrast-control-center", HOME + ["F1", "sleep:1.4"]),
+              ("09b8b-contrast-downloads", HOME + ["ctrl+d", "sleep:1.5"]),
+              ("09b8c-contrast-store", HOME + ["Return", "sleep:2"]),
+              ("09b8d-contrast-menu", HOME + ["End", "Left", "sleep:0.8", "o", "sleep:0.8"])]
+    page("09b9-contrast-back", "accessibility", None, ["Down", "Down", "Down", "Return", "Down", "Return"])
     page("09c-network-vpn", "network")
     page("09d-users-profile", "users", 0)
     page("09d2-users-players", "users", 1)
@@ -62,15 +74,27 @@ def settings_steps():
     # The language switched live, then back.
     page("09e2-system-language", "system", 1, ["Right", "sleep:1"])
     steps.append(("09e3-language-back", ["Left", "sleep:0.8"]))
+    # The clock in 24 hours, on Home's top bar; then Automatic again.
+    page("09e3b-system-clock", "system", 1, ["Down", "Right", "Right"])
+    steps.append(("09e3c-clock-home", HOME))
+    page("09e3d-clock-back", "system", 1, ["Down", "Left", "Left"])
     page("09e4-system-startup", "system", 2)
+    page("09e5-system-reset", "system", 2, ["Down", "Down", "Down"])
+    steps += [("09e6-system-reset-card", ["Return", "sleep:0.8"]),                     # asked first, on Cancel
+              ("09e7-system-reset-left", ["Escape", "sleep:0.8"])]
+    # Power saving (powerprofilesctl and busctl are stand-ins: nothing here reaches the real PC).
+    page("09f-system-power", "system", 3)
+    steps += [("09f2-system-sleep-timer", ["Down", "Down", "Right", "sleep:0.8"]),
+              ("09f3-system-power-rest", ["Left", "Down", "Right", "sleep:0.4", "Down", "Return", "sleep:1"])]
     # Remote play (SWARMPLAY_REMOTE_DEMO): on, a device paired; another waiting opens its PIN card.
-    page("09i-remote", "system", 3, ["Return", "sleep:0.4"])
+    page("09i-remote", "system", 4, ["Return", "sleep:0.4"])
     steps += [("09j-remote-pin", ["sleep:3.5", "1", "2", "sleep:0.6"]),
               ("09j2-remote-paired", ["3", "4", "sleep:0.5"]),                       # the last digit pairs: a tick
               ("09k-remote-after", ["sleep:1.6"]),                                   # the card goes by itself
               ("09k2-remote-outside-home", ["Down"] * 5 + ["sleep:0.8"]),             # Outside home, Power
               ("09k3-remote-advanced", ["Down"] * 3 + ["Return", "sleep:0.4", "Down", "Down", "sleep:0.8"])]  # Advanced, unfolded
-    page("09l-system-about", "system", 4)
+    page("09l-system-about", "system", 5)
+    steps.append(("09l2-system-about-end", ["Down"] * 9 + ["sleep:0.8"]))
     page("09m-storage", "storage")
     steps += [("09m2-storage-drives", ["Down"] * 5 + ["Return", "sleep:0.9"]),       # Add a place: the drives
               ("09m3-storage-folders", ["Return", "sleep:0.8", "Down", "sleep:0.4"]),  # Home folder: its folders
@@ -79,6 +103,7 @@ def settings_steps():
     page("09o-sound", "sound", 0)
     page("09o2-sound-effects", "sound", 1)
     page("09p-screen-output", "screen", 0, ["Down"])
+    steps.append(("09p1-screen-brightness", ["Down", "Right", "sleep:0.8"]))
     page("09p2-screen-ps5", "screen", 1)
     page("09p3-screen-frames", "screen", 2)
     page("09q-controllers", "controllers")
@@ -170,9 +195,12 @@ STEPS = [
     ("11h-remote-ended", ["Return", "sleep:1.2"]),
     ("12-power", ["Escape", "sleep:0.6", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6"]),  # Control Center → Power
     # Restart SwarmPlay, asked first: what stops meanwhile.
-    ("12a-restart-card", ["Down", "Down", "Down", "Return", "sleep:0.7"]),      # Restart SwarmPlay (after rest mode and the PC's own)
+    ("12a-restart-card", ["Down", "Down", "Down", "Down", "Return", "sleep:0.7"]),      # Restart SwarmPlay (after rest mode and the PC's own)
     # Turn off the PC: the card, on Cancel (systemctl is a stand-in here anyway).
-    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.7"]),
+    ("12a2-turn-off-card", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Down", "Return", "sleep:0.7"]),
+    # The sleep timer, from the Power menu: its choices, then 30 minutes chosen.
+    ("12a3-sleep-timer-menu", ["Escape", "sleep:0.5", "F1", "sleep:0.9", "Down"] + ["Right"] * 10 + ["Return", "sleep:0.6", "Down", "Return", "sleep:0.8"]),
+    ("12a4-sleep-timer-set", ["Down", "Return", "sleep:0.8"]),
     ("12b-notifications", ["Escape", "sleep:0.4", "Escape", "sleep:0.5", "F1", "sleep:0.9", "Right", "Right", "Return", "sleep:0.9"]),  # Control Center → the list
     ("12b2-notifications-down", ["Down", "Down", "sleep:0.8"]),   # the outline glided two rows down
     # F1 held: Home, from the list.
@@ -354,6 +382,21 @@ esac
 exit 0
 """)
     (stubs / "pactl").chmod(0o755)
+    # A stand-in laptop for Settings → Power saving: three profiles, a battery that can stop charging at
+    # 80%. Only stand-ins may be asked to change anything (a key gone astray must not dim the real screen).
+    (stubs / "powerprofilesctl").write_text("""#!/bin/sh
+[ "$1" = list ] && printf '  performance:\\n    CpuDriver:\\tamd_pstate\\n\\n* balanced:\\n    CpuDriver:\\tamd_pstate\\n\\n  power-saver:\\n    CpuDriver:\\tamd_pstate\\n'
+exit 0
+""")
+    (stubs / "busctl").write_text("""#!/bin/sh
+case "$*" in
+  *EnumerateDevices*) echo 'ao 1 "/org/freedesktop/UPower/devices/battery_BAT0"' ;;
+  *get-property*ChargeThreshold*) printf 'b true\\nb true\\nb false\\nu 80\\n' ;;
+esac
+exit 0
+""")
+    for tool in ("powerprofilesctl", "busctl"):
+        (stubs / tool).chmod(0o755)
     # Its own runtime folder (the command socket: never the real SwarmPlay's), pictures folder and
     # desktop (an X11 one: no GNOME helper, no session bus).
     (work / "run").mkdir(mode=0o700)

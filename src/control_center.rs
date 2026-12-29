@@ -223,6 +223,8 @@ impl App {
             "remote_end" => { audio::play(Sound::Select); self.stream_stop() }
             "remote_settings" => self.run_note_action(&crate::toast::Action::Settings(crate::remote_ui::SECTION.into())),
             "power_rest" => self.power_ask(crate::os::power::Power::Rest),
+            "sleep_timer" => self.open_sleep_timer_menu(),
+            t if t.starts_with("timer_") => self.sleep_timer_choice(t),
             "power_off" => self.power_ask(crate::os::power::Power::ShutDown),
             "power_restart" => self.power_ask(crate::os::power::Power::Restart),
             "app_restart" => self.power_ask(crate::os::power::Power::App),
@@ -237,10 +239,10 @@ impl App {
 pub(crate) fn power_menu(on_os: bool) -> Vec<(&'static str, String)> {
     use tr::tr;
     if on_os {
-        vec![("power_rest", tr!("Enter rest mode")), ("power_off", tr!("Turn off")), ("power_restart", tr!("Restart")),
+        vec![("power_rest", tr!("Enter rest mode")), ("sleep_timer", tr!("Sleep timer")), ("power_off", tr!("Turn off")), ("power_restart", tr!("Restart")),
             ("app_restart", tr!("Restart SwarmPlay"))]
     } else {
-        vec![("power_rest", tr!("Enter rest mode")), ("power_off", tr!("Turn off the PC")), ("power_restart", tr!("Restart the PC")),
+        vec![("power_rest", tr!("Enter rest mode")), ("sleep_timer", tr!("Sleep timer")), ("power_off", tr!("Turn off the PC")), ("power_restart", tr!("Restart the PC")),
             ("app_restart", tr!("Restart SwarmPlay")), ("quit", tr!("Quit SwarmPlay"))]
     }
 }
@@ -299,9 +301,9 @@ mod tests {
     #[test]
     fn the_power_menu_turns_a_desktop_pc_off_as_a_console_does() {
         let ids = |os| power_menu(os).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
-        assert_eq!(ids(false), ["power_rest", "power_off", "power_restart", "app_restart", "quit"]);
+        assert_eq!(ids(false), ["power_rest", "sleep_timer", "power_off", "power_restart", "app_restart", "quit"]);
         assert_eq!(power_menu(false).iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>(),
-            ["Enter rest mode", "Turn off the PC", "Restart the PC", "Restart SwarmPlay", "Quit SwarmPlay"]);
-        assert_eq!(ids(true), ["power_rest", "power_off", "power_restart", "app_restart"], "SwarmPlayOS: nothing to quit to");
+            ["Enter rest mode", "Sleep timer", "Turn off the PC", "Restart the PC", "Restart SwarmPlay", "Quit SwarmPlay"]);
+        assert_eq!(ids(true), ["power_rest", "sleep_timer", "power_off", "power_restart", "app_restart"], "SwarmPlayOS: nothing to quit to");
     }
 }

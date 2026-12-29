@@ -65,6 +65,8 @@ pub enum Action {
     Library,
     /// A screenshot or recording, in the Media gallery.
     Media(String),
+    /// Rest mode is a minute away (the sleep timer, src/os/power_ui.rs): stay on instead.
+    StayOn,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -415,6 +417,7 @@ impl App {
             Action::Restart => self.power_ask(crate::os::power::Power::App),
             Action::Settings(key) => self.open_settings_at(key),
             Action::Library => self.switch_view(1, true),
+            Action::StayOn => self.sleep_timer_stay(),
         }
     }
 

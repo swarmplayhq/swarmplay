@@ -65,6 +65,9 @@ pub struct OvState {
     /// SwarmPlay counts as 1) and Bigger focus highlight.
     pub text_k: f32,
     pub big_focus: bool,
+    /// And High contrast and Bold text.
+    pub high_contrast: bool,
+    pub bold_text: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -131,6 +134,8 @@ pub fn apply(w: &OverlayWindow, s: &OvState) {
     if s.glow != 0 { theme.set_glow(slint::Color::from_argb_encoded(s.glow)); }
     w.global::<crate::MotionPrefs>().set_k(if s.reduce_motion { 0.0 } else { 1.0 });
     w.global::<crate::FocusPrefs>().set_big(s.big_focus);
+    w.global::<crate::LookPrefs>().set_contrast(s.high_contrast);
+    w.global::<crate::LookPrefs>().set_bold(s.bold_text);
     let text_k = if s.text_k > 0.0 { s.text_k } else { 1.0 };
     TEXT_K.store(text_k.to_bits(), std::sync::atomic::Ordering::Relaxed);
     let sc = w.global::<crate::S>();

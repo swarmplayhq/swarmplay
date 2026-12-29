@@ -7246,3 +7246,199 @@ msgstr ""
 #: src/settings.rs
 msgid "Microphone"
 msgstr ""
+
+#: src/settings.rs
+msgid "High contrast"
+msgstr ""
+
+#: src/settings.rs
+msgid "Solid panels, brighter words and stronger outlines"
+msgstr ""
+
+#: src/settings.rs
+msgid "Bold text"
+msgstr ""
+
+#: src/settings.rs
+msgid "Heavier letters on every screen and over your games"
+msgstr ""
+
+#: src/settings.rs
+msgid "Press to check again, after a new driver for example"
+msgstr ""
+
+#: src/about.rs
+msgid "12-hour"
+msgstr ""
+
+#: src/about.rs
+msgid "24-hour"
+msgstr ""
+
+#: src/about.rs
+msgid "Clock"
+msgstr ""
+
+#: src/about.rs
+msgid "Automatic follows the language"
+msgstr ""
+
+#: src/about.rs
+msgid "SwarmPlay version"
+msgstr ""
+
+#: src/about.rs
+msgid "Kernel"
+msgstr ""
+
+#: src/about.rs
+msgid "Processor"
+msgstr ""
+
+#: src/about.rs
+msgid "{n} core"
+msgid_plural "{n} cores"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/about.rs
+msgid "Memory"
+msgstr ""
+
+#: src/about.rs
+msgid "Graphics card"
+msgstr ""
+
+#: src/about.rs
+msgid "Graphics driver"
+msgstr ""
+
+#: src/about.rs
+msgid "IP address"
+msgstr ""
+
+#: src/about.rs
+msgid "Reset settings"
+msgstr ""
+
+#: src/about.rs
+msgid "Every setting as it came · games, downloads, saves and users stay"
+msgstr ""
+
+#: src/about.rs
+msgid "Nothing changed: couldn't keep a copy of the settings ({e})"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Reset settings?"
+msgstr ""
+
+#: src/os/power.rs
+msgid "Every setting goes back to how it came, and SwarmPlay starts again. Your games, downloads, saves and users stay, with your folders, VPN and remote play."
+msgstr ""
+
+#: src/os/power.rs
+msgid "Reset"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "In {n} hour"
+msgid_plural "In {n} hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/os/power_ui.rs
+msgid "In {m} minutes"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "When downloads finish"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Power saver"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Balanced"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode in 1 minute"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Open this notification to keep the PC on"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode waits"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Something is downloading again"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "The PC stays on"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "The sleep timer is off"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode at {}"
+msgstr ""
+
+#: src/os/power_ui.rs src/control_center.rs
+msgid "Sleep timer"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode once the downloads finish"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Keep the screen on while playing"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "A controller doesn't count as activity for the PC, which could turn the screen off in the middle of a game"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Stay awake while downloading"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "The PC doesn't go to sleep by itself while games download or install · the screen can still turn off"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Rest mode by itself, a game and all · you're told a minute before"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Performance profile"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Performance runs games faster · Power saver is quieter and lasts longer on the battery"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Battery charge limit"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Stops charging at {end}%: a laptop that stays plugged in keeps its battery healthy for longer"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "Brightness"
+msgstr ""
+
+#: src/os/power_ui.rs
+msgid "This laptop's own screen · ◂ ▸ change it"
+msgstr ""

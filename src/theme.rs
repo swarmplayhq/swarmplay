@@ -111,13 +111,15 @@ impl App {
     }
 
     /// Settings → Accessibility, live: Reduce motion (every animation's length, ui/theme.slint
-    /// Motion.k), Text size (S.t) and Bigger focus highlight (FocusPrefs.big); the overlay's
-    /// windows follow.
+    /// Motion.k), Text size (S.t), Bigger focus highlight (FocusPrefs.big), High contrast and Bold
+    /// text (LookPrefs); the overlay's windows follow.
     pub fn apply_access(&self) {
-        let (reduce, big) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus) };
+        let (reduce, big, contrast, bold) = { let c = self.cfg.lock().unwrap(); (c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
         let ui = self.ui();
         ui.global::<crate::MotionPrefs>().set_k(if reduce { 0.0 } else { 1.0 });
         ui.global::<crate::FocusPrefs>().set_big(big);
+        ui.global::<crate::LookPrefs>().set_contrast(contrast);
+        ui.global::<crate::LookPrefs>().set_bold(bold);
         ui.global::<crate::S>().set_t(self.scale.max(crate::present::TEXT_SCALE_MIN) * self.text_k());
         self.ov_style();
     }

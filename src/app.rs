@@ -656,6 +656,8 @@ pub struct App {
     pub ov_toast_shown: bool,
     pub last_capture: Option<String>,
     pub power: crate::os::power::PowerAsk,
+    /// The sleep timer, and the profile, charge limit and brightness as last read (src/os/power_ui.rs).
+    pub energy: crate::os::power_ui::Energy,
     /// This PC's processor, memory and graphics (read in the background at start).
     pub pc: Option<crate::pc::Reading>,
     pub pc_checking: bool,
@@ -858,6 +860,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
     { let mut c = cfg.lock().unwrap(); if crate::storage::follow_drives(&mut c, &crate::storage::mounted_drives(), std::path::Path::exists) { c.save(); } }
     // Before anything is written for the window: every text from here on is in this language.
     crate::i18n::set_lang(crate::i18n::Lang::from_config(&cfg.lock().unwrap().language));
+    crate::i18n::set_clock(&cfg.lock().unwrap().clock_format);
     audio::init();
     audio::set_volume(cfg.lock().unwrap().ui_volume());
 
@@ -1083,6 +1086,7 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         ov_toast_shown: false,
         last_capture: None,
         power: Default::default(),
+        energy: Default::default(),
         pc: None,
         pc_checking: false,
         boot: Default::default(),
@@ -2466,6 +2470,7 @@ impl App {
         self.record_check();
         self.gs_tick();
         if self.recording.is_some() && self.ov_open { self.ov_push(); }
+        self.energy_tick();
         self.push_installs();
         self.auto_install();
         self.push_downloads();

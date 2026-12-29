@@ -1,4 +1,4 @@
-import { Motion, MotionPrefs, FocusPrefs, S, Theme, Icons, Zone } from "theme.slint";
+import { Motion, MotionPrefs, FocusPrefs, LookPrefs, S, Theme, Icons, Zone } from "theme.slint";
 import { Intro } from "intro.slint";
 import { HintBar, BackButton } from "widgets.slint";
 import { DownloadsPage, DownloadConsent, DownloadPanel } from "downloads.slint";
@@ -24,7 +24,7 @@ import { OsInstallScreen } from "screens/os-install.slint";
 import { SearchKeyboard, WifiJoinScreen } from "screens/keyboards.slint";
 import { RemoteCard } from "screens/remote.slint";
 
-export { S, Theme, Zone, MotionPrefs, FocusPrefs }
+export { S, Theme, Zone, MotionPrefs, FocusPrefs, LookPrefs }
 export { AppState } from "state.slint";
 export { OverlayWindow } from "overlay.slint";
 
@@ -32,7 +32,7 @@ export component AppWindow inherits Window {
     title: "SwarmPlay";
     icon: @image-url("../assets/icons/app-icon.svg");
     background: Theme.bg;
-    default-font-family: "Inter";
+    default-font-family: LookPrefs.font;
     default-font-size: (22px * S.k);
     // No preferred size: the window's size comes from the window manager / place_window, and the
     // UI scale follows it (see App::fit_scale). A preferred size would fight every rescale.

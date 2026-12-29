@@ -357,6 +357,14 @@ impl App {
         r.on = cfg.big_focus;
         r.help = tr!("A thicker outline and a brighter glow around what's selected").into();
         rows.push((SId::BigFocus, r));
+        let mut r = row(2, &tr!("High contrast"));
+        r.on = cfg.high_contrast;
+        r.help = tr!("Solid panels, brighter words and stronger outlines").into();
+        rows.push((SId::HighContrast, r));
+        let mut r = row(2, &tr!("Bold text"));
+        r.on = cfg.bold_text;
+        r.help = tr!("Heavier letters on every screen and over your games").into();
+        rows.push((SId::BoldText, r));
 
         header(&mut rows, "USERS");
         let mut r = row(4, &tr!("Your name"));
@@ -388,8 +396,8 @@ impl App {
         rows.extend(self.update_rows(&cfg));
         rows.extend(os_update);
         rows.extend(self.energy_rows(&cfg));
-        rows.extend(self.about_rows(&cfg));
         rows.push((SId::ThisPc, self.this_pc_row()));
+        rows.extend(self.about_rows(&cfg));
         // On a desktop only: SwarmPlayOS's session starts the launcher, and its window never closes.
         if !crate::os::system::on_os() {
             let mut r = row(2, &tr!("Start with the computer"));
@@ -404,6 +412,7 @@ impl App {
         let mut r = row(4, &tr!("Set up again"));
         r.help = tr!("The first-run setup: language, text size, where games go, your name and avatar").into();
         rows.push((SId::RunSetup, r));
+        rows.push(self.reset_row());
 
         // KytyPS5's own options: a page of Games.
         header(&mut rows, "ADVANCED");
@@ -1192,12 +1201,15 @@ impl App {
                     return self.note_setting(SId::StartWithPc, &tr!("Couldn't change it: {error}", error = e), 2);
                 }
             }
-            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus | SId::KeepRunning => {
+            SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::OverlayPause | SId::WineSdlPads | SId::ReduceMotion | SId::BigFocus | SId::KeepRunning
+                | SId::HighContrast | SId::BoldText => {
                 let on = dir > 0;
                 self.save_cfg(|c| match id {
                     SId::KeepRunning => c.keep_running = on,
                     SId::ReduceMotion => c.reduce_motion = on,
                     SId::BigFocus => c.big_focus = on,
+                    SId::HighContrast => c.high_contrast = on,
+                    SId::BoldText => c.bold_text = on,
                     SId::WineSdlPads => c.wine_xinput_pads = on,
                     SId::OverlayPause => c.overlay_pause = on,
                     SId::Fullscreen => c.fullscreen = on,
@@ -1206,7 +1218,7 @@ impl App {
                     SId::AutoUpdate => (c.app_auto_update, c.kyty_auto_update, c.shad_auto_update) = (on, on, on),
                     _ => {}
                 });
-                if matches!(id, SId::ReduceMotion | SId::BigFocus) { self.apply_access(); }
+                if matches!(id, SId::ReduceMotion | SId::BigFocus | SId::HighContrast | SId::BoldText) { self.apply_access(); }
                 if id == SId::AutoUpdate && on {
                     self.kyty_check(false);
                     self.shad_tick();
@@ -1270,7 +1282,7 @@ impl App {
             }
             SId::Fullscreen | SId::Amd | SId::ReturnOnExit | SId::AutoUpdate | SId::SeedCompleted | SId::VpnOnly | SId::SoundMute
                 | SId::OverlayPause | SId::WineSdlPads | SId::HomeMusic | SId::GameGamescope | SId::ReduceMotion | SId::BigFocus
-                | SId::StartWithPc | SId::KeepRunning => {
+                | SId::StartWithPc | SId::KeepRunning | SId::HighContrast | SId::BoldText => {
                 let on = self.settings_rows[i].on;
                 self.settings_change(i, if on { -1 } else { 1 });
             }
@@ -1425,11 +1437,13 @@ impl App {
         }
         .into();
         r.value_kind = if ps5 == Verdict::Good && ps4 == Verdict::Good { 1 } else if matches!((&ps5, &ps4), (Verdict::No(_), _) | (_, Verdict::No(_))) { 2 } else { 0 };
-        // The first thing holding it back, in words.
+        // The first thing holding it back, in words (the parts themselves are the lines under it).
+        r.hint = Default::default();
+        r.help = tr!("Press to check again, after a new driver for example").into();
         if let Some((v, p)) = [(&ps5, Platform::Ps5), (&ps4, Platform::Ps4)].into_iter().find(|(v, _)| matches!(v, Verdict::No(_)))
             .or_else(|| [(&ps5, Platform::Ps5), (&ps4, Platform::Ps4)].into_iter().find(|(v, _)| matches!(v, Verdict::Slow(_))))
         {
-            r.hint = format!("{} · {}", crate::pc_ui::explain(v, p), r.hint).into();
+            r.hint = crate::pc_ui::explain(v, p).into();
         }
         r
     }

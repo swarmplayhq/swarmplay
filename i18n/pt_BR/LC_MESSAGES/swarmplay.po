@@ -7069,6 +7069,202 @@ msgstr "Imagem do jogo"
 msgid "Microphone"
 msgstr "Microfone"
 
+#: src/settings.rs
+msgid "High contrast"
+msgstr "Alto contraste"
+
+#: src/settings.rs
+msgid "Solid panels, brighter words and stronger outlines"
+msgstr "Painéis sólidos, textos mais claros e contornos mais fortes"
+
+#: src/settings.rs
+msgid "Bold text"
+msgstr "Texto em negrito"
+
+#: src/settings.rs
+msgid "Heavier letters on every screen and over your games"
+msgstr "Letras mais grossas em todas as telas e sobre os jogos"
+
+#: src/settings.rs
+msgid "Press to check again, after a new driver for example"
+msgstr "Pressione para verificar de novo, depois de trocar o driver, por exemplo"
+
+#: src/about.rs
+msgid "12-hour"
+msgstr "12 horas"
+
+#: src/about.rs
+msgid "24-hour"
+msgstr "24 horas"
+
+#: src/about.rs
+msgid "Clock"
+msgstr "Relógio"
+
+#: src/about.rs
+msgid "Automatic follows the language"
+msgstr "Automático segue o idioma"
+
+#: src/about.rs
+msgid "SwarmPlay version"
+msgstr "Versão do SwarmPlay"
+
+#: src/about.rs
+msgid "Kernel"
+msgstr "Kernel"
+
+#: src/about.rs
+msgid "Processor"
+msgstr "Processador"
+
+#: src/about.rs
+msgid "{n} core"
+msgid_plural "{n} cores"
+msgstr[0] "{n} núcleo"
+msgstr[1] "{n} núcleos"
+
+#: src/about.rs
+msgid "Memory"
+msgstr "Memória"
+
+#: src/about.rs
+msgid "Graphics card"
+msgstr "Placa de vídeo"
+
+#: src/about.rs
+msgid "Graphics driver"
+msgstr "Driver de vídeo"
+
+#: src/about.rs
+msgid "IP address"
+msgstr "Endereço IP"
+
+#: src/about.rs
+msgid "Reset settings"
+msgstr "Redefinir as configurações"
+
+#: src/about.rs
+msgid "Every setting as it came · games, downloads, saves and users stay"
+msgstr "Tudo como veio · jogos, downloads, saves e usuários ficam"
+
+#: src/about.rs
+msgid "Nothing changed: couldn't keep a copy of the settings ({e})"
+msgstr "Nada mudou: não foi possível guardar uma cópia das configurações ({e})"
+
+#: src/os/power.rs
+msgid "Reset settings?"
+msgstr "Redefinir as configurações?"
+
+#: src/os/power.rs
+msgid "Every setting goes back to how it came, and SwarmPlay starts again. Your games, downloads, saves and users stay, with your folders, VPN and remote play."
+msgstr "Todas as configurações voltam a ser como vieram e o SwarmPlay reinicia. Seus jogos, downloads, saves e usuários ficam, assim como suas pastas, a VPN e o jogo remoto."
+
+#: src/os/power.rs
+msgid "Reset"
+msgstr "Redefinir"
+
+#: src/os/power_ui.rs
+msgid "In {n} hour"
+msgid_plural "In {n} hours"
+msgstr[0] "Em {n} hora"
+msgstr[1] "Em {n} horas"
+
+#: src/os/power_ui.rs
+msgid "In {m} minutes"
+msgstr "Em {m} minutos"
+
+#: src/os/power_ui.rs
+msgid "When downloads finish"
+msgstr "Quando os downloads terminarem"
+
+#: src/os/power_ui.rs
+msgid "Power saver"
+msgstr "Economia de energia"
+
+#: src/os/power_ui.rs
+msgid "Balanced"
+msgstr "Equilibrado"
+
+#: src/os/power_ui.rs
+msgid "Rest mode in 1 minute"
+msgstr "Modo de descanso em 1 minuto"
+
+#: src/os/power_ui.rs
+msgid "Open this notification to keep the PC on"
+msgstr "Abra esta notificação para manter o PC ligado"
+
+#: src/os/power_ui.rs
+msgid "Rest mode waits"
+msgstr "O modo de descanso espera"
+
+#: src/os/power_ui.rs
+msgid "Something is downloading again"
+msgstr "Há um download em andamento de novo"
+
+#: src/os/power_ui.rs
+msgid "The PC stays on"
+msgstr "O PC continua ligado"
+
+#: src/os/power_ui.rs
+msgid "The sleep timer is off"
+msgstr "O timer de descanso está desativado"
+
+#: src/os/power_ui.rs
+msgid "Rest mode at {}"
+msgstr "Modo de descanso às {}"
+
+#: src/os/power_ui.rs src/control_center.rs
+msgid "Sleep timer"
+msgstr "Timer de descanso"
+
+#: src/os/power_ui.rs
+msgid "Rest mode once the downloads finish"
+msgstr "Modo de descanso quando os downloads terminarem"
+
+#: src/os/power_ui.rs
+msgid "Keep the screen on while playing"
+msgstr "Manter a tela ligada durante o jogo"
+
+#: src/os/power_ui.rs
+msgid "A controller doesn't count as activity for the PC, which could turn the screen off in the middle of a game"
+msgstr "O PC não percebe o uso do controle e poderia apagar a tela no meio do jogo"
+
+#: src/os/power_ui.rs
+msgid "Stay awake while downloading"
+msgstr "Ficar ligado durante os downloads"
+
+#: src/os/power_ui.rs
+msgid "The PC doesn't go to sleep by itself while games download or install · the screen can still turn off"
+msgstr "O PC não entra em descanso sozinho enquanto baixa ou instala jogos · a tela ainda pode apagar"
+
+#: src/os/power_ui.rs
+msgid "Rest mode by itself, a game and all · you're told a minute before"
+msgstr "O PC entra no modo de descanso sozinho, mesmo com um jogo aberto · você recebe um aviso um minuto antes"
+
+#: src/os/power_ui.rs
+msgid "Performance profile"
+msgstr "Perfil de desempenho"
+
+#: src/os/power_ui.rs
+msgid "Performance runs games faster · Power saver is quieter and lasts longer on the battery"
+msgstr "Desempenho roda os jogos mais rápido · Economia de energia é mais silenciosa e faz a bateria durar mais"
+
+#: src/os/power_ui.rs
+msgid "Battery charge limit"
+msgstr "Limite de carga da bateria"
+
+#: src/os/power_ui.rs
+msgid "Stops charging at {end}%: a laptop that stays plugged in keeps its battery healthy for longer"
+msgstr "Para de carregar em {end}%: a bateria de um notebook que fica na tomada se conserva por mais tempo"
+
+#: src/os/power_ui.rs
+msgid "Brightness"
+msgstr "Brilho"
+
+#: src/os/power_ui.rs
+msgid "This laptop's own screen · ◂ ▸ change it"
+msgstr "A tela deste notebook · ◂ ▸ para mudar"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

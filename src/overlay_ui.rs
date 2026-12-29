@@ -159,6 +159,8 @@ impl App {
             w.global::<crate::Theme>().set_glow(t.get_glow());
             w.global::<crate::MotionPrefs>().set_k(main.global::<crate::MotionPrefs>().get_k());
             w.global::<crate::FocusPrefs>().set_big(main.global::<crate::FocusPrefs>().get_big());
+            w.global::<crate::LookPrefs>().set_contrast(main.global::<crate::LookPrefs>().get_contrast());
+            w.global::<crate::LookPrefs>().set_bold(main.global::<crate::LookPrefs>().get_bold());
         }
     }
 
@@ -427,7 +429,7 @@ impl App {
         let v = self.sound.volume;
         // The settings read once: a guard taken inside the struct below lives to its end, so a
         // second lock there (text_k() takes one too) would wait for itself, freezing the launcher.
-        let (hud, frames, reduce_motion, big_focus) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.framegen.clone(), c.reduce_motion, c.big_focus) };
+        let (hud, frames, reduce_motion, big_focus, high_contrast, bold_text) = { let c = self.cfg.lock().unwrap(); (c.perf_hud.clone(), c.framegen.clone(), c.reduce_motion, c.big_focus, c.high_contrast, c.bold_text) };
         let text_k = self.text_k();
         let (replay_ok, replay_sub) = self.replay_words();
         let (activity_title, activity_sub) = self.activity_words();
@@ -468,6 +470,8 @@ impl App {
             reduce_motion,
             text_k,
             big_focus,
+            high_contrast,
+            bold_text,
         }
     }
 

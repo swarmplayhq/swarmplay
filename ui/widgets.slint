@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData } from "theme.slint";
+import { Motion, LookPrefs, S, Theme, Icons, Ring, Type, Shape, ChipData, ActionData, WjKey, HintData } from "theme.slint";
 import { AppState } from "state.slint";
 
 // White focus ring with a faint halo, drawn around its parent with a little room between.
@@ -84,7 +84,8 @@ export component HintBar inherits Rectangle {
                 width: max(parent.height, cap.preferred-width + (root.pad && h.k.character-count == 1 ? 0px : 16px * S.t));
                 height: 30px * S.t;
                 border-radius: root.pad ? self.height / 2 : (7px * S.t);
-                background: #ffffff1f;
+                background: LookPrefs.contrast ? Theme.glass : #ffffff1f;
+                border-width: LookPrefs.contrast ? 1px : 0px; border-color: Theme.glass-line;
                 cap := Text { text: h.k; font-size: Type.small; font-weight: 600; color: Theme.text; }
             }
             hint-word := Text { text: h.l; font-size: Type.hint; color: ta-hint.has-hover ? Theme.text : Theme.text2; vertical-alignment: center;
@@ -147,13 +148,13 @@ export component KeyCap inherits Rectangle {
     in property <string> text;
     in property <bool> round;
     in property <color> fg: #ffffff;
-    in property <color> bg: #ffffff24;
+    in property <color> bg: Theme.glass;
     height: (30px * S.k);
     width: round ? (30px * S.k) : max((30px * S.k), t.preferred-width + (16px * S.k));
     border-radius: round ? (15px * S.k) : (8px * S.k);
     background: bg;
     border-width: 1px;
-    border-color: #ffffff1f;
+    border-color: Theme.glass-line;
     t := Text { text: root.text; font-size: (15px * S.k); font-weight: 700; color: root.fg; }
 }
 
@@ -211,9 +212,9 @@ export component KeyboardKey inherits Rectangle {
     width: unit * k.w + gap * (k.w - 1);
     border-radius: (12px * S.k);
     background: k.focused ? (root.glide ? transparent : k.accent ? Theme.accent : #ffffff)
-        : k.on ? #2f6fe0 : k.accent ? Theme.accent.with-alpha(0.35) : ta.has-hover ? #ffffff26 : #ffffff17;
+        : k.on ? #2f6fe0 : k.accent ? Theme.accent.with-alpha(0.35) : ta.has-hover ? #ffffff26 : LookPrefs.contrast ? Theme.glass : #ffffff17;
     border-width: k.focused && root.glide ? 0 : 1px;
-    border-color: k.on && !k.focused ? #8fb6ff66 : #ffffff12;
+    border-color: k.on && !k.focused ? #8fb6ff66 : LookPrefs.contrast ? Theme.glass-line : #ffffff12;
     drop-shadow-blur: k.focused && !root.glide ? (22px * S.k) : 0;
     drop-shadow-color: k.accent ? #0a6cffaa : Theme.glow;
     transform-scale: k.focused ? 1.06 : 1.0;
@@ -290,9 +291,9 @@ export component Chip inherits Rectangle {
     in property <ChipData> data;
     height: (40px * S.k);
     border-radius: (20px * S.k);
-    background: #ffffff17;
+    background: LookPrefs.contrast ? Theme.glass : #ffffff17;
     border-width: 1px;
-    border-color: #ffffff12;
+    border-color: LookPrefs.contrast ? Theme.glass-line : #ffffff12;
     HorizontalLayout {
         padding-left: (16px * S.k);
         padding-right: (16px * S.k);
@@ -348,9 +349,9 @@ export component Btn inherits Rectangle {
     clip: true;
     border-radius: h / 2;
     background: focused ? (data.danger ? Theme.danger : #ffffff)
-        : data.primary && !dim ? #ffffffeb : data.danger ? #ff5a6a2e : data.primary ? #ffffff38 : #ffffff24;
+        : data.primary && !dim ? #ffffffeb : data.danger ? #ff5a6a2e : data.primary && !LookPrefs.contrast ? #ffffff38 : Theme.glass;
     border-width: 1px;
-    border-color: data.danger && !focused ? #ff5a6a5a : #ffffff1a;
+    border-color: data.danger && !focused ? #ff5a6a5a : Theme.glass-line;
     animate background { duration: Motion.short; easing: Motion.standard; }
     row := HorizontalLayout {
         alignment: center;
@@ -428,7 +429,9 @@ export component Switch inherits Rectangle {
     width: (58px * S.k);
     height: (32px * S.k);
     border-radius: (16px * S.k);
-    background: on ? Theme.accent : #ffffff33;
+    background: on ? Theme.accent : LookPrefs.contrast ? Theme.glass : #ffffff33;
+    border-width: LookPrefs.contrast ? 2px * S.k : 0px;
+    border-color: Theme.text;
     animate background { duration: Motion.short; easing: Motion.standard; }
     Rectangle {
         x: on ? (30px * S.k) : (4px * S.k);

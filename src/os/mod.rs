@@ -7,8 +7,10 @@
 //! - system_ui: Settings → SYSTEM (internet, controllers and headsets, sound, updates, power)
 //! - wifi_join: the password for a Wi-Fi network, with an on-screen keyboard
 //! - power: "Restart now?" and "Shut down now?"
+//! - power_ui, inhibit (everywhere): Settings → System → Power saving, and keeping the PC awake
 //! - install: "Install SwarmPlayOS on this PC", on the SwarmPlayOS USB stick
 
+pub mod inhibit;
 pub mod install;
 pub mod power;
 pub mod system;
