@@ -264,7 +264,8 @@ export component AppWindow inherits Window {
         // ------------------------------------------------------------ SCREENSHOT VIEWER
         // A gallery, as a console's: the picture full screen, the others in a strip under it
         // (the one shown outlined), arrows at the sides for the mouse.
-        if AppState.overlay == 3: ViewerScreen {}
+        // (It stays under its Options menu, the delete card and a recording playing.)
+        if AppState.viewer-open: ViewerScreen {}
 
         // ------------------------------------------------------------ GAME LIBRARY
         // Before the installed games' list, the Options menu and the Power card, which open over it.

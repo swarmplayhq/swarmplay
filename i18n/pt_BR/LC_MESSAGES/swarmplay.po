@@ -7950,6 +7950,82 @@ msgstr "Instalados, mas fora do Início e da Biblioteca de jogos. A pesquisa ain
 msgid "Hidden"
 msgstr "Oculto"
 
+#: src/overlay_ui.rs
+msgid "Close {game}?"
+msgstr "Fechar {game}?"
+
+#: src/overlay_ui.rs
+msgid "Progress you haven't saved in the game is lost."
+msgstr "O progresso que você não salvou no jogo será perdido."
+
+#: src/overlay_ui.rs
+msgid "Saving recent gameplay…"
+msgstr "Salvando a jogabilidade recente…"
+
+#: src/media.rs
+msgid "Avatar changed"
+msgstr "Avatar alterado"
+
+#: src/media.rs
+msgid "Delete {n} capture?"
+msgid_plural "Delete {n} captures?"
+msgstr[0] "Excluir {n} captura?"
+msgstr[1] "Excluir {n} capturas?"
+
+#: src/media.rs
+msgid "Delete this screenshot?"
+msgstr "Excluir esta captura de tela?"
+
+#: src/media.rs
+msgid "Delete this video clip?"
+msgstr "Excluir este clipe de vídeo?"
+
+#: src/media.rs
+msgid "It can't be brought back."
+msgstr "Não dá para recuperar depois."
+
+#: src/media.rs
+msgid "They can't be brought back."
+msgstr "Não dá para recuperar depois."
+
+#: src/media.rs
+msgid "{month} {day}"
+msgstr "{day} de {month}"
+
+#: src/media.rs
+msgid "{month} {year}"
+msgstr "{month} de {year}"
+
+#: src/media.rs
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} selecionada"
+msgstr[1] "{n} selecionadas"
+
+#: src/media.rs
+msgid "On Welcome and behind Settings"
+msgstr "Nas boas-vindas e atrás das Configurações"
+
+#: src/media.rs
+msgid "Select several"
+msgstr "Selecionar várias"
+
+#: src/media.rs
+msgid "Show in folder"
+msgstr "Mostrar na pasta"
+
+#: src/media.rs
+msgid "Use as wallpaper"
+msgstr "Usar como papel de parede"
+
+#: src/media.rs
+msgid "Use as your avatar"
+msgstr "Usar como seu avatar"
+
+#: src/media.rs
+msgid "Wallpaper changed"
+msgstr "Papel de parede alterado"
+
 #~ msgid "All set, {}"
 #~ msgstr "Tudo pronto, {}"
 

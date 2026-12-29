@@ -1860,20 +1860,19 @@ impl App {
             strip.push(Shot { loaded: img.is_some(), image: img.unwrap_or_default(), video: crate::media::is_video(&s) });
         }
         self.viewer_strip_keys = keys;
-        let ui = self.ui();
-        ui.st().set_viewer_strip(model(strip));
-        // Show the already-loaded thumbnail instantly while the full-size image decodes.
+        crate::media::settle(&self.media_view.strip, strip);
+        // The already loaded thumbnail at once, while the full-size image decodes. A recording without
+        // a still has none: black behind its ▶, not the picture before it.
         let thumb = shot_req(&u, 480).and_then(|r| self.images.get(&r.key));
-        if let Some(img) = img.or(thumb) {
-            ui.st().set_viewer_image(img);
-        }
+        if let Some(img) = img.or(thumb).or_else(|| r.is_none().then(Image::default)) { self.viewer_show(&u, img); }
+        let ui = self.ui();
+        ui.st().set_viewer_strip(self.media_view.strip.clone().into());
         ui.st().set_viewer_count(tr!("{0} of {1}", self.viewer_i + 1, n).into());
-        // The gallery's: what it is and when, a recording's ▶, □ to delete.
+        // The gallery's: what it is and when, a recording's ▶, Options and □.
         let gallery = self.media_view.viewing && u.starts_with('/');
         ui.st().set_viewer_media(gallery);
         ui.st().set_viewer_caption(if gallery { crate::media::caption(std::path::Path::new(&u)) } else { String::new() }.into());
         ui.st().set_viewer_video(gallery && crate::media::is_video(&u));
-        ui.st().set_viewer_confirm(gallery && self.media_view.confirm_delete.as_deref() == Some(u.as_str()));
         ui.st().set_viewer_index(self.viewer_i as i32);
     }
 

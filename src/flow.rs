@@ -163,6 +163,7 @@ impl App {
         st.set_settings_open(open(Overlay::Settings));
         st.set_lib_open(open(Overlay::GameLibrary));
         st.set_media_open(open(Overlay::Media));
+        st.set_viewer_open(open(Overlay::Viewer));
         st.set_prof_open(open(Overlay::Profile));
         st.set_dl_open(open(Overlay::Downloads));
         st.set_notes_open(open(Overlay::Notifications));

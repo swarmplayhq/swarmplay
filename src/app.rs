@@ -640,22 +640,20 @@ pub struct App {
     /// The music for what's on screen, and since when (src/sound.rs `music_update`).
     pub music_for: Option<(audio::Theme, std::time::Instant)>,
     /// The in-game overlay (src/overlay_ui.rs): its window, whether the panel is up, the item
-    /// chosen, "Close game" pressed once, the game it's over, paused or not, whether it can show
-    /// here, and the last screenshot's name.
+    /// chosen, the game it's over, paused or not, and whether it can show here.
     pub ov: Option<crate::OverlayWindow>,
     /// A notification's own little window, in the corner (the panel's window is full screen).
     pub ov_note: Option<crate::OverlayWindow>,
     pub ov_open: bool,
     pub ov_idx: i32,
-    pub ov_confirm: bool,
+    /// What it shows: its items, the card open on it, the Create menu's captures.
+    pub ov_panel: crate::overlay_ui::Panel,
     /// The panel shows the Create menu (Share), not the whole panel (PS).
     pub ov_create_menu: bool,
     /// A recording going on (src/media.rs).
     pub recording: Option<crate::media::Recording>,
     /// The Media gallery page (src/media.rs).
     pub media_view: crate::media::MediaView,
-    /// The overlay's Sound button was pressed: ◂ ▸ change the volume until ✕ or ○.
-    pub ov_vol_edit: bool,
     pub ov_game: Option<u32>,
     /// The game's processes stopped under the panel (Settings → Playing → Pause).
     pub ov_paused: Vec<u32>,
@@ -669,7 +667,6 @@ pub struct App {
     /// The notification over the game in Gamescope, and whether it shows.
     pub ov_toast_now: crate::overlay_host::Toast,
     pub ov_toast_shown: bool,
-    pub last_capture: Option<String>,
     pub power: crate::os::power::PowerAsk,
     /// The sleep timer, and the profile, charge limit and brightness as last read (src/os/power_ui.rs).
     pub energy: crate::os::power_ui::Energy,
@@ -1089,11 +1086,10 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         ov_note: None,
         ov_open: false,
         ov_idx: 0,
-        ov_confirm: false,
+        ov_panel: Default::default(),
         ov_create_menu: false,
         recording: None,
         media_view: Default::default(),
-        ov_vol_edit: false,
         ov_game: None,
         ov_paused: Vec::new(),
         ov_helper: crate::overlay::Helper::Unsupported,
@@ -1102,7 +1098,6 @@ pub fn run(ui: AppWindow, monitors: Vec<Monitor>, target_monitor: Option<Monitor
         gs_skip: Default::default(),
         ov_toast_now: Default::default(),
         ov_toast_shown: false,
-        last_capture: None,
         power: Default::default(),
         energy: Default::default(),
         pc: None,
@@ -1385,10 +1380,7 @@ fn wire_callbacks(ui: &AppWindow) {
     // The gallery's arrows and thumbnails (a thumbnail: how far from the one shown).
     ui.st().on_viewer_step(|d| with_app(move |app| {
         if app.overlay != Overlay::Viewer { return; }
-        let n = app.viewer_shots.len().max(1) as i32;
-        app.viewer_i = (app.viewer_i as i32 + d).rem_euclid(n) as usize;
-        app.push_viewer();
-        audio::play(Sound::Move);
+        if d != 0 { app.viewer_go(d); }
     }));
     ui.st().on_toast_click(|id| with_app(move |app| app.popup_clicked(id as u64)));
     ui.st().on_grid_scrolled(|| with_app(|app| app.push_grid_window()));
@@ -2590,7 +2582,7 @@ impl App {
         if self.ov_open {
             let a = match p {
                 Pad::Up => Act::Up, Pad::Down => Act::Down, Pad::Left => Act::Left, Pad::Right => Act::Right,
-                Pad::Confirm => Act::Confirm, Pad::Back => Act::Back, _ => return,
+                Pad::Confirm => Act::Confirm, Pad::Back => Act::Back, Pad::Square => Act::Trailer, _ => return,
             };
             return self.ov_act(a);
         }
@@ -3547,21 +3539,13 @@ impl App {
     }
 
     fn act_viewer(&mut self, a: Act) {
-        let n = self.viewer_shots.len().max(1);
         match a {
-            Act::Left => {
-                self.viewer_i = (self.viewer_i + n - 1) % n;
-                self.push_viewer();
-                audio::play(Sound::Move);
-            }
-            Act::Right => {
-                self.viewer_i = (self.viewer_i + 1) % n;
-                self.push_viewer();
-                audio::play(Sound::Move);
-            }
+            Act::Left => self.viewer_go(-1),
+            Act::Right => self.viewer_go(1),
             // The gallery's: ✕ plays a recording, □ deletes (asked first).
             Act::Confirm if self.media_view.viewing && self.viewer_shots.get(self.viewer_i).is_some_and(|p| crate::media::is_video(p)) => self.play_capture(),
             Act::Trailer if self.media_view.viewing => self.viewer_delete(),
+            Act::Options if self.media_view.viewing => self.viewer_menu(),
             Act::Back | Act::Confirm => self.back_soft(),
             _ => {}
         }
@@ -3583,6 +3567,8 @@ impl App {
                     match (download, t) {
                         // Downloads' More menu: on the download it was opened for (src/download_ui.rs).
                         (Some(key), _) => app.download_action(&key, act),
+                        // A capture's (src/media.rs).
+                        _ if act.starts_with("media_") => app.media_choice(act),
                         // A network's or a device's (src/os/system_ui.rs).
                         _ if act.starts_with("sys_") => app.sys_menu_choice(act),
                         (None, Some(t)) => app.library_press(t, act, |app| app.run_action(act, t)),
@@ -3647,6 +3633,9 @@ impl App {
                 }
             } else if ov == Overlay::Hub {
                 self.push_hub();
+            } else if ov == Overlay::Media {
+                // Back from the viewer, on the capture it was on.
+                self.media_push();
             } else if ov == Overlay::Onboard {
                 // Back from what it opened (the folder picker, a Wi-Fi password, the name's keyboard).
                 self.onboard_push();
@@ -4291,6 +4280,7 @@ impl App {
         }
         self.viewer_shots = self.hub_shots.clone();
         self.media_view.viewing = false;
+        self.media_view.shown = None;
         self.viewer_i = i;
         audio::play(Sound::Select);
         self.push_overlay(Overlay::Viewer, Z_SHOTS, i as i32);

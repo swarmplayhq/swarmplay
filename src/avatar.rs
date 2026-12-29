@@ -212,8 +212,9 @@ impl App {
         }
     }
 
-    /// The picture chosen in the folder picker (PickFor::Picture).
-    pub fn avatar_from_file(&mut self, path: &Path) {
+    /// The picture chosen in the folder picker (PickFor::Picture), or a capture's (src/media.rs).
+    /// False: it can't be used (said).
+    pub fn avatar_from_file(&mut self, path: &Path) -> bool {
         match from_file(path) {
             Ok(p) => {
                 self.avatar_set(p.to_string_lossy().into_owned());
@@ -223,10 +224,12 @@ impl App {
                     self.avatar_pick = None;
                     self.leave(true, |_| {});
                 }
+                true
             }
             Err(e) => {
                 audio::play(Sound::Error);
                 self.toast(&tr!("Couldn't use that picture"), &e, "alert", crate::toast::FAILED);
+                false
             }
         }
     }

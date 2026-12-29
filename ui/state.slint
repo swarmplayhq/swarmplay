@@ -1,4 +1,4 @@
-import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, GameSetRow, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow } from "theme.slint";
+import { S, Zone, DownloadData, DlTab, DlChoice, SetupFile, BootStep, OsiDisk, WjKey, KeyFocus, TileData, HeroData, CardRow, GenreChip, Fact, Shot, HubData, WidgetData, ToastData, NoteRow, PickRow, SettingData, OnboardData, AvatarChoice, ProfileData, SettingSection, MenuItem, RunningData, GameRowData, GameSetRow, LibTile, MediaTile, DiscoverRow, DiscoverHero, FilterRow, CaptureTile, CaptureHead } from "theme.slint";
 import { Motion } from "intro.slint";
 import { ProfStat, TrophySetRow, TrophyRow } from "profile-types.slint";
 import { CcIcon, CcRow } from "cc-types.slint";
@@ -250,7 +250,14 @@ export global AppState {
     in property <int> edit-index: -1;
     in-out property <string> edit-text;
 
-    in property <image> viewer-image;
+    // The viewer (also under what opens over it: Options, a question). Its picture is on one of two
+    // layers, `viewer-second` says which; the next one comes in on the other, from the side it's on
+    // (1 the right, -1 the left).
+    in property <bool> viewer-open;
+    in property <image> viewer-one;
+    in property <image> viewer-two;
+    in property <bool> viewer-second;
+    in property <int> viewer-dir: 1;
     in property <string> viewer-count;
 
     in property <image> launch-bg;
@@ -356,19 +363,20 @@ export global AppState {
     in property <int> viewer-index;
     // The viewer's strip: the Game Hub's screenshots or the Media gallery's.
     in property <[Shot]> viewer-strip;
-    // The Media gallery's in the viewer: what it is and when, a recording (▶), □ asked once.
+    // The Media gallery's in the viewer: what it is and when, a recording (▶).
     in property <bool> viewer-media;
     in property <string> viewer-caption;
     in property <bool> viewer-video;
-    in property <bool> viewer-confirm;
     // The Media gallery page (src/media.rs): open (also under the viewer), its filter tabs, the
-    // tiles, the focused one's game and date, and □ asked once on it.
+    // tiles and the dates over them, and choosing several to delete (and how many are).
     in property <bool> media-open;
     in property <int> media-tab;
     in property <[string]> media-tabs;
-    in property <[MediaTile]> media-tiles;
-    in property <string> media-caption;
-    in property <bool> media-confirm;
+    in property <[CaptureTile]> media-tiles;
+    in property <[CaptureHead]> media-heads;
+    in property <int> media-rows;
+    in property <bool> media-picking;
+    in property <string> media-picked;
     callback viewer-step(int);
     in property <[MenuItem]> menu-items;
     // Where the Options menu opens: 0 the middle, 1 beside Home's ··· button, 2 the bottom right

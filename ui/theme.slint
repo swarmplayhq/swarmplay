@@ -419,6 +419,11 @@ export struct Shot { image: image, loaded: bool, video: bool }
 
 // One capture on the Media gallery page: a screenshot, or a recording's still and its length.
 export struct MediaTile { image: image, loaded: bool, video: bool, length: string }
+// The same on the gallery's own page (src/media.rs lays it out): `row` and `col` in the grid, how many
+// date headings are above it, its game and when, still coming (it shimmers), picked to delete with others.
+export struct CaptureTile { image: image, loaded: bool, waiting: bool, video: bool, length: string, label: string, when: string, row: int, col: int, heads: int, picked: bool }
+// A date over the captures taken then: over which row, and how many headings come before it.
+export struct CaptureHead { label: string, count: string, row: int, heads: int }
 
 // One platform of a game in the Game Hub: how it should play here (kind: the Fact colours), how
 // easy it is to get, whether it's the best pick for this PC and whether it's the one shown.
