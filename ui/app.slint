@@ -1,6 +1,6 @@
 import { Motion, MotionPrefs, FocusPrefs, S, Theme, Icons, Zone } from "theme.slint";
 import { Intro } from "intro.slint";
-import { KeyCap, BackButton } from "widgets.slint";
+import { HintBar, BackButton } from "widgets.slint";
 import { DownloadsPage, DownloadConsent, DownloadPanel } from "downloads.slint";
 import { LibrarySortPicker } from "library.slint";
 import { Palette } from "std-widgets.slint";
@@ -141,50 +141,23 @@ export component AppWindow inherits Window {
                 Text { text: AppState.status; font-size: (18px * S.k); color: Theme.text2; vertical-alignment: center; }
             }
         }
-        Rectangle {
-            x: root.width - self.width - (76px * S.k);
-            // Over the Game Hub's cards on Home.
-            y: root.height - self.height - (30px * S.k) - (AppState.view == 0 && AppState.overlay == 0 && AppState.home-peek.length > 0 ? (96px * S.k) + AppState.home-lift : 0);
+        // What the buttons do: plain words at the bottom right, over the Game Hub's cards on Home.
+        HintBar {
+            pad: AppState.pad-hints;
+            y: root.height - self.height - (38px * S.k) - (AppState.view == 0 && AppState.overlay == 0 && AppState.home-peek.length > 0 ? (96px * S.k) + AppState.home-lift : 0);
             animate y { duration: Motion.long; easing: Motion.glide; }
-            width: hints.preferred-width;
-            height: (50px * S.k);
-            border-radius: (25px * S.k);
-            background: #070a14e6;
-            border-width: 1px;
-            border-color: Theme.line;
             opacity: AppState.hin(1300, 500);
-            // Hidden over the library grid so it never covers game titles, and under Settings and
-            // the cards that ask something (Join Wi-Fi, Restart now?): they show their own keys.
-            visible: AppState.overlay != 4 && AppState.overlay != 3 && AppState.overlay != 6 && AppState.overlay != 7 && AppState.overlay != 12 && AppState.overlay != 13 && AppState.overlay != 17
-                && AppState.overlay != 2
-                && (AppState.view == 0 || AppState.overlay != 0)
-                // Home with a controller: no keys on screen, as on a console (the keyboard's show).
-                && !(AppState.view == 0 && AppState.overlay == 0 && AppState.pad-hints);
-            hints := HorizontalLayout {
-                padding-left: (20px * S.k);
-                padding-right: (22px * S.k);
-                spacing: (24px * S.k);
-                alignment: center;
-                // Only keys that do something on the current screen.
-                for h in AppState.overlay == 0 && (!AppState.home-has-game || (AppState.view == 0 && AppState.home-welcome))
-                    ? (AppState.pad-hints ? [{k: "✕", l: @tr("Select"), c: #8fb6ff, r: true}] : [{k: "Enter", l: @tr("Select"), c: #ffffff, r: false}])
-                    : AppState.overlay == 0
-                    ? (AppState.pad-hints
-                        ? [{k: "✕", l: @tr("Select"), c: #8fb6ff, r: true}, {k: "□", l: @tr("Trailer"), c: #f5a3e6, r: true}, {k: "△", l: @tr("Search"), c: #6ee7c8, r: true}, {k: "☰", l: @tr("Options"), c: #ffffff, r: false}, {k: "Guide", l: @tr("Control Center"), c: #ffffff, r: false}]
-                        : [{k: "Enter", l: @tr("Select"), c: #ffffff, r: false}, {k: "T", l: @tr("Trailer"), c: #ffffff, r: false}, {k: "/", l: @tr("Search"), c: #ffffff, r: false}, {k: "O", l: @tr("Options"), c: #ffffff, r: false}, {k: "F1", l: @tr("Control Center"), c: #ffffff, r: false}])
-                    : AppState.overlay == 1
-                    ? (AppState.pad-hints
-                        ? [{k: "✕", l: @tr("Select"), c: #8fb6ff, r: true}, {k: "○", l: @tr("Back"), c: #ff8f9c, r: true}, {k: "□", l: @tr("Trailer"), c: #f5a3e6, r: true}, {k: "☰", l: @tr("Options"), c: #ffffff, r: false}]
-                        : [{k: "Enter", l: @tr("Select"), c: #ffffff, r: false}, {k: "Esc", l: @tr("Back"), c: #ffffff, r: false}, {k: "T", l: @tr("Trailer"), c: #ffffff, r: false}, {k: "O", l: @tr("Options"), c: #ffffff, r: false}])
-                    : (AppState.pad-hints
-                        ? [{k: "✕", l: @tr("Select"), c: #8fb6ff, r: true}, {k: "○", l: @tr("Back"), c: #ff8f9c, r: true}]
-                        : [{k: "Enter", l: @tr("Select"), c: #ffffff, r: false}, {k: "Esc", l: @tr("Back"), c: #ffffff, r: false}])
-                    : HorizontalLayout {
-                        spacing: (10px * S.k);
-                        KeyCap { text: h.k; round: h.r; fg: h.c; y: (10px * S.k); }
-                        Text { text: h.l; font-size: (17px * S.k); color: Theme.text2; vertical-alignment: center; }
-                    }
-            }
+            // Only on Home and the Hub: every other screen shows its own, and a menu over them says
+            // it all. Home with a controller has none, as on a console (the keyboard's show).
+            visible: AppState.overlay == 1 || (AppState.overlay == 0 && AppState.view == 0 && !AppState.pad-hints);
+            // Only keys that do something on the current screen.
+            hints: AppState.overlay == 0 && (!AppState.home-has-game || AppState.home-welcome)
+                ? [{ k: "Enter", l: @tr("Select") }]
+                : AppState.overlay == 0
+                ? [{ k: "Enter", l: @tr("Select") }, { k: "T", l: @tr("Trailer") }, { k: "/", l: @tr("Search") }, { k: "O", l: @tr("Options") }, { k: "F1", l: @tr("Control Center") }]
+                : AppState.pad-hints
+                ? [{ k: "✕", l: @tr("Select") }, { k: "○", l: @tr("Back") }, { k: "□", l: @tr("Trailer") }, { k: "☰", l: @tr("Options") }]
+                : [{ k: "Enter", l: @tr("Select") }, { k: "Esc", l: @tr("Back") }, { k: "T", l: @tr("Trailer") }, { k: "O", l: @tr("Options") }];
         }
 
         // ------------------------------------------------------------ GAME HUB

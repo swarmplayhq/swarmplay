@@ -1,4 +1,4 @@
-import { Motion, S, Theme, Icons, Zone, HeroData } from "../theme.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, HeroData } from "../theme.slint";
 import { FocusRing, Btn, Badge } from "../widgets.slint";
 import { HeroView } from "../parts.slint";
 import { AppState } from "../state.slint";
@@ -21,13 +21,13 @@ export component HomeScreen inherits Rectangle {
         }
     }
 
-    // Tile row: the selected tile is larger with its name beside it (PS5 home).
-    // As a console's: the selected game big and anchored left, the rest after its name.
+    // Tile row, as a console's: the selected game big and anchored left, the small ones straight
+    // after it, level with its top, and its name under them, beside its foot.
     property <length> big: (196px * S.k);
-    property <length> small: (128px * S.k);
-    property <length> gap: (18px * S.k);
-    property <length> x0: (96px * S.k);
-    property <length> label-w: min((560px * S.k), max(row-name-t.preferred-width, row-sub-t.preferred-width)) + gap * 2.6;
+    property <length> small: (112px * S.k);
+    property <length> gap: (16px * S.k);
+    property <length> x0: Shape.margin;
+    property <length> after: x0 + big + (28px * S.k);
 
     Rectangle {
         y: (128px * S.k);
@@ -37,7 +37,7 @@ export component HomeScreen inherits Rectangle {
         animate opacity { duration: Motion.base; easing: Motion.standard; }
         for t[i] in AppState.tiles: Rectangle {
             x: i < AppState.sel ? root.x0 - (AppState.sel - i) * (root.small + root.gap) - root.gap
-                : i == AppState.sel ? root.x0 : root.x0 + root.big + root.label-w + (i - AppState.sel - 1) * (root.small + root.gap);
+                : i == AppState.sel ? root.x0 : root.after + (i - AppState.sel - 1) * (root.small + root.gap);
             y: 0;
             width: i == AppState.sel ? root.big : root.small;
             height: self.width;
@@ -57,7 +57,7 @@ export component HomeScreen inherits Rectangle {
             height: parent.height;
             opacity: self.come;
             transform-scale: i == AppState.sel ? 0.9 + 0.1 * self.come : 1;
-            FocusRing { w: parent.width; h: parent.height; on: i == AppState.sel && AppState.zone == Zone.row && AppState.overlay == 0; radius: (22px * S.k); }
+            FocusRing { w: parent.width; h: parent.height; on: i == AppState.sel && AppState.zone == Zone.row && AppState.overlay == 0; radius: self.w * 0.11; }
             // A repack on a drive: its disc peeks out from behind the cover, further when
             // chosen, and spins while it installs.
             if t.disc: Rectangle {
@@ -108,7 +108,8 @@ export component HomeScreen inherits Rectangle {
                 }
             }
             Rectangle {
-                border-radius: (22px * S.k);
+                // The same shape big and small: the corner grows with the tile.
+                border-radius: self.width * 0.11;
                 clip: true;
                 background: t.welcome ? @linear-gradient(135deg, Theme.accent.darker(0.45) 0%, Theme.accent 60%, Theme.accent.brighter(0.35) 100%)
                     : t.special ? #ffffff1f : Theme.panel;
@@ -169,7 +170,7 @@ export component HomeScreen inherits Rectangle {
                 size: i == AppState.sel ? (13px * S.k) : (10px * S.k);
             }
             Rectangle {
-                border-radius: (18px * S.k);
+                border-radius: self.width * 0.11;
                 border-width: t.badge == "Playing" ? (3px * S.k) : 0;
                 border-color: Theme.ok;
             }
@@ -179,15 +180,13 @@ export component HomeScreen inherits Rectangle {
             }
             }
         }
-        // Name beside the selected tile: sized by the front slot; the two slots crossfade.
-        row-name-t := Text { visible: false; text: AppState.row-front-b ? AppState.row-name-b : AppState.row-name; font-size: (30px * S.k); font-weight: 500; }
-        row-sub-t := Text { visible: false; text: AppState.row-front-b ? AppState.row-sub-b : AppState.row-sub; font-size: (18px * S.k); }
+        // Its name, under the small tiles, down to the big one's foot; the two slots crossfade.
         for slot in [0, 1]: Rectangle {
             property <bool> front: (slot == 1) == AppState.row-front-b;
-            x: root.x0 + root.big + root.gap * 1.2 + (front ? 0 : (14px * S.k));
-            y: 0;
-            height: root.big;
-            width: min((560px * S.k), max(row-name-t.preferred-width, row-sub-t.preferred-width));
+            x: root.after + (front ? 0 : (14px * S.k));
+            y: root.small + (14px * S.k);
+            height: root.big - root.small - (14px * S.k);
+            width: min((1000px * S.k), AppState.win-w - root.after - root.x0);
             opacity: front ? 1 : 0;
             animate opacity { duration: front ? Motion.medium : Motion.micro; easing: Motion.standard; }
             animate x { duration: front ? Motion.long : Motion.micro; easing: Motion.glide; }
@@ -195,10 +194,10 @@ export component HomeScreen inherits Rectangle {
             x: -(1 - AppState.hin(520, 520)) * (24px * S.k);
             opacity: AppState.hin(520, 520);
             VerticalLayout {
-                alignment: center;
-                spacing: (6px * S.k);
-                Text { text: slot == 0 ? AppState.row-name : AppState.row-name-b; font-size: (30px * S.k); font-weight: 500; color: Theme.text; overflow: elide; }
-                Text { text: slot == 0 ? AppState.row-sub : AppState.row-sub-b; font-size: (18px * S.k); color: Theme.text2; overflow: elide; }
+                alignment: end;
+                spacing: (2px * S.k);
+                Text { text: slot == 0 ? AppState.row-name : AppState.row-name-b; font-size: (28px * S.k); font-weight: 500; color: Theme.text; overflow: elide; }
+                Text { text: slot == 0 ? AppState.row-sub : AppState.row-sub-b; font-size: (17px * S.k); color: Theme.text2; overflow: elide; }
             }
             }
         }
