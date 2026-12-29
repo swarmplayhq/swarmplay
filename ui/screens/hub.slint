@@ -1,5 +1,5 @@
-import { Motion, S, Theme, Icons, Zone, ActivityCard } from "../theme.slint";
-import { FocusRing, Chip, Btn, Kicker, Shimmer } from "../widgets.slint";
+import { Motion, S, Theme, Icons, Zone, Shape, ActivityCard } from "../theme.slint";
+import { FocusRing, RowFocus, Chip, Btn, Kicker, Shimmer } from "../widgets.slint";
 import { AppState } from "../state.slint";
 
 export component HubScreen inherits Rectangle {
@@ -113,16 +113,15 @@ export component HubScreen inherits Rectangle {
                         property <bool> f: AppState.zone == Zone.hub-activity && AppState.idx == i && AppState.overlay == 1;
                         width: (380px * S.k);
                         height: (196px * S.k);
-                        border-radius: (20px * S.k);
-                        // The chosen card lifts a little and lights up, as a console's do.
+                        // The chosen card lifts a little and takes the ring, as a console's do.
                         y: f ? -(4px * S.k) : 0;
                         animate y { duration: Motion.base; easing: Motion.spring; }
+                        FocusRing { w: parent.width; h: parent.height; on: f; radius: (20px * S.k); glow: false; }
+                        Rectangle {
+                        border-radius: (20px * S.k);
                         background: #0a0f1db3;
-                        border-width: f ? (3px * S.k) : 1px;
-                        border-color: f ? Theme.text : Theme.line;
-                        animate border-color { duration: Motion.micro; easing: Motion.standard; }
-                        drop-shadow-blur: f ? (28px * S.k) : 0;
-                        drop-shadow-color: Theme.glow;
+                        border-width: 1px;
+                        border-color: Theme.line;
                         clip: true;
                         if c.has-image: Image { source: c.image; width: parent.width; height: parent.height; image-fit: cover; opacity: 0.45; }
                         if c.has-image: Rectangle { background: @linear-gradient(0deg, #05070ff0 0%, #05070f80 55%, #05070f33 100%); }
@@ -137,7 +136,8 @@ export component HubScreen inherits Rectangle {
                             }
                             Rectangle { vertical-stretch: 1; }
                             Text { text: c.value; font-size: (30px * S.k); font-weight: 600; color: Theme.text; overflow: elide; }
-                            Text { text: c.sub; font-size: (17px * S.k); color: Theme.text3; overflow: elide; }
+                            Text { text: c.sub; font-size: (17px * S.k); color: Theme.text2; overflow: elide; }
+                        }
                         }
                         TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.hub-activity, i); } }
                     }
@@ -204,8 +204,9 @@ export component HubScreen inherits Rectangle {
                             height: (116px * S.k);
                             border-radius: (16px * S.k);
                             background: v.current ? #ffffff1c : #ffffff0d;
-                            border-width: f ? (3px * S.k) : v.current ? (2px * S.k) : 1px;
-                            border-color: f ? Theme.text : v.current ? Theme.accent : Theme.line;
+                            border-width: v.current ? (2px * S.k) : 1px;
+                            border-color: v.current ? Theme.accent : Theme.line;
+                            FocusRing { w: parent.width; h: parent.height; on: f; radius: (16px * S.k); glow: false; }
                             animate background, border-color { duration: Motion.micro; easing: Motion.standard; }
                             VerticalLayout {
                                 padding: (16px * S.k);
@@ -249,9 +250,10 @@ export component HubScreen inherits Rectangle {
                 }
                 // Other releases of this version (editions, regions, updates): big arrows, plain words.
                 if AppState.hub.release-count > 1: Rectangle {
-                    height: (72px * S.k); border-radius: (14px * S.k); background: #ffffff0d;
-                    border-width: AppState.zone == Zone.releases ? (3px * S.k) : 1px;
-                    border-color: AppState.zone == Zone.releases ? Theme.text : Theme.line;
+                    height: (72px * S.k); border-radius: Shape.row; background: #ffffff0d;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    RowFocus { on: AppState.zone == Zone.releases; }
                     HorizontalLayout {
                         spacing: (16px * S.k); padding-left: (10px * S.k); padding-right: (10px * S.k);
                         Rectangle {
@@ -358,10 +360,11 @@ export component HubScreen inherits Rectangle {
                     }
                 }
                 Rectangle {
-                    height: (46px * S.k); border-radius: (10px * S.k);
-                    background: AppState.zone == Zone.hub-details ? #ffffff1f : #ffffff08;
-                    border-width: AppState.zone == Zone.hub-details ? (2px * S.k) : 1px;
-                    border-color: AppState.zone == Zone.hub-details ? Theme.text : Theme.line;
+                    height: (50px * S.k); border-radius: Shape.row;
+                    background: #ffffff08;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    RowFocus { on: AppState.zone == Zone.hub-details; }
                     Text { text: AppState.hub-details-open ? @tr("−  Hide technical details") : @tr("+  Technical details & installed game"); font-size: (18px * S.k); color: Theme.text2; }
                     TouchArea { mouse-cursor: pointer; clicked => { AppState.click(Zone.hub-details, 0); } }
                 }
