@@ -96,6 +96,8 @@ export component GameLibraryScreen inherits Rectangle {
                     background: @linear-gradient(160deg, #26304f 0%, #0e1222 100%);
                     Text { x: parent.width * 0.1; width: parent.width * 0.8; text: t.label; font-size: max((15px * S.k), parent.width * 0.095); font-weight: 700; color: #e8ecf6; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
                 }
+                // On a drive that's out: dimmed, its badge says so.
+                if t.away: Rectangle { background: #05070f99; }
                 Badge { x: (10px * S.k); y: (10px * S.k); text: t.badge; size: (13px * S.k); }
                 if t.bar >= 0: Rectangle {
                     x: (14px * S.k); y: parent.height - (20px * S.k);

@@ -5,7 +5,7 @@ use crate::platform::Platform;
 use crate::util::sha1_hex;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct LocalGame {
     pub id: String,
     pub name: String,
@@ -18,6 +18,8 @@ pub struct LocalGame {
     pub platform: Platform,
     /// PC games: what Play starts, from the installer's manifest.
     pub pc: Option<crate::pcgame::Manifest>,
+    /// Its drive isn't connected: that drive's name (src/away.rs).
+    #[serde(skip)] pub away: Option<String>,
 }
 
 pub fn read_param(dir: &Path) -> Option<LocalGame> {
@@ -54,6 +56,7 @@ pub fn read_param(dir: &Path) -> Option<LocalGame> {
         pic0: file("pic0.png"),
         platform: Platform::Ps5,
         pc: None,
+        away: None,
     })
 }
 
@@ -85,6 +88,7 @@ fn read_sfo(dir: &Path) -> Option<LocalGame> {
         pic0: file("pic1.png").or_else(|| file("pic0.png")),
         platform: Platform::Ps4,
         pc: None,
+        away: None,
     })
 }
 

@@ -6,6 +6,7 @@
 
 mod app;
 mod audio;
+mod away;
 mod background;
 mod battery;
 mod boot;

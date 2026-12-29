@@ -8350,6 +8350,90 @@ msgstr "Remover da lista de desejos"
 msgid "Saved to your wishlist: it's in the Store, beside Browse."
 msgstr "Salvo na sua lista de desejos: ela fica na Loja, ao lado de Navegar."
 
+#: src/app.rs
+msgid "Connect {}"
+msgstr "Conectar {}"
+
+#: src/away.rs
+msgid "It shows again when its drive is connected"
+msgstr "Ele volta a aparecer quando a unidade for conectada"
+
+#: src/away.rs
+msgid "It's on {}: connect that drive to play"
+msgstr "Está em {}: conecte essa unidade para jogar"
+
+#: src/away.rs
+msgid "Ready to use"
+msgstr "Pronta para usar"
+
+#: src/away.rs
+msgid "What's on it waits for it"
+msgstr "O que está nela fica esperando"
+
+#: src/away.rs
+msgid "{n} game ready to play"
+msgid_plural "{n} games ready to play"
+msgstr[0] "{n} jogo pronto para jogar"
+msgstr[1] "{n} jogos prontos para jogar"
+
+#: src/away.rs
+msgid "{n} game waits for it"
+msgid_plural "{n} games wait for it"
+msgstr[0] "{n} jogo indisponível até ela voltar"
+msgstr[1] "{n} jogos indisponíveis até ela voltar"
+
+#: src/away.rs
+msgid "{} connected"
+msgstr "{} foi conectada"
+
+#: src/away.rs
+msgid "{} disconnected"
+msgstr "{} foi desconectada"
+
+#: src/download_ui.rs
+msgid "Drive not connected"
+msgstr "Unidade não conectada"
+
+#: src/download_ui.rs
+msgid "It goes on by itself when the drive is back"
+msgstr "Continua sozinho quando a unidade voltar"
+
+#: src/download_ui.rs
+msgid "Its download is on {}: connect it to share it again"
+msgstr "O download está em {}: conecte para voltar a compartilhar"
+
+#: src/download_ui.rs
+msgid "Its files are on it: connect it to go on"
+msgstr "Os arquivos estão nela: conecte para continuar"
+
+#: src/download_ui.rs src/games.rs
+msgid "Take it off the list"
+msgstr "Tirar da lista"
+
+#: src/download_ui.rs
+msgid "The game is on it: connect it to play"
+msgstr "O jogo está nela: conecte para jogar"
+
+#: src/download_ui.rs src/storage.rs
+msgid "{} isn't connected"
+msgstr "{} não está conectada"
+
+#: src/downloads.rs
+msgid "{} isn't connected: connect it, or choose another drive"
+msgstr "{} não está conectada: conecte ou escolha outra unidade"
+
+#: src/game_library.rs src/present.rs
+msgid "Connect {} to play"
+msgstr "Conecte {} para jogar"
+
+#: src/game_library.rs src/present.rs
+msgid "Waiting for its drive · {}%"
+msgstr "Esperando a unidade · {}%"
+
+#: src/storage.rs
+msgid "Connect it to use it · {}"
+msgstr "Conecte para usar · {}"
+
 #: src/wishlist.rs
 msgid "Removed from your wishlist."
 msgstr "Removido da sua lista de desejos."

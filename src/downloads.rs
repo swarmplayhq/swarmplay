@@ -183,6 +183,9 @@ pub struct Job {
     /// Stopped because "download only through a VPN" is on and the VPN isn't connected;
     /// resumes by itself when it is.
     #[serde(default)] pub waiting_vpn: bool,
+    /// Stopped because its drive was taken out; goes on by itself when it's back. Not saved:
+    /// reopening never resumes a transfer by itself.
+    #[serde(skip)] pub waiting_drive: bool,
     /// The player pressed Share again while sharing is off in Settings: it shares until Stop
     /// sharing (or the setting is turned off), across restarts.
     #[serde(default)] pub shared_by_hand: bool,
@@ -245,6 +248,8 @@ struct Policy {
     vpn: Option<String>,
     /// Finds the connected VPN interface (tests substitute their own).
     vpn_probe: fn(&str) -> Option<String>,
+    /// Whether the drive a missing folder is on is out (tests substitute their own).
+    drive_out: fn(&Path) -> bool,
     // Test-only listener is restricted to ephemeral loopback TCP in local-only sessions.
     #[cfg(test)] loopback_listener: bool,
 }
@@ -253,7 +258,7 @@ impl Default for Policy {
     fn default() -> Self {
         Self {
             local_only: false, initial_peers: vec![], download_bps: None, upload_bps: upload_bps(UPLOAD_DEFAULT_MB), seed_after_download: true,
-            vpn: None, vpn_probe: crate::vpn::active,
+            vpn: None, vpn_probe: crate::vpn::active, drive_out: |path| crate::away::drive_of(path).is_some(),
             #[cfg(test)] loopback_listener: false,
         }
     }
@@ -368,7 +373,7 @@ impl Manager {
             folder: base.join(format!("torrent-{key}")), key: key.clone(), topic,
             name: name.chars().filter(|c| !c.is_control()).take(200).collect(), magnet,
             state: State::Resolving, done: 0, total: 0, file_count: 0, files: vec![], error: String::new(),
-            speed: 0.0, eta: String::new(), peers: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, shared_by_hand: false, problem: Problem::Other,
+            speed: 0.0, eta: String::new(), peers: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, waiting_drive: false, shared_by_hand: false, problem: Problem::Other,
             platform: Some(platform), entries: vec![], selected: None, install_to: None, added: crate::util::now_secs() as u64,
         };
         self.tx.try_send(Command::Prepare(job.clone())).with_context(|| tr!("Download worker is busy or unavailable"))?;
@@ -618,6 +623,8 @@ fn files_not_open_for_writing(dir: &Path) -> bool {
 fn owned_folder(job: &Job) -> Result<PathBuf> {
     ensure!(job.folder.file_name().is_some_and(|name| name == format!("torrent-{}", job.key).as_str()), "Invalid owned transfer folder");
     let base = job.folder.parent().context("Invalid destination")?;
+    // Never made on the system's drive under the name of one that's out.
+    if let Some(drive) = crate::away::drive_of(base) { bail!(tr!("{} isn't connected: connect it, or choose another drive", drive)); }
     std::fs::create_dir_all(base).with_context(|| tr!("Cannot create download folder"))?;
     let base = base.canonicalize()?;
     let folder = base.join(job.folder.file_name().context("Invalid destination")?);
@@ -1080,11 +1087,17 @@ struct Worker {
     seed_queue: std::collections::VecDeque<String>,
     /// The VPN interface the current session is bound to.
     bound: Option<String>,
+    /// Transfers an error stopped, and when: a drive pulled out fails them moments before it's
+    /// seen to be gone (drive_check).
+    dropped: HashMap<String, std::time::Instant>,
 }
+
+/// How long after an error a drive found gone is taken for its cause.
+const DROPPED_SECS: u64 = 30;
 
 impl Worker {
     fn new(store: PathBuf, jobs: Arc<Mutex<Vec<Job>>>, policy: Policy) -> Self {
-        Self { store, jobs, policy, session: None, handles: HashMap::new(), peers: HashMap::new(), resolving: HashMap::new(), task_keys: HashMap::new(), tasks: JoinSet::new(), reseeding: Default::default(), seed_queue: Default::default(), bound: None }
+        Self { store, jobs, policy, session: None, handles: HashMap::new(), peers: HashMap::new(), resolving: HashMap::new(), task_keys: HashMap::new(), tasks: JoinSet::new(), reseeding: Default::default(), seed_queue: Default::default(), bound: None, dropped: HashMap::new() }
     }
     /// A copy of one download, without its file list (begin reads that in place).
     fn job(&self, key: &str) -> Option<Job> { self.jobs.lock().unwrap().iter_mut().find(|job| job.key == key).map(light) }
@@ -1199,6 +1212,46 @@ impl Worker {
             }
             self.persist();
         }
+    }
+
+    /// The drive a download is on is out (its folder can't be reached).
+    fn drive_out(&self, job: &Job) -> bool { !job.folder.is_dir() && (self.policy.drive_out)(&job.folder) }
+
+    /// Keep a transfer (or a seed) for when its drive is back.
+    fn wait_for_drive(&mut self, key: &str) {
+        self.update(key, |job| {
+            if job.state != State::Complete { job.state = State::Paused; }
+            job.waiting_drive = true; job.error.clear(); job.problem = Problem::Other; job.clear_runtime();
+        });
+        self.persist();
+    }
+
+    /// Every couple of seconds: what runs on a drive that was taken out stops and waits, and what
+    /// waited goes on once its files are there again (checked first, as on any resume).
+    async fn drive_check(&mut self) {
+        self.dropped.retain(|_, at| at.elapsed().as_secs() < DROPPED_SECS);
+        let running: Vec<String> = self.handles.keys().cloned().collect();
+        let failed: Vec<String> = self.dropped.keys().filter(|key| !self.handles.contains_key(*key)
+            && self.job(key).is_some_and(|job| matches!(job.state, State::Failed | State::Complete))).cloned().collect();
+        for key in running.into_iter().chain(failed) {
+            let Some(job) = self.job(&key).filter(|job| self.drive_out(job)) else { continue };
+            crate::log!("{}: its drive is out, it waits", job.name);
+            let state = if job.state == State::Complete { State::Complete } else { State::Paused };
+            let _ = self.stop_job(&key, state).await;
+            self.dropped.remove(&key);
+            self.wait_for_drive(&key);
+        }
+        let back: Vec<Job> = self.jobs.lock().unwrap().iter_mut().filter(|job| job.waiting_drive && job.folder.is_dir()).map(light).collect();
+        for job in back {
+            crate::log!("{}: its drive is back, it goes on", job.name);
+            self.update(&job.key, |job| job.waiting_drive = false);
+            // A finished one shares again after its check, one at a time (seed_next).
+            if job.state == State::Complete {
+                if !self.seed_queue.contains(&job.key) { self.seed_queue.push_back(job.key.clone()); }
+                self.seed_next().await;
+            } else if let Err(error) = self.start(&job.key).await { self.fail(&job.key, error); }
+        }
+        self.stop_idle_session().await;
     }
 
     /// Stop every transfer and seed and close the session (it is bound to a VPN that is gone or
@@ -1316,6 +1369,8 @@ impl Worker {
         if job.state.active() || job.state == State::Complete { return Ok(()); }
         if self.vpn_route().is_err() { self.wait_for_vpn(key); return Ok(()); }
         self.update(key, |job| job.waiting_vpn = false);
+        if self.drive_out(&job) { self.wait_for_drive(key); return Ok(()); }
+        self.update(key, |job| job.waiting_drive = false);
         if let Some(handle) = self.handles.get(key).cloned() {
             self.session().await?.unpause(&handle).await?;
             self.update(key, |job| { job.state = State::Checking; job.error.clear(); });
@@ -1459,6 +1514,7 @@ impl Worker {
         let Some(job) = self.job(key) else { return Ok(()) };
         if job.state != State::Complete || self.handles.contains_key(key) || !self.may_seed(key) { return Ok(()); }
         if self.vpn_route().is_err() { self.wait_for_vpn(key); return Ok(()); }
+        if self.drive_out(&job) { self.wait_for_drive(key); return Ok(()); }
         let bytes = read_torrent(&self.store, key)?;
         // Never create a folder just to find it empty.
         if !job.folder.is_dir() { return Err(FilesChanged.into()); }
@@ -1637,6 +1693,7 @@ impl Worker {
                 job.eta = if complete { String::new() } else { eta };
                 job.seeding = seeding; job.upload_speed = if seeding { upload_speed } else { 0.0 };
             });
+            if matches!(stats.state, TorrentStatsState::Error) { self.dropped.insert(key.clone(), std::time::Instant::now()); }
             if complete {
                 if seeding {
                     if newly_complete { self.persist(); }
@@ -1657,6 +1714,8 @@ impl Worker {
         let mut dirty_ticks = 0;
         let mut vpn_tick = tokio::time::interval(Duration::from_secs(2));
         vpn_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut drive_tick = tokio::time::interval(Duration::from_secs(2));
+        drive_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             tokio::select! {
                 command = rx.recv() => {
@@ -1669,11 +1728,11 @@ impl Worker {
                         Some(Command::Discard(job)) => { let key = job.key.clone(); Some((key, self.forget(job).await)) },
                         Some(Command::Start(key)) => Some((key.clone(), self.start(&key).await)),
                         Some(Command::Pause(key)) => {
-                            self.update(&key, |job| job.waiting_vpn = false);
+                            self.update(&key, |job| { job.waiting_vpn = false; job.waiting_drive = false; });
                             Some((key.clone(), self.stop_job(&key, State::Paused).await))
                         },
                         Some(Command::Cancel(key)) => {
-                            self.update(&key, |job| job.waiting_vpn = false);
+                            self.update(&key, |job| { job.waiting_vpn = false; job.waiting_drive = false; });
                             Some((key.clone(), self.stop_job(&key, State::Cancelled).await))
                         },
                         Some(Command::Remove(key)) => Some((key.clone(), self.remove(&key).await)),
@@ -1752,6 +1811,9 @@ impl Worker {
                 },
                 _ = vpn_tick.tick(), if self.policy.vpn.is_some() || self.jobs.lock().unwrap().iter().any(|j| j.waiting_vpn) => {
                     self.vpn_check().await;
+                },
+                _ = drive_tick.tick(), if !self.handles.is_empty() || !self.dropped.is_empty() || self.jobs.lock().unwrap().iter().any(|j| j.waiting_drive) => {
+                    self.drive_check().await;
                 },
                 _ = tick.tick(), if self.session.is_some() => {
                     self.tick().await;
@@ -1849,7 +1911,7 @@ mod tests {
             key: key.into(), topic: 0, name: "Generated public-domain fixture".into(),
             magnet: format!("magnet:?xt=urn:btih:{key}"), folder: base.join(format!("torrent-{key}")),
             state: State::Resolving, done: 0, total: 0, file_count: 0, files: vec![], error: String::new(),
-            speed: 0.0, eta: String::new(), peers: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, shared_by_hand: false, problem: Problem::Other,
+            speed: 0.0, eta: String::new(), peers: 0, seeding: false, upload_speed: 0.0, verifying: false, checked: 0, check_total: 0, starting: false, piece: 0, waiting_vpn: false, waiting_drive: false, shared_by_hand: false, problem: Problem::Other,
             platform: None, entries: vec![], selected: None, install_to: None, added: 0,
         }
     }
@@ -2303,6 +2365,64 @@ mod tests {
                 assert!(load_manifest(&store).is_empty());
                 source.stop().await;
             }
+        });
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_download_waits_for_its_drive_and_goes_on_when_it_is_back() {
+        runtime().block_on(async {
+            let temp = tempfile::tempdir().unwrap();
+            let (source, torrent, _, expected) = seeder(temp.path()).await;
+            let mut policy = local_policy(&source);
+            // Here a drive is a folder: out while it's called something else.
+            policy.drive_out = |path| path.ancestors().any(|a| a.ends_with("ssd") && !a.exists());
+            policy.seed_after_download = true;
+            let mut worker = Worker::new(temp.path().join("state"), Arc::new(Mutex::new(vec![])), policy);
+            let (drive, away) = (temp.path().join("ssd"), temp.path().join("unplugged"));
+            std::fs::create_dir(&drive).unwrap();
+            let key = ready_fixture(&mut worker, &drive.join("downloads"), &torrent);
+            worker.start(&key).await.unwrap();
+            assert!(worker.handles.contains_key(&key));
+
+            // Pulled out while it runs: it stops and waits, with no error, and makes no folder there.
+            std::fs::rename(&drive, &away).unwrap();
+            worker.drive_check().await;
+            let job = worker.job(&key).unwrap();
+            assert!(job.waiting_drive && !job.state.active() && job.error.is_empty(), "{:?} {}", job.state, job.error);
+            assert!(worker.handles.is_empty() && worker.session.is_none());
+            worker.drive_check().await;
+            worker.start(&key).await.unwrap();
+            assert!(worker.job(&key).unwrap().waiting_drive && !drive.exists());
+
+            // Failed by the drive going, before it was seen gone: the same, once it is.
+            worker.update(&key, |job| { job.state = State::Failed; job.waiting_drive = false; job.error = "Input/output error".into(); });
+            worker.drive_check().await;
+            assert_eq!(worker.job(&key).unwrap().state, State::Failed, "an old failure is left alone");
+            worker.dropped.insert(key.clone(), std::time::Instant::now());
+            worker.drive_check().await;
+            let job = worker.job(&key).unwrap();
+            assert!(job.waiting_drive && job.state == State::Paused && job.error.is_empty());
+
+            // Back: it goes on and finishes whole.
+            std::fs::rename(&away, &drive).unwrap();
+            worker.drive_check().await;
+            let job = complete_worker(&mut worker, &key).await;
+            assert!(!job.waiting_drive);
+            assert_eq!(std::fs::read(job.folder.join("public-domain-fixture.bin")).unwrap(), expected);
+
+            // A finished one that shares waits too, and isn't said to have lost its files.
+            std::fs::rename(&drive, &away).unwrap();
+            worker.drive_check().await;
+            let job = worker.job(&key).unwrap();
+            assert!(job.waiting_drive && job.state == State::Complete && job.error.is_empty());
+            std::fs::rename(&away, &drive).unwrap();
+            worker.drive_check().await;
+            let job = worker.job(&key).unwrap();
+            assert!(!job.waiting_drive && job.error.is_empty() && worker.handles.contains_key(&key), "{}", job.error);
+
+            worker.stop_job(&key, State::Complete).await.unwrap();
+            source.stop().await;
         });
     }
 

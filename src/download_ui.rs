@@ -308,6 +308,34 @@ fn describe(job: &Job, install: Option<&Record>, failure: Option<&String>, queue
     // places in Storage, every drive): found with the folder picker, rather than downloading it
     // all again or a "couldn't install" that never says why.
     let installed = install.is_some_and(|r| r.state == Install::Installed);
+    // On a drive that's out (src/away.rs): nothing went wrong, it only waits for the drive.
+    let idle = matches!(job.state, State::Paused | State::Failed | State::Cancelled | State::Complete) && !install.is_some_and(|r| r.state.active());
+    let files_out = Some(&job.folder).filter(|f| idle && (job.done > 0 || job.waiting_drive) && !f.is_dir()).and_then(|f| crate::away::drive_of(f));
+    let game_out = install.filter(|_| installed).and_then(|r| r.path.as_ref()).and_then(|p| crate::away::drive_of(p));
+    if let Some(drive) = game_out {
+        d.kind = 1;
+        d.status = tr!("{} isn't connected", drive);
+        d.line = tr!("Drive not connected");
+        d.note = tr!("The game is on it: connect it to play");
+        // Deleting waits for the drive too: the game's folder can't be reached.
+        d.actions.retain(|a| files_out.is_none() && matches!(a.0, "share" | "stop_seed"));
+        d.actions.push(("remove", tr!("Take it off the list"), "close"));
+        return d;
+    }
+    if let Some(drive) = files_out {
+        if installed {
+            d.note = tr!("Its download is on {}: connect it to share it again", drive);
+            d.actions.retain(|a| a.0 == "play_install");
+        } else {
+            (d.group, d.kind, d.bar) = (1, 1, 1);
+            d.status = tr!("{} isn't connected", drive);
+            d.dl_label = tr!("Drive not connected");
+            d.line = tr!("Drive not connected");
+            d.note = if job.waiting_drive && job.state != State::Complete { tr!("It goes on by itself when the drive is back") } else { tr!("Its files are on it: connect it to go on") };
+            d.actions = if job.waiting_drive && job.state != State::Complete { vec![("cancel", tr!("Cancel"), "close")] } else { vec![("remove", tr!("Take it off the list"), "close")] };
+        }
+        return d;
+    }
     if job.done > 0 && !job.waiting_vpn && !install.is_some_and(|r| r.state.active())
         && matches!(job.state, State::Paused | State::Failed | State::Cancelled | State::Complete) && !job.folder.is_dir() {
         let locate = ("locate", tr!("Find the files"), "folder");

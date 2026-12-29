@@ -343,6 +343,18 @@ impl App {
         let mut places: Vec<Place> = Vec::new();
         for (download, install, added) in pairs {
             let path = util::expand_home(&install);
+            // Its drive is out: a place of its own with no room, not the system's folder it was
+            // mounted in (which is all that's left of its path).
+            if let Some(name) = crate::away::drive_of(&path) {
+                if let Some(p) = places.iter_mut().find(|p| p.total == 0 && p.name == name) {
+                    if p.added.is_none() && !p.default { p.added = added; }
+                    continue;
+                }
+                let default = install == cfg.install_dir;
+                // A number no drive has: one per place that's out.
+                places.push(Place { name, download, install, free: 0, total: 0, default, added: added.filter(|_| !default), dev: u64::MAX - places.len() as u64 });
+                continue;
+            }
             let dev = dev_of(&path);
             if let Some(p) = places.iter_mut().find(|p| p.dev == dev) {
                 // The one new games go to stands for its drive; an added folder on it can still go.
@@ -362,7 +374,7 @@ impl App {
         let fresh = USAGE.lock().unwrap().as_ref().is_some_and(|(at, _)| util::now_secs() - at < RECOUNT_SECS);
         if fresh || COUNTING.swap(true, Ordering::SeqCst) { return; }
         let cfg = self.cfg.lock().unwrap().clone();
-        let games: Vec<PathBuf> = self.locals.iter().map(|l| l.l.path.clone()).collect();
+        let games: Vec<PathBuf> = self.locals.iter().filter(|l| l.l.away.is_none()).map(|l| l.l.path.clone()).collect();
         let mut downloads: Vec<PathBuf> = places.iter().map(|p| util::expand_home(&p.download)).collect();
         downloads.push(util::expand_home(&cfg.download_dir));
         std::thread::Builder::new().name("storage-count".into()).spawn(move || {
@@ -383,9 +395,12 @@ impl App {
     /// changed (a game copied in, a drive plugged in or taken out). Nothing to rescan by hand.
     pub fn storage_watch(&mut self) {
         let now = util::now_secs();
-        if now - self.storage_watched < WATCH_SECS || !self.live.is_empty() { return; }
+        if now - self.storage_watched < WATCH_SECS { return; }
         self.storage_watched = now;
+        // Which drives are in, during a game too (no disk is touched): the downloads go by it.
         let drives = mounted_drives();
+        let changed = self.drives_look(&drives);
+        if !self.live.is_empty() { return; }
         let moved = {
             let mut c = self.cfg.lock().unwrap();
             let moved = follow_drives(&mut c, &drives, Path::exists);
@@ -394,14 +409,14 @@ impl App {
         };
         let (dirs, bases) = { let c = self.cfg.lock().unwrap(); (c.game_dir_paths(), download_bases(&c)) };
         let sig = Some(signature(&dirs));
-        if !moved && sig == self.games_sig { return; }
+        if !moved && !changed && sig == self.games_sig { return; }
         // The first look only notes how they are: they were just scanned at start.
         let first = self.games_sig.is_none();
         self.games_sig = sig;
-        if moved { self.downloads.relocate(&bases); }
+        if moved || changed { self.downloads.relocate(&bases); }
         // At start (no move runs yet): copies left by a move SwarmPlay closed during.
         if first { crate::games::sweep_moves(&dirs); }
-        if first && !moved { return; }
+        if first && !moved && !changed { return; }
         self.rescan_library();
         Self::storage_recount();
         if self.overlay == Overlay::Settings && self.edit_index < 0 { self.refresh_settings(); }
@@ -436,7 +451,9 @@ impl App {
                 r.value = tr!("Not connected").into();
                 r.value_kind = 2;
             }
-            (r.hint, r.hint_kind) = if p.default {
+            (r.hint, r.hint_kind) = if p.total == 0 {
+                (tr!("Connect it to use it · {}", util::display_path(&p.install)).into(), 0)
+            } else if p.default {
                 (tr!("New games go here · {}", util::display_path(&p.install)).into(), 1)
             } else {
                 (tr!("Press to put new games here · {}", util::display_path(&p.install)).into(), 0)
@@ -573,6 +590,9 @@ impl App {
     /// Press on a place: new games go there from now on.
     pub fn storage_use(&mut self, i: usize) {
         let Some(place) = self.storage_places().get(i).cloned() else { return };
+        if place.total == 0 {
+            return self.note_setting(SId::StoragePlace(i as u16), &tr!("{} isn't connected", place.name), 2);
+        }
         if place.default {
             return self.note_setting(SId::StoragePlace(i as u16), &tr!("New games already go here"), 0);
         }

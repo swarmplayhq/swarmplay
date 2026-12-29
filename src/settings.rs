@@ -690,7 +690,8 @@ impl App {
         let (note, note_kind) = match header {
             "STORAGE" => match self.storage_places().into_iter().find(|p| p.default) {
                 Some(p) if p.total > 0 => (tr!("{gb} GB free", gb = crate::i18n::num(p.free as f64 / (1u64 << 30) as f64, 0)), if p.free < 50 << 30 { 2 } else { 0 }),
-                _ => none(),
+                Some(_) => (tr!("Not connected"), 2),
+                None => none(),
             },
             "DOWNLOADS" => {
                 let active = self.downloads.snapshot().iter().filter(|j| j.state.active()).count();

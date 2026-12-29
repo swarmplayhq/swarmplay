@@ -27,6 +27,7 @@ Update the Win column when a port step lands (docs/WINDOWS.md has the plan).
 | onboard.rs | first-run setup | P |
 | boot.rs, intro.rs, welcome.rs | start screen, the arrival after the setup (docs/ONBOARDING.md), power-on animation, Home first tile | P |
 | store.rs, game_library.rs, game_groups.rs, versions.rs | Store, Library, grouping, per-platform versions | P |
+| away.rs | games on a drive that's out: written down (config `drive-games.json`, pictures in data `drive-art`) while it's in, shown dimmed with "Connect …" while it isn't; which drives left or came back, asked by downloads.rs too | P |
 | wishlist.rs | games to download later: the heart (Game Hub, Options menu), the Store's third tab, one list per profile | P |
 | library.rs, library_layout.rs | installed-game scan, Library geometry | P |
 | search.rs, search_keys.rs, keypad.rs | search + on-screen keyboard | P |

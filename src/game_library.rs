@@ -166,9 +166,10 @@ impl App {
                         .map(|m| if m.total > 0 { m.done.load(std::sync::atomic::Ordering::Relaxed) as f32 / m.total as f32 } else { 0.0 });
                     let sub = if self.session_for_local(*l).is_some() { tr!("Playing now") }
                         else if let Some(f) = moving { tr!("Moving · {}%", (f * 100.0).floor() as u32) }
+                        else if let Some(drive) = &lv.l.away { tr!("Connect {} to play", drive) }
                         else if pt.last > 0.0 { tr!("Last played {}", util::fmt_last_played(pt.last).to_lowercase()) }
                         else { tr!("Not played yet") };
-                    (self.local_tile_req(*l), lv.name.clone(), sub, lv.l.platform.label().to_string(), 0, moving.unwrap_or(-1.0))
+                    (self.local_tile_req(*l), lv.name.clone(), sub, if lv.l.away.is_some() { tr!("Not connected") } else { lv.l.platform.label().to_string() }, 0, moving.unwrap_or(-1.0))
                 }
                 LibItem::Download(key) => {
                     let Some(j) = self.downloads.job(key) else { continue };
@@ -181,6 +182,7 @@ impl App {
                         (Some(r), _) => (tr!("Installing · {}%", pct(r.progress())), tr!("Installing"), 2, r.progress()),
                         (None, State::Complete) => (tr!("Ready to install"), tr!("Install"), 1, -1.0),
                         (None, State::Downloading | State::Checking) => (tr!("Downloading · {}%", pct(j.progress())), format!("{}%", pct(j.progress())), 2, j.progress()),
+                        (None, State::Paused) if j.waiting_drive => (tr!("Waiting for its drive · {}%", pct(j.progress())), tr!("Not connected"), 3, j.progress()),
                         (None, State::Paused) => (tr!("Paused · {}%", pct(j.progress())), tr!("Paused"), 3, j.progress()),
                         (None, State::Failed) => (tr!("Stopped"), tr!("Stopped"), 3, -1.0),
                         _ => (tr!("Getting ready"), String::new(), 3, -1.0),
@@ -190,7 +192,7 @@ impl App {
             };
             keys.push(req.as_ref().map(|r| r.key.clone()).unwrap_or_default());
             let img = self.get_img(&req, crate::images::prio::TILE);
-            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: label.into(), sub: sub.into(), badge: badge.into(), kind, bar,
+            tiles.push(LibTile { image: img.clone().unwrap_or_default(), loaded: img.is_some(), label: label.into(), sub: sub.into(), badge: badge.into(), kind, bar, away: matches!(&item, LibItem::Local(l) if self.locals[*l].l.away.is_some()),
                 no_art: img.is_none() && req.as_ref().is_none_or(|r| self.images.has_failed(&r.key)) });
         }
         self.lib_view.keys = keys;
