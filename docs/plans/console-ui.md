@@ -91,6 +91,8 @@ Done: steps 1 to 11, on every screen in the table. Beyond the plan:
   the profile) and Back returns to it; it used to close everything first.
 - The card that asks before restarting, turning off or deleting shows over that screen too. Settings
   used to appear behind it, wherever it was asked.
+- The notifications list says "Today" in every language, counted from midnight here: it compared a
+  translated word with an English one, and days began at UTC's midnight.
 - `ui_matrix.py` can't start a download: its launcher only downloads through a VPN that doesn't exist.
 
 Still unlike a PS5, on purpose or for lack of something behind it:
